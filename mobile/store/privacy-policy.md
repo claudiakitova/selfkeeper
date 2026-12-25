@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 24, 2026
+Last updated: Dec 25, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -14,7 +14,7 @@ On iPhone, four things can come in by themselves. Each is off until you turn it 
 
 - Health: your sleep, steps, moods, period dates and workouts (what kind, how long and how far, never the route).
 - Calendar: the events in the calendars on your phone.
-- Reminders: the reminders you ticked off, on the day you did, and the ones that are due soon.
+- Reminders: the reminders you ticked off, on the day you did, the ones that are due soon, and the ones without a date that are still waiting.
 - Contacts: names, birthdays and phone numbers. You can give it all your contacts or only some. They are kept on your phone, and only the people you have messages with show in the app.
 
 Selfkeeper only reads: it never adds, changes or deletes anything there. It uses them to show your days, your people's birthdays and a Call button on their page, to answer your questions in Ask, and to show what's next and last night's sleep on Today. They are never used for ads and never shared. You can turn them off at any time in Selfkeeper, and choose there whether what came in stays, or in your phone's Settings.
@@ -34,7 +34,7 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
 - if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts
 - the messages and notes a shortcut handed over, if you added one
-- what you write or mark: notes, homes, plans, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, who has passed away, and times to handle with care
+- what you write or mark: notes, homes, plans, what you dread, what you want, what is on your list, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, who has passed away, and times to handle with care
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
 This is kept inside Selfkeeper on your phone. Like every app's data, it is included in your phone's own backup if that's on: iCloud or a computer on iPhone, Google's backup on Android, protected by your Apple or Google account. What Selfkeeper reads from Apple Health is the exception: it is left out of the iCloud backup.

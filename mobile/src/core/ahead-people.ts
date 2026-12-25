@@ -40,7 +40,7 @@ export function writeNow(read: Read): OneThing | null {
 }
 
 /** "Coffee with Kai has no day yet": the one we said last. */
-function noDayNow(read: Read): OneThing | null {
+export function noDayNow(read: Read): OneThing | null {
   const [plan] = openPlans(plansNow(read));
   if (!plan) return null;
   return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id } };

@@ -46,15 +46,20 @@ export const mineKey = {
 
 /**
  * What I write down about what is ahead of me, one thing at a time, each with a few parts:
- * - dread: what I'm dreading (`text`, written `on`, `opens` on a day, then `how` it was and a `line` about it)
- * - wish: a big thing I want (`text`, `on`, my first `step`, the day it is `done`, or the day I let it `gone`)
- * - move: whether I expect to move (`said`, `on`, and `came`, how it went a year later)
- * - chore: something that has waited (`text`, `on`, `minutes` it took, `done`, `back` on a day, or `gone`)
- * - place: a place that keeps coming up (`plan`, the month I want to go, or `dream`); `id` is the place's name
+ * - dread: what I'm dreading (`text`, written `on`, its `day`, `opens` on a day, the day it was `asked`, then `how` it was and a
+ *   `line` about it)
+ * - wish: a big thing I want (`text`, `on`, my first `step` and when, `stepOn`, the day it is `done`, or the day I let it `gone`)
+ * - move: whether I expect to move (`said`, `on`, the day it `asked` again, and `came`, how it went a year later); "move:me:born" is
+ *   the year I was born, when I typed it there
+ * - chore: something that has waited (`text`, `on`, `from` my reminders, its clock: `running` since and `spent` before, `minutes` it
+ *   took, `done`, `back` on a day, or `gone`)
+ * - place: a place that keeps coming up (`plan`, the month I want to go, `dream`, or `out`: it isn't about that town); `id` is the
+ *   place's name
  * - theme: a big theme that went quiet (`again`, a day, or `done`); `id` is the theme's
  * - story: a story I named (`name`, `on`)
  * - noday: a plan with no day yet (`offered`, `day`, or `gone`)
  * - letter: someone I wrote to after a long silence (`on`)
+ * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */
 export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter'] as const;
 export type KindOfMine = (typeof KINDS_OF_MINE)[number];

@@ -57,6 +57,12 @@ test('reminders that wait come oldest first, once each, with the day I wrote the
   ]);
 });
 
+test('what is on a list of things to buy, to pack or to watch is nothing that has been waiting to be done', () => {
+  const on = (list: string | undefined) => remindersWaiting([{ id: '1', title: 'Milk', made: Date.parse('2026-09-02T12:00:00'), list }], '2027-01-08').length;
+  for (const list of ['Groceries', 'Shopping', 'Shopping list', 'To buy', 'Things to buy', 'Movies to watch', 'Books', 'Packing list', 'Gift ideas', 'Wishlist', 'Recipes', 'Покупки', 'Продукты', 'Что купить', 'Фильмы', 'Книги почитать', 'Einkaufsliste', 'Compras']) assert.equal(on(list), 0, list);
+  for (const list of ['Reminders', 'Home', 'Work', 'Family', 'Bookshop', 'Bookkeeping', 'Studio', 'Workshop', 'To do', 'Напоминания', 'Дом', 'Работа', 'Дела', '', undefined]) assert.equal(on(list), 1, String(list));
+});
+
 test('the file with what I typed has the new things in plain words, and brings them back', () => {
   let mine = {};
   mine = withMine(mine, mineKey.part('wish', 'w', 'text'), 'A garden of my own');

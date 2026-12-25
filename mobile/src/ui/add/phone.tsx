@@ -85,7 +85,7 @@ export function FromThisPhone({ photos }: { photos: boolean }) {
 const ROWS: Record<What, { icon: IconName; tint: Hue; title: string; detail: string }> = {
   health: { icon: 'heart', tint: 'people', title: 'Health', detail: 'Sleep, steps, workouts, mood and cycle' },
   calendar: { icon: 'calendar', tint: 'place', title: 'Calendar', detail: 'What I did and what is coming' },
-  reminders: { icon: 'check', tint: 'book', title: 'Reminders', detail: 'What I got done and what is due' },
+  reminders: { icon: 'check', tint: 'book', title: 'Reminders', detail: 'What I got done, what is due and what waits' },
   contacts: { icon: 'person', tint: 'trip', title: 'Contacts', detail: 'Birthdays and phone numbers' },
 };
 
@@ -188,6 +188,7 @@ export function RemindersPage() {
       lines={[
         { icon: 'check', tint: 'book', title: 'What I ticked off, on that day', detail: on ? cameLine(phone.done.map(([day]) => day), 'reminder') : null },
         { icon: 'time', tint: 'time', title: 'What is due, on Today', detail: on ? 'Today, or the first thing tomorrow' : null },
+        { icon: 'note', tint: 'note', title: 'What waits without a date, on my list', detail: on ? 'Not what I want to buy, pack, read or watch' : null },
       ]}
       about="The reminders I ticked off come in from all my lists, as far back as the phone has them, and new ones add themselves when I open Selfkeeper."
       asks="The phone asks next, and calls it full access, because it has no choice for reading only. Selfkeeper only reads: it changes nothing in Reminders and sends them nowhere."

@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Share } from 'react-native';
 
 import { phoneRecords } from '../../../modules/phone-records';
-import { readPeople, sampleEvenings, type Read } from '../../core/ahead-people.ts';
+import { noDayNow, readPeople, sampleEvenings, writeNow, type Read } from '../../core/ahead-people.ts';
 import { addDays } from '../../core/dates.ts';
+import type { OneThing } from '../../core/onething.ts';
 import type { RawEvent } from '../../core/phone.ts';
 import { dayStart } from '../../core/phone.ts';
 import { useLife } from '../LifeContext';
@@ -18,6 +19,24 @@ export function usePeopleAhead(): Read | null {
   const events = sample ? undefined : phone.ahead;
   return useMemo(() => (life ? readPeople({ life, files, mine, ends, today, sample, events }) : null), [life, files, mine, ends, today, sample, events]);
 }
+
+const LATER = 300; // milliseconds: after Me is there, and not again with every letter I type on it
+/** Who waits for a word from me and a plan with no day yet, for the one card on Me. Null until they are looked for: they read
+ * all my chats once. */
+export function useWaitingThings(): OneThing[] | null {
+  const read = usePeopleAhead();
+  const [things, setThings] = useState<OneThing[] | null>(null);
+  useEffect(() => {
+    if (!read) return undefined;
+    let wait = setTimeout(() => {
+      const write = writeNow(read);
+      wait = setTimeout(() => setThings([write, noDayNow(read)].filter((one) => one !== null)), 0);
+    }, LATER);
+    return () => clearTimeout(wait);
+  }, [read]);
+  return read ? things : NOTHING;
+}
+const NOTHING: OneThing[] = [];
 
 type Evenings = Pick<RawEvent, 'from' | 'until' | 'allDay'>[];
 const WEEKS = 22; // days

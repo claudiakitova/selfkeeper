@@ -14,7 +14,6 @@ import { inCare } from '../../core/chapters.ts';
 import { dreads } from '../../core/dread.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
-import type { OneThing } from '../../core/onething.ts';
 import { wantedLine } from '../../core/wanted.ts';
 import { wishes } from '../../core/wishes.ts';
 import { goTo } from '../go';
@@ -22,11 +21,9 @@ import { Button, Card, Group, Heading, Label, Row, T, type IconName } from '../k
 import { useLife } from '../LifeContext';
 import type { Hue } from '../theme';
 import { useChores } from './chores';
+import { useWaitingThings } from './waiting';
 import { useWanted } from './wanted';
 import { useApart, useAway, useParts } from './writing';
-
-/** What waits for a word from me, and a plan with no day yet, come from People: `writeToday` and `noDayToday` (core/ahead-people.ts). */
-const NONE: OneThing[] = [];
 
 const LOOKS: Record<RowKey, { icon: IconName; tint: Hue; to: '/dread' | '/wishes' | '/wanted' | '/move' | '/waiting' }> = {
   dread: { icon: 'lock', tint: 'time', to: '/dread' },
@@ -44,6 +41,7 @@ function Ahead() {
   const { mine, notes, today, life } = useLife();
   const [apart, away] = [useApart(), useAway()];
   const chores = useChores();
+  const things = useWaitingThings();
   const { places, said } = useWanted();
   const { put: putDread } = useParts('dread');
   const { put: putMove } = useParts('move');
@@ -51,7 +49,7 @@ function Ahead() {
   const [all, setAll] = useState(false);
 
   const mineNow = useMemo(() => ({ dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
-  const card = meCard({ ...mineNow, chores, things: NONE, mine, today }, skipped);
+  const card = meCard({ ...mineNow, chores, things, mine, today }, skipped);
   const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today });
   const { rows, more } = rowsOf(pages, today, inCare(mine, today));
   // the places come a moment later: until then an empty page doesn't offer something it would take back

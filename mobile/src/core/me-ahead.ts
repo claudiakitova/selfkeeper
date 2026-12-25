@@ -28,7 +28,7 @@ export type MeCard = {
   more?: boolean;
 };
 
-type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet */ things: OneThing[]; mine: Mine; today: string };
+type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; mine: Mine; today: string };
 
 /** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
 export function meCard({ dreads, moves, chores, things, mine, today }: Has, skipped = 0): MeCard | null {
@@ -51,6 +51,7 @@ export function meCard({ dreads, moves, chores, things, mine, today }: Has, skip
   if (move) {
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
+  if (!things) return null; // a moment later, so that the card doesn't change under my finger
   const all = [...things, ...choreThings(chores, mine, today)];
   const thing = todaysThing(all, today, skipped);
   return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;

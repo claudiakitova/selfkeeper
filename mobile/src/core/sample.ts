@@ -2,10 +2,15 @@
 // (demo/make_demo.py). Her photos come from the demo's Google Takeout, everything else from the rest of her exports,
 // read by the app's own readers into src/data/sample-life.json (scripts/make_sample.ts).
 
+import { sampleChores, sampleReminders } from './chores.ts';
+import { sampleDreads } from './dread.ts';
 import type { PhotoRecord } from './life.ts';
 import type { Mine } from './mine.ts';
+import { sampleMove } from './move.ts';
 import type { WaitingReminder } from './phone.ts';
 import type { Towns } from './places.ts';
+import { sampleStories } from './retold.ts';
+import { sampleWishes } from './wishes.ts';
 import { dayOf, FileLife, lifeFromJson } from './readers.ts';
 import { decode } from './text.ts';
 import { listZip, readZipEntry } from './zip.ts';
@@ -16,11 +21,11 @@ export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. I can look around and 
 
 /** What Irene wrote down here herself and what waits in her reminders, by the day it is now, so that the pages about what
  * is ahead of her aren't empty. Tried out and changed, it lasts until the app closes, like everything in her life. */
-export function sampleMine(_today: string): Mine {
-  return {};
+export function sampleMine(today: string): Mine {
+  return { ...sampleDreads(today), ...sampleWishes(today), ...sampleMove(today), ...sampleChores(today), ...sampleStories(today) };
 }
-export function sampleWaiting(_today: string): WaitingReminder[] {
-  return [];
+export function sampleWaiting(today: string): WaitingReminder[] {
+  return sampleReminders(today);
 }
 
 type Kept = [string, string, number | null, number | null, string | null];
