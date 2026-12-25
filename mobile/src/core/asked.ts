@@ -21,6 +21,8 @@ import { aboutFirstLast } from './firstlast.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
+import { nobodyHere, reaching, theirPage } from './callthem.ts';
+import { toldHeavy } from './heavy.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
 import { letGo, movesOn, partsFrom } from './letgo.ts';
@@ -411,6 +413,12 @@ async function diedSaid(who: string, question: string, at: LeadLife): Promise<Aw
   return one.reply.kind === 'answer' && one.reply.from === 'mine' ? one : null;
 }
 
+/** Whether somebody has died: marked so by me, or told so by a line of mine. */
+async function lostNow(who: string, question: string, at: LeadLife): Promise<boolean> {
+  const them = about(who, at).person;
+  return (them !== null && (marksOf(at.mine).gone.has(them) || maybeGone(at.mine, them))) || (await diedSaid(who, question, at)) !== null;
+}
+
 /** "Where do I live?" when the home I typed has no end: my own word, also when nothing else here has a day after it. */
 const LIVE_NOW = /^\s*(?:where\s+do\s+i\s+live|(?:what|which)\s+(?:city|town|place)\s+do\s+i\s+live\s+in)(?:\s+(?:now|today|these\s+days|currently|at\s+the\s+moment))?[\s?.!]*$/iu;
 function homeNow(question: string, at: LeadLife): Reply | null {
@@ -600,7 +608,24 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   if (movesOn(question)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };
   const left = partsFrom(question) && !letGo(question, at.people, at.mine) ? about(question, at).person : null;
   if (left) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), left) };
-  const missed = I_MISS.exec(question)?.[1];
+  const heavy = toldHeavy(question, (word) => !!kinOf(word) || about(word, at).person !== null);
+  // "Life is hard without Dad" about someone who has died gets what "I miss Dad" gets
+  const without = heavy?.who && (await lostNow(heavy.who, question, at)) ? heavy.who : null;
+  if (heavy && !without) {
+    const own = await answerTo(question, at);
+    return own.reply.kind === 'held' || own.reply.kind === 'help' ? own : { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), heavy.who && about(heavy.who, at).person) };
+  }
+  const reach = reaching(question);
+  if (reach) {
+    // every word of it names them: "Message from Anna" and "Phone calls with Mom" look for something
+    const { person } = reach.who.split(' ').every((word) => kinOf(word) || about(word, at).person) ? about(reach.who, at) : { person: null };
+    const gone = person || kinOf(reach.who) ? await lostNow(reach.who, question, at) : false;
+    const theirs = person && gone ? await stillHere(person, ru.isCyrillic(question), at) : null;
+    if (theirs) return { meant: question, matches: { kind: 'nothing' }, reply: theirs };
+    if (person && !gone) return { meant: question, matches: { kind: 'nothing' }, reply: theirPage(person, reach.how, at, ru.isCyrillic(question)) };
+    if (!person && !gone && kinOf(reach.who)) return { meant: question, matches: { kind: 'nothing' }, reply: nobodyHere(reach.who, ru.isCyrillic(question)) };
+  }
+  const missed = without ?? I_MISS.exec(question)?.[1];
   if (missed) {
     // someone I miss: what they get when I type only their name, their own kind words
     if (SOMEBODY.test(missed)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };

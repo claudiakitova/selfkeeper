@@ -88,7 +88,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
         ) : null}
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
         {reply.see ? <See at={reply.see} lang={lang} /> : null}
-        {reply.person ? <Button title={lang === 'ru' ? `Открыть страницу ${reply.person}` : `Open ${reply.person}`} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+        {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
         {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(pageOf(reply.open!, reply.openId))} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}
@@ -222,7 +222,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
         </Card>
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
-      {reply.person ? <Button title={lang === 'ru' ? `Открыть страницу ${reply.person}` : `Open ${reply.person}`} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+      {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>
