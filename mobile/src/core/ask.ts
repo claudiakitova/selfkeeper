@@ -35,6 +35,8 @@ export type Entry = {
   list?: true;
   /** their words: the day I answered when it was another one */
   replied?: string;
+  /** a book: who wrote it */
+  by?: string;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -95,7 +97,10 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.did.values()) for (const [day, kind, what] of items) add(day, kind, kind === 'reminder' ? `Done: ${what}` : what);
   for (const items of files.kept.values()) for (const [day, text] of items) add(day, 'Keep note', text);
   for (const items of files.books.values()) {
-    for (const [day, title, author] of items) add(day, 'book read', author ? `${title} by ${author}` : title);
+    for (const [day, title, author] of items) {
+      add(day, 'book read', author ? `${title} by ${author}` : title);
+      if (author && day) out[out.length - 1].by = squash(author);
+    }
   }
   for (const items of files.diary.values()) for (const [day, text] of items) add(day, 'diary', text);
   for (const items of files.stories.values()) for (const [day, caption] of items) if (caption) add(day, 'Instagram story', caption);
@@ -156,7 +161,7 @@ export function line(entry: Entry): string {
 /** A line's words as they are shown: a message written the day before my answer says its own day ("Mom, Jul 2, 2025:
  * “Good night” Me: “Good night!”"; ask.py: text_of). `date` says a day in the screen's language. */
 export function textOf(entry: Entry, date: (day: string) => string = when): string {
-  const cut = entry.wrote ? entry.text.indexOf(': “') : -1;
+  const cut = entry.wrote ? entry.text.search(/: [“«]/u) : -1;
   return cut < 0 ? entry.text : `${entry.text.slice(0, cut)}, ${date(entry.wrote as string)}${entry.text.slice(cut)}`;
 }
 

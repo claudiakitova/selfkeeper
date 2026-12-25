@@ -21,6 +21,7 @@ import type { Life, Person } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
+import { lineRu } from './linesru.ts';
 import { calledNames, nobody, numberFor, phoneOf, theirWords, warmth, type Phones } from './people.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import { letGo } from './letgo.ts';
@@ -336,7 +337,7 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
     // "is Leo angry with me": the kind of line it asks for (a mood), not any line about Leo;
     // with a place named too ("did I go to Porto with Priya"), a line that has both answers
     if (!q.places.some(Boolean) && q.names.some((each) => each.length) && q.kinds.size && (q.kinds.has('mood') || !q.kinds.has(entry.kind))) return false;
-    return q.names.some((each) => each.length) || q.places.some(Boolean) || look.some((each) => [...each].some((word) => line.has(word)));
+    return q.names.some((each) => each.length) || q.places.some(Boolean) || look.some((each, i) => q.own[i] !== 'thing' && [...each].some((word) => line.has(word))); // "the last thing I did" isn't "The Design of Everyday Things"
   }
   return had >= Math.ceil((others * 2) / 3);
 }
@@ -427,12 +428,12 @@ export function phrase(entry: Entry, russian = false): string {
   }
   if (entry.kind === 'watched' && !russian) return `${on} ${day} I watched ${entry.text.replace(/^Watched /, '')}.`;
   if (entry.kind === 'book read' && !russian) return `${on} ${day} I read ${entry.text}.`;
-  if (entry.kind === 'trip') return entry.text.replace(TRIP_COUNTS, '');
+  if (entry.kind === 'trip') return russian ? lineRu({ ...entry, text: entry.text.replace(TRIP_COUNTS, '') }) : entry.text.replace(TRIP_COUNTS, '');
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
-  if (entry.kind === 'contact') return russian ? `${day}, в моих контактах: ${entry.text}` : `${on} ${day}, my contacts say: ${entry.text}`;
-  if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ: ${entry.text}` : `${on} ${day}, my list of jobs says: ${entry.text}`;
-  if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn: ${entry.text}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
-  return `${day}: ${clip(entry.text)}`;
+  if (entry.kind === 'contact') return russian ? `${day}, в моих контактах. ${lineRu(entry)}` : `${on} ${day}, my contacts say: ${entry.text}`;
+  if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ. ${lineRu(entry)}` : `${on} ${day}, my list of jobs says: ${entry.text}`;
+  if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn. ${lineRu(entry)}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
+  return `${day}: ${clip(russian ? lineRu(entry) : entry.text)}`;
 }
 
 /** A line as the screen shows it, in plain words: a mood row says the month plainly ("Mostly very good, 14 days
