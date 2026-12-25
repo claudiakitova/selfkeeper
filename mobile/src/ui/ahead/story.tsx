@@ -1,5 +1,6 @@
 // On My story, over my years: what changed while I wasn't looking, a big theme that went quiet, and the stories I named.
-// The years are the heart of that page, so these are a few short rows on one card, and none when there is nothing to say.
+// The years are the heart of that page, so these are a few short rows, and none when there is nothing to say: the offer to
+// name a first story stands under the years.
 
 import { View } from 'react-native';
 
@@ -15,7 +16,7 @@ import { useQuiet, useShifts, useStories } from './looking';
 const STORIES = 2; // as many stand here; the others are behind "All our stories"
 
 export function LookingBack() {
-  const { files, mine } = useLife();
+  const { mine } = useLife();
   const { found } = useShifts();
   const { all, day } = useQuiet();
   const { stories } = useStories();
@@ -30,9 +31,7 @@ export function LookingBack() {
   }
 
   const told: Line[] = (stories ?? []).slice(0, STORIES).map(({ story, times }) => ({ key: story.id, title: story.name, detail: timesWords(times), open: () => goTo({ pathname: '/told/[story]', params: { story: story.id } }) }));
-  const nameOne = () => goTo({ pathname: '/told/[story]', params: { story: 'new' } });
   if (stories && stories.length > STORIES) told.push({ key: 'all', title: 'All our stories', open: nameOne });
-  if (stories && !stories.length && hasWords(files)) told.push({ key: 'new', title: 'Name a story we tell', detail: 'The phone finds every day it was told', open: nameOne });
 
   return (
     <>
@@ -40,6 +39,15 @@ export function LookingBack() {
       <Lines label="Stories we tell" lines={told} />
     </>
   );
+}
+
+const nameOne = () => goTo({ pathname: '/told/[story]', params: { story: 'new' } });
+/** Under the years, until I have named one. */
+export function NameAStory() {
+  const { files } = useLife();
+  const { stories } = useStories();
+  if (!stories || stories.length || !hasWords(files)) return null;
+  return <Lines label="Stories we tell" lines={[{ key: 'new', title: 'Name a story we tell', detail: 'The phone finds every day it was told', open: nameOne }]} />;
 }
 
 type Line = { key: string; title: string; detail?: string; open: () => void };

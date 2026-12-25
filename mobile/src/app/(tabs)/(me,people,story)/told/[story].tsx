@@ -1,5 +1,5 @@
-// A story I named: every day it was told in the words this phone keeps, the latest first, with who told it to whom. A
-// tap on a day opens the words themselves. A line that isn't the story comes off, and the name comes off too; both have
+// A story I named: every day it was told in the words this phone keeps, the latest first, with who told it to whom and
+// how it begins, so the page reads like the story itself. A tap on a day opens the words whole. A line that isn't the story comes off, and the name comes off too; both have
 // Undo here. /told/new is the field to name one, with the stories I have. How they are found is in core/retold.ts.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -98,7 +98,7 @@ function Told({ story, times }: { story: Story; times: Times }) {
       {days.length && !often ? (
         <Group>
           {shown.map(({ day, told }, i) => (
-            <Day key={day} day={when(day)} who={[...new Set(told.map((one) => whoTold(one, people)))].join('. ')} open={open === day} last={i === shown.length - 1} onPress={() => setOpen(open === day ? null : day)}>
+            <Day key={day} day={when(day)} who={[...new Set(told.map((one) => whoTold(one, people)))].join('. ')} begins={told[0]?.lines[0]?.text ?? ''} open={open === day} last={i === shown.length - 1} onPress={() => setOpen(open === day ? null : day)}>
               {told.map((one, n) => (
                 <View key={n} style={{ gap: 6 }}>
                   {one.lines.map((line, k) => (
@@ -135,7 +135,7 @@ function Told({ story, times }: { story: Story; times: Times }) {
 }
 
 /** One day of it, that opens in place. */
-function Day({ day, who, open, last, onPress, children }: { day: string; who: string; open: boolean; last: boolean; onPress: () => void; children: React.ReactNode }) {
+function Day({ day, who, begins, open, last, onPress, children }: { day: string; who: string; begins: string; open: boolean; last: boolean; onPress: () => void; children: React.ReactNode }) {
   const c = useColors();
   return (
     <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
@@ -143,15 +143,15 @@ function Day({ day, who, open, last, onPress, children }: { day: string; who: st
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
-        accessibilityLabel={`${day}. ${who}`}
+        accessibilityLabel={`${day}. ${who}.${open ? '' : ` ${begins}`}`}
         onPress={onPress}
         style={({ pressed }) => [styles.day, { backgroundColor: pressed ? c.field : 'transparent' }]}
       >
         <View style={{ flex: 1, gap: 1 }}>
-          <T>{day}</T>
           <T kind="small" soft>
-            {who}
+            {`${day} · ${who}`}
           </T>
+          {open || !begins ? null : <T lines={2}>{begins}</T>}
         </View>
         <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
           <Icon name="chevron" size={13} color={c.faint} />

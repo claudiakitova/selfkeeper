@@ -217,9 +217,23 @@ test('at most three, and no em dash anywhere', () => {
   assert.ok(!JSON.stringify(all.map((one) => [one.title, one.measure, one.note, noteOf(one)])).includes('—'));
 });
 
-test('Irene searches too little for this, and gets nothing', () => {
+test('Irene looks things up in German now, and starts more AI chats than she searches', () => {
   const { files } = sampleFromJson(JSON.parse(readFileSync(new URL('../src/data/sample-life.json', import.meta.url), 'utf8')));
-  assert.deepEqual(shifts(files, {}, '2026-12-24'), []);
+  const people = [{ name: 'Leo Hart' }, { name: 'Anna Berg' }] as Life['people'];
+  const found = shifts(files, {}, '2026-12-01');
+  assert.deepEqual(found.map(({ title, bars }) => [title, ...bars.map(({ year, n }) => `${year}: ${n}`)]), [
+    ['I look things up in German now', '2021: 5', '2022: 12', '2023: 29', '2024: 47', '2025: 67', '2026: 84'],
+    ['I start more AI chats than I search', '2023: 7', '2024: 14', '2025: 30', '2026: 52'],
+  ]);
+  assert.equal(inShort(found), 'German, AI chats');
+  assert.equal(goesUntil(found, files, '2027-01-05'), 'My searches and my AI chats here go until November 2026.');
+  // each year has something of its own to show
+  for (const one of found) {
+    const shown = one.bars.map(({ year }) => oneFrom(one, year, { people }, {}));
+    assert.ok(shown.every(Boolean) && new Set(shown).size === shown.length, shown.join('; '));
+  }
+  // a year and a half on, her copies are old and nothing is said of now
+  assert.deepEqual(shifts(files, {}, '2028-06-01'), []);
 });
 
 test('a big life is read quickly', () => {

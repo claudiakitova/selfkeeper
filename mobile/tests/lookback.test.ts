@@ -143,7 +143,7 @@ test('Ask says how it would have done', async () => {
   const count = `Asked beforehand about October 2026 and 2025, ${right} of ${of} would have come true.`;
   assert.ok((await say('How good are your guesses?')).endsWith(count));
   for (const question of ['Would you have been right about 2025?', 'Would you have guessed my 2025?', 'Would my digital self have known?']) assert.ok((await say(question)).startsWith(count), question);
-  assert.equal(await say('What would you have said about my 2025?'), "Before 2025 began, it would have said: “I'll write at least 300 messages in 2025.” It was 347. “I'll take at least 10 photos in 2025.” It was 51.");
+  assert.equal(await say('What would you have said about my 2025?'), "Before 2025 began, it would have said: “I'll write at least 300 messages in 2025.” It was 347. “I'll take at least 10 photos in 2025.” It was 51. “I'll write at least 5 posts in 2025.” It was 8.");
   assert.match(await say('What would you have said about last month?'), /^Before October 2026 began, it would have said: “/);
   assert.equal(await say('Угадала бы ты мой 2025 год?'), `Если спросить заранее, про октябрь 2026 и 2025 год сбылось бы ${right} из ${of}.`);
   for (const question of ['Would Anna have known?', 'What would you have said to Leo?', 'What would Leo have said about my 2025?']) assert.notEqual((await say(question)).slice(0, 5), 'Asked', question);
