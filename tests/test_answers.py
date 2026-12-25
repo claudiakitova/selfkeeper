@@ -313,6 +313,34 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.best(self.found, "have I ever been to Peru", 30, TODAY), [])
         self.assertEqual(lines("Have I been to Japan?", 1)[0][:23], "Apr 5, 2025 · trip · Tr")
 
+    def test_my_own_birthday_with_the_age_in_it(self):
+        """The same two lists as on the phone (mobile/tests/birthdays.test.ts)."""
+        def whose(text, kind="my note"):
+            told = answers.birthday_in({"day": "2026-03-08", "kind": kind, "text": text}, lambda name: False)
+            return told[0] if told else None
+        for text in [
+            "My birthday", "my birthday!", "My 34th birthday", "My 34th birthday: Cake on the balcony.", "My 34th bday", "My 1st birthday",
+            "My 40th birthday party", "My thirtieth birthday", "My twenty-first birthday", "Today is my birthday", "My birthday on the boat", "My birthday in Lisbon",
+            "My 34th birthday was lovely", "Мой день рождения", "Мой 34-й день рождения", "мой 34 день рождения: торт на балконе", "Моё 34-летие", "мое 40-летие",
+            "Сегодня мой день рождения", "Мой др", "My 40th", "My 30th!", "my 50th: Everyone came.", "Turned 34 today",
+            "I turned 34 today", "Just turned 30 today!", "I'm 34 today", "I am 34 years old today", "Мне сегодня 34", "Сегодня мне исполнилось 34",
+        ]:
+            self.assertEqual(whose(text), "me", text)
+        for text in [
+            "Mom's 60th birthday", "My mom's 60th birthday", "My cat's 3rd birthday", "My sister's birthday", "Leo's 40th", "My birthday wish list",
+            "My 34th birthday plans", "My birthday is in two weeks", "My birthday is on June 3", "My birthday on Saturday", "My 34th birthday next week", "My 40th day in the new city",
+            "My 40th run", "My 30th: the marathon at last", "My 10th", "My 34th", "My 3rd coffee", "Turned 34 pages",
+            "Turned 34 heads", "Turned the heating on today", "I'm 34 weeks today", "I'm 34 minutes late", "I'm 100% sure", "My 34 favorite songs",
+            "My 2 cents", "Birthday", "Мой день рождения через неделю", "Мой день рождения в субботу", "Мой друг и его день рождения", "Мой 34-й день в новом городе",
+            "Мое 34-е письмо", "Мне сегодня 5 писем пришло", "Мне 34 раза звонили", "День рождения моей мамы",
+        ]:
+            self.assertNotEqual(whose(text), "me", text)
+        self.assertEqual(whose("Mom's 60th birthday"), "Mom")
+        self.assertIsNone(whose("My 40th", "Facebook post"))
+        self.assertEqual(whose("My 34th birthday", "Facebook post"), "me")
+        told = self.found + [{"day": "2026-03-08", "kind": "my note", "text": "My 34th birthday: Cake on the balcony."}]
+        self.assertEqual(ask.summary(told, "when is my birthday", TODAY)["text"], "My birthday is on March 8, from my notes.")
+
     def test_a_greeting_in_a_chat_is_theirs(self):
         """The same rule as on the phone (mobile/tests/birthdays.test.ts)."""
         def whose(text, person="Leo Hart"):

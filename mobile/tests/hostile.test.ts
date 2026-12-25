@@ -56,7 +56,7 @@ const SAID: [question: string, first: string][] = [
   ['What did I do in May 2019?', 'On May 4, 2019 I wrote: Planted tomatoes on the balcony: I will water them in the morning. May was warm.'],
   ['Why did I break up with Leo?', "I don't know yet. Nothing here says so."],
   ['When did I marry Leo?', "I don't know yet. Nothing here says so."],
-  ['When did I move in with Leo?', 'On Apr 1, 2022, my note says: “Moved in with Leo: The flat near the park.”'],
+  ['When did I move in with Leo?', 'On April 1, 2022, four years and eight months ago.'],
   ['When did I get promoted?', "On Jun 11, 2024 I wrote: Promotion! Still can't believe it."],
   ["What is my cat's name?", 'On Mar 9, 2024 I wrote: Adopted Roma the cat'],
   ['whats my cats name', 'On Mar 9, 2024 I wrote: Adopted Roma the cat'],

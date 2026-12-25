@@ -11,7 +11,9 @@ const AWAY_RU = '? Сообщений от папы здесь пока нет, 
 
 test('nobody reads "Nothing here says so" about their father: his messages aren’t here yet, and more can be added', async () => {
   await each(irene(), [
-    ...['Does Dad love me?', 'does my dad love me', 'Did my father ever love me?', 'Is Dad proud of me?', 'Does dad miss me', 'Why doesn’t Dad love me?', 'What does Dad think of me?', 'Do I love Dad?', 'Has Dad ever said he loves me?', 'When did I last tell Dad I love him?'].map((q): [string, string] => [q, AWAY]),
+    ...['Does Dad love me?', 'does my dad love me', 'Is Dad proud of me?', 'Does dad miss me', 'Why doesn’t Dad love me?', 'What does Dad think of me?', 'Do I love Dad?', 'Has Dad ever said he loves me?', 'When did I last tell Dad I love him?'].map((q): [string, string] => [q, AWAY]),
+    // asked as of someone gone: nothing is said to come
+    ['Did my father ever love me?', '? Dad’s messages aren’t here, or they’re under another name. Messages don’t say everything.'],
     ...['Папа меня любит?', 'папа любит меня?', 'Любит ли меня папа?', 'Папа гордится мной?', 'Папа по мне скучает?', 'Папа говорил, что любит меня?'].map((q): [string, string] => [q, AWAY_RU]),
     ['Does Grandma love me?', /^\? Grandma’s messages aren’t here yet/], ['does my sister love me?', /^\? My sister’s messages aren’t here yet/], ['Do my kids love me?', /^\? My kids’ messages aren’t here yet/],
     ['Does Bob love me?', '? Bob’s messages aren’t here yet, and messages don’t say everything.'], ['does bob love me', '? Bob’s messages aren’t here yet, and messages don’t say everything.'],

@@ -13,7 +13,7 @@ import { careOf } from './chapters.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import { kinOf } from './kin.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
-import type { Marks } from './ask.ts';
+import type { Entry, Marks } from './ask.ts';
 import { isEveryday } from './meant.ts';
 import { answered, closest, LOVE, MISS, mineTo, THANKS, theirsTo, times, toolsOf, warm } from './self.ts';
 import { START } from './plan.ts';
@@ -336,17 +336,78 @@ export function whoseWords(question: string, whoIs: WhoIs): { who: string; felt:
 const PARENTS = /^(?:parents|mom and dad|dad and mom|родители|мама и папа|папа и мама)$/u;
 const RELATED = /^(?:sister|brother|son|daughter|kids|children|child|aunt|uncle|cousin|niece|nephew|husband|wife|boyfriend|girlfriend|partner|ex|best friend|stepmom|stepdad|stepmother|stepfather|godmother|godfather|сын|дочь|дочка|дети|тетя|дядя|муж|жена|парень|девушка|племянник|племянница)$/u;
 
-/** "Dad’s messages aren’t here yet, and messages don’t say everything." With other chats here, a family word may be somebody whose
- * chat has another name. */
-export function notHereYet(who: string, felt: boolean, life: LeadLife, russian: boolean): Reply {
+/** Whose messages, as a sentence begins: "Grandma’s", "My aunt’s", "My parents’". */
+function theirsNamed(who: string): string {
   const kin = kinOf(who);
-  const more = !!(kin || PARENTS.test(who) || RELATED.test(who)) && life.people.some(({ group, messages }) => !group && messages > 0);
-  if (russian) {
-    const whose = kin && ru.declines(kin) ? `от ${ru.personRu(kin, 1)}` : PARENTS.test(who) ? 'от родителей' : 'от этого человека';
-    return { kind: 'unknown', why: more ? `Сообщений ${whose} здесь пока нет, или они под другим именем.${felt ? ' Сообщения говорят не всё.' : ''}` : `Сообщений ${whose} здесь пока нет${felt ? ', и сообщения говорят не всё' : ''}.`, rest: [], sure: true, more: true };
-  }
   const name = kin && !/^(?:Sister|Brother)$/u.test(kin) ? kin : kin || PARENTS.test(who) || RELATED.test(who) ? `My ${who}` : who.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase());
-  const whose = /s$/u.test(name) && PARENTS.test(who) || /(?:kids)$/u.test(name) ? `${name}’` : `${name}’s`;
-  return { kind: 'unknown', why: more ? `${whose} messages aren’t here yet, or they’re under another name.${felt ? ' Messages don’t say everything.' : ''}` : `${whose} messages aren’t here yet${felt ? ', and messages don’t say everything' : ''}.`, rest: [], sure: true, more: true };
+  return (/s$/u.test(name) && PARENTS.test(who)) || /(?:kids)$/u.test(name) ? `${name}’` : `${name}’s`;
+}
+function theirsNamedRu(who: string): string {
+  const kin = kinOf(who);
+  return kin && ru.declines(kin) ? `от ${ru.personRu(kin, 1)}` : PARENTS.test(who) ? 'от родителей' : 'от этого человека';
+}
+/** "Did Grandma love me?", «Бабушка меня любила?»: asked as what is over, whether or not a line here says so. */
+const LOVED_ME = /^\W*(?:(?:so|and|but|well)\s+)*(?:do\s+you\s+think\s+)?would\s|^\W*(?:(?:so|and|but|well)\s+)*(?:did|was)\s+(?:my\s+)?\S+(?:\s+\S+)?\s+(?:(?:ever|really|even|truly|actually|always)\s+)*(?:lov|lik|miss|proud|forg[ia]v|kn[eo]w)\p{L}*(?!\p{L})|(?<!\p{L})(?:любил|скучал|гордил|ценил|прост|знал)\p{L}*(?!\p{L})/iu;
+
+/** "Dad’s messages aren’t here yet, and messages don’t say everything." With other chats here, a family word may be somebody whose
+ * chat is here under a name; whoever I ask about as of someone gone may have died, and then nothing is said to come. */
+export function notHereYet(who: string, felt: boolean, life: LeadLife, russian: boolean, question = ''): Reply {
+  const more = !!(kinOf(who) || PARENTS.test(who) || RELATED.test(who)) && life.people.some(({ group, messages }) => !group && messages > 0);
+  const over = felt && LOVED_ME.test(question);
+  const add = over ? {} : { more: true as const };
+  if (russian) {
+    const whose = `Сообщений ${theirsNamedRu(who)} здесь${over ? '' : ' пока'} нет`;
+    return { kind: 'unknown', why: more ? `${whose}, или они под другим именем.${felt ? ' Сообщения говорят не всё.' : ''}` : `${whose}${felt ? ', и сообщения говорят не всё' : ''}.`, rest: [], sure: true, ...add };
+  }
+  const whose = `${theirsNamed(who)} messages aren’t here${over ? '' : ' yet'}`;
+  return { kind: 'unknown', why: more ? `${whose}, or they’re under another name.${felt ? ' Messages don’t say everything.' : ''}` : `${whose}${felt ? ', and messages don’t say everything' : ''}.`, rest: [], sure: true, ...add };
+}
+
+/** "Did Grandma love me?" when a line of mine says she died and no chat with her is here: calm, nothing to come and nothing to
+ * add, and below it `lines`, what I wrote about her. */
+export function notHereAnyMore(who: string, lines: Entry[], russian: boolean): Reply {
+  const say = russian ? `Сообщений ${theirsNamedRu(who)} здесь нет, и сообщения говорят не всё.` : `${theirsNamed(who)} messages aren’t here, and messages don’t say everything.`;
+  return lines.length ? { kind: 'answer', say, from: 'mine', lines, rest: [], sure: true, apart: true } : { kind: 'unknown', why: say, rest: [], sure: true };
+}
+/** "Does Paul love me?" when a line of mine says that a Paul died and somebody called Paul writes to me: which of them is meant can't be told. */
+export const whichOfThem = (who: string, russian: boolean): Reply => ({
+  kind: 'unknown',
+  why: russian ? 'Под этим именем здесь могут быть два человека, и сообщения говорят не всё.' : `There may be two people called ${who.split(' ')[0].replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())} here, and messages don’t say everything.`,
+  rest: [],
+  sure: true,
+});
+
+/** What else is asked about someone who is gone, and is about the two of us: "Did Grandma forgive me?", "Would Grandma be proud of
+ * me?", "Did Grandma know I love her?", «Бабушка меня простила?». To "Did Dad hate me?" the kind answer is that nothing here says so. */
+const OF_US = /^\W*(?:(?:so|and|but|well)\s+)*(?:do\s+you\s+think\s+)?(?:did|does|do|was|is|were|would|will|has|had|could)\s+(?:my\s+)?(\p{L}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*)?)\s+(?:(?:ever|really|even|still|always|truly|have)\s+)*(?:be\s+|been\s+)?(?:lov|lik|proud|forg[ia]v|car(?:e|ed|es)|miss|think|thought|remember|kn[eo]w|happy|glad)\p{L}*\s+(?:.*\s)?(?:me|i|i['’]m)(?!\p{L})/iu;
+const OF_US_RU = /(?<!\p{L})(?:люб|горд|прост|скуча|помн|дума|знал|цени)\p{L}*(?!\p{L})/iu;
+/** "What did Grandma write to me?", "Messages from Grandma", "When did I last talk to Grandma?", «Что мне писала бабушка?». */
+const WORDS_OF = [
+  /^\W*(?:(?:so|and|but|well)\s+)*what\s+(?:did|does|would)\s+(?:my\s+)?(\p{L}[\p{L}'’-]*(?:\s+\p{L}+)?)\s+(?:(?:ever|last|first|usually|always|often)\s+)*(?:say|write|text|send|tell)(?:\s+(?:to\s+)?(?:me|us))?(?:\s+(?:first|last|most|most\s+often|at\s+the\s+end))?[\s?.!]*$/iu,
+  /^\W*(?:(?:show|give)\s+(?:me\s+)?|find\s+)?(?:(?:the|my|all|any|old|last|first|latest)\s+)*(?:messages?|texts?|chats?)\s+(?:from|with|of)\s+(?:my\s+)?(\p{L}[\p{L}'’-]*(?:\s+\p{L}+)?)[\s?.!]*$/iu,
+  /^\W*when\s+did\s+(?:i|we)\s+last\s+(?:talk|speak|write|text|chat)\s+(?:to|with)\s+(?:my\s+)?(\p{L}[\p{L}'’-]*(?:\s+\p{L}+)?)[\s?.!]*$/iu,
+];
+const WORDS_OF_RU = /^[^\p{L}]*(?:что\s+(?:мне\s+)?(?:\p{L}+\s+)?(?:на)?(?:писал|говорил|сказал)\p{L}*|(?:(?:покажи|найди)\s+)?(?:(?:последн|перв|стар|все)\p{L}*\s+)?(?:сообщени|переписк)\p{L}*\s+(?:от|с|со)|когда\s+я\s+(?:в\s+)?последний\s+раз\s+(?:писал|говорил|разговаривал|общал)\p{L}*)(?!\p{L})/iu;
+/** The one a Russian question names: a family word first, then a name, and never the capital letter it begins with. */
+const ASKS_RU = /^(?:что|когда|как|какие|почему|покажи|найди|сообщени\p{L}*|переписк\p{L}*|последн\p{L}*|перв\p{L}*|все|любил\p{L}*|люби\p{L}*|знал\p{L}*|простил\p{L}*|гордил\p{L}*|скучал\p{L}*)$/iu;
+function namedRu(question: string, isNamed: (word: string) => boolean): string | null {
+  const all = question.split(/[^\p{L}-]+/u).filter((word) => word.length > 2 && !ASKS_RU.test(word) && isNamed(word));
+  return all.find((word) => kinOf(word)) ?? all[0] ?? null;
+}
+/** Whose words, or our chat, are asked for, as typed. */
+export function wordsOf(question: string, isNamed: (word: string) => boolean): string | null {
+  if (ru.isCyrillic(question)) return WORDS_OF_RU.test(question) ? namedRu(question, isNamed) : null;
+  const said = WORDS_OF.map((one) => one.exec(question)?.[1]).find(Boolean)?.split(/\s+/u) ?? [];
+  const who = said.filter((word, i) => i === 0 || /^\p{Lu}/u.test(word)).join(' ');
+  return who && isNamed(who) ? who : null;
+}
+export function ofUs(question: string, isNamed: (word: string) => boolean): string | null {
+  if (!ru.isCyrillic(question)) {
+    const said = OF_US.exec(question)?.[1].split(/\s+/u) ?? [];
+    const who = said.filter((word, i) => i === 0 || /^\p{Lu}/u.test(word)).join(' ');
+    return who && isNamed(who) ? who : null;
+  }
+  if (!OF_US_RU.test(question) || !/(?<!\p{L})(?:меня|мной|мне|я)(?!\p{L})/iu.test(question)) return null;
+  return namedRu(question, isNamed);
 }
 export const isParents = (who: string) => PARENTS.test(who);

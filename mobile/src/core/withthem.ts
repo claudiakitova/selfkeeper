@@ -1,0 +1,119 @@
+// "What's coming up with Leo?": the dates ahead that have this person in them. "How long until I move?", "How many days until
+// my trip?", "How long until summer?": counted from a line I wrote down for later, or from the calendar, and with nothing written
+// down, that is said. In English and Russian.
+//
+// Phone-only.
+
+import { sameName, tidy } from './again.ts';
+import { outOfTouch, words, type Marks } from './ask.ts';
+import { saidDates } from './coming.ts';
+import { addDays, count, dayNumber } from './dates.ts';
+import { longDate } from './day.ts';
+import { ahead } from './future.ts';
+import { clip, type LeadLife, type Reply } from './lead.ts';
+import { firstOf } from './names.ts';
+import { maybeGone } from './same.ts';
+import { upper } from './theday.ts';
+import * as ru from './words.ts';
+
+const re = (text: string) => new RegExp(`^${text}$`, 'u');
+const TIME = "(?: (?:soon|next|now|this year|next year|in (?:19|20)\\d\\d|in the (?:next|coming) (?:year|months)|ahead|coming up|up))*";
+const WITH = [
+  re(`(?:what|anything|something|what else)(?:'s| is| are| do (?:i|we) have| will be| comes| have (?:i|we) got)? (?:(?:coming|going to happen|next|planned|ahead|up|happening|there|on|soon|new) ?)+(?:with|for) (?<who>.+?)${TIME}`),
+  re(`(?:(?:(?:what|which|any|are there any|what are the|show me the|tell me the) (?:(?:next|important|big|coming|upcoming|special) )*dates?)|(?:(?:my|our) )?(?:(?:next|important|big|coming|upcoming|special) )+(?:dates|events|days))(?: (?:do (?:i|we) have|are there|are|is|coming(?: up)?|ahead))* (?:with|for) (?<who>.+?)${TIME}`),
+  re(`what(?:'s| is) (?:next|ahead|coming(?: up)?) for (?:me|us) and (?<who>.+?)${TIME}`),
+];
+const WITH_RU = [
+  re('что (?:(?:у нас|нас|меня|мне|у меня|скоро|там|будет|ждет|впереди|предстоит|намечается|планируется|дальше|нового) )+(?:с|со|у) (?<who>.+?)(?: (?:впереди|скоро|в (?:19|20)\\d\\d(?: году)?))*'),
+  re('(?:какие|есть ли|есть) (?:(?:у нас|у меня|важные|ближайшие|следующие) )*даты(?: (?:впереди|скоро|есть|ждут))*(?: (?:нас|меня))? (?:с|со|у) (?<who>.+?)(?: (?:впереди|скоро))*'),
+  re('что (?:скоро|впереди) (?:с|со|у) (?<who>.+?)'),
+];
+
+const SOON = /(?<!\p{L})(?:coming(?: up)?|next|planned|ahead|soon|впереди|предстоит|намечается|планируется|скоро)(?: \p{L}+)?(?: with| с| со) /u;
+/** Me, a feeling, or a day: other questions. */
+const NOBODY = /^(?:me|us|myself|you|it|this|that|life|my life|everything|him|her|them|the world|world|\p{L}*self|мной|нами|тобой|этим|миром|жизнью|моей жизнью|ним|ней|ними)$|(?:^| )(?:birthday|christmas|health|heart|feelings?|baby|pregnancy|treatment|therapy|здоровьем|сердцем|беременностью|лечением)(?: |$)/u;
+
+/** "What's coming up with Grandpa?": the birthday, the years since we met. `named` is the one person the question names. */
+export function comingWith(question: string, life: LeadLife, marks: Marks, named: () => string | null): Reply | null {
+  const q = tidy(question);
+  const russian = ru.isCyrillic(question);
+  const whom = life.coming ? (russian ? WITH_RU : WITH).map((one) => one.exec(q)?.groups?.who).find(Boolean) : null;
+  const who = whom ? named() : null;
+  // "What's coming up with work?": a line I wrote down for later, and an old line that has the word "coming" in it is none
+  if (whom && !who && SOON.test(q) && !NOBODY.test(whom)) {
+    const stems = words(whom).filter((stem) => !SMALL.has(stem));
+    const lines = stems.length ? ahead(life).filter(({ text }) => { const said = new Set(words(text)); return stems.every((stem) => said.has(stem)); }) : [];
+    if (lines.length) return { kind: 'answer', say: russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', from: 'data', lines: lines.slice(0, 3), rest: [], sure: true, open: 'ahead' };
+    return { kind: 'unknown', why: russian ? 'Впереди такой даты здесь нет.' : 'I have no date ahead for it here.', rest: [], sure: true, plan: addDays(life.today, 1) };
+  }
+  // "What's planned for Leo's birthday?" is about a day, and not about Leo
+  if (!who || !life.coming || !whom!.split(' ').every((word) => /^(?:my|me|and|i|us|both|мной|мо\p{L}+|и|нами)$/u.test(word) || sameName(who, word))) return null;
+  // nobody is given the dates ahead of someone who has died
+  if (outOfTouch(marks, who) || maybeGone(life.mine, who)) return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true };
+  const names = (text: string) => text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
+  const dates = life.coming(life.today, addDays(life.today, 365)).filter((one) => one.person === who || names(one.text));
+  const lines = ahead(life).filter(({ text }) => names(text));
+  const short = firstOf(who);
+  if (!dates.length && !lines.length) return { kind: 'unknown', why: russian ? `Дат впереди здесь пока нет (${ru.personRu(short)}).` : `No date ahead with ${short} is here yet.`, rest: [], sure: true, plan: addDays(life.today, 1) };
+  const say = dates.length ? saidDates(dates, russian) : russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.';
+  return { kind: 'answer', say, from: 'data', lines: lines.slice(0, 3), rest: [], sure: true, apart: true, open: 'ahead' };
+}
+
+const UNTIL = re('(?:so )?how (?:long|soon|far|many (?:more )?(?:days|weeks|months)|much (?:longer|time))(?: (?:is it|is there|are there|are left|are|left|do (?:i|we) have(?: left)?|to go|there|away))* (?:until|till|til|before) (?<what>.+)');
+const UNTIL_RU = [re('(?:сколько|как долго)(?: (?:еще|осталось|дней|дня|недель|месяцев|времени|ждать))* до (?<what>.+)'), re('через сколько (?:(?:дней|времени) )?(?<what>.+)')];
+/** "When am I moving?", "When is my trip?", «Когда у меня переезд?»: only when I wrote a day down for it that is still to come. */
+const WHEN = re("when(?:(?: am i| are we| do (?:i|we))| is| are|'s) (?<what>.+)");
+const WHEN_RU = re('когда (?:(?:у меня|у нас|мой|моя|мое|мои|наш|наша|наше|мне|я|мы|будет|следующ\\p{L}+) )+(?<what>.+)');
+/** Never told by a date: what is felt, a life, a body. */
+const NOT_A_DATE = /(?<!\p{L})(?:di(?:e|es|ed)|break up|breaks up|split up|divorc\p{L}*|leaves? me|fired|lose|loses|broke|rich|pregnan\p{L}*|menopause|расста\p{L}+|развод\p{L}*|уволят|брос\p{L}+|dead|death|gone|over|happy|happier|better|okay|ok|fine|well|feel|heal|sleep|love|loved|period|baby|due|sober|clean|end|cry|kill|quit|give up|умр\p{L}+|умер\p{L}*|смерт\p{L}*|конц\p{L}+|счаст\p{L}+|станет|легче|лучше|месячн\p{L}+|род\p{L}+)(?!\p{L})/u;
+const SMALL = new Set(words('the a an my our your i we me go going to be am is are will it that this next get start begin have do on in at for with again мой моя мое моего моей наш нашего нашей следующий следующего следующей я мы'));
+const SEASONS: [RegExp, month: string][] = [[/^(?:the )?spring$|^весн\p{L}$/u, '03'], [/^(?:the )?summer$|^лет[ао]$/u, '06'], [/^(?:the )?(?:fall|autumn)$|^осен[иь]$/u, '09'], [/^(?:the )?winter$|^зим\p{L}$/u, '12']];
+
+/** The first line I wrote down for a day to come that has every word of it. */
+function written(what: string, life: LeadLife): LeadLife['found'][number] | undefined {
+  const stems = words(what).filter((stem) => !SMALL.has(stem));
+  if (!stems.length || stems.length > 5) return undefined;
+  return ahead(life).find(({ text, day }) => { const said = new Set(words(text)); return day.length === 10 && day > life.today && stems.every((stem) => said.has(stem)); });
+}
+
+/** "How long until I move?": counted to a line I wrote down for later. Birthdays and holidays are counted before this (theday.ts). */
+export function untilThat(question: string, life: LeadLife): Reply | null {
+  const q = tidy(question);
+  const russian = ru.isCyrillic(question);
+  const what = (russian ? UNTIL_RU : [UNTIL]).map((one) => one.exec(q)?.groups?.what).find(Boolean);
+  const only = what ? undefined : (russian ? WHEN_RU : WHEN).exec(q)?.groups?.what;
+  if (only && !NOT_A_DATE.test(only)) {
+    const line = written(only, life);
+    if (!line) return null;
+    const left = dayNumber(line.day) - dayNumber(life.today);
+    const said = clip(line.text, 24);
+    const say = russian ? `${upper(ru.dayLabel(line.day))}, через ${ru.thousandsRu(left)} ${ru.plural(left, 'день', 'дня', 'дней')}: «${said}».` : `On ${longDate(line.day)}, in ${count(left, 'day')}: “${said}”.`;
+    return { kind: 'answer', say, from: line.kind === 'calendar' ? 'calendar' : 'mine', lines: [line], rest: [], sure: true, plan: line.day };
+  }
+  if (!what || NOT_A_DATE.test(what)) return null;
+  const { today } = life;
+  const told = (day: string, line: LeadLife['found'][number] | null): Reply => {
+    const left = dayNumber(day) - dayNumber(today);
+    const days = russian ? `${ru.thousandsRu(left)} ${ru.plural(left, 'день', 'дня', 'дней')}` : count(left, 'day');
+    const said = line ? clip(line.text, 24) : null;
+    return { kind: 'answer', say: russian ? `Осталось: ${days}, до ${ru.dayLabel(day)}${said ? `: «${said}»` : ''}.` : `${days} until ${longDate(day)}${said ? `: “${said}”` : ''}.`, from: line ? (line.kind === 'calendar' ? 'calendar' : 'mine') : 'counted', lines: line ? [line] : [], rest: [], sure: true, plan: day };
+  };
+  // the calendar itself: a year, a season, the weekend
+  const year = /^(?:the year )?(20\d\d)(?: года?)?$/u.exec(what)?.[1];
+  if (year && year > today.slice(0, 4)) return told(`${year}-01-01`, null);
+  const season = SEASONS.find(([is]) => is.test(what))?.[1];
+  if (season) {
+    const day = `${today.slice(0, 4)}-${season}-01`;
+    return told(day > today ? day : `${Number(today.slice(0, 4)) + 1}-${season}-01`, null);
+  }
+  if (/^(?:the |this |next )?weekend$|^выходных$|^выходные$/u.test(what)) {
+    const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+    if (weekday !== 6 && weekday !== 0) return told(addDays(today, 6 - weekday), null);
+    return null;
+  }
+  const stems = words(what).filter((stem) => !SMALL.has(stem));
+  if (!stems.length || stems.length > 5) return null;
+  const line = written(what, life);
+  if (line) return told(line.day, line);
+  return { kind: 'unknown', why: russian ? 'Впереди такой даты здесь нет.' : 'I have no date ahead for it here.', rest: [], sure: true, plan: addDays(today, 1) };
+}
