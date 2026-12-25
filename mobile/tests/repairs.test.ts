@@ -74,7 +74,7 @@ test('"Don\'t show me Leo any more" points to the box on Leo\'s page, never to a
   for (const words of ["Don't show me Leo any more", 'Stop showing me Leo', 'I broke up with Leo', 'Leo and I split up', 'Leo left me', 'Hide Leo', 'Не показывай мне больше Leo', 'Я рассталась с Leo'])
     assert.equal(at(words)?.person, 'Leo Hart', words);
   assert.match(at('Hide Leo')?.say ?? '', /Don’t bring Leo up/);
-  assert.match(at('Hide Leo', { [mineKey.personQuiet('Leo Hart')]: 'yes' })?.say ?? '', /any more/);
+  assert.match(at('Hide Leo', { [mineKey.personQuiet('Leo Hart')]: 'yes' })?.say ?? '', /anymore/);
   // a question, a game, a place, or someone who has died: not this answer
   for (const words of ['When did I break up with Leo?', 'Did Leo and I split up?', 'Leo left me a note', 'Hide and seek with Leo', 'Stop showing me photos of Berlin', 'Stop by at the bakery with Leo'])
     assert.equal(at(words), null, words);

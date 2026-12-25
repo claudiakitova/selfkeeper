@@ -9,6 +9,7 @@ import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note,
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
+import { lived } from '../core/planned.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
 import { sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
@@ -478,6 +479,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [read, refreshPhone, settings, changePrefs]);
 
+  // open past midnight: "Tomorrow" on a page has to be the right day
+  useEffect(() => {
+    const look = setInterval(() => {
+      if (AppState.currentState === 'active') setToday(localDay(Date.now()));
+    }, 20_000);
+    return () => clearInterval(look);
+  }, []);
+
   const startWithPhotos = useCallback(async () => {
     setProblem(null);
     const now = await askForPhotos();
@@ -703,14 +712,16 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, [joinsText]);
   const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
+  // a plan one of the pages wrote is no part of my story once its day is over, until I say that it happened
+  const livedNotes = useMemo(() => lived(notes, today), [notes, today]);
   const homes = sample ? sampleHomes : myHomes;
   useEffect(() => {
     typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
   }, [myWords, myNotes, myHomes]);
 
   const life = useMemo(
-    () => (towns && settings.source ? buildLife(photos, notes, homes, towns, fileLife) : null),
-    [towns, settings.source, photos, notes, homes, fileLife],
+    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife) : null),
+    [towns, settings.source, photos, livedNotes, homes, fileLife],
   );
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);

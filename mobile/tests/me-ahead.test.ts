@@ -25,7 +25,7 @@ function me(mine: Mine, waiting: WaitingReminder[] = [], today = TODAY, things: 
 const COAT: WaitingReminder = { id: 'r', title: 'Two buttons on the blue coat', since: '2026-10-18' };
 const DREAD: Mine = { 'dread:d:text': 'They will laugh at my talk', 'dread:d:on': '2027-01-02', 'dread:d:day': '2027-01-07', 'dread:d:opens': TODAY };
 const MOVE: Mine = { 'move:m:said': 'no', 'move:m:on': '2026-01-05' };
-const CLOCK: Mine = { 'chore:c:text': 'Sort the screws', 'chore:c:on': '2027-01-07', 'chore:c:running': '1' };
+const CLOCK: Mine = { 'chore:c:text': 'Sort the screws', 'chore:c:on': '2027-01-07', 'chore:c:running': String(new Date(2027, 0, 8, 9).getTime()) };
 const care = { [mineKey.care('2027-01')]: 'yes' };
 
 test('day one: no card, one row with something to write, and one that names the rest', () => {
@@ -40,6 +40,32 @@ test('one card, in its order: the clock, what opened, the answer of a year ago, 
   assert.equal(me({ ...DREAD, ...MOVE }, [COAT]).card()?.to, '/dread');
   assert.equal(me(MOVE, [COAT]).card()?.to, '/move');
   assert.equal(me({}, [COAT]).card()?.title, COAT.title);
+});
+
+test('a clock I forgot gives the card back after a day, and its row says since when it runs', () => {
+  const old: Mine = { ...CLOCK, 'chore:c:running': String(new Date(2027, 0, 6, 9).getTime()) };
+  assert.equal(me({ ...DREAD, ...old }).card()?.to, '/dread');
+  assert.equal(me(old).rows.rows.find(({ key }) => key === 'waiting')?.detail, 'The clock is still running, since January 6');
+});
+
+test('a plan these pages wrote is asked about once when its day is over, and what I wrote myself never', () => {
+  const plan = { id: 'noday-2026-11-24:exhibition:Mom', date: '2027-01-07', title: 'The exhibition with Mom', note: '' };
+  const ask = (mine: Mine, today = TODAY, notes = [plan], skipped = 0) => {
+    const apart = apartIn({ life: null, files, mine, today });
+    return meCard({ dreads: dreads(mine, today, apart), moves: moves(mine, today), chores: chores(mine, [COAT], today, apart), things: [], notes, mine, today }, skipped);
+  };
+  const card = ask({});
+  assert.deepEqual([card?.label, card?.title, card?.detail, card?.happened, card?.asks, card?.more], ['Planned for yesterday', plan.title, 'Did it happen?', plan, { kind: 'planned', id: plan.id }, true]);
+  assert.equal(ask({}, TODAY, [plan], 1)?.title, COAT.title, 'something else');
+  assert.equal(ask(DREAD)?.to, '/dread', 'one thing at a time');
+  const asked = { [mineKey.part('planned', plan.id, 'asked')]: TODAY };
+  assert.equal(ask(asked)?.title, plan.title, 'all that day');
+  for (const [mine, today, notes] of [
+    [asked, addDays(TODAY, 1), [plan]], [{}, '2027-01-07', [plan]], [{}, '2027-02-20', [plan]], [{}, TODAY, [{ ...plan, id: 'mfabc123xyz' }]],
+    [{ [mineKey.personGone('Mom')]: 'yes' }, TODAY, [plan]], [{ 'maybegone:Mom': 'died' }, TODAY, [plan]], [{ [mineKey.personQuiet('Mom')]: 'yes' }, TODAY, [plan]],
+  ] as [Mine, string, typeof plan[]][]) assert.equal(ask(mine, today, notes)?.title, COAT.title, JSON.stringify([mine, today]));
+  assert.equal(ask(care), null);
+  assert.equal(ask({}, '2027-03-01', [{ ...plan, id: 'place-Tallinn', date: '2027-02', title: 'A trip to Tallinn' }])?.label, 'Planned for February');
 });
 
 test('what I dreaded does not stand on Me in my words', () => {

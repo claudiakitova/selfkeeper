@@ -44,8 +44,10 @@ const ROWS: ((read: Read) => Partial<Rows>)[] = [
   (read) => {
     const plans = plansNow(read);
     const open = openPlans(plans);
+    const offered = plans.filter((one) => one.offered);
     // with nothing open, what I suggested, what has a day by now and what I took off is still one tap away
-    return { plans: (open.length ? open : plans).map(({ title }) => title).join(', ') || (offNow(read).length ? 'What I took off this list' : '') };
+    const others = offered.length ? `Waiting for an answer: ${offered.map(({ title }) => title).join(', ')}` : plans.length ? 'All of them have a day now' : offNow(read).length ? 'What I took off this list' : '';
+    return { plans: open.map(({ title }) => title).join(', ') || others };
   },
 ];
 

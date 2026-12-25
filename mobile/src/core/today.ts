@@ -327,7 +327,8 @@ export function upcoming(
   for (const note of plans(life, today) as Note[]) {
     if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title)) continue;
     const day = note.date.length === 10 ? note.date : null;
-    const at = day ?? (note.date.length === 7 ? `${note.date}-01` : `${note.date}-01-01`);
+    // this month's plan stands after what has a day in it
+    const at = day ?? (note.date.length === 7 ? (note.date < today ? [addDays(today, 13), limit].sort()[0] : `${note.date}-01`) : `${note.date}-01-01`);
     if (at > limit) continue;
     items.push({ key: `plan${note.id}`, day, at, text: note.title, when: `plan · ${day ? howSoon(day, today) : when(note.date)}`, plan: true, person: null, who: null, birthday: false, from: day, note: note.id });
   }

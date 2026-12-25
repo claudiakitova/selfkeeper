@@ -8,6 +8,7 @@ import { inCare } from './chapters.ts';
 import { countriesOf } from './countries.ts';
 import type { Mine } from './mine.ts';
 import { isGone, outOfTouch } from './people.ts';
+import { toCome } from './planned.ts';
 import type { Trip } from './places.ts';
 
 /** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. `wrote`
@@ -218,8 +219,9 @@ export function lately(life: Life, today: string, mine: Mine = {}, ends: Readonl
   };
 }
 
-/** Notes dated after today: plans, in the order they come. A plan for "2027" counts; one for this year doesn't. */
+/** Notes for a time to come, and what I planned for today or for this month: plans, in the order they come. A plan for "2027" counts; one for
+ * this year doesn't. */
 export function plans(life: Life, today: string): Note[] {
   const all = [...life.months.values()].flatMap((m) => m.notes).concat(life.years.flatMap((y) => y.yearNotes));
-  return all.filter((note) => note.date > today).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return all.filter((note) => toCome(note, today)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

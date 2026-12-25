@@ -14,6 +14,8 @@
 //
 // Phone-only.
 
+import { thingsOf, type Mine } from './mine.ts';
+
 export type Theme = {
   id: string;
   /** how a sentence begins: "The cello", "Board games" */
@@ -124,6 +126,14 @@ const learning: Theme[] = LANGUAGES.map(([id, name, english, russian]) => ({
 export const ALL: readonly Theme[] = [...THEMES, ...learning];
 const byId = new Map(ALL.map((theme) => [theme.id, theme]));
 export const themeOf = (id: string): Theme | null => byId.get(id) ?? null;
+
+const restOf = new WeakMap<Mine, Set<string>>();
+/** Whether a line is about something I let rest (quiet.ts): then it doesn't come up by itself. It stays where it is, and in Ask. */
+export function letRest(mine: Mine, text: string): boolean {
+  let rest = restOf.get(mine);
+  if (!rest) restOf.set(mine, (rest = new Set(thingsOf(mine, 'theme').flatMap(({ id, parts }) => (parts.done ? [id] : [])))));
+  return rest.size > 0 && themesIn(text).some((id) => rest.has(id));
+}
 /** "the cello", "board games": a name inside a sentence. Names of languages and "3D" stay as they are. */
 export const inSentence = ({ name }: Theme): string => (/^(?:The |[A-Z][a-z]+(?: |$))/u.test(name) && !name.startsWith('Lego') ? name[0].toLowerCase() + name.slice(1) : name);
 

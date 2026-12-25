@@ -7,6 +7,8 @@ import { test } from 'node:test';
 
 import { peopleLine, type Drafts } from '../src/core/about.ts';
 import { sureDates } from '../src/core/coming.ts';
+import { addDays } from '../src/core/dates.ts';
+import { goodOrder, goodThings } from '../src/core/good.ts';
 import { hardDay } from '../src/core/hardday.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { withMine, mineKey, type KindOfMine, type Mine } from '../src/core/mine.ts';
@@ -15,6 +17,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { maybeGone } from '../src/core/same.ts';
 import { longSilent } from '../src/core/silence.ts';
+import { memories, memoryWords, weekInOtherYears, yearLines } from '../src/core/thisday.ts';
 import { upcoming } from '../src/core/today.ts';
 
 const towns = new Towns('');
@@ -124,6 +127,28 @@ test('nobody of them is offered to write to, and the date we moved in is no date
   assert.ok(dates(made(home, ends)).includes('Five years since I moved in with Leo'));
   assert.deepEqual(dates(made([...home, note('2026-06-14', 'Leo moved out')], ends)).filter((text) => text.includes('Leo')), []);
   assert.ok(dates(made([...home, note('2026-06-14', 'Anna moved out')], ends)).includes('Five years since I moved in with Leo'));
+});
+
+test('Me, Today and Something good bring up nobody of them, on any morning, when only a note tells of it', () => {
+  const ends = { 'Leo Hart': '2026-06-11', Mom: '2026-05-11' };
+  const seen = (notes: Note[]): Record<string, number> => {
+    const { life, files } = made(notes, ends);
+    const mine = withDied({}, life, files);
+    const found = { morning: 0, years: 0, week: 0, good: 0 };
+    const LOST = /Mom|Leo/u;
+    const things = goodThings({ life, replies: files.replies, photos: new Map(), moods: files.moods, ownWords: [] });
+    for (let i = 0, day = '2027-02-01'; i < 40; i += 1, day = addDays(day, 1)) {
+      const words = JSON.parse(memoryWords(mine, day)) as Mine;
+      if (LOST.test(JSON.stringify(memories(life, day, () => undefined, files.replies, words).cards[0] ?? ''))) found.morning += 1;
+      if (LOST.test(JSON.stringify(yearLines(life, day, () => undefined, files.replies, words)))) found.years += 1;
+      if (LOST.test(JSON.stringify(weekInOtherYears(life, day, () => undefined, files.replies, words)))) found.week += 1;
+      if (LOST.test(JSON.stringify(goodOrder(things, mine, day)))) found.good += 1;
+    }
+    return found;
+  };
+  const before = seen([]);
+  assert.ok(before.morning > 0 && before.years > 0, JSON.stringify(before));
+  assert.deepEqual(seen([note('2026-05-12', 'Mom died'), note('2026-06-14', 'Leo left me')]), { morning: 0, years: 0, week: 0, good: 0 });
 });
 
 test('"My people" doesn’t name whom I lost, and says nothing about it', () => {

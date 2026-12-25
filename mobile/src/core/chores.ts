@@ -11,10 +11,10 @@
 import { dateIn, dayAhead, type Apart, type Part } from './ahead-me.ts';
 import { everyday } from './everyday.ts';
 import { fine } from './coming.ts';
-import { addDays, dayNumber, MONTH_NAMES } from './dates.ts';
+import { addDays, dayNumber, localDay, MONTH_NAMES } from './dates.ts';
 import { mineKey, thingsOf, type Mine } from './mine.ts';
 import { often, type Often } from './often.ts';
-import type { OneThing } from './onething.ts';
+import { turnOf, type OneThing } from './onething.ts';
 import type { WaitingReminder } from './phone.ts';
 import { casefold, squash } from './text.ts';
 import { mayMention, namesGone } from './thisday.ts';
@@ -95,6 +95,9 @@ export const offList = (all: Chore[]): Chore[] => all.filter(({ gone, done, risk
 export const runningChore = (all: Chore[]): Chore | null => all.find(({ running, risky }) => running !== null && !risky) ?? null;
 /** What I kept after the ways to get help had come first. */
 export const heldChores = (all: Chore[]): Chore[] => all.filter(({ risky }) => risky);
+
+/** The day the clock that runs was started. */
+export const startedOn = ({ running }: Pick<Chore, 'running'>): string => localDay(running ?? 0);
 
 // ---------- what I do with one ----------
 
@@ -189,12 +192,15 @@ const may = (one: Chore, today: string) => one.plain && one.running === null && 
 
 /** The chores Me's one card can show, at most two a day so that a long list doesn't push out the rest: what came back today, then
  * others in turn. */
-export function choreThings(all: Chore[], today: string): OneThing[] {
+export function choreThings(all: Chore[], today: string, others = 0): OneThing[] {
   const some = openChores(all, today).filter((one) => may(one, today));
-  const back = some.filter((one) => one.back === today);
+  const back = some.filter((one) => one.back === today).slice(0, 2);
   const rest = some.filter((one) => one.back !== today);
-  const from = rest.length ? dayNumber(today) % rest.length : 0;
-  return [...back, ...rest.slice(from), ...rest.slice(0, from)].slice(0, 2).map((one) => ({
+  // two of them at a time, and the next two once everything on the card had its day (onething.ts): so each of them gets its turn
+  const two = Math.min(2, rest.length);
+  const from = two ? (Math.floor(turnOf(today) / (others + two)) * 2) % rest.length : 0;
+  return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
+    ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
   }));
 }
@@ -202,7 +208,8 @@ export function choreThings(all: Chore[], today: string): OneThing[] {
 /** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
  * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
-  if (runningChore(all)) return 'The clock is running';
+  const clock = runningChore(all);
+  if (clock) return startedOn(clock) < today ? `The clock is still running, since ${dateIn(startedOn(clock), today)}` : 'The clock is running';
   const waits = openChores(all, today).filter(({ apart }) => !apart);
   const [first] = waits;
   if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;

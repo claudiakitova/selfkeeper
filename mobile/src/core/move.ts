@@ -51,8 +51,8 @@ export function moveToday(all: Move[], today: string): Move | null {
   return one && isDue(one, today) && (one.asked === null || one.asked === today) ? one : null;
 }
 
-/** "On January 5, 2028, it asks me how it went." */
-export const askWords = (one: Pick<Move, 'on'>, today: string): string => `On ${dateIn(askOn(one), today)}, it asks me how it went.`;
+/** "On January 5, 2028, it asks me how it went.": with its year on every day, or it reads like the day I said it. */
+export const askWords = (one: Pick<Move, 'on'>, today: string): string => `On ${dateIn(askOn(one), today).replace(/, \d{4}$/u, '')}, ${askOn(one).slice(0, 4)}, it asks me how it went.`;
 
 const SAID: Record<Says, string> = { yes: 'I said yes', no: 'I said no', unsure: 'I didn’t know' };
 export const saidWords = ({ said, on }: Move, today: string): string => `${SAID[said]} on ${dateIn(on, today)}`;
