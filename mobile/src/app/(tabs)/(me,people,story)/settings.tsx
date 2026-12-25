@@ -41,10 +41,11 @@ export default function Settings() {
   };
   const sample = source === 'sample';
   const c = useColors();
+  const also = sample && ownLife ? 'My own life goes too, not only the made-up one. ' : '';
   const startOver = () =>
     Alert.alert(
       'Delete everything and start over?',
-      START_OVER,
+      also + START_OVER,
       [
         { text: 'Keep everything', style: 'cancel' },
         { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
@@ -150,7 +151,7 @@ export default function Settings() {
       <View style={{ gap: 10, marginTop: 28 }}>
         <Section>Start over</Section>
         <T kind="small" soft>
-          {START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
+          {also}{START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
         </T>
         <Pressable
           accessibilityRole="button"

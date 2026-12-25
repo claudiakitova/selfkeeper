@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { plansNow, writeNow, yearNow, type Read } from '../../core/ahead-people.ts';
+import { offNow, plansNow, writeNow, yearNow, type Read } from '../../core/ahead-people.ts';
 import { openPlans } from '../../core/noday.ts';
 import type { OneThing } from '../../core/onething.ts';
 import { goTo } from '../go';
@@ -12,7 +12,7 @@ import { Group, Row } from '../kit';
 import { SectionHeading } from '../person';
 import { usePeopleAhead } from './waiting';
 
-type Rows = { write: OneThing | null; plans: string[] };
+type Rows = { write: OneThing | null; plans: string };
 const LATER = 400; // milliseconds, once the rows are there
 
 /** Works something out one step at a time, each a moment after the other: in a life of a thousand chats the page stays free to
@@ -38,27 +38,27 @@ function useSteps<Found extends object>(steps: ((read: Read) => Partial<Found>)[
   return found;
 }
 
-const NONE: Rows = { write: null, plans: [] };
+const NONE: Rows = { write: null, plans: '' };
 const ROWS: ((read: Read) => Partial<Rows>)[] = [
   (read) => ({ write: writeNow(read) }),
   (read) => {
     const plans = plansNow(read);
     const open = openPlans(plans);
-    // with nothing open, what I suggested and what has a day by now is still one tap away
-    return { plans: (open.length ? open : plans).map(({ title }) => title) };
+    // with nothing open, what I suggested, what has a day by now and what I took off is still one tap away
+    return { plans: (open.length ? open : plans).map(({ title }) => title).join(', ') || (offNow(read).length ? 'What I took off this list' : '') };
   },
 ];
 
 export function WaitingForMe() {
   const rows = useSteps(ROWS, NONE);
-  if (!rows || !(rows.write || rows.plans.length)) return null;
+  if (!rows || !(rows.write || rows.plans)) return null;
   const { write, plans } = rows;
   return (
     <>
       <SectionHeading title="I could write first" />
       <Group>
-        {write ? <Row icon="message" tint="people" title={write.title} detail={write.detail.replace(/\.$/, '')} last={!plans.length} onPress={() => goTo({ pathname: '/silence', params: write.params })} /> : null}
-        {plans.length ? <Row icon="calendar" tint="people" title="Plans with no day yet" detail={plans.join(', ')} last onPress={() => goTo('/noday')} /> : null}
+        {write ? <Row icon="message" tint="people" title={write.title} detail={write.detail.replace(/\.$/, '')} last={!plans} onPress={() => goTo({ pathname: '/silence', params: write.params })} /> : null}
+        {plans ? <Row icon="calendar" tint="people" title="Plans with no day yet" detail={plans} last onPress={() => goTo('/noday')} /> : null}
       </Group>
     </>
   );

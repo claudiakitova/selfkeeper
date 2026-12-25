@@ -1,4 +1,4 @@
-// "Don't show me Leo any more", "I broke up with Leo". Ask can't tick a box for me, so it says where the box is and opens
+// "Don't show me Leo anymore", "I broke up with Leo". Ask can't tick a box for me, so it says where the box is and opens
 // that page. Without this it counted our messages, which is the last thing I want to read that evening.
 import { tells } from './danger.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -43,7 +43,7 @@ export function letGo(given: string, people: LeadLife['people'], mine: Mine): Ex
   const say = isQuiet(mine, person.name)
     ? russian
       ? `Приложение уже не напоминает о человеке ${first} само. Эта отметка на странице ${first}.`
-      : `The app doesn’t bring ${first} up by itself any more. The box for it is on ${first}’s page.`
+      : `The app doesn’t bring ${first} up by itself anymore. The box for it is on ${first}’s page.`
     : russian
       ? `На странице ${first} есть отметка «Don’t bring ${first} up». С ней приложение не будет само напоминать об этом человеке.`
       : `On ${first}’s page I can tick “Don’t bring ${first} up”. Then the app won’t bring ${first} up by itself.`;

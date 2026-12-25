@@ -12,10 +12,10 @@ import { mineKey } from '../../../core/mine.ts';
 import { daysTaken, eveningsFree, nextDays, offerWords, saidWhen, weekdayName, type NoDay } from '../../../core/noday.ts';
 import { shortName } from '../../../core/person.ts';
 import { dateLabel } from '../../../core/today.ts';
-import { DoneLine, Said } from '../../../ui/ahead/parts';
+import { BackRow, DoneLine, Said } from '../../../ui/ahead/parts';
 import { openMessages, sendLine, useCalendar, usePeopleAhead } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Chip, Group, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Chip, Group, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 import { QuietLink } from '../../../ui/people/parts';
@@ -57,20 +57,20 @@ export default function NoDayYet() {
         </Choices>
       ) : null}
       {off.map((one) => (
-        <DoneLine key={one.id} title={`${one.title} is off this list.`} onUndo={() => putBack(one)} />
+        <DoneLine key={one.id} title={`${one.title} is off this list.`} detail="Later it waits under “What I took off this list”." onUndo={() => putBack(one)} />
       ))}
       {plan ? <Plan key={plan.id} read={read} plan={plan} plans={plans} onOff={() => takeOff(plan)} /> : null}
       {plans.length || off.length ? null : (
         <>
           <T>When we say “we should have coffee” and no day follows, it shows here.</T>
-          <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
+          {before.length ? null : <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />}
         </>
       )}
       {before.length ? (
         <Fold title="What I took off this list" icon="archive" tint="plain">
           <Group>
             {before.map((one, i) => (
-              <Row key={one.id} title={one.title} detail={saidLine(one, read)} last={i === before.length - 1} right={<Button title="Put it back" label={`Put ${one.title} back on this list`} kind="quiet" onPress={() => putBack(one, true)} />} />
+              <BackRow key={one.id} title={one.title} detail={saidLine(one, read)} last={i === before.length - 1} onPress={() => putBack(one, true)} />
             ))}
           </Group>
         </Fold>

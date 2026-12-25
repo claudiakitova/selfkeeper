@@ -13,12 +13,11 @@ import type { Mine } from '../../../../core/mine.ts';
 import { inSentence, themeOf } from '../../../../core/themes.ts';
 import { Bars } from '../../../../ui/ahead/bars';
 import { useQuiet } from '../../../../ui/ahead/looking';
-import { DoneLine, HowOften, RemovedRow, Said } from '../../../../ui/ahead/parts';
-import { Button, Card, Group, Row, Screen, T } from '../../../../ui/kit';
+import { BackRow, DoneLine, HowOften, RemovedRow, Said } from '../../../../ui/ahead/parts';
+import { Button, Card, Group, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Choice, Choices, Section } from '../../../../ui/me/parts';
 import { Head } from '../../../../ui/story/rows';
-import { useColors } from '../../../../ui/theme';
 
 export default function QuietPage() {
   const { theme: id = '' } = useLocalSearchParams<{ theme: string }>();
@@ -125,7 +124,6 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
 /** What I let rest, to bring back. Not the one on the page (`but`), which has its own Undo. `alone`: on the page of its own. */
 function Resting({ but, alone }: { but: string; alone?: boolean }) {
   const { mine, setMine } = useLife();
-  const c = useColors();
   const [back, setBack] = useState<Mine>({}); // the marks of those I just brought back: each stays in its place, with Undo
   const all = doneThemes({ ...mine, ...back }).filter(({ id }) => id !== but);
   if (!all.length)
@@ -151,7 +149,7 @@ function Resting({ but, alone }: { but: string; alone?: boolean }) {
           marks(id).some((key) => back[key]) ? (
             <RemovedRow key={id} title={`${name} may come up again.`} last={i === all.length - 1} onUndo={() => undo(id)} />
           ) : (
-            <Row key={id} title={name} right={<T style={{ color: c.accent, fontWeight: '600' }}>Bring back</T>} arrow={false} last={i === all.length - 1} onPress={() => bring(id)} />
+            <BackRow key={id} title={name} back="Bring it back" last={i === all.length - 1} onPress={() => bring(id)} />
           ),
         )}
       </Group>
