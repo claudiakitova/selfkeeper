@@ -19,12 +19,15 @@ import { direct } from './direct.ts';
 import { aboutFirstLast } from './firstlast.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, titlesOf } from './known.ts';
+import { aboutGifts } from './gifts.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
+import { letGo, movesOn, partsFrom } from './letgo.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
 import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import type { Mine } from './mine.ts';
+import { onlyMine } from './onlyme.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import { chatStarts } from './newer.ts';
@@ -214,11 +217,36 @@ const amI = (question: string, { months, today }: LeadLife) => {
 /** "Am I free tomorrow?", "Am I busy on Friday?": what I have written down for it. */
 const FREE = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:free|busy|available)\s+(?=\p{L})/iu;
 const FREE_RU = /^(?:(?:а|и|ну)\s+)*я\s+(?:свобод(?:на|ен)|занят(?:а)?)\s+(?=\p{L}[^?]*\?)/iu;
+/** "What did I do last March?", «Что было в прошлом январе?»: the latest one that is over, and not every year's. "Last summer" and "since
+ * last March" are read by the search itself (ask.ts), and "the last March" of something isn't one. */
+const LAST_MONTH = new RegExp(`(?<!\\p{L})(in\\s+|during\\s+|for\\s+|of\\s+|from\\s+|about\\s+|was\\s+|were\\s+|is\\s+)?(?<!\\b(?:the|my|our|since|after|before|until|till|at|very|a|his|her)\\s+)last\\s+(${MONTH_NAMES.join('|')}|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)(?:\\s+(\\d{1,2})(?:st|nd|rd|th)?)?(?![\\p{L}\\p{N}'’])(?!\\s+(?:of|be|have|19|20)(?!\\p{L}))`, 'iu');
+const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'ма', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const LAST_MONTH_RU = /(?<!\p{L})(в\s+)?(?<!(?:с|со|до|после)\s+)прошл(ый|ого|ом|ым|ему)\s+(январ|феврал|март|апрел|ма(?=[йяею]м?(?!\p{L}))|июн|июл|август|сентябр|октябр|ноябр|декабр)([ьйяеюё]?м?|а|у|ом)(?!\p{L})(?!\s+(?:19|20)\d)/iu;
+function lastMonth(question: string, today: string): string {
+  const now = [Number(today.slice(0, 4)), Number(today.slice(5, 7)), Number(today.slice(8, 10))];
+  const yearOf = (month: number, day = 0) => (month < now[1] || (day && month === now[1] && day < now[2]) ? now[0] : now[0] - 1);
+  const russian = LAST_MONTH_RU.exec(question);
+  if (russian) {
+    const month = MONTHS_RU.findIndex((one, i) => russian[3].toLowerCase().startsWith(one) && (i !== 4 || russian[3].length === 2)) + 1;
+    const said = russian[1] || /^(?:ом|ым)$/u.test(russian[2]) ? `${russian[1] ?? 'в '}${ru.IN_MONTHS[month - 1]}` : `${russian[3]}${russian[4]}`;
+    return question.replace(LAST_MONTH_RU, `${said} ${yearOf(month)} года`);
+  }
+  const found = LAST_MONTH.exec(question);
+  if (!found || /^last\s+may\s+(?:not\s+)?(?:be|have)\b/iu.test(question.slice(found.index))) return question;
+  const month = MONTH_NAMES.findIndex((name) => name.toLowerCase().startsWith(found[2].toLowerCase().slice(0, 3))) + 1;
+  const day = Number(found[3] ?? 0);
+  return question.replace(LAST_MONTH, `${found[1] ?? (day ? 'on ' : 'in ')}${MONTH_NAMES[month - 1]} ${day ? `${day}, ` : ''}${yearOf(month, day)}`);
+}
 /** Other words for what the app answers: "What music do I like?" is what I listen to, "What is my personality?" who I am. */
 const SAME_AS: [RegExp, string][] = [
   [/^(?:(?:so|and|but|well)\s+)*how\s+many\s+years\s+have\s+(i|we)\s+(known|been)(?!\p{L})/iu, 'How long have $1 $2'],
   [/^(?:(?:so|and|but|well)\s+)*what\s+(?:(?:kind|sort|type)s?\s+of\s+)?(?:music|bands?|artists?|singers?|songs?)\s+(do|did)\s+i\s+(?:(?:really|usually|still)\s+)*(?:like|love|enjoy|prefer)(?:\s+(?:the\s+)?(?:most|best))?(?!\p{L})/iu, 'What $1 I listen to'],
   [/^(?:(?:а|и|ну)\s+)*(?:как(?:ую|ая|ие|ой)\s+(?:музык[уа]|групп[ыау]|исполнител[иейь]+|песни)\s+(?:я\s+(?:(?:больше|чаще)\s+всего\s+)?(?:люблю|слушаю|предпочитаю)|мне\s+(?:больше\s+всего\s+)?нрав(?:ится|ятся))|(?:что|кого)\s+я\s+(?:(?:(?:больше|чаще)\s+всего|обычно)\s+)?слушаю|(?:кто|как(?:ой|ая))\s+(?:у\s+меня\s+)?мо(?:й|я)\s+любим(?:ый|ая)\s+(?:исполнитель|певец|певица|группа|музыкант))(?:\s+(?:больше|чаще)\s+всего)?(?!\p{L})/iu, 'Какая моя любимая музыка'],
+  [/^(?:(?:so|and|but|well)\s+)*what\s+do\s+i\s+(?:always|usually|constantly|mostly)\s+(?:write|say|text)(?:\s+(?:to\s+)?(?:people|everyone|everybody|others))?(?=[\s?!.]*$)/iu, 'What do I write most'],
+  [/^(?:(?:а|и|ну)\s+)*что\s+я\s+(?:(?:чаще|больше)\s+всего|всегда|обычно|постоянно)\s+(?:пишу|говорю)(?:\s+(?:всем|людям))?(?=[\s?!.]*$)/iu, 'Какие слова я чаще всего использую'],
+  [/^(?:(?:so|and|but|well)\s+)*(?:what\s+(?:(?:did|have)\s+(?:you|u|the\s+app|selfkeeper)\s+(?:(?:ever|already)\s+)?(?:guess(?:ed)?|predict(?:ed)?)|(?:were|was)\s+your\s+(?:guess(?:es)?|predictions?))|did\s+(?:you|u|the\s+app|selfkeeper)\s+(?:ever\s+)?(?:guess|predict)(?:\s+(?:something|anything))?)(?:\s+(?:about|for)\s+(?:me|us|my\s+(?:life|year|future)|(?:19|20)\d\d))?(?=[\s?!.]*$)/iu, 'What did you predict'],
+  [/^(?:(?:а|и|ну)\s+)*что\s+ты\s+(?:уже\s+)?(?:угадал|предсказал|предугадал)а?(?:\s+(?:обо\s+мне|про\s+меня|мне|для\s+меня|о\s+моей\s+жизни))?(?=[\s?!.]*$)/iu, 'Какие догадки сбылись'],
+  [/^(?:(?:а|и|ну)\s+)*(?:что\s+ты\s+(?:можешь|умеешь)\s+(?:угадать|предсказать)|какие\s+у\s+тебя\s+(?:есть\s+)?(?:догадки|предсказания|прогнозы))(?:\s+(?:обо\s+мне|про\s+меня|мне|для\s+меня|о\s+моей\s+жизни))?(?=[\s?!.]*$)/iu, 'Угадай что-нибудь обо мне'],
   [/^(?:(?:so|and|but|well)\s+)*what(?:\s+(?:is|are)|['’]?s)\s+my\s+(?:personality|character)(?:\s+like)?(?!\p{L})/iu, 'Who am I'],
   [/^(?:(?:а|и|ну)\s+)*какой\s+у\s+меня\s+характер(?!\p{L})/iu, 'Кто я'],
   [/^(?:(?:so|and|but|well)\s+)*do\s+i\s+(?:even\s+|really\s+)?have\s+a\s+best\s+friend(?!\p{L})/iu, 'Who is my best friend'],
@@ -361,6 +389,10 @@ const NOTHING = /^(?:Nothing here says so|Здесь об этом ничего 
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
   if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
+  // "I'm moving on" can be a sad sentence. The day I moved in with somebody is no answer to it
+  if (movesOn(question)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };
+  const left = partsFrom(question) && !letGo(question, at.people, at.mine) ? about(question, at).person : null;
+  if (left) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), left) };
   const missed = I_MISS.exec(question)?.[1];
   if (missed) {
     // someone I miss: what they get when I type only their name, their own kind words
@@ -412,7 +444,7 @@ function howItBegan(said: string, at: LeadLife, marks: Marks): Reply | null {
 
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
-  const typed = newsOf(achieved(direct(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null)), at), at, marks);
+  const typed = newsOf(achieved(direct(lastMonth(goingOn(typedOut(question, at.people), before ? yearToCome(before, at) : null), at.today)), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);
   const person = () => about(meant, at).person;
   const ahead = () => {
@@ -422,7 +454,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     return before?.kind === 'answer' ? before : said;
   };
   // the note is called what I typed, not by the names in my chats
-  const reply = leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutFirstLast(meant, at, marks, person) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(typedOut(question, at.people), meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
+  const reply = leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutFirstLast(meant, at, marks, person, typed) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(typedOut(question, at.people), meant, at, marks) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

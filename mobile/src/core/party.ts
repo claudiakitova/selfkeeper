@@ -1,6 +1,7 @@
 // Somebody's birthday, as it was: "How was Mom's birthday last year?", "What did I do for Grandpa's birthday?", "What did I
-// write to Anna for her last birthday?", and "How will Grandpa's birthday go?", which is told by the last one something is
-// written about. A year nothing is written about says so, and then the last year that has something. In English and Russian.
+// write to Anna for her last birthday?", "Who came to my birthday?", and "How will Grandpa's birthday go?", which is told by
+// the last one something is written about. A year nothing is written about says so, and then the last year that has something.
+// In English and Russian.
 //
 // Whose birthday it is and on which day come from what Ask knows already (answers.ts: birthdayOf). When nothing here is about
 // it, the question goes on to the other answers, which tell the day itself (theday.ts).
@@ -36,6 +37,11 @@ const THE_DAY = /\b(?:do|happened)\b.* on (?:my (?:(?:own|last|\d+(?:st|nd|rd|th
 const YES_NO = re("did (?:i|we)\\b|(?:я |мы )?(?:поздрав|написа)\\p{L}* |(?:я )?забыл");
 const FORGOT = /\b(?:forget|miss)\b|забыл/u;
 const WENT = re("how (?:was|were|did)\\b|what (?:was|happened)\\b|what did (?:i|we) (?:do|plan|organi[sz]e|arrange|celebrate|have planned)\\b|how did (?:i|we) (?:celebrate|spend|mark)\\b|did (?:i|we) (?:celebrate|do|have|make|bake)\\b|(?:как|что) (?:мы |я )?(?:был|прош[её]?л|прошел|отмеча|отмет|праздновал|отпраздн|делал|сделал|случил|провел|провёл)\\p{L}*");
+/** Who was there, which my calendar and a wish don't say. */
+const WHO_CAME = re("who (?:all )?(?:came|comes|was|were|attended|showed up|turned up|joined|celebrated|has been|had been|(?:will|would|is going to|is) (?:come|coming|be|join|attend))\\b|who(?:m)? (?:did|have|were) (?:i|we) (?:celebrate|celebrated|celebrating|spend|spent|with|have over)\\b|(?:а )?(?:с кем (?:я |мы )?(?:праздн|отмеч|отмет|отпраздн|провел|провёл|был)\\p{L}*|кто (?:(?:у меня|ко мне|к нам|там|еще|ещё|приш[её]л|приходил\\p{L}*) )*(?:был|приш|приход|прид|приех|приезж|собрал|праздн|отмеч|будет)\\p{L}*)");
+const WILL_BE = /\b(?:will|would|is going to|coming)\b|(?<!\p{L})(?:будет|прид[её]т|придут|приедет|приедут)(?!\p{L})/u;
+/** What a line of mine about it says of who was there. */
+const THERE = /\b(?:came|family|friends|every(?:one|body)|guests?|generations|people|of us|together|joined|visited|with|(?:we|us) (?:both|all|two|three|four|five|six))\b|(?<!\p{L})(?:приш\p{L}+|приех\p{L}+|собрал\p{L}+|семь\p{L}{1,2}|друз\p{L}+|гост\p{L}+|вместе|вс[её]й|втро[её]м|вчетвером|вдво[её]м)(?!\p{L})/iu;
 const PARTY = /\b(?:turned|party|cake|candles?|celebrat\w*|jubilee|\d{1,3}(?:st|nd|rd|th))\b|(?<!\p{L})(?:исполнил\p{L}*|юбилей\p{L}*|торт\p{L}*|празднова\p{L}*|отмеча\p{L}*|свечи)/iu;
 
 /** My own lines with a day of their own (again.ts), and my calendar. */
@@ -86,16 +92,16 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
   const q = tidy(question);
   if (!BIRTHDAY.test(q)) return null;
   const next = askedAgain(question)?.next ?? false;
-  const kind = next ? 'next' : GAVE.test(q) ? 'gave' : WROTE.test(q) ? 'wrote' : TO_WRITE.test(q) ? 'to write' : WENT.test(q) && !THE_DAY.test(q) ? 'went' : null;
+  const kind = WHO_CAME.test(q) ? 'who' : next ? 'next' : GAVE.test(q) ? 'gave' : WROTE.test(q) ? 'wrote' : TO_WRITE.test(q) ? 'to write' : WENT.test(q) && !THE_DAY.test(q) ? 'went' : null;
   if (!kind) return null;
   const russian = ru.isCyrillic(question);
-  const name = named() ?? (/\bmy (?:own |last |next |\d+(?:st|nd|rd|th) )*(?:birthday|b-?day)|(?<!\p{L})(?:мой|моего|моем|свой|своем) (?:\p{L}+ )?(?:день|дня|дне|др)/u.test(q) ? 'me' : null);
+  const name = named() ?? (/\bmy (?:own |last |next |\d+(?:st|nd|rd|th) )*(?:birthday|b-?day)|(?<!\p{L})(?:мой|моего|моем|свой|своем) (?:\p{L}+ )?(?:день|дня|дне|др)|(?<!\p{L})(?:ко мне|у меня) на (?:день рождени|др(?!\p{L}))/u.test(q) ? 'me' : null);
   if (!name) return null;
   const date = life.birthday?.(name) ?? null;
   const short = name === 'me' ? '' : firstOf(name);
   const whose = name === 'me' ? 'My' : `${short}'s`;
   if (!date) {
-    if (name === 'me') return null;
+    if (name === 'me') return kind !== 'who' ? null : { kind: 'unknown', why: russian ? 'Моего дня рождения нет в моих данных.' : "My own birthday isn't in my data.", rest: [], sure: true, birthdayOf: 'me' };
     return { kind: 'unknown', why: russian ? `Дня рождения (${ru.personRu(short)}) нет в моих данных.` : `${whose} birthday isn't in my data.`, rest: [], sure: true };
   }
   const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
@@ -133,6 +139,16 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
 
   const asked = year ? `${year}-${date}` : last;
   if (year && asked > life.today) return null;
+
+  if (kind === 'who') {
+    const others = life.people.filter((one) => !one.group && one.name !== name && !marks.gone.has(one.name)).map((one) => wordOf(one.name));
+    const names = (text: string) => { const said = new Set(text.match(/[\p{L}'-]+/gu) ?? []); return others.some((one) => said.has(one) || said.has(`${one}'s`)); };
+    const some = WILL_BE.test(q) ? [] : ofIt.filter((one) => !year || one.year === year);
+    const says = some.flatMap(best).filter((entry) => entry.kind !== 'calendar' && !greeted(entry.text) && (THERE.test(entry.text) || names(entry.text)));
+    const inYear = year ? (russian ? ` в ${year} году` : ` in ${year}`) : '';
+    if (!says[0]) return { kind: 'unknown', why: russian ? `Кто ${WILL_BE.test(q) ? 'будет' : 'был'} на ${about}${inYear}, здесь не сказано.` : `Nothing here says who ${WILL_BE.test(q) ? 'will come' : 'came'} to ${about}${inYear}.`, rest: some.flatMap(best).slice(0, 3), sure: true };
+    return { kind: 'answer', say: wrote(says[0]), from: says[0].kind === 'diary' ? 'diary' : says[0].kind.endsWith('note') ? 'note' : 'mine', lines: unlessSaid(says, says[0]), rest: [], sure: true, day: says[0].day };
+  }
 
   if (kind === 'to write') {
     const had = all.map((one) => ({ pair: one.sent.find(({ said }) => greeted(said)), post: best(one).find((entry) => greeted(entry.text)) })).find((one) => one.pair ?? one.post);

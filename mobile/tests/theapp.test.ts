@@ -86,6 +86,37 @@ test('adding and deleting', async () => {
   for (const question of ['Delete everything', 'How do I delete my data?', 'Can you delete everything?', 'Как удалить мои данные?']) assert.equal((await said(question)).open, 'settings', question);
 });
 
+test('where it runs, by the device I ask about', () => {
+  const android = (question: string) => assert.match(aboutTheApp(question)?.say ?? '', /^(?:The Android app is in a closed test on Google Play, so only its testers can install it\. The iPhone app is in the App Store|Приложение для Android пока в закрытом тесте в Google Play)/, question);
+  for (const question of ['Does it work on Android?', 'does this app work on android phones', 'Is there an Android version?', 'Do you have an app for Android?', 'Is it on Google Play?', 'Can I use it on my Samsung?', 'Can my mom install this on an Android phone?', 'Работает ли на андроиде?', 'Есть версия для Android?', 'можно это скачать на андроид?']) android(question);
+  assert.match(aboutTheApp('Does it work on Android?', true)!.say, /^Yes, this is the Android app\./);
+  for (const question of ['Does it work on my computer?', 'Can I use it on a Mac?', 'Is there a Windows version?', 'Can I run it on my laptop?', 'Есть версия для компьютера?', 'Работает на ноутбуке?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Yes, there is a version for Windows and for Macs with an Apple chip on selfkeeper\.app|Да, версия для Windows и для Mac с чипом Apple)/, question);
+  for (const question of ['Is it in the App Store?', 'Does it work on iPhone?', 'Where can I download it?', 'What devices does it work on?']) assert.match(aboutTheApp(question)?.say ?? '', /^The iPhone app is in the App Store, and the Android app is in a closed test on Google Play\./, question);
+  assert.match(aboutTheApp('Does it run on Linux?')!.say, /^There is no app for Linux\./);
+  assert.match(aboutTheApp('Is there an iPad app?')!.say, /^Selfkeeper is made for phones, not for tablets\./);
+  for (const question of ['Did I buy an iPhone?', 'Who has an Android?', 'When did I get my laptop?', 'Is Leo on Android?', 'Does Leo work on his computer?', 'Where is my phone?', 'What did I install on my computer?', 'Когда я купила компьютер?', 'У кого андроид?', 'Работает ли Лео на компьютере?']) assert.equal(aboutTheApp(question), null, question);
+});
+
+test('a service it doesn’t read is said to be that, and one it reads has its steps', () => {
+  for (const [question, name] of [['How do I add Snapchat?', 'Snapchat'], ['can i import my tiktok', 'TikTok'], ['Can you read my Snapchat?', 'Snapchat'], ['Do you support Signal?', 'Signal'], ['What about Discord?', 'Discord'], ['Does it work with VK?', 'VK'], ['How do I connect Strava?', 'Strava'], ['Как добавить ВКонтакте?', 'VK'], ['как подключить тикток', 'TikTok'], ['Ты читаешь вайбер?', 'Viber']]) {
+    const reply = aboutTheApp(question);
+    assert.ok(reply?.open === 'more' && (reply.say.startsWith(`Selfkeeper doesn't read ${name}. `) || reply.say.startsWith(`${name} Selfkeeper не читает. `)), `${question} ${reply?.say}`);
+  }
+  for (const question of ['How do I add WhatsApp?', 'Как добавить телеграм?', 'How do I add Google Maps Timeline?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:On the page Add to my digital self\.|На странице «Добавить мои данные»\.)/, question);
+  for (const question of ['Does it work with Telegram?', 'Can you read my WhatsApp messages?', 'Do you support Spotify?']) assert.match(aboutTheApp(question)?.say ?? '', /^Yes, from a copy that I add\./, question);
+  for (const question of ['How do I add my emails?', 'Can you read my Gmail?', 'Как добавить почту?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:The phone app doesn't read email\.|Почту приложение на телефоне не читает\.)/, question);
+  for (const question of ['Did I use TikTok?', 'What did I post on Snapchat?', 'When did I join VK?', 'Who sent me a snap?', 'What about Leo?', 'What was the signal?', 'Did Leo add me on Snapchat?', 'How do I add Leo?', 'Can Leo read my Telegram?', 'Когда я зарегистрировалась во ВКонтакте?', 'Что Лео писал в телеграм?']) assert.equal(aboutTheApp(question), null, question);
+});
+
+test('its languages, and what to do with a wrong answer', () => {
+  for (const question of ['What languages do you speak?', 'Do you speak Russian?', 'do you understand spanish', 'Can I ask in French?', 'How do I change the language?', 'Is there a Russian version?', 'Есть русский язык?', 'Ты говоришь по-русски?', 'Можно по-русски?', 'Как сменить язык?', 'На каких языках ты говоришь?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Selfkeeper answers in English and in Russian\. Its buttons and pages are in English\.|Selfkeeper отвечает на русском и на английском\. Кнопки и страницы у него на английском\.)$/, question);
+  for (const question of ['How do I correct an answer?', 'how can i fix a wrong answer', 'What if the answer is wrong?', "That's wrong", 'this is not true', "You're wrong", 'wrong answer', 'Как исправить ответ?', 'Это неправда', 'ты ошибаешься', 'Неправильно']) {
+    const reply = aboutTheApp(question);
+    assert.ok(reply?.open === 'settings' && /^(?:I can correct it in my own words, and they come first|Исправить можно своими словами)/.test(reply.say), question);
+  }
+  for (const question of ['What languages do I speak?', 'Do I speak Russian?', 'Did Leo learn Russian?', 'When did I learn English?', 'Is Mom Russian?', 'На каких языках я говорю?', 'Was I wrong?', 'What is wrong?', 'Was Leo wrong?', 'What did I get wrong?', 'What went wrong in 2021?', "What's wrong with Mom?", 'Did I make a mistake?', 'Everything is wrong', 'Что не так?', 'Я была неправа?', 'Почему он врёт?', 'Is it true?']) assert.equal(aboutTheApp(question), null, question);
+});
+
 test('a question about my life never lands here', () => {
   for (const question of [
     'Who are you to me, Leo?', 'What can I give Leo?', 'What can I do?', 'What should I do now?', 'What did Leo ask me to do?', 'Is it safe to walk in Lisbon?', 'Who can swim?', 'Where is my phone?', 'Where are my photos from Lisbon?',
