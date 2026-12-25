@@ -11,7 +11,7 @@ import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { beenThere, cameWords, decided, lines, monthAfter, othersWords, planMonths, planNote, sampleSearches, wantedLine, wantedPlaces, wentThere, wentWords, type Looked } from '../src/core/wanted.ts';
+import { beenThere, cameWords, decided, lines, monthAfter, othersWords, planMonths, findPlaces, planNote, sampleSearches, wantedLine, wantedPlaces, wentThere as wentSlowly, wentWords, type Looked } from '../src/core/wanted.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -32,6 +32,14 @@ function made({ searches = [], posts = [], pictures = [], notes = [], mine = {},
   for (const name of people) for (let i = 0; i < 40; i += 1) files.message(i ? '2026-12-05' : '2020-01-05', name, i % 2 === 0);
   return { life: buildLife(pictures, notes, [], towns, files), towns, mine, today: TODAY };
 }
+/** All of a work that stops now and then. */
+function whole<T>(work: Generator<void, T>): T {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+const wentThere = (at: Looked) => whole(wentSlowly(at));
 const names = (at: Looked) => wantedPlaces(at).map(({ name }) => name);
 
 test('a place that came up in two of the last three months, and not one I looked up once', () => {
@@ -161,4 +169,13 @@ test('forty-five thousand searches over fifteen years, once', () => {
   const again = performance.now();
   wentThere(at);
   assert.ok(performance.now() - again < took, 'my searches are read once');
+});
+
+test('the places and the count are worked out a month at a time, so that the page can show first', () => {
+  const at = made({ searches: monthly('2021-01', 72).filter((_, i) => i % 5 === 0).map((day, i): [string, string] => [day.slice(0, 7), `lisbon ${i}`]), pictures: photos('Berlin', ...monthly('2021-01', 72)) });
+  let stops = 0;
+  const work = wentSlowly(at);
+  while (!work.next().done) stops += 1;
+  assert.ok(stops > 55, `${stops} stops`);
+  assert.deepEqual(whole(findPlaces(at)), wantedPlaces(at));
 });
