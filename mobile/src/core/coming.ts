@@ -137,7 +137,7 @@ const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
 
 /** Whether a line of mine from that day tells of what has ended since, or names someone, or a pet, who has died since. */
 export function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
-  const { died, ended } = over(life, files);
+  const { died, ended } = over(life, files, mine);
   if (ended(day, text)) return true;
   return [...new Set([...whoIn(text), ...whoIn(asOne(text))])].some((name) => {
     const person = personNamed(life.people, name);
@@ -214,7 +214,7 @@ const FRESH = 60; // days: a chat that begins this soon after my copy of it does
 /** The first message with the people I write with most now. Not with family, whom I didn't meet in a chat, and not with
  * someone a note of mine says I met. */
 function fromChats({ life, files, mine, ends = null }: Known, from: string, until: string, notes: Item[]): Item[] {
-  const { ended } = over(life, files);
+  const { ended } = over(life, files, mine);
   const starts = chatStarts(files, life.people);
   const end = endWith(life.people, ends);
   const met = notes.filter(({ kind }) => kind === 'since').map(({ why }) => why.toLowerCase());

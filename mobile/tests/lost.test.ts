@@ -13,6 +13,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { maybeGone } from '../src/core/same.ts';
 import { longSilent } from '../src/core/silence.ts';
+import { upcoming } from '../src/core/today.ts';
 
 const towns = new Towns('');
 const note = (date: string, title: string, more = ''): Note => ({ id: `${date} ${title}`, date, title, note: more });
@@ -255,4 +256,20 @@ test('it costs little on a large life, and next to nothing with each letter I ty
   const line = time(() => withDied(withMine(mine, mineKey.day('2025-05-05'), 'A quiet day.'), life, files));
   assert.ok(first < 900 && letters / 30 < 6 && line < 300, `${Math.round(first)} ms at first, ${(letters / 30).toFixed(1)} a letter, ${Math.round(line)} for a new line`);
   if (process.env.TIMES) console.log(`${Math.round(first)} ms at first, ${(letters / 30).toFixed(2)} a letter, ${Math.round(line)} for a new line`);
+});
+
+test('a birthday of someone who has no chat here stays away when their death stands only on the pages of the app', () => {
+  const birthday = made([], {}, (files) => {
+    files.calendar.set('2020-02', [['2020-02-03', "Nana's birthday"], ['2020-02-04', "Uncle Ray's birthday"]]);
+  });
+  const { life, files } = birthday;
+  const ahead = (mine: Mine) => [
+    upcoming(life, '2027-01-28', 9, [], new Set(), undefined, mine).map(({ text }) => text).join(' | '),
+    sureDates({ life, files, mine, today: '2027-01-28' }, '2027-01-28', '2027-12-31').filter(({ kind }) => kind === 'birthday').map(({ text }) => text).join(' | '),
+  ];
+  for (const said of ahead({})) assert.match(said, /Nana|Grandma/);
+  for (const said of ahead(wrote('dread', "Nana's funeral", '2026-11-20'))) {
+    assert.doesNotMatch(said, /Nana|Grandma/);
+    assert.match(said, /Ray/);
+  }
 });

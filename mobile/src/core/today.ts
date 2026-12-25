@@ -306,7 +306,7 @@ export function upcoming(
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
-  const { died, ended } = over(life); // what other lines of mine say, also when I marked nothing
+  const { died, ended } = over(life, null, mine); // what other lines of mine say, also when I marked nothing
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
     if (!item.day || item.day > limit) continue;
