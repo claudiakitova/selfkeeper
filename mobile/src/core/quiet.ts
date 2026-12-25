@@ -408,6 +408,8 @@ export const againLine = (day: string): string => `Again on ${dateLabel(day)}`;
 /** The button, and what it says afterward: right for a cello, and for running after an illness. */
 export const LET_IT_REST = 'Let it rest';
 export const RESTING = 'I’m letting it rest';
+/** Where a theme's own page has its id: the page of those I let rest. */
+export const REST = 'rest';
 
 /** What stands over the last thing I wrote: "The last time I wrote about it, May 9, 2026, to Leo". */
 export function lastOver({ day, kind, to }: ThemeLine, people: Life['people'], today: string): string {

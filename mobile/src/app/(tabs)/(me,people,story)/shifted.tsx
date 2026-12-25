@@ -4,12 +4,12 @@
 
 import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Note } from '../../../core/life.ts';
 import { CHANGED, goesUntil, lastYear, noteOf, oneFrom, type Shift } from '../../../core/shifted.ts';
 import { Bars } from '../../../ui/ahead/bars';
-import { DoneLine, Said } from '../../../ui/ahead/parts';
+import { DoneLine, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
 import { useShifts } from '../../../ui/ahead/looking';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
@@ -58,7 +58,7 @@ function Change({ shift }: { shift: Shift }) {
   const one = useMemo(() => (life ? oneFrom(shift, year, life, mine) : null), [shift, year, life, mine]);
   const note = noteOf(shift);
   const kept = notes.find(({ id }) => id === note.id);
-  const [just, setJust] = useState(false); // kept a moment ago: Undo, not "Take it out"
+  const [just, setJust] = useState(false); // kept a moment ago: Undo, not "Remove it"
   const [took, setTook] = useState<Note | null>(null); // as I had it, with what I may have changed in it
   return (
     <>
@@ -94,7 +94,6 @@ function Change({ shift }: { shift: Shift }) {
             onPress={() => {
               saveNote(note);
               setJust(true);
-              AccessibilityInfo.announceForAccessibility(`Kept in my ${last}.`);
             }}
           />
         )}
@@ -105,19 +104,18 @@ function Change({ shift }: { shift: Shift }) {
               <T kind="small">{`Kept in my ${last}.`}</T>
             </View>
             <Button
-              title="Take it out"
+              title="Remove it"
               kind="quiet"
               onPress={() => {
                 setTook(kept);
                 deleteNote(note.id);
-                AccessibilityInfo.announceForAccessibility(`Out of my ${last}.`);
               }}
             />
           </View>
         ) : null}
       </Card>
       {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (deleteNote(note.id), setJust(false))} /> : null}
-      {took && !kept ? <DoneLine title={`I took it out of my ${last}.`} detail={shift.title} onUndo={() => (saveNote(took), setTook(null))} /> : null}
+      {took && !kept ? <DoneLine title={`I removed it from my ${last}.`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
     </>
   );
 }

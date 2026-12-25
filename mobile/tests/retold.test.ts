@@ -10,7 +10,7 @@ import { buildLife, type Life, type Note, type Person } from '../src/core/life.t
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, REPLIES_KEPT, SAID_KEPT, type Reply } from '../src/core/readers.ts';
-import { everyDay, forgetIt, hardName, hasWords, heldBack, inMyNotes, keptWords, lookFor, manyWords, nameIt, notThatDay, onlyHere, rowWords, sampleStories, sayAgain, storiesOf, tellings, tidy, timesOf, timesWords, TOO_MANY, whoTold, type Story, type Times } from '../src/core/retold.ts';
+import { forgetIt, hardName, hasWords, heldBack, inMyNotes, keptWords, lookFor, manyWords, nameIt, notThatDay, onlyHere, rowWords, sampleStories, sayAgain, storiesOf, tellings, tidy, timesOf, timesWords, TOO_MANY, whoTold, type Story, type Times } from '../src/core/retold.ts';
 import type { Said } from '../src/core/said.ts';
 import { withMaybeGone } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -151,8 +151,10 @@ test('naming, a line that isn’t it, and taking the name off, each with its way
   write([notThatDay(canoe(), '2021-05-02')]);
   write([notThatDay(canoe(), '2021-06-02')]);
   assert.deepEqual([...canoe().not], ['2021-05-02', '2021-06-02']);
-  write([everyDay(canoe())]);
-  assert.equal(find(files, canoe(), mine).days.length, 2);
+  const both = find(files, canoe(), mine);
+  assert.deepEqual([days(both), both.off.map(({ day }) => day), both.off[1].told[0].lines[0].text], [[], ['2021-06-02', '2021-05-02'], 'canoe rental prices']);
+  for (const { day } of both.off) write([notThatDay(canoe(), day, false)]); // each can come back, also long after
+  assert.deepEqual([find(files, canoe(), mine).days.length, find(files, canoe(), mine).off.length], [2, 0]);
   // one kept after the ways to get help stays so when it comes back, and leaves nothing behind when it is out
   write(nameIt('c', 'The bridge', TODAY, true));
   const kept = storiesOf(mine).find(({ id }) => id === 'c')!;

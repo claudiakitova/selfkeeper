@@ -53,9 +53,6 @@ export const forgetIt = (id: string): [key: string, words: string][] => [[key(id
 export const sayAgain = ({ id, name, on, not, apart }: Story): [key: string, words: string][] => [[key(id, 'name'), name], [key(id, 'on'), on], [key(id, 'not'), [...not].join(' ')], [key(id, 'apart'), apart ? YES : '']];
 /** A day that isn't the story: off the page, or back on it. */
 export const notThatDay = ({ id, not }: Story, day: string, off = true): [key: string, words: string] => [key(id, 'not'), [...not].filter((one) => one !== day).concat(off ? [day] : []).sort().join(' ')];
-/** Every day I took off, back on the page. */
-export const everyDay = ({ id }: Story): [key: string, words: string] => [key(id, 'not'), ''];
-
 /** A name as I'd write it over a page: one line, no quotation marks around it, no full stop. */
 export const tidy = (name: string): string => {
   const said = name.replace(/\s+/gu, ' ').trim().replace(/^["“«„']+|["”»“']+$/gu, '').replace(/[.!…]+$/u, '').trim();
@@ -194,9 +191,12 @@ export function inMyNotes(story: Story, notes: readonly Note[], mine: Mine): Tol
   return out;
 }
 
+export type TheDay = { day: string; told: Told[] };
 export type Times = {
   /** the latest day first; each with all that was said of it that day */
-  days: { day: string; told: Told[] }[];
+  days: TheDay[];
+  /** the ones I took off, the latest first: they can come back */
+  off: TheDay[];
   /** something is left out: someone who has died or whom I keep out, or a time I handle with care */
   left: boolean;
   /** so many days have these words that they aren't a story */
@@ -208,27 +208,29 @@ export type Times = {
 /** A story's days, by my marks. */
 export function timesOf(story: Story, told: readonly Told[], mine: Mine, today: string): Times {
   const hers = namesGone(mine, story.name); // I named it after them myself
-  const days = new Map<string, Told[]>();
+  const [days, off] = [new Map<string, Told[]>(), new Map<string, Told[]>()];
   let [left, dark] = [false, false];
   for (const one of told) {
-    if (!/^\d{4}(-\d\d){0,2}$/.test(one.day) || one.day > today || story.not.has(one.day)) continue;
+    if (!/^\d{4}(-\d\d){0,2}$/.test(one.day) || one.day > today) continue;
+    const to = story.not.has(one.day) ? off : days;
     const who = [one.by, one.to].filter(Boolean);
     const [my, theirs] = [one.lines.filter(({ by }) => !by), one.lines.filter(({ by }) => by)].map((lines) => lines.map(({ text }) => text).join(' … '));
     if (inCare(mine, one.day) || who.some((name) => !speaksToday(mine, name)) || !mayMention(mine, my, hers ? '' : theirs)) {
-      left = true;
+      left ||= to === days;
       continue;
     }
-    const had = days.get(one.day);
+    const had = to.get(one.day);
     if (had && had.length >= ONE_DAY) continue;
     if (days.size <= TOO_MANY && one.lines.some(({ text }) => isDark(text))) {
-      dark = true;
+      dark ||= to === days;
       continue; // never put on a page; Ask answers it with help
     }
     if (had) had.push(one);
-    else days.set(one.day, [one]);
+    else to.set(one.day, [one]);
   }
   const heavy = [...days.values()].filter((all) => all.some(({ lines }) => lines.some(({ text }) => hard(text)))).length;
-  return { days: [...days].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, all]) => ({ day, told: all })), left, often: days.size > TOO_MANY, hard: dark || (heavy > 0 && heavy * 3 >= days.size) };
+  const inOrder = (some: Map<string, Told[]>): TheDay[] => [...some].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, all]) => ({ day, told: all }));
+  return { days: inOrder(days), off: inOrder(off), left, often: days.size > TOO_MANY, hard: dark || (heavy > 0 && heavy * 3 >= days.size) };
 }
 
 // ---------- in words ----------
