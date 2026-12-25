@@ -135,6 +135,7 @@ function Others({ one, born, onBorn, typed }: { one: Move; born: number | null; 
   };
   const field = (
     <>
+      {born ? <T kind="subheading">The year I was born</T> : null}
       <YearField value={year} label="The year I was born" autoFocus onChange={(value) => (setYear(value), setProblem(''))} />
       <Problem words={problem} />
       <Button title="Keep it" disabled={!year} onPress={keep} />
