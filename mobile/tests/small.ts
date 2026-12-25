@@ -11,7 +11,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
-import { sampleFromJson } from '../src/core/sample.ts';
+import { sampleFromJson, sampleMine, sampleWaiting } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -24,9 +24,14 @@ const sample = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').to
 const life = buildLife(sample.photos, [], [], towns, sample.files);
 const [lines, replies] = [records(sample.files, life), pairs(sample.files)];
 /** Asking Irene Brooks's life. */
-export function irene(mine: Mine = {}, today = TODAY): Ask {
-  const at = lifeToAsk({ life, files: sample.files, notes: [], mine, today, name: 'Irene Brooks', records: lines, pairs: replies });
+export function irene(mine: Mine = {}, today = TODAY, more: Partial<Parameters<typeof lifeToAsk>[0]> = {}): Ask {
+  const at = lifeToAsk({ life, files: sample.files, notes: [], mine, today, name: 'Irene Brooks', records: lines, pairs: replies, ...more });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
+}
+/** Asking her as the app shows her: with what she wrote on her pages, her reminders and the towns. A mark of null takes one of hers away. */
+export function ireneWithPages(marks: Record<string, string | null> = {}, today = TODAY): Ask {
+  const mine = Object.fromEntries(Object.entries({ ...sampleMine(today), ...marks }).filter((one): one is [string, string] => one[1] !== null));
+  return irene(mine, today, { reminders: sampleWaiting(today), towns, sample: true });
 }
 
 type Line = [day: string, text: string];

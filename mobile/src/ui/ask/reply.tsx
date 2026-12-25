@@ -23,7 +23,8 @@ import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
+const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'] };
+const pageOf = (open: Page, id?: string): Href => (open === 'told' && id ? { pathname: '/told/[story]', params: { story: id } } : PAGES[open][0]);
 
 export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
   const { life, mine, notes, today } = useLife();
@@ -88,7 +89,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
         {reply.see ? <See at={reply.see} lang={lang} /> : null}
         {reply.person ? <Button title={lang === 'ru' ? `Открыть страницу ${reply.person}` : `Open ${reply.person}`} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
-        {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
+        {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(pageOf(reply.open!, reply.openId))} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}
       </Card>
@@ -229,6 +230,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
         </Card>
       ) : null}
       {reply.open || reply.say ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
+      {reply.silent ? (
+        <Group>
+          <Row title={reply.silent.title} detail={reply.silent.detail} icon="message" tint="people" last onPress={() => goTo({ pathname: '/silence', params: { name: reply.silent!.name } })} />
+        </Group>
+      ) : null}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}

@@ -28,7 +28,7 @@ import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
-import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { SAMPLE_PERSON, sampleWaiting } from '../../../core/sample.ts';
 import { toTryInRussian } from '../../../core/theapp.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
@@ -87,8 +87,9 @@ export default function Ask() {
 
 function AskPage() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens, homes, phone } = useLife();
+  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens, homes, towns, phone } = useLife();
   const events = source === 'sample' ? undefined : phone.ahead; // what is still to come in my calendar
+  const waiting = phone.waiting; // the reminders on my phone that wait without a day
   const insets = useSafeAreaInsets();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
@@ -106,8 +107,8 @@ function AskPage() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, homes, events, placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
-  }, [life, files, ends, notes, photos, mine, homes, events, today, replies, source, me, myNameTyped]);
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, homes, events, reminders: source === 'sample' ? sampleWaiting(today) : waiting, towns, sample: source === 'sample', placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
+  }, [life, files, ends, notes, photos, mine, homes, events, waiting, towns, today, replies, source, me, myNameTyped]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {
