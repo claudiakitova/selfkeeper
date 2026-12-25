@@ -9,7 +9,7 @@
 // Phone only, like lead.ts: it speaks of the day's page, and it leaves out the times I handle with care, unless the
 // question says the day with its year.
 
-import { CARE_IS_IN, CARE_LEFT_OUT, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
+import { apartFromCare, CARE_IS_IN, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
@@ -921,9 +921,9 @@ const WEEKDAYS_ON = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays'
 const WEEKDAYS_PO = ['воскресеньям', 'понедельникам', 'вторникам', 'средам', 'четвергам', 'пятницам', 'субботам'];
 const NIGHT_TO = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу'];
 
-const BEST_DAY = /\b(?:best|happiest|greatest|nicest) days?\b(?! of the week)|(?<![а-яё])(?:лучш|счастлив)[а-я]+ (?:день|дни)(?! недели)/u;
-const WORST_DAY = /\b(?:worst|saddest|hardest) days?\b(?! of the week)|(?<![а-яё])(?:худш|грустн|тяж[её]л)[а-я]+ (?:день|дни)(?! недели)/u;
-const DAY_WORDS = new Set('best happiest greatest nicest worst saddest hardest day days ever so far is one which so лучший лучшие счастливый счастливые самый самые худший худшие грустный грустные тяжелый тяжёлый тяжелые тяжёлые день дни какой какие был были'.split(' '));
+const BEST_DAY = /\b(?:best|happiest|greatest|nicest) days?\b(?! of the week)|(?<![а-яё])(?:лучш|счастлив)[а-я]+ (?:день|дни)(?! недели)|(?<![а-яё])какой день был (?:самым )?(?:лучш|счастлив|хорош)[а-я]+/u;
+const WORST_DAY = /\b(?:worst|saddest|hardest) days?\b(?! of the week)|(?<![а-яё])(?:худш|грустн|тяж[её]л)[а-я]+ (?:день|дни)(?! недели)|(?<![а-яё])какой день был (?:самым )?(?:худш|грустн|тяж[её]л|плох)[а-я]+/u;
+const DAY_WORDS = new Set('самым тяжелым тяжёлым худшим грустным плохим лучшим счастливым хорошим best happiest greatest nicest worst saddest hardest day days ever so far is one which so лучший лучшие счастливый счастливые самый самые худший худшие грустный грустные тяжелый тяжёлый тяжелые тяжёлые день дни какой какие был были'.split(' '));
 /** "What was my best day this year?": by the moods I marked. A good day is told with what it was; of the hard ones only how many
  * there were, and the last of them. */
 function bestDay(question: string, said: string, life: LeadLife, marks: Marks, russian: boolean): Reply | null {
@@ -941,12 +941,13 @@ function bestDay(question: string, said: string, life: LeadLife, marks: Marks, r
   const top = (best ? Math.max : Math.min)(...all.map(({ n }) => n));
   const days = all.filter(({ n }) => n === top).sort((a, b) => (a.day < b.day ? 1 : -1));
   // a worst day in a time I handle with care isn't counted, and the answer says so (ask.ts: summary does the same for months)
-  const without = !best && marked_.length > all.length && marked_.some(({ day, n }) => n <= top && !all.some((one) => one.day === day)) ? ` ${CARE_LEFT_OUT[russian ? 'ru' : 'en']}` : '';
+  const without = !best && marked_.length > all.length && marked_.some(({ day, n }) => n <= top && !all.some((one) => one.day === day));
   const mood = days[0].mood;
   const marked = russian ? `Дней с настроением «${moodRu(mood)}»${when_}: ${days.length}` : `I marked ${days.length === 1 ? 'one day' : count(days.length, 'day')} as ${mood}${when_}`;
   if (!best) {
     const [{ day }] = days;
-    return { kind: 'answer', say: russian ? `${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.${without}` : `${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.${without}`, from: 'counted', lines: [], rest: [], sure: true, day };
+    const apart = (said: string) => (without ? apartFromCare(said, russian) : said);
+    return { kind: 'answer', say: russian ? apart(`${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.`) : apart(`${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.`), from: 'counted', lines: [], rest: [], sure: true, day };
   }
   const out = marks.gone.size || marks.quiet.size ? (one: string) => outOfTouch(marks, one) : null;
   const held = holding(life, days.map(({ day }) => day), careHidden(marks, plain ? question : '', life.today), out);

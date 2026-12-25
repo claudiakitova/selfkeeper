@@ -2141,13 +2141,23 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   if (!all?.records.some(({ kind }) => kind === 'mood') || !rest.some(cared)) return all;
   const without = summarize(rest.filter((entry) => !cared(entry)), asks);
   if (!without?.records.some(({ kind }) => kind === 'mood')) return { text: CARE_IS_IN[russian ? 'ru' : 'en'], records: [], alone: true };
-  return without.text === all.text ? all : { ...without, text: `${without.text} ${CARE_LEFT_OUT[russian ? 'ru' : 'en']}` };
+  return without.text === all.text ? all : { ...without, text: apartFromCare(without.text, russian) };
 }
 
 /** When there is nothing but such a time to answer with. */
 export const CARE_IS_IN = { en: 'That is from a time I handle with care. It is in My story.', ru: 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' };
-/** Under an answer that left out my moods from a time I handle with care. */
-export const CARE_LEFT_OUT = { en: 'The times I handle with care are left out.', ru: 'Время, к которому я отношусь бережно, сюда не входит.' };
+/** How an answer begins that left out my moods from a time I handle with care: said at the end, the sentence before it wasn't true. */
+export const CARE_LEFT_OUT = { en: 'Apart from the times I handle with care, ', ru: 'Если не считать времени, к которому я отношусь бережно, ' };
+const SHORT_MONTH = /\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?= \d{4}\b)/gu;
+/** "Apart from the times I handle with care, my lowest month was January 2025.": asked for the worst month, one is enough. */
+export function apartFromCare(text: string, russian: boolean): string {
+  const said = text
+    .replace(/^(My lowest month was [^.]+\.) Next come [^.]+\.$/u, '$1')
+    .replace(/^My (?:lowest|best) months? [^.]+\./u, (sentence) => sentence.replace(SHORT_MONTH, (short) => MONTH_NAMES.find((name) => name.startsWith(short))!))
+    .replace(/^Мой (самый тяжёлый|лучший) месяц: (\p{L}+ \d{4})\.(?: Дальше ([^.]+)\.)?$/u, (_, which: string, month: string, next?: string) => (which === 'лучший' ? `Лучшим месяцем был ${month} года.${next ? ` Дальше ${next}.` : ''}` : `Самым тяжёлым месяцем был ${month} года.`));
+  const lower = /^(?:My|By|In|From|On|Мо[йия]|По|В|Во|С|За|Самым|Лучши[ме]|Месяцы|Дней)(?!\p{L})/u.test(said);
+  return `${CARE_LEFT_OUT[russian ? 'ru' : 'en']}${lower ? said[0].toLowerCase() + said.slice(1) : said}`;
+}
 
 /** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"
  * (ask.py: LIGHT). */
