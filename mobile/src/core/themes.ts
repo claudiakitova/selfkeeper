@@ -9,6 +9,9 @@
 // "price hike"). tests/themes.test.ts tries them against ordinary sentences: a beginning that also starts an everyday
 // word is a mistake ("футболк" is a T-shirt, "йогурт" isn't yoga, "хорошо" isn't a choir).
 //
+// The words are English and Russian. Somebody who starts to search in German about knitting writes "stricken", so for them
+// a theme may only seem to stop: quiet.ts says nothing then, but for the few whose word is the same nearly `everywhere`.
+//
 // Phone-only.
 
 export type Theme = {
@@ -19,19 +22,21 @@ export type Theme = {
   many?: true;
   words: string;
   not?: string;
+  /** its word is the same in most languages: "cello", "tennis" */
+  everywhere?: true;
 };
 
 export const THEMES: readonly Theme[] = [
   // music I make
-  { id: 'cello', name: 'The cello', words: 'cello$ cellos$ cellist violoncello виолончел' },
+  { id: 'cello', name: 'The cello', everywhere: true, words: 'cello$ cellos$ cellist violoncello виолончел' },
   { id: 'violin', name: 'The violin', words: 'violin$ violins$ violinist viola$ скрипк скрипач' },
   { id: 'guitar', name: 'The guitar', words: 'guitar гитар', not: 'hero$' },
-  { id: 'piano', name: 'The piano', words: 'piano$ pianos$ pianist пианино$ фортепиан рояль$ рояля$ рояле$ роялем$' },
+  { id: 'piano', name: 'The piano', everywhere: true, words: 'piano$ pianos$ pianist пианино$ фортепиан рояль$ рояля$ рояле$ роялем$' },
   { id: 'drums', name: 'The drums', many: true, words: 'drums$ drummer drumming$ drumkit барабаны$ барабанах$ барабанщи', not: 'brake washing brakes' },
   { id: 'flute', name: 'The flute', words: 'flute$ flutist flautist флейт', not: 'champagne' },
   { id: 'saxophone', name: 'The saxophone', words: 'saxophon саксофон' },
   { id: 'accordion', name: 'The accordion', words: 'accordion аккордеон баян$ баяне$' },
-  { id: 'ukulele', name: 'The ukulele', words: 'ukulele укулеле' },
+  { id: 'ukulele', name: 'The ukulele', everywhere: true, words: 'ukulele укулеле' },
   { id: 'singing', name: 'Singing', words: 'choir$ choirs$ choral$ karaoke$ singing+lesson singing+class vocal+lesson voice+lesson хор$ хоре$ хора$ хоровой$ хоровое$ вокал$ вокала$ вокалу$ вокалом$ караоке$' },
   // things I make
   { id: 'pottery', name: 'Pottery', words: 'pottery$ potter\'s+wheel ceramics$ kiln$ kilns$ stoneware гончар керамика$ керамики$ керамику$ керамикой$ керамике$ глина$ глины$ глину$ глиной$', not: 'barn' },
@@ -44,7 +49,7 @@ export const THEMES: readonly Theme[] = [
   { id: 'photography', name: 'Photography', words: 'photography$ darkroom$ film+camera camera+lens street+photo фотоаппарат фотопленк объектив+для пленочн+фото фотографировать$', not: 'wedding passport' },
   { id: 'printing', name: '3D printing', words: '3d+print 3d+printer 3d+принтер 3d+печат 3д+принтер 3д+печат filament$' },
   { id: 'electronics', name: 'Building electronics', words: 'arduino raspberry+pi soldering$ ардуино паяльник паять$' },
-  { id: 'lego', name: 'Lego', words: 'lego$ legos$ лего$' },
+  { id: 'lego', name: 'Lego', everywhere: true, words: 'lego$ legos$ лего$' },
   // food
   { id: 'baking', name: 'Baking', words: 'baking$ sourdough$ bread+recipe cake+recipe cookie+recipe выпечк закваск испечь$ пеку$ испекл рецепт+торта рецепт+хлеба рецепт+пирога', not: 'soda powder' },
   { id: 'cooking', name: 'Cooking', words: 'recipe$ recipes$ cookbook cooking$ рецепт$ рецепты$ рецептов$ кулинар', not: 'врач$ врача$ лекарств аптек очки$ очков$ disaster' },
@@ -59,21 +64,21 @@ export const THEMES: readonly Theme[] = [
   { id: 'swimming', name: 'Swimming', words: 'swimming$ swam$ плавани плаваю$ плавать$ поплавать$', not: 'trunks suit' },
   { id: 'climbing', name: 'Climbing', words: 'bouldering$ climber$ climbers$ rock+climbing climbing+gym climbing+wall climbing+shoes скалолаз скалодром боулдеринг альпинизм альпинист' },
   { id: 'hiking', name: 'Hiking', words: 'hike$ hikes$ hiking$ hiked$ trekking$ в+поход$ в+походе$ поход+в+горы походы+в+горы треккинг', not: 'price prices rate rates fare tax rent магазин врачу' },
-  { id: 'camping', name: 'Camping', words: 'camping$ campsite campground sleeping+bag tent$ tents$ кемпинг палатка$ палатки$ палатку$ палатке$ палаткой$ спальник', not: 'oxygen' },
+  { id: 'camping', name: 'Camping', everywhere: true, words: 'camping$ campsite campground sleeping+bag tent$ tents$ кемпинг палатка$ палатки$ палатку$ палатке$ палаткой$ спальник', not: 'oxygen' },
   { id: 'skiing', name: 'Skiing', words: 'ski$ skis$ skiing$ skied$ snowboard лыжи$ лыжах$ лыжный$ лыжная$ лыжня$ горнолыж сноуборд' },
   { id: 'skating', name: 'Skating', words: 'ice+skating ice+rink figure+skating skateboard skatepark roller+skat фигурное+катание на+коньках$ скейтборд роликах$' },
   { id: 'surfing', name: 'Surfing', words: 'surfing$ surfboard surf+camp surf+lesson серфинг серфер', not: 'web internet net channel channels couch crowd' },
   { id: 'sailing', name: 'Sailing', words: 'sailing$ sailboat regatta яхтинг парусн', not: 'plain smooth' },
   { id: 'kayaking', name: 'Kayaking', words: 'kayak paddleboard canoeing$ байдарк каяк сапборд' },
   { id: 'diving', name: 'Diving', words: 'scuba snorkel freediving$ diving+course дайвинг фридайвинг' },
-  { id: 'tennis', name: 'Tennis', words: 'tennis$ теннис$ теннисн', not: 'elbow' },
+  { id: 'tennis', name: 'Tennis', everywhere: true, words: 'tennis$ теннис$ теннисн', not: 'elbow' },
   { id: 'football', name: 'Football', words: 'football$ soccer$ футбол$ футбола$ футболе$ футболом$ футболу$ футбольн футболист' },
-  { id: 'basketball', name: 'Basketball', words: 'basketball баскетбол' },
-  { id: 'volleyball', name: 'Volleyball', words: 'volleyball волейбол' },
-  { id: 'badminton', name: 'Badminton', words: 'badminton бадминтон' },
-  { id: 'hockey', name: 'Hockey', words: 'hockey$ хоккей хоккеи' },
-  { id: 'golf', name: 'Golf', words: 'golf$ golfing$ играть+в+гольф', not: 'vw volkswagen gti' },
-  { id: 'martial', name: 'Martial arts', many: true, words: 'judo$ karate$ aikido$ taekwondo$ jiu+jitsu kickboxing$ martial+arts дзюдо$ карате$ каратэ$ айкидо$ тхэквондо$ кикбоксинг' },
+  { id: 'basketball', name: 'Basketball', everywhere: true, words: 'basketball баскетбол' },
+  { id: 'volleyball', name: 'Volleyball', everywhere: true, words: 'volleyball волейбол' },
+  { id: 'badminton', name: 'Badminton', everywhere: true, words: 'badminton бадминтон' },
+  { id: 'hockey', name: 'Hockey', everywhere: true, words: 'hockey$ хоккей хоккеи' },
+  { id: 'golf', name: 'Golf', everywhere: true, words: 'golf$ golfing$ играть+в+гольф', not: 'vw volkswagen gti' },
+  { id: 'martial', name: 'Martial arts', everywhere: true, many: true, words: 'judo$ karate$ aikido$ taekwondo$ jiu+jitsu kickboxing$ martial+arts дзюдо$ карате$ каратэ$ айкидо$ тхэквондо$ кикбоксинг' },
   { id: 'riding', name: 'Horse riding', words: 'horse+riding horseback riding+lesson equestrian dressage$ верховая+езда верховой+езд верховую+езд конный+спорт конюшн' },
   { id: 'dancing', name: 'Dancing', words: 'dancing$ ballet$ tango$ ballroom$ lindy+hop dance+class dance+lesson dance+studio swing+dance танцы$ танцам$ танцами$ танцах$ танцую$ танцевать$ балет$ балета$ танго$' },
   { id: 'fishing', name: 'Fishing', words: 'fishing$ angling$ рыбалк спиннинг', not: 'compliments phishing' },

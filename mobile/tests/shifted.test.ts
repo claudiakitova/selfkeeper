@@ -10,7 +10,7 @@ import type { Mine } from '../src/core/mine.ts';
 import { forAnyone, isPrivate } from '../src/core/onscreen.ts';
 import type { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
-import { goesUntil, MOST, noteOf, oneFrom, shifts, slow, type Monthly } from '../src/core/shifted.ts';
+import { goesUntil, inShort, MOST, noteOf, oneFrom, shifts, slow, type Monthly } from '../src/core/shifted.ts';
 import { everyday, tongueOf } from '../src/core/tongues.ts';
 
 const TODAY = '2026-12-10';
@@ -213,6 +213,7 @@ test('at most three, and no em dash anywhere', () => {
   const files = made(5, { from: '2020-01', german: (month) => (month < '2024' ? 0.1 : 0.8), chats: (month) => (month < '2023' ? 0 : month < '2025' ? 0.05 : 0.8), fresh: (month) => (month < '2024' ? 0.6 : 0.05) });
   const all = shifts(files, {}, TODAY);
   assert.equal(all.length, MOST);
+  assert.equal(inShort(all), 'German, AI chats, music I know');
   assert.ok(!JSON.stringify(all.map((one) => [one.title, one.measure, one.note, noteOf(one)])).includes('—'));
 });
 

@@ -31,6 +31,8 @@ export type Shift = {
   id: string;
   /** "I look things up in German now" */
   title: string;
+  /** the same in a word or two, for a row: "German", "AI chats" */
+  short: string;
   /** what the bars count: "Searches in German, out of a hundred" */
   measure: string;
   bars: Bar[];
@@ -172,6 +174,7 @@ export function* shiftsOf(files: Files, mine: Mine, today: string): Generator<vo
       out.push({
         id: `searches:${tongue}`,
         title: last >= 0.5 && first < 0.5 ? `I look things up in ${name} now` : `I look more up in ${name} than I used to`,
+        short: name,
         measure: `Searches in ${name}, out of a hundred`,
         bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
         note: "Searches that are only a name don't count: they could be in any language.",
@@ -184,12 +187,14 @@ export function* shiftsOf(files: Files, mine: Mine, today: string): Generator<vo
     if (asked) out.push(asked);
     yield;
 
-    const length = slow(long, 80, 8);
+    // another language says the same with fewer words, or more: then that is the change, and not how long they are
+    const length = risen.length ? null : slow(long, 80, 8);
     if (length) {
       const { bars, up } = length;
       out.push({
         id: up ? 'searches:longer' : 'searches:shorter',
         title: up ? 'My searches got longer' : 'My searches got shorter',
+        short: up ? 'longer searches' : 'shorter searches',
         measure: 'Searches of five words or more, out of a hundred',
         bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
         note: '',
@@ -236,6 +241,7 @@ function askedMore(files: Files, mine: Mine, searchesEnd: string, now: (month: s
   return {
     id: 'asked',
     title: bars[bars.length - 1].share > 0.5 ? 'I start more AI chats than I search' : 'I start more AI chats than I used to',
+    short: 'AI chats',
     measure: 'AI chats, out of a hundred searches and AI chats',
     bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
     note: 'A chat counts once, however long it is.',
@@ -279,6 +285,7 @@ function newToMe(files: Files, mine: Mine): Shift | null {
   return {
     id: up ? 'music:new' : 'music:known',
     title: up ? 'More of the music I play is new to me' : 'I play more of the music I already know',
+    short: up ? 'new music' : 'music I know',
     measure: 'Listening to artists new to me, out of a hundred minutes',
     bars: bars.map(({ year, share }) => ({ year, n: hundred(share) })),
     note: "New to me: I wasn't playing them a year earlier.",
@@ -322,6 +329,12 @@ export function oneFrom(shift: Shift, year: string, life: Pick<Life, 'people'>, 
 }
 
 // ---------- in my year ----------
+
+/** The changes in a line under the row on My story: "German, AI chats, longer searches". */
+export const inShort = (found: readonly Shift[]): string => {
+  const said = found.map(({ short }) => short).join(', ');
+  return said && said[0].toUpperCase() + said.slice(1);
+};
 
 /** The last year of a change: the one its note goes to. */
 export const lastYear = (shift: Shift): string => shift.bars[shift.bars.length - 1].year;

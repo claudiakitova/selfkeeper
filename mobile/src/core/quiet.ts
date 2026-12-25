@@ -8,7 +8,8 @@
 // isn't quiet: the same three months were empty a year before too.
 //
 // Messages don't make a theme big (each chat's copy begins at its own time) but they can say it isn't quiet. And a copy that ends in
-// June doesn't make a theme quiet in July: every source that told of it has to reach that far.
+// June doesn't make a theme quiet in July: every source that told of it has to reach that far. Nor does another language: the
+// words of the themes are English and Russian, and knitting can go on in German (elsewhere).
 //
 // A theme can go quiet because of something hard. So nothing is said when it stopped in or near a time I handle with care, in a month
 // of low moods, near a death, a parting or an injury in my own lines, or the end of a chat with someone who has died or whom I
@@ -30,6 +31,7 @@ import { hardMonth } from './surprise.ts';
 import { inSentence, themeOf, themesIn, type Theme } from './themes.ts';
 import { HEAVY, mayMention, namesGone, speaksToday } from './thisday.ts';
 import { addMonths, dateLabel, STALE } from './today.ts';
+import { tongueOf } from './tongues.ts';
 
 const BIGGEST = 15;
 const OVER = 24; // months a theme is big in
@@ -52,7 +54,13 @@ type Came = {
   lines: ThemeLine[];
 };
 /** What a life says of every theme: the slow part, worked out once (gather). */
-export type Themes = { came: Map<string, Came>; reach: Map<string, string>; first: number };
+export type Themes = {
+  came: Map<string, Came>;
+  reach: Map<string, string>;
+  first: number;
+  /** month → my searches in other languages than the list of themes has, and all whose language can be told */
+  other: Map<number, [other: number, all: number]>;
+};
 
 /** The last day each source is known to reach: a copy with my chats up to November has my posts up to November too, even when
  * I wrote none since May. */
@@ -97,12 +105,20 @@ function put(themes: Themes, source: string | null, line: ThemeLine): readonly s
 
 /** Reads everything of mine in my copies for its themes, a step at a time. */
 export function* gather(files: FileLife, today: string): Generator<void, Themes> {
-  const themes: Themes = { came: new Map(), reach: reaches(files, today), first: Infinity };
+  const themes: Themes = { came: new Map(), reach: reaches(files, today), first: Infinity, other: new Map() };
   const add = (source: string | null, day: string, kind: ThemeLine['kind'], text: string, to = '') => {
     if (dated(day) && day <= today && text) put(themes, source, { day, kind, to, text });
   };
   for (const [month, queries] of files.searches) {
-    for (const query of queries.keys()) add('searches', month, 'search', query);
+    let [other, told] = [0, 0];
+    for (const query of queries.keys()) {
+      add('searches', month, 'search', query);
+      const found = tongueOf(query);
+      if (!found) continue;
+      told += 1;
+      if ('tongue' in found && found.tongue !== 'en' && found.tongue !== 'ru') other += 1;
+    }
+    if (dated(month)) themes.other.set(ord(month), [other, told]);
     yield;
   }
   for (const chats of files.asked.values()) for (const [day, title] of chats) add('AI chats', day, 'AI chat', title);
@@ -133,7 +149,7 @@ export function* gather(files: FileLife, today: string): Generator<void, Themes>
 
 /** The same with what I wrote here: my notes and my lines about a day. `from` stays as it is, so it can be used again. */
 export function withMine(from: Themes, notes: readonly Note[], mine: Mine, today: string): Themes {
-  const own: Themes = { came: new Map(), reach: from.reach, first: from.first };
+  const own: Themes = { ...from, came: new Map() };
   for (const note of notes) {
     if (dated(note.date) && note.date <= today && !byUs(note) && !note.removed) put(own, OWN, { day: note.date, kind: 'note', to: '', text: note.note ? `${note.title}. ${note.note}` : note.title });
   }
@@ -188,6 +204,18 @@ function knownUntil({ came, reach }: Themes, id: string, at: number, today: stri
 
 const isBig = (all: Sizes, id: string, at: number) =>
   all.among(id, at - OVER, at - 1) && all.months(id, at - OVER, at - 1) >= EIGHT && all.months(id, at - OVER, at - OVER / 2 - 1) > 0 && all.months(id, at - OVER / 2, at - 1) > 0;
+const IN_OTHER = 0.25;
+const MORE = 0.15;
+/** Whether I search more in another language than I did: then a theme may go on there, under a word the list doesn't have. */
+function elsewhere({ other }: Themes, at: number): boolean {
+  const share = (from: number, until: number) => {
+    let [some, all] = [0, 0];
+    for (let month = from; month <= until; month++) { some += other.get(month)?.[0] ?? 0; all += other.get(month)?.[1] ?? 0; }
+    return all ? some / all : 0;
+  };
+  const now = share(at - HALF_YEAR, at - 1);
+  return now >= IN_OTHER && now - share(at - OVER, at - HALF_YEAR - 1) >= MORE;
+}
 /** Empty in the same months a year before: it sleeps every year. */
 const sleeps = (all: Sizes, id: string, at: number) => !all.among(id, at - 12 - LAST, at - 12 - 1);
 
@@ -202,7 +230,7 @@ export function cameBack(themes: Themes, mine: Mine, today: string): Often | nul
       const fresh = at - last > HALF_YEAR;
       last = at;
       const later = at + 14; // months 10 to 15 after it, the last of them
-      if (!fresh || !isBig(all, id, at) || knownUntil(themes, id, at, today) < later || inCare(mine, monthOf(at - LAST))) continue;
+      if (!fresh || !isBig(all, id, at) || (!themeOf(id)?.everywhere && elsewhere(themes, at)) || knownUntil(themes, id, at, today) < later || inCare(mine, monthOf(at - LAST))) continue;
       quiet += 1;
       if (all.among(id, at + 9, later)) again += 1;
     }
@@ -302,7 +330,7 @@ export function quietNow(at: At): QuietTheme[] {
     const theme = themeOf(id);
     if (!theme) continue;
     const now = Math.min(ord(today), knownUntil(themes, id, ord(today), today) + 1);
-    if (now < ord(addMonths(today, -STALE)) || now - OVER < themes.first || !isBig(all, id, now) || sleeps(all, id, now)) continue;
+    if (now < ord(addMonths(today, -STALE)) || now - OVER < themes.first || !isBig(all, id, now) || sleeps(all, id, now) || (!theme.everywhere && elsewhere(themes, now))) continue;
     const latest = lines[lines.length - 1].day;
     if (ord(latest) >= now - LAST) continue; // not once, in my messages either
     const since = latest.slice(0, 7);
