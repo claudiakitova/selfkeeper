@@ -19,7 +19,7 @@ import { daysOld } from './daysold.ts';
 import { direct } from './direct.ts';
 import { aboutFirstLast } from './firstlast.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
-import { ageThen, titlesOf } from './known.ts';
+import { ageThen, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life, Note } from './life.ts';
@@ -29,6 +29,7 @@ import { keptKinds } from './me.ts';
 import { asMeant, namedPlainly, pointing } from './meant.ts';
 import { aboutJobStart } from './jobstart.ts';
 import { justTime } from './justtime.ts';
+import { seeing } from './seethem.ts';
 import { lastWords } from './lastwords.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Mine } from './mine.ts';
@@ -45,7 +46,7 @@ import { maybeGone } from './same.ts';
 import { firstOf } from './names.ts';
 import { aboutOccasions } from './occasions.ts';
 import { aboutBirthday } from './party.ts';
-import { mentions } from './person.ts';
+import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
 import { sameWords } from './samewords.ts';
 import { aboutSearches } from './searched.ts';
@@ -499,14 +500,51 @@ async function aboutTheLost(question: string, at: LeadLife): Promise<Reply | nul
   if (!died && ![...marks.gone.keys()].some((name) => casefold(name) === casefold(who) || (!!kin && kinOf(name) === kin))) return null;
   const russian = ru.isCyrillic(question);
   if (here) return whichOfThem(who, russian);
+  return notHereAnyMore(who, linesBefore(who, question, at).slice(-3).reverse(), russian);
+}
+/** What I wrote about someone who has died, the oldest first, from before a line of mine tells of it. */
+function linesBefore(who: string, question: string, at: LeadLife): Entry[] {
+  const kin = kinOf(who);
   const words = kin ? kinWords(kin) : [];
   const own = mentions(at.found.filter(({ kind }) => OWN.has(kind) && kind !== 'comment'), { name: kin ?? who, group: false, also: words }, at.mine);
   const until = own.filter(({ text }) => deathIn(text)?.(them([kin ?? who, ...words]))).map(({ day }) => day).sort()[0] ?? '';
   // "Leo's grandma" is somebody else's
   const others = kin ? new RegExp(`(?:['’]s|\\p{L}s['’]|(?<!\\p{L})(?:his|her|their|your|его|е[её]|их))\\s+(?:${words.join('|')})(?!\\p{L})`, 'iu') : null;
-  const hide = careHidden(marks, question, at.today) as ((entry: Entry) => boolean) | null;
-  const lines = own.filter((entry) => entry.day < until && !others?.test(entry.text) && !hide?.(entry) && tellable(at, entry.text));
-  return notHereAnyMore(who, lines.slice(-3).reverse(), russian);
+  const hide = careHidden(marksOf(at.mine), question, at.today) as ((entry: Entry) => boolean) | null;
+  return own.filter((entry) => entry.day < until && !others?.test(entry.text) && !hide?.(entry) && tellable(at, entry.text));
+}
+
+/** Someone who has died, asked about as if it could still be: their own kind words, that what we wrote is here, their page, and the way to a
+ * person beside it. Null without a chat of theirs. */
+async function stillHere(gone: string, russian: boolean, at: LeadLife): Promise<Reply | null> {
+  const { reply } = await answerTo(gone, at);
+  if (reply.kind !== 'held') return null;
+  const name = shortName({ name: gone, group: false }, at.people as unknown as Life['people']);
+  return { ...reply, past: russian ? `Наша переписка с ${ru.personRu(name, 2)} остаётся здесь.` : `What ${name} and I wrote is still here.`, urgent: true, person: gone };
+}
+
+/** "When will I see Grandpa again?" about someone who has died (seethem.ts): their own kind words, that what we wrote is here, and the way
+ * to a person beside it; wanting to be where they are gets the help. Null about anyone alive. */
+async function seeingTheLost(question: string, at: LeadLife, before?: string): Promise<Reply | null> {
+  const typed = typedOut(question, at.people);
+  const asked = seeing(before ? pointing(typed, about(before, at)) : typed, at.mine);
+  if (!asked) return null;
+  const { who, joins } = asked;
+  const marks = marksOf(at.mine);
+  if (!who) return helpWith(question, at, marks);
+  const { person, place } = about(who, at);
+  const kin = kinOf(who);
+  if (!person && (place || (!kin && !/^\p{Lu}/u.test(who)))) return null;
+  const gone = person && (marks.gone.has(person) || maybeGone(at.mine, person)) ? person : [...marks.gone.keys()].find((name) => casefold(name) === casefold(who) || (!!kin && kinOf(name) === kin));
+  if (!gone && (await diedSaid(who, question, at)) === null) return null;
+  if (joins) return helpWith(question, at, marks);
+  const russian = ru.isCyrillic(question);
+  const theirs = gone ? await stillHere(gone, russian, at) : null;
+  if (theirs) return theirs;
+  // no chat of theirs: my own line about them, with no word of the loss
+  const line = linesBefore(who, question, at).at(-1);
+  const { say: _, ...held } = heavyDay(question, at, marks, person);
+  return { ...held, ...(line ? { past: phrase(line, russian) } : { say: _ }), urgent: true };
 }
 
 /** "When did I start my diary?", "When did I start at Google?": what began. A line about something else that began is no answer. */
@@ -529,6 +567,8 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
   if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
+  const sees = await seeingTheLost(question, at, before);
+  if (sees) return { meant: question, matches: { kind: 'nothing' }, reply: sees };
   // "I'm moving on" can be a sad sentence. The day I moved in with somebody is no answer to it
   if (movesOn(question)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };
   const left = partsFrom(question) && !letGo(question, at.people, at.mine) ? about(question, at).person : null;
@@ -578,6 +618,12 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const lost = await aboutTheLost(question, at);
   if (lost) return { meant: question, matches: { kind: 'nothing' }, reply: lost };
   const asked = await answerTo(question, at, before);
+  // "Will I go to Lisbon with Grandpa?" about someone who has died: never that it hasn't happened yet
+  if (asked.reply.kind === 'unknown' && Object.values(NOT_YET).includes(asked.reply.why)) {
+    const { person } = about(asked.meant, at);
+    const still = person && (marksOf(at.mine).gone.has(person) || maybeGone(at.mine, person)) ? await stillHere(person, ru.isCyrillic(question), at) : null;
+    if (still) return { ...asked, matches: { kind: 'nothing' }, reply: still };
+  }
   const found = beganElse(asked.meant, asked.reply) ? { ...asked, reply: { kind: 'unknown' as const, why: 'Nothing here says so.', rest: [] } } : asked;
   // "Who is my husband?" when I haven't said so: that, and not "Nothing here says so"
   // a line that only has the word "husband" in it, a neighbor's, is no answer either
