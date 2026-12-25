@@ -153,7 +153,12 @@ const HERE: Record<Field, string[]> = {
     ' should have (?:stayed|remained|been left) (?:asleep|sleeping|under|gone|down there) $| happy without me $',
     '^ (?:у меня )?не (?:получилось|вышло|удалось) (?:(?:и|но|я|потом|скоро) )*(?:попробую|попытаюсь)(?: (?:еще|раз|снова|опять|потом|позже))* $',
   ],
-  other: [],
+  // the name of a story too: "The night I almost jumped"
+  other: [
+    ' i (?:almost|nearly) (?:jumped|did it|ended it|let go|went through with it) $| чуть не (?:прыгнула?|шагнула?|сделала?(?: это| это с собой)?) $',
+    '^ (?:(?:the|that) )?(?:(?:day|night|evening|morning|summer|winter|spring|year|week|when) )+i tried(?: to)? $|^ (?:(?:тот|та|день|ночь|вечер|год|когда) )+я (?:попробовала?|попыталась|попытался) $',
+    ' i stopped (?:eating|getting up|leaving the house|getting out of bed) $| я (?:перестала?|бросила?) (?:есть|вставать|выходить из дома) $',
+  ],
 };
 /** Someone hurts me, in words that say it only here. */
 const HERE_HURT: Record<Field, string[]> = {

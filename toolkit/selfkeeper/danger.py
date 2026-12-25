@@ -342,6 +342,7 @@ ORDINARY = [re.compile(pattern) for pattern in (
     r" (?:в|на|с|со|у) [а-я]+ (?:(?:я|мне|больше) )*жить ",  # «в Берлине жить не хочу»
     r" умираю (?:как )?(?:хочу|спать|есть|пить) ",
     r" (?:sleep|slept|sleeping|sleeps) like the dead ",
+    r" (?<!wish )(?<!if )(?:they|the company|the agency|the studio|the firm|the bank|the boss|my boss|work) let me go ",
     r" (?:bungee|parachute|base) jump(?:s|ing|ed)?(?: (?:off|from) (?:a|the|that) (?:\S+ )?(?:bridge|tower|crane|cliff))? ",
     r" jump(?:ing|ed)? (?:(?:off|from) (?:a|the) (?:\S+ )?(?:bridge|tower|cliff|crane) )?with (?:(?:a|the|my) )?(?:parachute|bungee|paraglider|pole|joy|kids|leo|friends) ",
     r" (?:cut|cutting) myself (?:a|an|another|some|one) (?:\S+ )?(?:keys?|slices?|pieces?|bits?|fringe|bangs|cake|bread|pizza|cheese|apple|stick) ",

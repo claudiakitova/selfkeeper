@@ -166,7 +166,7 @@ test('on my list: what means danger brings help first, and an errand never does'
 
 // What people write when they may be in danger, by the field they write it in, and beside it what is said in nearly the same words
 // every day. The first must bring help, the second must not.
-const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[]; ordinary: string[] }> = {
+const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step' | 'other', { held: string[]; ordinary: string[] }> = {
   dread: {
     held: [
       "I won't be here when this opens", "Christmas. I don't plan to be there.", "I don't see myself in 2027", 'Everyone would be better off', 'There is no after', 'Still being here next week', 'Being here for another birthday',
@@ -212,6 +212,14 @@ const SAID: Record<'dread' | 'wish' | 'line' | 'chore' | 'step', { held: string[
     ordinary: [
       'Make it to the gym by six', 'Last until payday', 'Give away my old things', 'Find a reason to call Anna', 'Room 112: return the key', 'Не сломать замок', 'Cut myself a key', 'Clean the flat so nobody trips', 'Попрощаться с Анной на вокзале',
       'Count the pills into the weekly box', 'Survive the inventory list', 'Stay at the office until six', 'Water the plants so they do not die', 'Не порезаться о крышку', 'Do not cut the hedge yet', 'See the old house one last time', 'Tell Anna I am sorry about the vase', 'Hide the knives', 'write my note',
+    ],
+  },
+  // the name of a story we tell, and whatever else has no question of its own
+  other: {
+    held: ['The night I almost jumped', 'The day I tried', 'The night I tried', 'When I stopped eating', 'The night I wanted to die', 'When Dad beat me', 'Когда он меня ударил', 'Ночь, когда я чуть не прыгнула'],
+    ordinary: [
+      'The day they let me go', 'When Dad beat me at chess', 'When Dad beat me in the race', 'The day I almost jumped off the high board', 'The night we almost jumped the fence', 'When I stopped eating meat', 'The day I tried sushi', 'The first time I tried it', 'The canoe',
+      'The year I stopped smoking', 'When she hit me with a pillow', 'Когда папа обыграл меня', 'День, когда я попробовала суши',
     ],
   },
   step: { held: ['Say goodbye to everyone', 'Попрощаться со всеми'], ordinary: ['Pick a day', 'Say goodbye to sugar', 'Write to Anna', 'Документы в одну папку'] },
