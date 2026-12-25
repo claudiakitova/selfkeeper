@@ -21,7 +21,7 @@ const TODAY = '2027-01-05';
 const PAUL = 'Paul Winter';
 
 /** Irene, with a friend she wrote with for years, more than with anyone, until `end`. */
-function withPaul(end: string, last: string, mine: Mine = {}) {
+function withPaul(end: string, last: string, mine: Mine = {}, notes: [day: string, title: string][] = [], others: string[] = []) {
   const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString('utf8')));
   let n = 0;
   for (let at = 2021 * 12 + 4; ; at++) {
@@ -34,6 +34,8 @@ function withPaul(end: string, last: string, mine: Mine = {}) {
   }
   files.said.push([end, PAUL, PAUL, last]);
   files.people.set(PAUL, { first: '2021-05-02', last: end, messages: n, mine: n / 2 });
+  for (const name of others) files.people.set(name, { first: '2021-05-02', last: '2026-11-20', messages: 40, mine: 20 });
+  for (const [day, title] of notes) files.notes.set(day.slice(0, 7), [...(files.notes.get(day.slice(0, 7)) ?? []), [day, title, '']]);
   const life = buildLife(photos, [], [], towns, files);
   const at = lifeToAsk({ life, files, notes: [], mine, today: TODAY, name: 'Irene Brooks', records: records(files, life), pairs: pairs(files) });
   /** the names it says or offers, not the lines it found on the way */
@@ -93,4 +95,24 @@ test('among people I still write with only words that end it count, and not when
   assert.equal(parted(chat(['2026-12-02', 'them', "I'm so angry with you"]), PAUL, '2027-03-05'), true);
   assert.equal(parted(chat(['2026-12-02', 'them', "I'm so angry with you"]), PAUL, TODAY), false);
   assert.equal(parted(chat(), 'Anna Berg', TODAY), false);
+});
+
+test('no date ahead of somebody I parted from comes up by itself, and one I ask about is told', async () => {
+  const notes: [string, string][] = [['2021-05-02', 'Met Paul Winter'], ['2026-02-20', "Paul's birthday"]];
+  const AHEAD = ["What's coming in 2027?", 'What can I look forward to in 2027?', "What's coming up in May?", "What's coming up in February?", 'Whose birthday is next?', 'Upcoming birthdays', 'important dates 2027', 'Что скоро будет?', 'У кого скоро день рождения?'];
+  for (const end of ['2026-02-10', '2027-01-03']) {
+    const ask = withPaul(end, NEVER, {}, notes);
+    for (const question of AHEAD) assert.doesNotMatch(await ask(question), /Paul|Пол(?!\p{L})/u, `${end} ${question}`);
+    assert.match(await ask("What's coming in 2027?"), /12 dates.*Leo.*Mom/u);
+    assert.match(await ask('Whose birthday is next?'), /Anna's on March 13/u);
+    for (const question of ["When is Paul's birthday?", "What's coming up with Paul?", 'Whose birthday is in February?']) assert.match(await ask(question), /Paul's (?:birthday is )?on February 20/u, `${end} ${question}`);
+    assert.match(await ask("What's coming up with Paul?"), /six years since I met Paul/u);
+  }
+  // a friend stays, and with two people called Paul the one I didn't part from doesn't bring the other up
+  const friends = withPaul('2026-10-20', 'See you tomorrow!', {}, notes);
+  assert.match(await friends("What's coming in 2027?"), /14 dates.*Paul/u);
+  assert.match(await friends('Whose birthday is next?'), /Paul/u);
+  const two = withPaul('2026-02-10', NEVER, {}, notes, ['Paul Sommer']);
+  for (const question of ["What's coming up in February?", "What's coming up in May?", "What's coming in 2027?"]) assert.doesNotMatch(await two(question), /Paul/u, question);
+  assert.match(await withPaul('2026-02-10', NEVER, {}, [['2021-05-02', 'Met Paul Sommer']], ['Paul Sommer'])("What's coming up in May?"), /six years since I met Paul Sommer/u);
 });
