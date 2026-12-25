@@ -29,6 +29,7 @@ export function boxWords({
   drafted,
   asked,
   listening = false,
+  large = false,
 }: {
   mode: Mode;
   /** the phone's own AI is there to write a draft; without it the screen shows what I wrote before, and never says "draft" */
@@ -40,11 +41,13 @@ export function boxWords({
   /** how many questions were asked so far */
   asked: number;
   listening?: boolean;
+  /** the phone's text is large: a question's field is one line, and a hint longer than the field is cut off */
+  large?: boolean;
 }): BoxWords {
   if (mode === 'ask') {
     return {
       title: 'Ask',
-      placeholder: listening ? 'Listening…' : asked + drafted ? 'Ask something else' : 'Ask about my life',
+      placeholder: listening ? 'Listening…' : asked + drafted ? (large ? 'Ask more' : 'Ask something else') : large ? 'Ask' : 'Ask about my life',
       label: 'My question',
       action: 'Ask',
       returnKey: 'send',
