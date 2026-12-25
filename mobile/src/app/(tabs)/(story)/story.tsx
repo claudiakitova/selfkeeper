@@ -15,7 +15,8 @@ import { Loading } from '../../../ui/start';
 import { useStory } from '../../../ui/story/book';
 import { BornRow } from '../../../ui/story/own';
 import { Head, RowCard } from '../../../ui/story/rows';
-import { DateUnknownRow, PlacesView, TripsView, YearsView } from '../../../ui/story/views';
+import { YearNumbers } from '../../../ui/story/numbers';
+import { DateUnknownRow, PlacesView, TripsView } from '../../../ui/story/views';
 
 type View3 = 'years' | 'trips' | 'places';
 const VIEWS: View3[] = ['years', 'trips', 'places'];
@@ -32,10 +33,13 @@ export default function MyStory() {
   const undated = undatedLine(files, mine);
   return (
     <Screen tab>
-      <Head>
-        <Title title="My story" />
-      </Head>
-      {!empty ? (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Head>
+          <Title title={view === 'years' || empty ? 'My story' : "Where I've been"} />
+        </Head>
+        {!empty && view === 'years' ? <Button title="Where I've been" kind="quiet" onPress={() => router.setParams({ view: 'trips' })} /> : null}
+      </View>
+      {!empty && view !== 'years' ? (
         <Segmented
           value={view}
           onChange={(next) => router.setParams({ view: next === 'years' ? undefined : next })}
@@ -89,7 +93,7 @@ export default function MyStory() {
       ) : view === 'places' ? (
         <PlacesView life={life} />
       ) : (
-        <YearsView life={life} />
+        <YearNumbers life={life} />
       )}
 
       {empty && undated ? (

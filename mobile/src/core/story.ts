@@ -140,8 +140,8 @@ export function chapterSpan(chapter: Pick<Chapter, 'from' | 'until' | 'now'> & {
 export function chapterLine(chapter: Pick<Chapter, 'place' | 'from' | 'until' | 'now' | 'asOf' | 'length' | 'before'>): string {
   if (chapter.before) return chapterSpan(chapter); // not years I lived: no length
   const span = chapterSpan(chapter);
-  // one year with no home known: "2010", not "2010 · 1 year", which would claim more than I said
-  return !chapter.place && /^\d{4}$/.test(span) ? span : `${span} · ${chapter.length}`;
+  // no home known: "1996 to 2017", not "1996 to 2017 · 4 years", which counts only the years that hold something
+  return chapter.place ? `${span} · ${chapter.length}` : span;
 }
 
 /** A home on Places: "Jan 2019 to now", "Jan 2019 to Aug 2025, where my data ends", "Mar 2012 to Feb 2016", one month. */
@@ -243,6 +243,13 @@ export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: strin
   if (!parts.length) for (const own of [...year.months.flatMap((month) => month.own ?? []), ...(year.own ?? [])].slice(0, 5)) parts.push(ownSaid(own));
   if (!parts.length && year.line) parts.push(firstSentence(year.line));
   return fit(parts);
+}
+
+/** A year in one short line, the first part of yearLine. A move is never left out: when it isn't that first part, it is `moved`. */
+export function yearSaid(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): { say: string; moved: string | null } {
+  const say = yearLine(year, runs, hidden).split(' · ')[0];
+  const place = movesIn(year.year, runs, hidden).at(-1)?.place;
+  return { say, moved: place && !say.startsWith('Moved to ') ? `Moved to ${place}` : null };
 }
 
 /**
@@ -437,6 +444,27 @@ export function yearCover(year: Pick<YearView, 'months'>, months: Map<string, Pi
   let busiest: Pick<MonthView, 'photoIds'> | null = null;
   for (const month of year.months) if (month.photoIds.length > (busiest?.photoIds.length ?? 0)) busiest = month;
   return busiest ? middle(busiest.photoIds) : null;
+}
+
+/**
+ * The pictures a year's number is made of: its cover, then one of each month with the most photos, in the order they were
+ * taken; a year of one or two months gives more from each, spread over it. Fewer when it has fewer photos, never the same twice.
+ */
+export function yearPictures(
+  year: Pick<YearView, 'months'>, months: Map<string, Pick<MonthView, 'photoIds'>>, photoOf: PhotoOf, most = 4,
+): string[] {
+  const cover = yearCover(year, months, photoOf);
+  const picked = new Set<string>(cover ? [cover] : []);
+  const from = (ids: string[]) => [...picked].some((id) => ids.includes(id));
+  const full = [...year.months].filter((month) => month.photoIds.length).sort((a, b) => b.photoIds.length - a.photoIds.length);
+  for (const month of full) if (picked.size < most && !from(month.photoIds)) picked.add(monthCover(month, photoOf) as string);
+  if (picked.size < most) {
+    const all = [...new Set(full.flatMap((month) => month.photoIds))];
+    for (let part = 1; part <= most; part += 1) if (picked.size < most && all.length) picked.add(all[Math.floor((part * all.length) / (most + 1))]);
+    for (const id of all.slice(0, 2 * most)) if (picked.size < most) picked.add(id);
+  }
+  const day = (id: string) => photoOf(id)?.day ?? '';
+  return [...picked].sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
 }
 
 /** The one picture for a month: from its longest trip if it had one, or its middle photo. */
