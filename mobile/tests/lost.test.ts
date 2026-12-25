@@ -131,6 +131,8 @@ test('a death in the last three months, by a mark or by any line of mine', () =>
     assert.equal(lately(made([note('2026-10-02', title)])), false, `${title}, four months ago`);
   }
   for (const title of ['My phone died', 'Dinner with Mom', 'She is gone for the weekend', 'The battery died twice', 'Lost my keys', 'Goodbye, summer', 'A film about a funeral', 'The deadline is on Friday', 'Grandpa turned 94']) assert.equal(lately(made([note('2026-12-18', title)])), false, title);
+  // a post alone doesn't: it may be a singer, or a poem
+  for (const text of ['He died today', 'She is gone', 'My cat died', 'Rest in peace, David']) assert.equal(lately(made([], {}, (files) => files.posts.set('2027-01', [['2027-01-20', 'Facebook', text]]))), false, text);
   // in my calendar, still to come; on the page for what I dread; in a chat
   assert.equal(lately(made([], {}, (files) => files.calendar.set('2027-02', [['2027-02-02', "Grandpa's funeral"]]))), true);
   assert.equal(lately(made([]), wrote('dread', "Mom's funeral", '2027-01-20')), true);
@@ -144,6 +146,95 @@ test('a death in the last three months, by a mark or by any line of mine', () =>
   assert.equal(lately(made([], { Grandpa: '2025-12-11' }), { [mineKey.personGone('Grandpa')]: 'yes' }), false);
   // before my life is read there are still my own words
   assert.equal(diedLately({ life: null, files: new FileLife(), mine: wrote('dread', "Mom's funeral", '2027-01-20'), today: '2027-01-28' }), true);
+});
+
+/** Twenty years with 600 people, forty of them close for years, and lines of loss among everything else I wrote. */
+function twentyYears(lines: Note[], posts: [string, string][] = [], diary: [string, string][] = []) {
+  const files = new FileLife();
+  const day = (month: number, on: number) => `${2007 + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}-${String(on).padStart(2, '0')}`;
+  for (let i = 0; i < 600; i += 1) {
+    const months = i < 40 ? 90 : i < 200 ? 12 : 3; // who stops, stops somewhere in these years
+    const from = (i * 37) % (i < 10 ? 1 : 240 - months);
+    for (let month = i < 10 ? 150 : from; month < (i < 10 ? 240 : from + months); month += 1) for (let n = 0; n < (i < 40 ? 8 : 2); n += 1) files.message(day(month, 1 + ((i + n * 3) % 27)), `Name${i} Last${i % 90}`, n % 2 === 0);
+  }
+  for (const [on, text] of posts) files.posts.set(on.slice(0, 7), [...(files.posts.get(on.slice(0, 7)) ?? []), [on, 'Facebook', text]]);
+  for (const [on, text] of diary) files.diary.set(on.slice(0, 7), [...(files.diary.get(on.slice(0, 7)) ?? []), [on, text]]);
+  return { life: buildLife([], lines, [], towns, files), files };
+}
+
+test('twenty years of old sorrows, poems and news take at most a handful of people off a page', () => {
+  const life = twentyYears(
+    [note('2009-04-02', 'The funeral'), note('2012', 'She is gone'), note('2014-06', 'He died'), note('2016-02-11', 'We broke up'), note('2018-09-30', 'He is gone', 'I still don’t believe it.'), note('2021', 'It’s over'), note('2023-05-06', 'They are gone')],
+    [['2008-03-03', 'She is gone. The house is quiet and the river knows.'], ['2010-10-12', 'He died today. A great singer.'], ['2011-01-20', 'They are gone, the birds of my youth'], ['2013-07-07', 'We broke up. (from a film I liked)'], ['2015-02-02', 'Her last breath was a song'], ['2017-08-21', 'The funeral of the old theater'], ['2019-11-11', 'He is gone, and the city stays'], ['2022-04-04', 'It’s over!'], ['2024-12-01', 'Его больше нет. Эпоха ушла.']],
+    [['2010-05-05', 'Slept badly. She is dead, he said. I made tea.'], ['2017-03-14', 'He passed away this morning.'], ['2020-06-18', 'The burial was at noon.'], ['2025-01-09', 'She died in the night.']],
+  );
+  const some = lost(life);
+  assert.ok(some.length <= 3, some.join(', '));
+  assert.deepEqual(some.filter((one) => /^Name\d /u.test(one)), [], 'nobody of the ten I write with now');
+  // a friend named in one of them is still kept out, and only that one
+  const named = lost(twentyYears([note('2026-12-28', 'Name3 Last3 died'), note('2009-04-02', 'The funeral')]));
+  assert.deepEqual(named.filter((one) => one.endsWith('died')), ['Name3 Last3 died']);
+});
+
+test('a line without a name takes a friend away only when we were close, and it fits one or two', () => {
+  const end = '2026-05-11';
+  const friends = (names: string[], from: string, line: Note, add: (files: FileLife) => void = () => {}) => lost(made([line], {}, (files) => { for (const name of names) chat(files, name, from, end); add(files); }));
+  const gone = note('2026-05-12', 'He is gone');
+  assert.deepEqual(friends(['Tom Reed'], '2025-01-01', gone), ['Tom Reed over']);
+  assert.deepEqual(friends(['Tom Reed', 'Max Lind'], '2025-01-01', gone), ['Max Lind over', 'Tom Reed over']);
+  assert.deepEqual(friends(['Tom Reed', 'Max Lind', 'Eva Stone'], '2025-01-01', gone), [], 'three fit: nobody can tell');
+  assert.deepEqual(friends(['Tom Reed'], '2026-03-01', gone), [], 'we had only just met');
+  for (const on of ['2026', '2026-05']) assert.deepEqual(friends(['Tom Reed'], '2025-01-01', note(on, 'He is gone')), [], on);
+  // someone of my family went silent that day: then it is them
+  assert.deepEqual(lost(made([gone], { Grandpa: end, 'Leo Hart': end })), ['Grandpa died']);
+  // four such days in my life, each with a friend who stopped: more than such lines can know
+  const days = ['2023-05-11', '2024-05-11', '2025-05-11', '2026-05-11'];
+  const four = (n: number) => lost(made(days.slice(0, n).map((day) => note(`${day.slice(0, 8)}12`, 'He is gone')), {}, (files) => days.forEach((day, i) => chat(files, `Friend${i} Reed`, '2022-06-01', day))));
+  assert.equal(four(3).length, 3);
+  assert.deepEqual(four(4), []);
+});
+
+test('a post is a poem, a song or the news: without a name it says nothing', () => {
+  const post = (text: string) => (files: FileLife) => files.posts.set('2026-05', [['2026-05-12', 'Facebook', text]]);
+  const ends = { Mom: '2026-05-11', 'Leo Hart': '2026-05-11' };
+  for (const text of ['She is gone. I held her hand.', 'We broke up', 'Christmas without Mom', 'The funeral', 'Leo left.', 'It’s over']) assert.deepEqual(lost(made([note('2022-04-01', 'Moved in with Leo')], ends, post(text))), [], text);
+  assert.deepEqual(lost(made([], ends, post('Mom died this morning'))), ['Mom died'], 'with her name it does');
+  // a year or a month alone only for my family, and only when they went silent in it
+  assert.deepEqual(lost(made([note('2026', 'She is gone')], ends)), ['Mom died']);
+  assert.deepEqual(lost(made([note('2026-05', 'She is gone')], ends)), ['Mom died']);
+  assert.deepEqual(lost(made([note('2025', 'She is gone')], { Mom: '2024-12-27' })), []);
+  assert.deepEqual(lost(made([note('2026-06', 'She is gone')], ends)), []);
+});
+
+test('a life without chats, and a line without a day, are read all the same', () => {
+  const files = new FileLife();
+  const alone = { life: buildLife([], [note('2026-05-12', 'She is gone'), note('2026-05-12', 'We broke up'), note('2026-05', 'Grandpa died')], [], towns, files), files };
+  assert.deepEqual(lost(alone), []);
+  assert.equal(over(alone.life, files).died(['Grandpa']), true);
+  assert.deepEqual(lost(made([], { Mom: '2026-05-11' }, (add) => add.diary.set('2026-05', [['', 'She is gone.'], ['someday', 'Mom died.'], ['2026-05-12', 'Rain.']]))), []);
+});
+
+test('a parting closes one person: whom I lived with, whom I said it of, or the only one I wrote with every day', () => {
+  const end = '2026-05-11';
+  const daily = (files: FileLife, name: string) => { for (let i = 0; i < 400; i += 1) for (const mine of [true, false]) files.message(new Date(Date.UTC(2025, 3, 7 + i)).toISOString().slice(0, 10), name, mine); };
+  const line = note('2026-05-13', 'We broke up');
+  assert.deepEqual(lost(made([line], {}, (files) => daily(files, 'Tom Reed'))), ['Tom Reed over']);
+  assert.deepEqual(lost(made([line], {}, (files) => { daily(files, 'Tom Reed'); daily(files, 'Max Lind'); })), [], 'two of them');
+  assert.deepEqual(lost(made([line], {}, (files) => chat(files, 'Tom Reed', '2022-01-01', end))), [], 'once a week');
+  assert.deepEqual(lost(made([line], {}, (files) => { daily(files, 'Tom Reed'); chat(files, 'Max Lind', '2022-01-01', end); }), { [mineKey.personIs('Max Lind')]: 'my husband' }), ['Max Lind over']);
+  // four people called Leo: the one who went silent then
+  const leos = (files: FileLife) => { for (const [name, until] of [['Leo Stone', '2027-01-27'], ['Leo Reed', '2024-01-11'], ['Leo Lind', '2026-05-11']]) chat(files, name, '2022-01-01', until); };
+  assert.deepEqual(lost(made([note('2026-05-13', 'Leo and I broke up')], {}, leos)), ['Leo Lind over']);
+  assert.deepEqual(lost(made([note('2026-05-13', 'Leo left.')], {}, leos)), ['Leo Lind over']);
+  assert.deepEqual(lost(made([note('2022-02-01', 'Moved in with Leo Stone'), note('2026-05-13', 'Leo and I broke up')], {}, leos)), ['Leo Stone over']);
+});
+
+test('a long diary day is read around the words that matter, as a short line is', () => {
+  const long = (line: string) => `We went to the market and the rain began when we came home, so we stayed in and read for a long time. ${line} The kitchen was cold and I made tea. In the evening I slept on the sofa until the morning came again with rain.`;
+  const day = (text: string) => (files: FileLife) => files.diary.set('2026-05', [['2026-05-12', text]]);
+  const ends = { Mom: '2026-05-11' };
+  for (const line of ['She is gone.', 'R.I.P. Mom.', 'Mom. Rest in peace.', 'Мамы не стало.', 'Clearing out Mom’s flat.', 'She has stopped breathing.', 'Рождество без мамы.', 'Она ушла из жизни.', 'Mom passed last night.']) assert.deepEqual(lost(made([], ends, day(long(line)))), ['Mom died'], line);
+  for (const line of ['The cake is gone.', 'She let the dog go out.', 'The heart of the town is the market.', 'Она ушла в магазин.', 'Без сахара.', 'Mom’s wake up call came at six.', 'Память на телефоне кончилась.']) assert.deepEqual(lost(made([], ends, day(long(line)))), [], line);
 });
 
 test('it costs little on a large life, and next to nothing with each letter I type', () => {
