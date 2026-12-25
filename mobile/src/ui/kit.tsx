@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16, paddingRight: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
   title: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
   segments: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 10, padding: 2, gap: 2 },
