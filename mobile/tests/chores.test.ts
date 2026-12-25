@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { apartIn, type Part } from '../src/core/ahead-me.ts';
+import { apartIn, RISKY, type Part } from '../src/core/ahead-me.ts';
 import {
-  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, lastTime, laterChores, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
+  adding, again, backWords, choreThings, chores, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, lastTime, laterChores, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sampleChores, sampleReminders,
   sinceWords, starting, stopping, takingOff, typedMinutes, underAnHour, underAnHourWords, waitedWords, waitingLine, type Chore,
 } from '../src/core/chores.ts';
 import { addDays } from '../src/core/dates.ts';
@@ -193,5 +193,15 @@ test("Irene's: something waits, one comes back, and enough is done for a count",
     assert.deepEqual(underAnHour(all), { yes: 10, all: 12 });
     assert.equal(choreThings(all, today).length, 2);
     assert.match(lastTime(all, openChores(all, today)[0], today) ?? 'none', /25 minutes|none/);
+  }
+});
+
+test('kept after the help, it is no chore: no clock, no day to come back, nothing done, and never on Me', () => {
+  const mine = put({}, 'a', [...adding('Not kill myself today', '2026-10-01'), RISKY]);
+  for (const one of [mine, put(mine, 'a', [['running', String(NOW)]]), put(mine, 'a', [['back', '2027-01-20']]), put(mine, 'a', [['done', TODAY], ['minutes', '5']]), put(mine, 'a', [['gone', TODAY]])]) {
+    const all = read(one);
+    assert.deepEqual(heldChores(all).map(({ text }) => text), ['Not kill myself today']);
+    assert.deepEqual([openChores(all, TODAY), laterChores(all, TODAY), doneChores(all), offList(all), choreThings(all, TODAY)], [[], [], [], [], []]);
+    assert.deepEqual([runningChore(all), waitingLine(all, TODAY), underAnHour(all)], [null, null, null]);
   }
 });

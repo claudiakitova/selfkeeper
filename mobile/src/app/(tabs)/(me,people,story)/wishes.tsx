@@ -8,8 +8,7 @@ import { View } from 'react-native';
 import { dateIn, RISKY } from '../../../core/ahead-me.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, stepping, whenHappened, wishes, wishing, wishLine, type Wish } from '../../../core/wishes.ts';
 import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { OpenRow, Small, useApart, useAway, useParts, Write } from '../../../ui/ahead/writing';
-import { goTo } from '../../../ui/go';
+import { OnlyMine, OpenRow, Small, useApart, useAway, useParts, Write } from '../../../ui/ahead/writing';
 import { Button, Card, Group, Heading, Label, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Fold } from '../../../ui/me/parts';
@@ -28,6 +27,7 @@ export default function WishesPage() {
   const count = useMemo(() => cameTrue(all, today), [all, today]);
   const [open, setOpen] = useState<string | null | undefined>(undefined); // undefined: the latest one
   const [did, setDid] = useState<Did | null>(null);
+  const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [writes, setWrites] = useState(false);
   const [list, setList] = useState(false);
   const [every, setEvery] = useState(false);
@@ -40,6 +40,8 @@ export default function WishesPage() {
   const shown = open === undefined ? mineNow[0]?.id : open;
   const place = mineNow.findIndex(({ id }) => id === shown); // the open one opens in its place in the list
   const some = everyWish ? mineNow : mineNow.slice(0, Math.max(FIRST, place + 1));
+  const onTop = apartOnes.find((one) => one.risky && one.id === kept);
+  const rest = apartOnes.filter((one) => one !== onTop);
   const last = did ? all.find(({ id }) => id === did.id) : undefined;
 
   const opens = (id: string) => {
@@ -51,12 +53,14 @@ export default function WishesPage() {
     setOpen(null);
     setDid(one);
   };
+  const mineOnly = (one: Wish) => <OnlyMine key={one.id} on={one.on} words={[one.text, one.step]} onOut={() => ends({ id: one.id, what: 'out', back: takeOut(one.id) })} />;
   const card = (one: Wish) => (
     <WishCard
       key={one.id}
       one={one}
       onHappened={() => (put(one.id, [['done', today]]), ends({ id: one.id, what: 'happened' }))}
       onGone={() => (put(one.id, [['gone', today]]), ends({ id: one.id, what: 'gone' }))}
+      onRisky={() => setKept(one.id)}
       onOut={() => ends({ id: one.id, what: 'out', back: takeOut(one.id) })}
     />
   );
@@ -71,12 +75,13 @@ export default function WishesPage() {
         <Happened one={last} onDone={(done) => put(last.id, [['done', done]])} onUndo={() => (put(last.id, [['done', null]]), setDid(null))} />
       ) : null}
 
+      {onTop ? mineOnly(onTop) : null}
       <Rows some={place < 0 ? some : some.slice(0, place)} onOpen={opens} />
       {place < 0 ? null : card(mineNow[place])}
       {place < 0 ? null : <Rows some={some.slice(place + 1)} onOpen={opens} />}
       {mineNow.length > some.length || (everyWish && mineNow.length > FIRST) ? <Button title={everyWish ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEveryWish(!everyWish)} /> : null}
 
-      {writes || !mineNow.length ? (
+      {writes || (!mineNow.length && !onTop) ? (
         <Card>
           <Write
             typing="wish:new"
@@ -88,7 +93,8 @@ export default function WishesPage() {
             onKeep={(words, risky) => {
               const id = newId();
               put(id, [...wishing(words, today), ...(risky ? [RISKY] : [])]);
-              setOpen(id);
+              setOpen(risky ? null : id);
+              setKept(risky ? id : null);
               setWrites(false);
               setDid(null);
             }}
@@ -127,9 +133,9 @@ export default function WishesPage() {
           </Group>
         </Fold>
       ) : null}
-      {apartOnes.length ? (
+      {rest.length ? (
         <Fold title="Kept apart" detail="Not counted, and never brought up" icon="lock" tint="plain">
-          {apartOnes.map(card)}
+          {rest.map((one) => (one.risky ? mineOnly(one) : card(one)))}
         </Fold>
       ) : null}
     </Screen>
@@ -150,7 +156,7 @@ function Rows({ some, onOpen }: { some: Wish[]; onOpen: (id: string) => void }) 
 }
 
 /** What I want, my first step, and the two ways it can end. */
-function WishCard({ one, onHappened, onGone, onOut }: { one: Wish; onHappened: () => void; onGone: () => void; onOut: () => void }) {
+function WishCard({ one, onHappened, onGone, onRisky, onOut }: { one: Wish; onHappened: () => void; onGone: () => void; onRisky: () => void; onOut: () => void }) {
   const { today } = useLife();
   const { put } = useParts('wish');
   const [writes, setWrites] = useState(false);
@@ -176,6 +182,7 @@ function WishCard({ one, onHappened, onGone, onOut }: { one: Wish; onHappened: (
             optional={!!one.step}
             onKeep={(words, risky) => {
               put(one.id, [...stepping(words, today), ...(risky ? [RISKY] : [])]);
+              if (risky) onRisky();
               setWrites(false);
             }}
           />
@@ -192,10 +199,9 @@ function WishCard({ one, onHappened, onGone, onOut }: { one: Wish; onHappened: (
           {over ? null : <Button title="Change it" kind="quiet" onPress={() => setWrites(true)} />}
         </>
       ) : null}
-      {one.risky ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
       {over || one.away ? null : <Button title="It happened" icon="check" kind="plain" onPress={onHappened} />}
       <Small>
-        {over || one.risky || !one.away ? null : <Button title="It happened" kind="quiet" onPress={onHappened} />}
+        {over || !one.away ? null : <Button title="It happened" kind="quiet" onPress={onHappened} />}
         {over || one.away ? null : <Button title="I don’t want it anymore" kind="quiet" onPress={onGone} />}
         {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} kind="quiet" onPress={() => put(one.id, [['done', null], ['gone', null]])} /> : null}
         <Button title="Take it out" kind="quiet" onPress={onOut} />

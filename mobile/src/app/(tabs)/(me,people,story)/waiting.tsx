@@ -7,14 +7,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, TextInput, View } from 'react-native';
 
-import { partsOf, RISKY, type Part } from '../../../core/ahead-me.ts';
+import { inDanger, partsOf, RISKY, type Part } from '../../../core/ahead-me.ts';
 import {
-  adding, again, backWords, cleared, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, laterChores, lastTime, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sinceWords, starting, stopping, takingOff,
+  adding, again, backWords, cleared, clockWords, comeBack, doneChores, doneLine, elapsed, finishing, heldChores, laterChores, lastTime, leftOn, minutesWords, offList, openChores, puttingOff, runningChore, sinceWords, starting, stopping, takingOff,
   typedMinutes, underAnHour, underAnHourWords, waitedWords, type Chore,
 } from '../../../core/chores.ts';
 import { useChores } from '../../../ui/ahead/chores';
 import { DoneLine, HowOften } from '../../../ui/ahead/parts';
-import { OpenRow, Small, useParts, Write } from '../../../ui/ahead/writing';
+import { OnlyMine, OpenRow, Small, useParts, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Heading, Label, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
@@ -37,14 +37,19 @@ export default function WaitingPage() {
   const all = useChores();
   const [open, setOpen] = useState<string | null | undefined>(typeof id === 'string' && id ? id : undefined); // undefined: the first one
   const [did, setDid] = useState<Did | null>(null);
+  const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [writes, setWrites] = useState(false);
   const [every, setEvery] = useState(false);
   const [everyDone, setEveryDone] = useState(false);
 
+  /** A reminder never went through the help: when it says such a thing, it has only its words here too. */
+  const heavy = (one: Chore) => inDanger(one.text, 'chore', mine);
   const running = runningChore(all);
   const waits = openChores(all, today);
   const mineNow = running ? [running, ...waits.filter((one) => one !== running)] : waits;
-  const shown = mineNow.find((one) => one.id === open) ?? (open === undefined || running ? (running ?? mineNow.find(({ apart }) => !apart)) : undefined);
+  const shown = mineNow.find((one) => one.id === open) ?? (open === undefined || running ? (running ?? mineNow.find((one) => !one.apart && !heavy(one))) : undefined);
+  const held = heldChores(all);
+  const onTop = held.find((one) => one.id === kept);
   const others = mineNow.filter((one) => one !== shown);
   const later = laterChores(all, today);
   const off = offList(all);
@@ -87,7 +92,10 @@ export default function WaitingPage() {
         <DoneLine title="I took it out." onUndo={did.back} />
       ) : null}
 
-      {shown ? (
+      {onTop ? <OnlyMine on={onTop.on} words={[onTop.text]} onOut={() => does(onTop, 'out', cleared)} /> : null}
+      {shown && heavy(shown) ? (
+        <OnlyMine key={shown.id} on={shown.on} words={[shown.text]} out={shown.reminder ? 'Take it off this list' : 'Remove it'} onOut={() => (shown.reminder ? does(shown, 'off', takingOff(shown, today, time())) : does(shown, 'out', cleared))} />
+      ) : shown ? (
         <ChoreCard
           key={shown.id}
           one={shown}
@@ -113,7 +121,7 @@ export default function WaitingPage() {
         </View>
       ) : null}
 
-      {writes || (!mineNow.length && !did) ? (
+      {writes || (!mineNow.length && !did && !onTop) ? (
         <Card>
           {mineNow.length ? null : (
             <>
@@ -135,7 +143,11 @@ export default function WaitingPage() {
             onKeep={(words, risky) => {
               const next = newId();
               put(next, [...adding(words, today), ...(risky ? [RISKY] : [])]);
-              opens(next);
+              if (risky) {
+                setKept(next);
+                setOpen(null);
+                setDid(null);
+              } else opens(next);
               setWrites(false);
             }}
           />
@@ -176,6 +188,13 @@ export default function WaitingPage() {
             ))}
           </Group>
           {past.length > FIRST ? <Button title={everyDone ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEveryDone(!everyDone)} /> : null}
+        </Fold>
+      ) : null}
+      {held.some((one) => one !== onTop) ? (
+        <Fold title="Kept apart" detail="Not counted, and never brought up" icon="lock" tint="plain">
+          {held.filter((one) => one !== onTop).map((one) => (
+            <OnlyMine key={one.id} on={one.on} words={[one.text]} onOut={() => does(one, 'out', cleared)} />
+          ))}
         </Fold>
       ) : null}
       {off.length ? (
@@ -260,7 +279,6 @@ function ChoreCard({
         </T>
       ) : null}
       {runs || one.spent ? <Clock one={one} /> : null}
-      {one.risky ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
       {not ? (
         <>
           <T kind="subheading">When should it come back?</T>

@@ -7,19 +7,21 @@
 import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { apartIn, awayIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part } from '../../core/ahead-me.ts';
+import { apartIn, awayIn, dateIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part } from '../../core/ahead-me.ts';
 import { urgent } from '../../core/danger.ts';
 import { addDays } from '../../core/dates.ts';
 import { mineKey, type KindOfMine } from '../../core/mine.ts';
 import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
-import { Button, Icon, Label, T } from '../kit';
+import { goTo } from '../go';
+import { Button, Card, Icon, Label, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useTyping } from '../me/typing';
 import { Problem } from '../story/when';
 import { useColors } from '../theme';
+import { Said } from './parts';
 
 /** Whether a thing of mine is kept apart (core/ahead-me.ts), in the life that is open. */
 export function useApart(): Apart {
@@ -92,7 +94,7 @@ export function Write({
   const keep = (risky: boolean) => {
     if (!words.trim() && !optional) return;
     if (!risky && inDanger(words, field, mine)) return setHelp(true);
-    if (!ready) return setProblem(missing);
+    if (!ready && !risky) return setProblem(missing);
     const said = words.trim();
     done();
     setWords('');
@@ -216,6 +218,20 @@ export function OpenRow({ title, line, last, children }: { title: string; line: 
       </Pressable>
       {open ? <View style={styles.inside}>{children}</View> : null}
     </View>
+  );
+}
+
+/** What I kept after the ways to get help had come first: my words, the way back to help, and removing it. It is nothing to do, to
+ * plan, to put off or to count, so nothing else stands beside it. */
+export function OnlyMine({ on, words, out = 'Remove it', onOut }: { on: string; words: (string | null)[]; out?: string; onOut: () => void }) {
+  const { today } = useLife();
+  return (
+    <Card>
+      <T kind="small" soft>{`I wrote it on ${dateIn(on, today)}`}</T>
+      {words.map((one, i) => (one ? <Said key={i}>{one}</Said> : null))}
+      <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} />
+      <Button title={out} kind="quiet" onPress={onOut} />
+    </Card>
   );
 }
 

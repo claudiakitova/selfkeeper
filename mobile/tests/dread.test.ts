@@ -129,3 +129,15 @@ test("Irene's: one opens today, one stays closed, nine are over, whatever the da
   }
   assert.ok(!/\u2014|!/.test(Object.values(sampleDreads(TODAY)).join(' ')));
 });
+
+test('kept after the help, it is only my words: never closed, asked about, listed or counted', () => {
+  const mine = put({}, 'a', [...closing("I won't be here when this opens", '2027-01-20', '2027-01-07'), RISKY]);
+  for (const today of [TODAY, '2027-01-21', '2027-03-01']) {
+    const all = read(mine, today);
+    assert.equal(all[0].risky, true);
+    assert.deepEqual([closedOnes(all), askedToday(all, today), openedApart(all), over(all, today), dreadLine(all, today)], [[], null, [], [], null]);
+  }
+  // also when it was the line after it that brought the help
+  const line = put({}, 'b', [...closing('Monday', '2027-01-04', '2027-01-01'), ['how', BETTER], ['line', 'I wish I had not come back'], RISKY]);
+  assert.deepEqual([over(read(line), TODAY), read(line)[0].risky], [[], true]);
+});

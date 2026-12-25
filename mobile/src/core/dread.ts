@@ -33,6 +33,8 @@ export type Dread = {
   closed: boolean;
   /** never brought up, asked about or counted */
   apart: boolean;
+  /** kept after the ways to get help had come first: only my words, never closed, asked about or counted */
+  risky: boolean;
 };
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -52,7 +54,7 @@ export function dreads(mine: Mine, today: string, apart: Apart): Dread[] {
       const opens = DAY.test(parts.opens ?? '') ? parts.opens : on;
       const day = DAY.test(parts.day ?? '') ? parts.day : addDays(opens, -1);
       const how = HOWS.find((one) => one === parts.how) ?? null;
-      return [{ id, text: parts.text, on, day, opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
+      return [{ id, text: parts.text, on, day, opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how && parts.apart === undefined, risky: parts.apart !== undefined, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
     })
     .sort((a, b) => (a.day > b.day ? -1 : a.day < b.day ? 1 : a.on > b.on ? -1 : a.on < b.on ? 1 : 0));
 }
@@ -67,7 +69,7 @@ export function askedToday(all: Dread[], today: string): Dread | null {
 }
 
 /** What is kept apart and has opened, until I put it away: my words, with no question. */
-export const openedApart = (all: Dread[]): Dread[] => all.filter((one) => one.apart && !one.closed && !one.how && one.asked === null);
+export const openedApart = (all: Dread[]): Dread[] => all.filter((one) => one.apart && !one.risky && !one.closed && !one.how && one.asked === null);
 
 /** The ones that are over, for the list: with my answer, or only their day. */
 export const over = (all: Dread[], today: string): Dread[] => {

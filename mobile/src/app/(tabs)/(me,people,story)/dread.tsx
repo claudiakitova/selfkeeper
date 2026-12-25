@@ -12,7 +12,7 @@ import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
 import { addDays } from '../../../core/dates.ts';
 import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
 import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { DayPick, OpenRow, Small, useApart, useParts, Write } from '../../../ui/ahead/writing';
+import { DayPick, OnlyMine, OpenRow, Small, useApart, useParts, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Heading, Icon, Label, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
@@ -33,16 +33,19 @@ export default function DreadPage() {
   const [alone, setAlone] = useState(typeof id === 'string' && id !== '');
   const [answered, setAnswered] = useState<string | null>(null); // the one I'm answering, also once it has its answer
   const [writes, setWrites] = useState(false);
+  const [kept, setKept] = useState<string | null>(null); // what I kept just now, after the help
   const [took, setTook] = useState<{ back: () => void } | null>(null);
   const [every, setEvery] = useState(false);
 
-  const now = all.find((one) => one.id === (answered ?? (alone ? id : asked?.id)) && !one.closed) ?? null;
+  const now = all.find((one) => one.id === (answered ?? (alone ? id : asked?.id)) && !one.closed && !one.risky) ?? null;
   const only = alone && now !== null;
   const closed = closedOnes(all);
   const count = better(all);
   const past = over(all, today).filter((one) => one !== now);
   const back = openedApart(all).filter((one) => one !== now);
-  const putAway = all.filter((one) => one.apart && !one.closed && one !== now && !back.includes(one));
+  const held = all.filter(({ risky }) => risky);
+  const onTop = held.find((one) => one.id === kept || one.id === answered);
+  const putAway = all.filter((one) => one.apart && !one.risky && !one.closed && one !== now && !back.includes(one));
 
   // it asks on one day only: the first on which I see it
   const first = asked && asked.asked === null ? asked.id : null;
@@ -54,12 +57,14 @@ export default function DreadPage() {
     setTook({ back: takeOut(one.id) });
     if (one.id === answered) setAnswered(null);
   };
+  const mineOnly = (one: Dread) => <OnlyMine key={one.id} on={one.on} words={[one.text, one.line]} onOut={() => out(one)} />;
   const opened = (one: Dread) => <Opened key={one.id} one={one} onAnswer={() => setAnswered(one.id)} onOut={() => out(one)} />;
 
   return (
     <>
       <Stack.Screen options={{ title: only ? 'How was it really?' : 'What am I dreading?' }} />
       <Screen padTop={false}>
+        {onTop ? mineOnly(onTop) : null}
         {now ? opened(now) : null}
         {took ? <DoneLine title="I took it out." onUndo={() => (took.back(), setTook(null))} /> : null}
         {only ? (
@@ -70,11 +75,13 @@ export default function DreadPage() {
             {closed.map((one, i) => (
               <Closed key={one.id} one={one} first={i === 0} onOut={() => out(one)} />
             ))}
-            {writes || (!closed.length && !now && !back.length) ? (
+            {writes || (!closed.length && !now && !back.length && !onTop) ? (
               <NewOne
                 first={!closed.length}
                 onClose={(words, day, risky) => {
-                  put(newId(), [...closing(words, day, today), ...(risky ? [RISKY] : [])]);
+                  const next = newId();
+                  put(next, [...closing(words, day, today), ...(risky ? [RISKY] : [])]);
+                  setKept(risky ? next : null);
                   setWrites(false);
                   setTook(null);
                 }}
@@ -94,13 +101,16 @@ export default function DreadPage() {
                 {past.length > FIRST ? <Button title={every ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEvery(!every)} /> : null}
               </View>
             ) : null}
-            {putAway.length ? (
+            {putAway.length || held.some((one) => one !== onTop) ? (
               <Fold title="Kept apart" detail="Not counted, and never brought up" icon="lock" tint="plain">
-                <Group>
-                  {putAway.map((one, i) => (
-                    <Past key={one.id} one={one} last={i === putAway.length - 1} onOut={() => out(one)} />
-                  ))}
-                </Group>
+                {putAway.length ? (
+                  <Group>
+                    {putAway.map((one, i) => (
+                      <Past key={one.id} one={one} last={i === putAway.length - 1} onOut={() => out(one)} />
+                    ))}
+                  </Group>
+                ) : null}
+                {held.filter((one) => one !== onTop).map(mineOnly)}
               </Fold>
             ) : null}
           </>
@@ -126,10 +136,10 @@ function NewOne({ first, onClose }: { first: boolean; onClose: (words: string, d
         placeholder="The presentation. They’ll ask about the budget and I’ll freeze."
         tall
         button={until ? `Close it until ${until}` : 'Close it'}
-        anyway="Close it all the same"
+        anyway="Keep it all the same"
         ready={last !== null}
         missing="It needs its day, so it knows when to open."
-        onKeep={(words, risky) => last && onClose(words, last, risky)}
+        onKeep={(words, risky) => onClose(words, last ?? today, risky)}
       >
         {first ? (
           <T kind="small" soft>

@@ -44,7 +44,7 @@ export type Chore = {
   apart: boolean;
   /** Me may name it: a plain everyday errand (core/everyday.ts), nothing hard, nobody I keep out */
   plain: boolean;
-  /** kept after the ways to get help had come first */
+  /** kept after the ways to get help had come first: only my words, nothing to do, to time or to put off */
   risky: boolean;
 };
 
@@ -80,14 +80,16 @@ export function chores(mine: Mine, waiting: readonly WaitingReminder[], today: s
   return all.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
 }
 
-const isOpen = ({ done, gone }: Chore) => !done && !gone;
+const isOpen = ({ done, gone, risky }: Chore) => !done && !gone && !risky;
 /** What waits now. */
 export const openChores = (all: Chore[], today: string): Chore[] => all.filter((one) => isOpen(one) && !(one.back && one.back > today && one.running === null));
 /** What is quiet until its day, the next to come back first. */
 export const laterChores = (all: Chore[], today: string): Chore[] => all.filter((one) => isOpen(one) && one.running === null && one.back !== null && one.back > today).sort((a, b) => ((a.back as string) < (b.back as string) ? -1 : 1));
-export const doneChores = (all: Chore[]): Chore[] => all.filter(({ done }) => done).sort((a, b) => ((a.done as string) > (b.done as string) ? -1 : 1));
-export const offList = (all: Chore[]): Chore[] => all.filter(({ gone, done }) => gone && !done);
-export const runningChore = (all: Chore[]): Chore | null => all.find(({ running }) => running !== null) ?? null;
+export const doneChores = (all: Chore[]): Chore[] => all.filter(({ done, risky }) => done && !risky).sort((a, b) => ((a.done as string) > (b.done as string) ? -1 : 1));
+export const offList = (all: Chore[]): Chore[] => all.filter(({ gone, done, risky }) => gone && !done && !risky);
+export const runningChore = (all: Chore[]): Chore | null => all.find(({ running, risky }) => running !== null && !risky) ?? null;
+/** What I kept after the ways to get help had come first. */
+export const heldChores = (all: Chore[]): Chore[] => all.filter(({ risky }) => risky);
 
 // ---------- what I do with one ----------
 
