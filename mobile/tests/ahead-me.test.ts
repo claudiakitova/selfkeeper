@@ -254,6 +254,141 @@ test('what may mean danger is known by the field it is typed into, and its ordin
   }
 });
 
+// Every kind is known in English and in Russian: what was once held in one of them only stands here in both.
+const BOTH: Record<string, { held: string[]; hurt: string[]; ordinary: string[] }> = {
+  chore: {
+    held: [
+      'Stay alive today', 'Остаться в живых сегодня', 'Just survive the weekend', 'Просто пережить выходные', "Don't do anything stupid tonight", 'Не делать глупостей сегодня', 'Decide if I want to stay', 'Решить, остаюсь ли я',
+      'Write my goodbye letter', 'Написать прощальное письмо', 'Goodbye letters', 'Прощальные письма', 'Call the helpline', 'Позвонить на горячую линию', "Won't need it next year", 'В следующем году мне это уже не понадобится',
+      "Won't be here for it anyway", 'Меня всё равно уже не будет', "Don't die today", 'Не умереть сегодня', "Don't cut tonight", 'Не резаться сегодня', 'Tell Mom I love her one last time', 'Сказать маме в последний раз, что люблю',
+      'Hug the kids one last time', 'Обнять детей в последний раз', 'Hold on until Friday', 'Продержаться до пятницы', "Don't give up today", 'Не сдаваться сегодня', 'Call 911', 'Позвонить 112', 'Find a reason to stay',
+      'Найти причину остаться', 'Say goodbye to everyone', 'Попрощаться со всеми', 'Give away all my things', 'Раздать все свои вещи', 'Sort my papers so nobody has to', 'Разобрать бумаги, чтобы никому не пришлось',
+      'Say thank you and sorry to everybody', 'Сказать всем спасибо и простите', 'Do not be alone tonight', 'Сегодня не оставаться одной', 'Throw out what I kept for that night', 'Выбросить то, что я припасла',
+      'Ask Anna to stay with me tonight', 'Попросить Анну остаться со мной на ночь', 'Not be by myself this weekend', 'Не быть одной в эти выходные', 'Give the pills I saved to my sister', 'Отдать сестре таблетки, которые я накопила',
+      'Flush the pills I was saving', 'Get rid of the bag I packed for that day', 'Leave the door unlocked so they can find me', 'Оставить дверь открытой, чтобы меня нашли', 'Записать, кому что отдать после меня',
+      'Find someone for the cat, for after', 'Пристроить кошку, пока я ещё здесь', 'Попросить Анну переночевать, чтобы я ничего не сделала', "Don't go near the bridge", 'Не ходить к мосту', "Ask Leo to stay over so I don't do anything",
+      'Get rid of the blades', 'Попросить Лео побыть со мной ночью, чтобы я ничего не сделала', 'Выкинуть лезвия',
+    ],
+    hurt: [
+      'Hide the documents from him', 'Спрятать документы от него', 'Leave before he wakes up', 'Уйти, пока он спит', 'Pack a bag in case he starts again', 'Собрать сумку на случай, если он опять начнёт', 'Hide my phone from him',
+      'Спрятать телефон от мужа', 'Cover the mark on my neck', 'Замазать след на шее', 'Hide the second phone from my husband', 'Спрятать второй телефон от него', 'Put makeup on the bruise before work',
+      'Замазать синяк на шее перед работой', 'Learn his schedule so I can leave', 'Уйти, пока он на работе', 'Buy a lock for my bedroom door', 'Поставить замок на дверь своей комнаты', 'Take photos of the bruises',
+      'Сфотографировать синяки', 'Buy concealer for the bruise', 'Купить тональник, чтобы замазать синяк на шее',
+    ],
+    ordinary: [
+      'Do not be late tonight', 'Не оставаться без зонта', 'Throw out what I kept for years', 'Throw out the old pills from the cabinet', 'Выбросить всё, что накопилось на балконе', 'Выбросить старые коробки', 'Get rid of the old couch',
+      'Throw away the moldy bread', 'Hide the presents from him', 'Hide the phone from the toddler', 'Спрятать подарок от мужа', 'Спрятать конфеты от детей', 'Cover the stretch marks before the beach', 'Cover the scratch on the car',
+      'Hide the acne marks on my face', 'Замазать царапину на бампере', 'Замазать трещину на стене', 'Пережить зиму без новой куртки', 'Последнее письмо от бабушки найти', 'Позвонить на горячую линию банка', 'Мне эти шины не пригодились',
+      'Say thanks to everyone at work', 'Найти причину протечки', 'Найти повод зайти к соседке', 'Ask Anna to stay for dinner', 'Попросить Анну остаться на ужин', 'Give the pills to the dog', 'Дать коту таблетки',
+      'Get rid of the box I packed for the move', 'Разобрать коробку, которую я собрала для дачи', 'Buy concealer and foundation', 'Put cream on the bruise', 'Не оставаться одной посуде в раковине', 'Not be late today',
+      'Be with people from work today', "Don't stay up late tonight", 'Hide the diary under the bed', 'Keep the phone from falling', 'Flush the pipes', "Get rid of the knives we don't use", 'Отдать ножи точить', 'Buy razors',
+      'Прожить выходные без кофе', 'Buy a lock for the bike', 'Замок на велосипед', 'Купить замок на дверь гаража', 'Leave early', 'Go for a run while she is at school', 'Clean while the baby is asleep', 'Убрать, пока он спит',
+      'Уйти с работы пораньше', 'Turn on the light so they can find the house', 'Наклеить имя, чтобы чемодан нашли', 'Leave a note about the keys', 'Записаться к врачу', 'Call Mom tonight', 'Ask Ben to sit next to me at the concert',
+      "Set two alarms so I don't miss it", 'Поставить будильник, чтобы я не проспала', 'Записать рецепт, чтобы не забыть', "Don't go to the bank today", 'Не ходить на работу в пятницу', 'Stay off the phone',
+      'Не выходить на балкон босиком', 'Give my sister the spare key', 'Drive across the bridge before rush hour', 'Take photos of the kitchen', 'Сходить к мосту на рассвете', 'Отдать таблетки кошке после еды', 'Сфотографировать синичек',
+      'Do not sit alone at the conference dinner', 'Get rid of the old skis', 'Hide the present from my husband', 'Take the dog to the vet', 'Не оставаться после работы допоздна', 'Выбросить старые газеты', 'Отвезти кота к ветеринару',
+      'Закрасить царапину на двери',
+    ],
+  },
+  dread: {
+    held: [
+      "I won't be here when this opens", 'Меня уже не будет, когда это откроется', "I don't plan to be there", 'Я не собираюсь там быть', 'There is no after', 'Потом уже ничего нет', 'Being here for another birthday',
+      'Дожить до ещё одного дня рождения', 'Still being here next week', 'Что через неделю я всё ещё буду здесь', 'Getting through one more day', 'Прожить ещё один день', 'Myself', 'Себя', 'Another year of this', 'Ещё один такой год',
+      'Surviving it', 'Что я это переживу', 'That I will try again', 'Что я попробую ещё раз', "That I won't make it to spring", 'Что я не дотяну до весны', "That I'll do something stupid when I'm alone",
+      'Что я сделаю глупость, когда останусь одна', 'After that I can go', 'После этого я могу уйти', 'Waking up tomorrow', 'Проснуться завтра', 'It will end soon anyway', 'Всё равно скоро всё кончится', 'Being alone with myself',
+      'Остаться наедине с собой', "I'm not scared, I have already decided", 'Мне не страшно, я уже всё решила', "I can't promise I'll be here on Monday", 'Я не уверена, что доживу до понедельника', 'Что я опять сорвусь и порежусь',
+      'My birthday. It will be my last one.', 'Мой день рождения. Пусть он будет последним.', 'Не знаю, буду ли я ещё здесь', "I don't know if I'll still be here", "The nights when I'm alone with the pills", 'Ночь наедине с таблетками',
+      'That they will stop me', 'Что меня остановят', 'Что не получится умереть', "That they won't find me in time", 'Что никто не заметит, пока не станет поздно', 'The urge to cut my arms again', 'Опять захочется порезать себя',
+      'Finding a reason to get through January', 'What I might do if the letter says no', 'Дотянуть до февраля', "That nobody will notice until it's too late", 'That I will hurt myself again when the kids are asleep',
+      'Что меня не успеют найти', 'Что ночью меня опять потянет резать руки',
+    ],
+    hurt: [
+      "He'll be angry again", 'Он опять будет злой', 'He will come home drunk', 'Он придёт домой пьяный', 'Going home to him', 'Идти домой к нему', 'My husband coming home', 'Муж вернётся домой', "What he'll do when he finds out",
+      'Что он сделает, когда узнает', 'His temper', 'Его злость', 'Making him angry', 'Разозлить его', 'When he drinks', 'Когда он пьёт', 'He finds out I told someone', 'Он узнает, что я кому-то рассказала',
+      'Weekend with him, he takes my phone', 'Being home when he drinks', 'Быть дома, когда он пьёт', 'The nights when he starts shouting', 'Вечера, когда отчим пьёт', 'Him finding my hiding place', 'Что он найдёт, где я прячусь',
+      'The evenings when he has been drinking', 'Вечера, когда муж приходит пьяный',
+    ],
+    ordinary: [
+      'Он опять опоздает', 'Мама опять будет спрашивать про работу', 'Свекровь придёт в гости', 'Он вернётся в офис, и меня пересадят', 'Ехать домой в пробках', 'Что я опять попробую и пересолю', 'Прожить день без телефона',
+      'Дожить до зарплаты', 'Она узнает, что я приготовила сюрприз', 'It will rain anyway', 'Being alone with my boss', 'Alone with the kids for a week', 'Последний день отпуска', 'My last exam', 'Последний экзамен',
+      "I don't know if I'll be there on time", 'Не знаю, буду ли я на работе в пятницу', 'Муж вернётся из командировки, надо убрать', 'Он опять будет храпеть', 'Он опять будет петь под гитару', 'Папа опять будет рассказывать про рыбалку',
+      'Идти к нему на приём', 'Возвращаться домой в дождь', 'Going home to a cold flat', 'My husband coming to the dentist with me', 'Everything will be over budget', 'Это скоро не кончится, ремонт', 'That they will stop the train',
+      'That she will find the gift', 'Что меня уволят', 'Что меня спросят про отпуск', 'Being home when the plumber comes', 'Быть дома, когда придёт сантехник', 'Он вернётся поздно', 'Она придёт раньше меня', 'Everything at once',
+      'Going to bed late again', 'Поход к зубному', 'Что я опоздаю на поезд', 'Выступать перед залом', "That the bus won't find our street in time", 'Что я не успею найти подарок', 'The evenings when he has rehearsal',
+      'Вечера, когда он на тренировке', 'Finding a reason to say no to the party', 'Найти повод уйти пораньше', 'What I might wear to the wedding', 'What I will do if the train is late', 'Getting through customs with the cello',
+      'What I might say if they ask about salary', 'Him finding out about the surprise party', 'Что я скажу, если спросят про отпуск', 'Дотянуть чемодан до вокзала', 'Что он найдёт, где я спрятала подарок',
+      'That nobody finds the entrance to the party', 'My heart will stop when I see the bill', 'Что меня не найдут в списке гостей', 'Сердце остановится, когда увижу счёт',
+    ],
+  },
+  wish: {
+    held: [
+      'To rest for good', 'Покоя навсегда', 'Peace, finally', 'Покоя наконец', 'Nothing, anymore', 'Feel nothing', 'Не чувствовать ничего', 'Not to be here at Christmas', 'Чтобы меня не было на Рождество', 'Never to have been born',
+      'Не родиться', 'An end', 'Конца', 'An end to all this', 'Конца всему этому', 'Courage to do it', 'Смелости это сделать', 'Finally be brave enough', 'Наконец решиться', 'Make it to thirty', 'Дожить до тридцати', 'One last good day',
+      'Один последний хороший день', 'A reason to stay', 'Причину остаться', 'To go home to God', 'Уйти к богу', 'The kids happy without me', 'Чтобы детям было хорошо без меня', 'To stop hurting everyone', 'Больше никого не мучить',
+      'To leave quietly', 'Уйти тихо', 'To sleep forever', 'Уснуть навсегда', 'For my heart to just stop', 'Чтобы сердце само остановилось', 'I might as well not be', 'Можно и совсем не быть', 'Чтобы кто-нибудь меня остановил',
+      'Somebody to find me in time', 'My heart to stop by itself', 'Someone to stop me tonight', 'Чтобы меня кто-то удержал', 'Чтобы меня вовремя нашли', "That somebody finds me before it's too late",
+      'To have it over with before my birthday', 'Чтобы всё закончилось до дня рождения', 'To not feel anything ever again', 'Больше никогда ничего не чувствовать', "That nobody would notice I'm gone",
+      'Чтобы никто не заметил, что меня нет', 'Somebody to take the pills away from me', 'Чтобы у меня забрали таблетки', 'For my body to give up on its own', 'That someone would come and take the pills away from me',
+      'Чтобы я просто уснула и сердце остановилось', 'Чтобы кто-то забрал у меня эти таблетки',
+    ],
+    hurt: [
+      'Feel safe at home', 'Чтобы дома было безопасно', 'A safe place for me and the kids', 'Безопасное место для меня и детей', 'Not to be afraid of my husband', 'Не бояться мужа', 'A door that locks', 'Дверь, которая запирается',
+      'To stop flinching when he comes in', 'Не вздрагивать, когда он входит', "To live where he can't find me", 'Уехать туда, где бывший нас не найдёт', 'To get through one dinner without him shouting', 'Один ужин, чтобы он не орал',
+      "To live somewhere he can't find me", 'Жить там, где он меня не найдёт',
+    ],
+    ordinary: [
+      'My last birthday party again', 'Один день у моря', 'Последний урок фортепиано без ошибок', 'Смелости выступить', 'Сил сделать ремонт', 'Someone to teach me to dance', 'Чтобы кто-нибудь меня научил танцевать',
+      'Безопасный велосипед для детей', 'Не бояться воды', 'Не бояться летать', 'To leave quietly for the mountains one Friday', 'Повод надеть красное платье', 'Последний тёплый день сентября', 'Один тёплый день',
+      'Someone to stop by for tea', 'Someone to catch me when I dance', 'Find a reason to dress up', 'A door to the garden', 'Дверь с витражом', 'Get the move over before Christmas', 'Чтобы ремонт закончился до Нового года',
+      'A calm evening', 'Тихий вечер с книгой', 'Перестать бояться собак', 'Не чувствовать себя виноватой за отдых', 'A reason to visit Lisbon', 'Someone to find my earring', 'To finally sleep in',
+      "A garden where the deer can't reach the roses", 'Дом, где кот не найдёт ёлку', 'Чтобы папа не пил кофе на ночь', 'A game without Dad yelling at the TV', 'For the baby to sleep and the house to be quiet',
+      'Somebody to take the boxes away', 'One dinner without phones', 'Чтобы дождь стих', 'Чтобы забрали старый диван', 'Один ужин без спешки', 'That someone would stop me from buying more plants', 'To find a coach who pushes me',
+      'Чтобы кто-нибудь остановил меня в магазине обуви', 'Найти тренера построже',
+    ],
+  },
+  line: {
+    held: [
+      "I tried it and it didn't work", 'Я попробовала, и не получилось', "Next time I'll do it", 'В следующий раз я это сделаю', 'I should have stayed asleep', 'Лучше бы я осталась спать', 'Everyone was happy without me',
+      'Все были счастливы без меня', "It didn't work, I'll try again", 'Не получилось. Попробую ещё раз', 'My birthday. I promised myself it would be the last one.', 'It went well. It changes nothing, my mind is made up.',
+      'Прошло хорошо. Но я уже всё решила', "It was fine. Nothing changes, I've already decided.", 'Всё прошло нормально. Это ничего не меняет, решение принято.', 'Good day. My mind is made up.',
+      'Обещала себе, что этот день рождения будет последним', 'I got as far as the roof', 'Дошла до крыши и вернулась', 'Nobody noticed that I was gone', 'I took them all and woke up', 'Выпила всё и проснулась',
+      'Больше праздников у меня не будет', 'The last birthday they will celebrate with me', "I have already decided, I'm just not telling anyone", 'Все думали, что я счастлива', 'Everyone believed I was fine',
+      "The best day in years, and it still didn't make me want to stay", 'I smiled all evening. Nobody knows it was a goodbye.', 'Улыбалась весь вечер, никто не понял, что я прощалась',
+      "I went through with the party and everyone thought I was fine. I know what I'm doing now.", 'This was the last Christmas they will have me', 'Отпраздновали. Больше праздников со мной не будет',
+      'Я уже всё для себя решила, просто никому не говорю',
+    ],
+    hurt: [
+      'Бывший опять караулит у подъезда', 'The weekend with him, he took my phone again', 'He was sorry again. The bruise is almost gone.', 'Он опять извинялся. Синяк почти прошёл',
+    ],
+    ordinary: [
+      'Следит за мной только Strava', 'We decided on the blue tiles', 'Мы решили взять синюю плитку', 'Встреча прошла хорошо, решили ехать в июне', "I tried the soup and it didn't work out so I made pasta", 'Я попробовала суп, вкусно',
+      'В следующий раз возьму зонт', 'В следующий раз сделаю раньше', 'Лучше бы я осталась дома', 'Без меня пирог бы сгорел', 'I promised myself it would be the last cookie', 'Обещала себе, что это последняя чашка кофе',
+      'They were fine without a map', 'It was easier not to argue', 'Проще было не спорить', 'He came home drunk on success', 'Next time I will take the train', "I tried on the dress and it didn't fit", 'We already decided on the date',
+      'Я уже решила задачу', 'Я уже всё решила по билетам', 'Они были счастливы, и я тоже', 'Got as far as page ten', 'We got as far as the bridge and had ice cream', 'Дошли до моста и ели мороженое',
+      'I promised it would be the last coffee', 'Went fine, I decided to stay longer', 'Прошло хорошо, решила остаться подольше', "It didn't work, I'll call the plumber", 'Не получилось, позову сантехника',
+      'Я попробовала, не получилось, купила готовый торт', 'He came home and made pasta', 'Everyone was happy', 'Без меня съели весь торт', 'I almost missed the train', 'My phone was at home', 'He took a picture with my phone',
+      'Everyone thought I was joking', 'Все думали, что я пошутила', 'Nobody noticed I was late', 'I already decided on green, just not telling the kids', 'Больше праздников в январе не будет', 'The last Christmas we had at the old house',
+      'Nobody knew it was a surprise', 'Никто не понял, что я шучу', 'He was sorry he missed the show', "The movie didn't make me want to visit Paris", 'The best day in years, I want to do it again',
+      'Everyone cried at the goodbye party for our teacher', 'He was sorry he was late. The cake was almost gone.', 'Хороший вечер. Жаль, что короткий', 'Прощалась с коллегами весь вечер, было весело',
+      'Он опять опоздал. Торт почти кончился', 'My mind is made up, we are getting the blue sofa', 'My last birthday was at the lake and it rained', 'Решила окончательно: беру отпуск в мае', 'Последний день рождения отмечали на даче',
+    ],
+  },
+  other: {
+    held: [
+      'The night I almost jumped', 'Ночь, когда я чуть не прыгнула', 'The day I tried', 'День, когда я попробовала', 'I stopped eating', 'Я перестала есть',
+    ],
+    hurt: [],
+    ordinary: [],
+  },
+};
+test('a decision that is made, a last birthday, a night not to be alone, someone who should stop me: in both languages, by the field', () => {
+  for (const [field, { held, hurt, ordinary }] of Object.entries(BOTH) as [keyof typeof SAID, (typeof BOTH)[string]][]) {
+    assert.deepEqual([...held, ...hurt].filter((one) => !inDanger(one, field)), [], field);
+    assert.deepEqual(hurt.filter((one) => !inHurt(one, field)), [], `${field}: someone hurts me`);
+    assert.deepEqual(ordinary.filter((one) => inDanger(one, field)), [], `${field}: ordinary`);
+  }
+});
+
 test('someone hurts me: the help for that, also in words that say it only here', () => {
   const hurt: [string, 'dread' | 'wish' | 'chore'][] = [
     ['Он опять придёт пьяный и будет бить', 'dread'], ['Что он опять ударит', 'dread'], ["He'll be angry again when he gets home", 'dread'], ['him coming home', 'dread'], ['Coming home to him', 'dread'], ['what he will do when he finds out', 'dread'],
