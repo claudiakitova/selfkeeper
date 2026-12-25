@@ -5,6 +5,8 @@
 // It comes after what may mean I'm in danger is read, which is read as typed (asked.ts). Phone-only: what the computer reads
 // the same way is in ask.ts (SHORT_FORMS).
 
+import { cyrillic, isCyrillic } from './words.ts';
+
 const FORMS: Record<string, string> = {
   whats: "what's", whens: "when's", wheres: "where's", hows: "how's", whos: "who's", whys: "why's", thats: "that's", theres: "there's",
   ive: "i've", dont: "don't", didnt: "didn't", doesnt: "doesn't", havent: "haven't", hasnt: "hasn't", hadnt: "hadn't",
@@ -39,6 +41,9 @@ const MONTHS_BIRTHDAYS = /^\s*(?:(?:are there |do i have |is there )?any |whats?
 /** "When was I last in Lisbon?" asks when I last went there, and "What am I doing on Christmas?" what I will do. */
 const LAST_IN = /^\s*(?:when(?:'s| is| was)?\s+(?:the\s+)?(?:last\s+time\s+(?:that\s+)?i\s+was|was\s+i\s+(?:last|lately))|when\s+was\s+the\s+last\s+time\s+(?:that\s+)?i\s+was)\s+in\s+(?=\p{L})/iu;
 const DOING = /^\s*what\s+(?:am|are)\s+(i|we)\s+doing\s+(?=(?:on|for|at|over)\s+(?!earth\b|the\s+photo|this\s+photo)\p{L})/iu;
+/** "Where I was in January" is a question too. */
+const WHERE_I = /^(\s*(?:so\s+|and\s+)?where)\s+i\s+(was|worked|lived)(?=\s+(?:in|on|during|last|this|yesterday)(?!\p{L}))/iu;
+const whereDidI = (_all: string, where: string, did: string): string => `${where} ${/was/iu.test(did) ? 'was I' : `did I ${did.toLowerCase().slice(0, -2) === 'liv' ? 'live' : 'work'}`}`;
 /** "Remind me about Grandpa's birthday" asks when it is. */
 const REMIND = /^\s*(?:(?:can|could) you )?(?:please )?remind me (?:about|of) (?=(?:my |our )?[\p{L}'’ ]*\b(?:birthday|anniversary)\W*$)/iu;
 
@@ -46,9 +51,41 @@ const REMIND = /^\s*(?:(?:can|could) you )?(?:please )?remind me (?:about|of) (?
 const SINCE_A_DEATH = /^\s*how (?:long|many (?:days|weeks|months|years))(?: (?:has it been|is it|it's been|it has been))? since ((?:my |our )?[\p{L}'’ -]+?) (?:has )?(?:died|passed away|passed)\W*$/iu;
 const SINCE_A_DEATH_RU = /^\s*сколько (?:лет|месяцев|дней|времени) (?:назад|прошло с тех пор,? как) (?:не стало|умерл?а?|скончал[а-яё]*) (\p{L}[\p{L} -]*?)[^\p{L}\p{N}]*$/iu;
 
+/** «др», «д.р.», «днюха» in the case its preposition asks for: «до др мамы» is «до дня рождения мамы». «и др.» is "and others". */
+const BD_RU = /(?<![\p{L}\p{N}_.])(?:(до|после|около|накануне|от|для|с|со|к|ко)(\s+(?:\p{L}+\s+){0,2}?))?(?:д\s?[./]\s?р\.?|др\.?|днюх[аиуе]|днюхой)(?![\p{L}\p{N}_])/giu;
+const SEVERAL_RU = /(?:^|\s)(?:и|ближайш\p{L}+|следующие|все|всех|чьи|какие|(?<!через\s+)сколько|их)\s+$/iu;
+const birthdayRu = (all: string, before: string | undefined, between: string | undefined, at: number, whole: string): string => {
+  if (!before) return SEVERAL_RU.test(whole.slice(0, at)) ? all : 'день рождения';
+  if (/^со?$/iu.test(before)) return `${before}${between}днём рождения`;
+  return /^ко?$/iu.test(before) ? `ко${between}дню рождения` : `${before}${between}дня рождения`;
+};
+/** «маминого дня рождения», «Катин день рождения»: whose it is, said after it as the rest of Ask reads it. */
+const HERS_RU = /(?<!\p{L})(\p{L}{2,}?)ин(?:ого|ому|ым|ом)?\s+(д(?:ень|ня|ню|н[её]м)\s+рождения)(?!\p{L})/giu;
+const KIN_RU: Record<string, string> = { мам: 'мамы', мамочк: 'мамы', пап: 'папы', папочк: 'папы', бабушк: 'бабушки', бабул: 'бабушки', дедушк: 'дедушки', дедул: 'дедушки', сестр: 'сестры', тет: 'тёти', дяд: 'дяди', дочк: 'дочки', жен: 'жены' };
+/** «Через сколько день рождения мамы», «скоро ли Новый год» count the days to it, as «сколько дней до» does. */
+const SOON_RU = /^(\s*(?:а\s+|и\s+)?)(?:через\s+сколько(?:\s+(?:дней|времени|недель|месяцев))?|(?:как\s+)?скоро(?:\s+ли)?(?:\s+уже)?|(?:сколько\s+(?:ещё\s+|еще\s+|осталось\s+)*(?:недель|месяцев)|(?:как\s+)?долго(?:\s+(?:ли|ещё|еще|ждать|осталось))*)\s+до)\s+(?:будет\s+|у\s+меня\s+)?(?:(мо[йе]|моего|наш\p{L}*)\s+)?(д(?:ень|ня)\s+рождения|нов(?:ый|ого)\s+год(?:а)?|рождеств[оа])(?!\p{L})/iu;
+const soonRu = (_all: string, start: string, my: string | undefined, what: string): string =>
+  `${start}Сколько дней до ${my ? 'моего ' : ''}${/^д/iu.test(what) ? 'дня рождения' : /^н/iu.test(what) ? 'Нового года' : 'Рождества'}`;
+/** «День рождения мамы» asks when it is, as "Mom's birthday" does. */
+const BARE_RU = /^\s*(день\s+рождения\s+(?:мо[ейияю]\p{L}*\s+)?(?!(?:в|на|с|со|у|и|к|о|об|за|по|где|был|было|будет)\s)\p{L}{2,}(?:\s+\p{L}{3,})?)[\s?.!]*$/iu;
+const NEW_YEAR_RU = /(?<!\p{L})(до\s+|после\s+)?нг(?!\p{L})/giu;
+/** A Russian question written out. */
+function typedOutRu(question: string, people: { name: string }[]): string {
+  let written = question.replace(BD_RU, birthdayRu).replace(NEW_YEAR_RU, (_, before: string | undefined) => (before ? `${before}Нового года` : 'Новый год'));
+  if (/ин\p{L}*\s+д\p{L}+\s+рождения/iu.test(written)) {
+    written = written.replace(HERS_RU, (all, base: string, day: string) => {
+      const low = base.toLowerCase().replace(/ё/gu, 'е');
+      if (KIN_RU[low]) return `${day} ${KIN_RU[low]}`;
+      const first = people.map(({ name }) => name.split(' ')[0]).map((name) => (isCyrillic(name) ? name.toLowerCase() : cyrillic(name.toLowerCase())).replace(/ё/gu, 'е')).find((name) => /[ая]$/u.test(name) && name.slice(0, -1) === low);
+      return first ? `${day} ${base}${first.endsWith('а') && !/[гкхжчшщ]$/u.test(low) ? 'ы' : 'и'}` : all;
+    });
+  }
+  return written.replace(BARE_RU, 'Когда $1?').replace(SOON_RU, soonRu).replace(SINCE_A_DEATH_RU, 'Когда умер $1?');
+}
+
 /** `people` are the names in my chats: someone called Til or Wen stays who they are. */
 export function typedOut(question: string, people: { name: string }[]): string {
-  if (!/[a-z]/iu.test(question)) return question.replace(SINCE_A_DEATH_RU, 'Когда умер $1?');
+  if (isCyrillic(question) && !/[a-z]/iu.test(question)) return typedOutRu(question, people);
   const names = new Set(people.flatMap(({ name }) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u)));
   const known = (word: string) => names.has(word.toLowerCase()) || FAMILY.has(word.toLowerCase());
   const written = question.replace(WORD, (word) => {
@@ -58,7 +95,7 @@ export function typedOut(question: string, people: { name: string }[]): string {
   });
   return written.replace(TOGETHER, 'together').replace(NEW_YEARS, "new year's").replace(OWNERS, (word) => owned(word, names)).replace(KIN_BIRTHDAY, "$1's").replace(REMIND, 'When is ')
     .replace(BARE, (all, _mine, first, last) => (known(first) && (!last || known(last)) ? `When is ${all.trim().replace(/\W+$/u, '')}?` : all)).replace(MONTHS_BIRTHDAYS, 'Whose birthday is $1?')
-    .replace(LAST_IN, 'When did I last go to ').replace(DOING, 'What will $1 do ')
+    .replace(LAST_IN, 'When did I last go to ').replace(WHERE_I, whereDidI).replace(DOING, 'What will $1 do ')
     .replace(SINCE_A_DEATH, 'How long ago did $1 die?');
 }
 

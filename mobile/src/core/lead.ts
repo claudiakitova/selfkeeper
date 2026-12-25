@@ -14,7 +14,7 @@ import { askedThen, asking, careHidden, inRussian, linesWith, monthNumber, stem,
 import { myPeopleList } from './about.ts';
 import { danger, helpWords, hurtBy, urgent } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
-import { addDays, when } from './dates.ts';
+import { addDays, joined, when } from './dates.ts';
 import type { DayView } from './day.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
@@ -627,6 +627,15 @@ type Hide = ((one: Dated) => boolean) | null;
 /** Without a message from someone, or of mine to them. A Russian name (words.ts: declines) stands before the sentence. */
 const noneFrom = (name: string) => (ru.declines(name) ? `У меня нет сообщений от ${ru.personRu(name, 1)}.` : `${name}: сообщений мне здесь нет.`);
 const noneTo = (name: string) => (ru.declines(name) ? `На этом телефоне нет моих сообщений для ${ru.personRu(name, 1)}.` : `${name}: моих сообщений на этом телефоне нет.`);
+/** What is quoted is from another time than the one asked for: that comes first. A time that is still to come has its own answer. */
+function notFromThen(name: string, times: Time[], russian: boolean, mine: boolean, today: string): string {
+  const over = times.filter(([, from]) => from <= monthNumber(today));
+  if (!over.length) return '';
+  if (!russian) return `This phone keeps no words of ${mine ? `mine to ${firstOf(name)}` : `${firstOf(name)}’s`} from ${joined(over.map(([label]) => label))}. `;
+  const then = ru.inWords(over.map(([, from, until]) => ru.forTime(from, until)));
+  if (mine) return `Моих слов ${then} здесь нет (${name}). `;
+  return ru.declines(name) ? `Слов от ${ru.personRu(name, 1)} ${then} здесь нет. ` : `${name}: ${then} слов здесь нет. `;
+}
 /** What a question about someone gets when all it would quote is from a time I handle with care: that it is, no word of it. */
 function inCareSaid(name: string, russian: boolean, which: 'all' | 'then' | 'about'): string {
   if (russian) return `${ru.declines(name) ? `Сообщения от ${ru.personRu(name, 1)}` : `${name}: сообщения`}${{ all: '', then: ' за это время', about: ' об этом' }[which]} относятся ко времени, к которому я отношусь бережно. Они в «Моей истории».`;
@@ -809,7 +818,7 @@ function myWordsTo(life: LeadLife, name: string, russian: boolean, others: Entry
     return { kind: 'unknown', why: russian ? 'В моих сообщениях этого нет.' : `Nothing I wrote to ${first} says that.`, rest };
   }
   const [last, ...more] = shown.slice(-4).reverse();
-  const say = russian ? `${dateOf(last.day, true)}, мои слова (${name}): ${quoted(last.said, true)}` : `I wrote to ${name} on ${when(last.day)}: “${last.said}”`;
+  const say = `${on.length ? '' : notFromThen(name, times, russian, true, life.today)}${russian ? `${dateOf(last.day, true)}, мои слова (${name}): ${quoted(last.said, true)}` : `I wrote to ${name} on ${when(last.day)}: “${last.said}”`}`;
   return { kind: 'answer', say, from: 'chats', lines: more.map((one): Entry => ({ day: one.day, kind: 'chat', text: `Me to ${name}: “${one.said}”` })), rest };
 }
 
@@ -931,7 +940,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
     }
     if (!theirs.length && from(all)) return { kind: 'unknown', why: inCareSaid(name, russian, 'all'), rest };
     if (!theirs.length) return { kind: 'unknown', why: russian ? noneFrom(name) : `I have no messages from ${name} on this phone.`, rest };
-    return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest };
+    return { kind: 'answer', say: `${then.length ? '' : notFromThen(name, times, russian, false, life.today)}${said_(theirs[0])}`, from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest };
   }
   const gone = marks.gone.get(name) ?? null;
   const is = said(life.mine, mineKey.personIs(name));

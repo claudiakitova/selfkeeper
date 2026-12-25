@@ -1365,7 +1365,7 @@ function daysUntil(said: string, asked: DayAsked, someone: string | null, today:
   const day = dayOfIt(asked, today);
   if (!day || !UNTIL.test(said) || whoElse(asked.rest.replace(UNTIL, ' '), someone, () => null, COMING) !== '') return null;
   const left = dayNumber(day) - dayNumber(today);
-  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
+  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name && !/\d/u.test(asked.name.ru) ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
   const called = asked.name && !/\d/u.test(asked.name.en) ? asked.name.en : null;
   return left ? `${count(left, 'day')} until ${called ? `${called}, ${longDate(day)}` : longDate(day)}.` : `${called ? upper(called) : longDate(day)} is today.`;
 }

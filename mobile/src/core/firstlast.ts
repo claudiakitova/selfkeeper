@@ -18,6 +18,7 @@ import type { Moment } from './said.ts';
 import { bareOf, saying } from './saidso.ts';
 import { maybeGone } from './same.ts';
 import type { Pair } from './twin.ts';
+import { theirsBeside } from './self.ts';
 import * as ru from './words.ts';
 
 const B = '(?<!\\p{L})';
@@ -203,7 +204,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
     const both = life.people.find((one) => one.name === person() && !one.group);
     const [all, my] = [both?.messages ?? 0, both?.mine ?? 0];
     if (!both || my <= 0 || my >= all) return none(why);
-    return none(russian ? `${why} Из ${timesOf(all)} сообщений моих ${timesOf(my)}, а ${timesOf(all - my)} пишет ${ru.personRu(firstOf(both.name))}.` : `${why} Of our ${thousands(all)} messages ${firstOf(both.name)} wrote ${thousands(all - my)} and I wrote ${thousands(my)}.`);
+    return none(russian ? `${why} Из ${timesOf(all)} сообщений ${theirsBeside(timesOf(my), firstOf(both.name), timesOf(all - my))}.` : `${why} Of our ${thousands(all)} messages ${firstOf(both.name)} wrote ${thousands(all - my)} and I wrote ${thousands(my)}.`);
   }
   if (!first && !whoFirst && !keeps && !promised && !anyPromised && !mine && !weWhen) return null;
   const name = person();
