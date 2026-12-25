@@ -4,8 +4,8 @@
 // Writing goes through one door (`Write`). Before anything is kept it looks whether my words may mean that I'm in danger; then
 // nothing is kept yet, my words stay in the field, and the ways to reach a person now come first (ui/ask/Help.tsx).
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Children, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { apartIn, awayIn, inDanger, nextDay, partsOf, weekday, type Apart, type Part } from '../../core/ahead-me.ts';
 import { hurtBy, urgent } from '../../core/danger.ts';
@@ -14,7 +14,7 @@ import { mineKey, type KindOfMine } from '../../core/mine.ts';
 import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
-import { Button, Label, T } from '../kit';
+import { Button, Icon, Label, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useTyping } from '../me/typing';
@@ -191,7 +191,43 @@ export function DayPick({ value, onChange, none }: { value: string | null; onCha
   );
 }
 
+/** One of a list, in a row that opens in place: what it was, one soft line under it, and inside what I can still do with it. */
+export function OpenRow({ title, line, last, children }: { title: string; line: string; last: boolean; children: ReactNode }) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.field : 'transparent' }]}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <T>{title}</T>
+          <T kind="small" soft>
+            {line}
+          </T>
+        </View>
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <Icon name="chevron" size={13} color={c.faint} />
+        </View>
+      </Pressable>
+      {open ? <View style={styles.inside}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Small ways out, side by side, each on a line of its own when the words are large. */
+export function Small({ children }: { children: ReactNode }) {
+  return <View style={styles.small}>{Children.map(children, (one) => (one ? <View style={{ maxWidth: '100%' }}>{one}</View> : null))}</View>;
+}
+
 const styles = StyleSheet.create({
+  small: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },
+  inside: { gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
   write: { gap: 12 },
   field: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, lineHeight: 23, minHeight: 48, textAlignVertical: 'top' },
   back: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12 },

@@ -3,18 +3,17 @@
 // it is never counted, asked about or shown on Me. Opened from Me.
 
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { dateIn, RISKY } from '../../../core/ahead-me.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, stepping, whenHappened, wishes, wishing, wishLine, type Wish } from '../../../core/wishes.ts';
 import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
-import { useApart, useAway, useParts, Write } from '../../../ui/ahead/writing';
+import { OpenRow, Small, useApart, useAway, useParts, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Heading, Icon, Label, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Heading, Label, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Fold } from '../../../ui/me/parts';
 import { MonthRow, Problem, YearField } from '../../../ui/story/when';
-import { useColors } from '../../../ui/theme';
 
 /** This many of the ones that happened show at first, and this many of what I want. */
 const FIRST = 5;
@@ -105,11 +104,13 @@ export default function WishesPage() {
         </HowOften>
       ) : null}
       {came.length && (list || !count) ? (
-        <View style={styles.part}>
+        <View style={{ gap: 10 }}>
           {count ? null : <Heading title="What happened" />}
           <Group>
             {(every ? came : came.slice(0, FIRST)).map((one, i, some) => (
-              <Then key={one.id} one={one} line={happenedLine(one)} last={i === some.length - 1} button="It hasn’t happened" onButton={() => put(one.id, [['done', null]])} />
+              <OpenRow key={one.id} title={one.text} line={happenedLine(one)} last={i === some.length - 1}>
+                <Button title="It hasn’t happened" kind="quiet" onPress={() => put(one.id, [['done', null]])} />
+              </OpenRow>
             ))}
           </Group>
           {came.length > FIRST ? <Button title={every ? 'Show fewer' : 'See all of them'} kind="quiet" onPress={() => setEvery(!every)} /> : null}
@@ -119,7 +120,9 @@ export default function WishesPage() {
         <Fold title="What I let go" detail="Things I once wanted" icon="archive" tint="plain">
           <Group>
             {gone.map((one, i) => (
-              <Then key={one.id} one={one} line={`I let it go on ${dateIn(one.gone as string, today)}`} last={i === gone.length - 1} button="I want it again" onButton={() => put(one.id, [['gone', null]])} />
+              <OpenRow key={one.id} title={one.text} line={`I let it go on ${dateIn(one.gone as string, today)}`} last={i === gone.length - 1}>
+                <Button title="I want it again" kind="quiet" onPress={() => put(one.id, [['gone', null]])} />
+              </OpenRow>
             ))}
           </Group>
         </Fold>
@@ -191,26 +194,12 @@ function WishCard({ one, onHappened, onGone, onOut }: { one: Wish; onHappened: (
       ) : null}
       {one.risky ? <Button title="I’m having a hard day" kind="plain" onPress={() => goTo('/hard')} /> : null}
       {over || one.away ? null : <Button title="It happened" icon="check" kind="plain" onPress={onHappened} />}
-      <View style={styles.small}>
-        {over || one.risky || !one.away ? null : (
-          <View style={styles.fits}>
-            <Button title="It happened" kind="quiet" onPress={onHappened} />
-          </View>
-        )}
-        {over || one.away ? null : (
-          <View style={styles.fits}>
-            <Button title="I don’t want it anymore" kind="quiet" onPress={onGone} />
-          </View>
-        )}
-        {one.done || one.gone ? (
-          <View style={styles.fits}>
-            <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} kind="quiet" onPress={() => put(one.id, [['done', null], ['gone', null]])} />
-          </View>
-        ) : null}
-        <View style={styles.fits}>
-          <Button title="Take it out" kind="quiet" onPress={onOut} />
-        </View>
-      </View>
+      <Small>
+        {over || one.risky || !one.away ? null : <Button title="It happened" kind="quiet" onPress={onHappened} />}
+        {over || one.away ? null : <Button title="I don’t want it anymore" kind="quiet" onPress={onGone} />}
+        {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} kind="quiet" onPress={() => put(one.id, [['done', null], ['gone', null]])} /> : null}
+        <Button title="Take it out" kind="quiet" onPress={onOut} />
+      </Small>
     </Card>
   );
 }
@@ -242,50 +231,10 @@ function Happened({ one, onDone, onUndo }: { one: Wish; onDone: (done: string) =
           <Button title="Keep it" disabled={!year} onPress={keep} />
         </>
       ) : null}
-      <View style={styles.small}>
+      <Small>
         {earlier ? null : <Button title="It was earlier" kind="quiet" onPress={() => setEarlier(true)} />}
         <Button title="Undo" kind="quiet" onPress={onUndo} />
-      </View>
+      </Small>
     </Card>
   );
 }
-
-/** One that happened or that I let go, in a row that opens in place to take that back. */
-function Then({ one, line, last, button, onButton }: { one: Wish; line: string; last: boolean; button: string; onButton: () => void }) {
-  const c = useColors();
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.field : 'transparent' }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <T>{one.text}</T>
-          <T kind="small" soft>
-            {line}
-          </T>
-        </View>
-        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={13} color={c.faint} />
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.inside}>
-          <Button title={button} kind="quiet" onPress={onButton} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  part: { gap: 10 },
-  small: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 },
-  fits: { maxWidth: '100%' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },
-  inside: { paddingHorizontal: 16, paddingBottom: 10 },
-});
