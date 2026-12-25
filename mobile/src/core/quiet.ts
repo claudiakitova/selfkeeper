@@ -1,5 +1,5 @@
 // "A big theme that went quiet": something that filled my searches, posts and notes for two years, and then stopped. The
-// last thing I wrote about it, "Pick it up again" with a day, and "I'm done with it", which never brings it up again.
+// last thing I wrote about it, "Pick it up again" with a day, and "Let it rest", which never brings it up again.
 //
 // Counted on the first of every month. Big: among the 15 biggest themes of the last 24 calendar months, in at
 // least EIGHT of them and in both years. Quiet: not among the 15 biggest of the last three; the one that is shown wasn't there
@@ -17,11 +17,12 @@
 //
 // Phone-only.
 
+import { hard } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
 import { isOver, type Known } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
-import { mineKey, said, thingsOf, type Mine } from './mine.ts';
+import { mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { forAnyone } from './onscreen.ts';
 import { often, type Often } from './often.ts';
 import { ofParting } from './over.ts';
@@ -252,7 +253,11 @@ const SAID = [
 ].join('|');
 const WROTE = `${SAID}|${[
   `(?:${FAMILY}) died|in (?:the )?hospital|surgery|operation on my|chemo\\p{L}*|diagnos\\p{L}*|concussion|physio\\p{L}*|can't (?:play|run|walk) anymore|had to (?:sell|stop|quit|give up)`,
+  // as people write it down when they can't say it: "She is gone. I held her hand.", "It has a name now. MS."
+  `(?:(?:s?he|${FAMILY}) is|s?he's) gone|held (?:her|his) hand|heartbeat|has a name now|(?:the|his|her) wake|eulog\\p{L}*|(?:the|his|her) ashes|without (?:him|her|${FAMILY})|goodbye letters?`,
+  "moved out|lost my job|laid off|let me go|last day at(?! the)|(?:they|he|she) closed the (?:studio|office|shop|company|place)",
   'умер(?:ла|ли)?|(?:в|из) больниц\\p{L}*|операци(?:я|ю|и)|химиотерап\\p{L}*|диагноз\\p{L}*|перелом\\p{L}*|травм\\p{L}*|пришлось (?:продать|бросить)',
+  'девять дней|сорок дней|кладбищ\\p{L}*|не стало|съехал[аи]?|уволили|потерял[аи]? работу|без (?:мамы|папы|него|не[её])',
 ].join('|')}`;
 const [SAID_RE, WROTE_RE] = [SAID, WROTE].map((words) => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'iu'));
 const straight = (text: string) => text.replace(/[’‘]/gu, "'");
@@ -279,6 +284,9 @@ function stoppedHard({ life, files, mine, themes }: At, id: string, last: string
     const mineThen = [...(view?.notes ?? []).map(({ title, note }) => `${title}. ${note}`), ...[...(view?.diary ?? []), ...(view?.kept ?? []), ...(view?.calendar ?? [])].map(([, text]) => text), ...(view?.posts ?? []).map(([, , text]) => text)];
     if (mineThen.some(isHard) || [...(files.searches.get(key)?.keys() ?? [])].some(hardSaid)) return true;
   }
+  // what I wrote down on the pages about what is ahead of me, and beside a day: "Mom's funeral" among my dreads is a line of mine too
+  for (const kind of ['dread', 'wish', 'chore'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
+  if (saidUnder(mine, 'day:').some(([day, text]) => near(day) && isHard(text))) return true;
   // "duets with Dad": the last year of it names someone who has died or whom I keep out, or was with them, or tells itself why it stopped
   const year = addMonths(`${last.slice(0, 7)}-01`, -12);
   return themes.came.get(id)!.lines.some(({ day, to, text }) => day >= year && (namesGone(mine, text) || !mayMention(mine, text) || (to !== '' && !speaksToday(mine, to)) || isHard(text)));
@@ -321,7 +329,7 @@ function lastLine(at: At, id: string, since: string): ThemeLine | null {
   return wrote ?? lines.filter(({ kind }) => kind === 'search').slice(-TRIED).reverse().find(may) ?? null;
 }
 
-/** The big themes that are quiet now, the biggest first, without those I'm done with. The slow part is `gather`. */
+/** The big themes that are quiet now, the biggest first, without those I let rest. The slow part is `gather`. */
 export function quietNow(at: At): QuietTheme[] {
   const { themes, mine, today } = at;
   if (themes.first === Infinity) return [];
@@ -374,7 +382,7 @@ export const doneWith = (id: string, today: string): [key: string, words: string
 /** The marks to empty for "Undo" and "Bring it back". */
 export const unmark = (id: string): [key: string, words: string][] => [[doneKey(id), ''], [againKey(id), '']];
 
-/** The themes I said I'm done with, the latest first, to bring back. */
+/** The themes I let rest, the latest first, to bring back. */
 export function doneThemes(mine: Mine): Theme[] {
   return thingsOf(mine, 'theme')
     .flatMap(({ id, parts }) => (parts.done && themeOf(id) ? [{ theme: themeOf(id)!, day: parts.done }] : []))
@@ -397,7 +405,9 @@ export const quietTitle = ({ theme, since }: Pick<QuietTheme, 'theme' | 'since'>
 export const BIG_LINE = 'One of my big themes of the last two years';
 /** "Again on Sunday, January 10" */
 export const againLine = (day: string): string => `Again on ${dateLabel(day)}`;
-export const DONE_LINE = "I'm done with it";
+/** The button, and what it says afterward: right for a cello, and for running after an illness. */
+export const LET_IT_REST = 'Let it rest';
+export const RESTING = 'I’m letting it rest';
 
 /** What stands over the last thing I wrote: "The last time I wrote about it, May 9, 2026, to Leo". */
 export function lastOver({ day, kind, to }: ThemeLine, people: Life['people'], today: string): string {

@@ -158,6 +158,39 @@ test('nothing is said when it stopped at a hard time', () => {
   // the same words long after, and words that only look hard
   assert.deepEqual(quiet({ said: [['2026-11-03', 'Anna Berg', '', 'I broke my left wrist']] }), ['cello']);
   for (const text of ['my phone died', 'let’s split up the bill', 'you broke my favorite cup']) assert.deepEqual(quiet({ said: [['2026-06-03', 'Anna Berg', '', text]] }), ['cello'], text);
+  // as people write it down when they can't say it, and ordinary days beside them
+  const noted = (text: string) => names(look(made({ searches }), {}, TODAY, [{ id: 'n1', date: '2026-06-03', title: text, note: '' }]).all);
+  for (const text of ['She is gone. I held her hand.', 'No heartbeat. Eleven weeks.', 'Leo moved out', 'Last day at the studio. They closed the studio', 'It has a name now. MS.', 'Lost my job', 'Christmas without him', 'Сорок дней', 'Leo and I broke up']) assert.deepEqual(noted(text), [], text);
+  for (const text of ['Last day at the beach', 'Dinner at Mom’s', 'New strings for the lamp', 'Started a pottery class', 'Гости до ночи']) assert.deepEqual(noted(text), ['cello'], text);
+});
+
+test('what I wrote on the pages about what is ahead of me counts as a line of mine', () => {
+  const searches = cello('2024-06', '2026-05');
+  const quiet = (mine: Mine) => names(look(made({ searches }), mine).all);
+  const wrote = (kind: 'dread' | 'wish' | 'chore', text: string, on: string, day = '') => ({ [mineKey.part(kind, 'a', 'text')]: text, [mineKey.part(kind, 'a', 'on')]: on, ...(day ? { [mineKey.part(kind, 'a', 'day')]: day } : {}) });
+  assert.deepEqual(quiet(wrote('dread', 'Mom’s funeral', '2026-06-01', '2026-06-04')), []);
+  assert.deepEqual(quiet(wrote('dread', 'Mom’s funeral', '2026-02-20', '2026-06-04')), []); // by its day
+  assert.deepEqual(quiet(wrote('chore', 'Pick up the ashes', '2026-06-20')), []);
+  assert.deepEqual(quiet({ 'day:2026-06-04': 'We buried her. She is gone.' }), []);
+  assert.deepEqual(quiet(wrote('dread', 'Mom’s funeral', '2025-01-20')), ['cello']); // long before
+  assert.deepEqual(quiet(wrote('dread', 'The presentation', '2026-06-01', '2026-06-04')), ['cello']);
+  assert.deepEqual(quiet(wrote('chore', 'Sew on a button', '2026-06-20')), ['cello']);
+});
+
+test('the made-up life is read from the day after it ended, and my answers have the day it is for me', () => {
+  const files = made({ searches: cello('2024-06', '2026-05') });
+  const { themes, life } = look(files);
+  const at = { life, files, today: TODAY, themes };
+  const ids = (mine: Mine, now?: string) => names(quietNow({ ...at, mine, now }));
+  const rest = (day: string): Mine => Object.fromEntries([doneWith('cello', day)]);
+  // in my own life both are today, and nothing differs
+  for (const mine of [{}, rest(TODAY), rest('2026-12-09'), Object.fromEntries(pickUp({ id: 'cello' } as never, '2026-12-13').marks), Object.fromEntries(pickUp({ id: 'cello' } as never, '2026-12-09').marks)] as Mine[]) assert.deepEqual(ids(mine, TODAY), ids(mine), JSON.stringify(mine));
+  // the made-up life on January 5: Undo stays until that day is over
+  assert.deepEqual(ids(rest('2027-01-05'), '2027-01-05'), ['cello']);
+  assert.deepEqual(ids(rest('2027-01-05'), '2027-01-06'), []);
+  // a day I picked stands until it is over, too
+  const again: Mine = Object.fromEntries(pickUp({ id: 'cello' } as never, daysToPick('2027-01-05')[0][1]).marks);
+  assert.deepEqual([ids(again, '2027-01-05'), ids(again, '2027-01-06'), ids(again, '2027-01-07')], [['cello'], ['cello'], []]);
 });
 
 test('nor when it was someone’s who has died or whom I keep out', () => {
@@ -191,7 +224,7 @@ test('the last line shown is one for a screen someone else can see, or none', ()
   assert.equal(lastOver(inGroup.all[0].last!, inGroup.life.people, TODAY), 'The last time I wrote about it, May 9, in Quartet');
 });
 
-test('"Pick it up again" is a plan of mine, "I’m done with it" never brings it up again, and both can be undone', () => {
+test('"Pick it up again" is a plan of mine, "Let it rest" never brings it up again, and both can be undone', () => {
   const files = made({ searches: cello('2024-06', '2026-05') });
   const [one] = look(files).all;
   assert.deepEqual(markOf({}, one, TODAY), { state: 'open', day: null });
