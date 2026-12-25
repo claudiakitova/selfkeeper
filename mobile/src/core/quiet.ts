@@ -110,9 +110,11 @@ export function* gather(files: FileLife, today: string): Generator<void, Themes>
   const add = (source: string | null, day: string, kind: ThemeLine['kind'], text: string, to = '') => {
     if (dated(day) && day <= today && text) put(themes, source, { day, kind, to, text });
   };
+  let n = 0;
   for (const [month, queries] of files.searches) {
     let [other, told] = [0, 0];
     for (const query of queries.keys()) {
+      if (++n % EVERY === 0) yield;
       add('searches', month, 'search', query);
       const found = tongueOf(query);
       if (!found) continue;
@@ -120,32 +122,34 @@ export function* gather(files: FileLife, today: string): Generator<void, Themes>
       if ('tongue' in found && found.tongue !== 'en' && found.tongue !== 'ru') other += 1;
     }
     if (dated(month)) themes.other.set(ord(month), [other, told]);
+  }
+  for (const [source, day, kind, text, to] of otherLines(files)) {
+    if (++n % EVERY === 0) yield;
+    add(source, day, kind, text, to);
+  }
+  for (const { lines } of themes.came.values()) {
+    inOrder(lines);
     yield;
   }
-  for (const chats of files.asked.values()) for (const [day, title] of chats) add('AI chats', day, 'AI chat', title);
-  for (const posts of files.posts.values()) for (const [day, where, text] of posts) add(`${where} posts`, day, 'post', text);
-  yield;
-  for (const some of files.notes.values()) for (const [day, title, note] of some) add(OWN, day, 'note', note ? `${title}. ${note}` : title);
-  for (const lines of files.diary.values()) for (const [day, text] of lines) add('mood diary days', day, 'diary', text);
-  for (const lines of files.kept.values()) for (const [day, text] of lines) add('Keep notes', day, 'note', text);
-  for (const lines of files.stories.values()) for (const [day, text] of lines) add('Instagram stories', day, 'post', text);
-  for (const lines of files.comments.values()) for (const [day, where, text] of lines) add(`${where} comments`, day, 'comment', text);
-  yield;
-  // these can only say that it isn't quiet
-  for (const lines of files.calendar.values()) for (const [day, title] of lines) add(null, day, 'plan', title);
-  for (const lines of files.did.values()) for (const [day, , what] of lines) add(null, day, 'plan', what);
-  for (const [month, spent] of files.hours) for (const what of spent.keys()) add(null, month, 'plan', what);
-  let n = 0;
-  for (const [day, person, , reply] of files.replies) {
-    add(null, day, 'message', reply, person);
-    if (++n % 200 === 0) yield;
-  }
-  for (const [day, chat, by, text] of files.said) {
-    if (!by) add(null, day, 'message', text, chat);
-    if (++n % 200 === 0) yield;
-  }
-  for (const { lines } of themes.came.values()) inOrder(lines);
   return themes;
+}
+const EVERY = 200; // lines read in one step
+
+/** Everything but my searches. Without a source a line can only say that a theme isn't quiet. */
+function* otherLines(files: FileLife): Generator<[source: string | null, day: string, kind: ThemeLine['kind'], text: string, to?: string]> {
+  for (const chats of files.asked.values()) for (const [day, title] of chats) yield ['AI chats', day, 'AI chat', title];
+  for (const posts of files.posts.values()) for (const [day, where, text] of posts) yield [`${where} posts`, day, 'post', text];
+  for (const some of files.notes.values()) for (const [day, title, note] of some) yield [OWN, day, 'note', note ? `${title}. ${note}` : title];
+  for (const lines of files.diary.values()) for (const [day, text] of lines) yield ['mood diary days', day, 'diary', text];
+  for (const lines of files.kept.values()) for (const [day, text] of lines) yield ['Keep notes', day, 'note', text];
+  for (const lines of files.stories.values()) for (const [day, text] of lines) yield ['Instagram stories', day, 'post', text];
+  for (const lines of files.comments.values()) for (const [day, where, text] of lines) yield [`${where} comments`, day, 'comment', text];
+  for (const lines of files.calendar.values()) for (const [day, title] of lines) yield [null, day, 'plan', title];
+  for (const lines of files.did.values()) for (const [day, , what] of lines) yield [null, day, 'plan', what];
+  for (const [month, spent] of files.hours) for (const what of spent.keys()) yield [null, month, 'plan', what];
+  for (const [day, person, , reply] of files.replies) yield [null, day, 'message', reply, person];
+  // others' lines go by empty, so that they count as read
+  for (const [day, chat, by, text] of files.said) yield [null, day, 'message', by ? '' : text, chat];
 }
 
 /** The same with what I wrote here: my notes and my lines about a day. `from` stays as it is, so it can be used again. */
@@ -399,7 +403,8 @@ export function daysToPick(today: string): [title: string, day: string][] {
 
 // ---------- in words ----------
 
-const month = (at: string, today: string) => (at.slice(0, 4) === today.slice(0, 4) ? MONTH_NAMES[Number(at.slice(5, 7)) - 1] : monthTitle(at));
+/** "May", also in January: with its year only when there was a May since. */
+const month = (at: string, today: string) => (ord(today) - ord(at) < 12 ? MONTH_NAMES[Number(at.slice(5, 7)) - 1] : monthTitle(at));
 /** "The cello has been quiet since May" */
 export const quietTitle = ({ theme, since }: Pick<QuietTheme, 'theme' | 'since'>, today: string): string => `${theme.name} ${theme.many ? 'have' : 'has'} been quiet since ${month(since, today)}`;
 export const BIG_LINE = 'One of my big themes of the last two years';

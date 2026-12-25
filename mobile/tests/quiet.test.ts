@@ -67,7 +67,7 @@ test('two years of the cello, then nothing since May', () => {
   assert.deepEqual(names(all), ['cello']);
   const [one] = all;
   assert.equal(quietTitle(one, TODAY), 'The cello has been quiet since May');
-  assert.equal(quietTitle(one, '2027-01-04'), 'The cello has been quiet since May 2026');
+  assert.equal(quietTitle(one, '2027-01-04'), 'The cello has been quiet since May'); // also in January
   assert.deepEqual(one.bars.map(({ title, n }) => [title, n]), [['Late 2024', 6], ['Early 2025', 6], ['Late 2025', 6], ['Early 2026', 5], ['Late 2026', 0]]);
   assert.equal(one.last?.text, 'The cello needs a new string. I’ll get one on Monday.');
   assert.equal(lastOver(one.last!, life.people, TODAY), 'The last time I wrote about it, May 9, to Leo');
@@ -177,6 +177,28 @@ test('what I wrote on the pages about what is ahead of me counts as a line of mi
   assert.deepEqual(quiet(wrote('chore', 'Sew on a button', '2026-06-20')), ['cello']);
 });
 
+test('a long life is read a few lines at a time, whatever they are', () => {
+  const lines = Array.from({ length: 4000 }, (_, i) => `new cello strings ${i}`);
+  const day = '2026-05-02';
+  const kinds: [string, (files: FileLife) => void][] = [
+    ['searches', (files) => files.searches.set('2026-05', new Map(lines.map((text) => [text, 1])))],
+    ['hours', (files) => files.hours.set('2026-05', new Map(lines.map((text) => [text, 1])) as never)],
+    ...(['asked', 'notes', 'diary', 'kept', 'stories', 'calendar'] as const).map((kind): [string, (files: FileLife) => void] => [kind, (files) => files[kind].set('all', lines.map((text) => [day, text, '']) as never)]),
+    ...(['posts', 'comments', 'did'] as const).map((kind): [string, (files: FileLife) => void] => [kind, (files) => files[kind].set('all', lines.map((text) => [day, 'X', text]) as never)]),
+    ['said', (files) => { files.said = lines.map((text): Said => [day, 'Anna Berg', '', text]); }],
+    ['replies', (files) => { files.replies = lines.map((text): Reply => [day, 'Anna Berg', 'and?', text]); }],
+  ];
+  for (const [kind, fill] of kinds) {
+    const files = new FileLife();
+    fill(files);
+    const work = gather(files, TODAY);
+    let [step, steps] = [work.next(), 1];
+    while (!step.done) [step, steps] = [work.next(), steps + 1];
+    assert.equal(step.value.came.get('cello')?.lines.length, 4000, kind);
+    assert.ok(steps > 20, `${kind}: ${steps} steps`);
+  }
+});
+
 test('the made-up life is read from the day after it ended, and my answers have the day it is for me', () => {
   const files = made({ searches: cello('2024-06', '2026-05') });
   const { themes, life } = look(files);
@@ -265,7 +287,7 @@ test('Irene’s cello has been quiet since May, and seven of twelve such themes 
   const { files } = sampleFromJson(JSON.parse(read('../src/data/sample-life.json').toString()));
   const { all, themes } = look(files, {}, '2026-12-01');
   assert.deepEqual(names(all), ['cello']);
-  assert.equal(quietTitle(all[0], '2026-12-01'), 'The cello has been quiet since May');
+  assert.deepEqual(['2026-12-01', '2027-04-30', '2027-05-01'].map((day) => quietTitle(all[0], day)), ['The cello has been quiet since May', 'The cello has been quiet since May', 'The cello has been quiet since May 2026']);
   assert.deepEqual(all[0].bars.map(({ title, n }) => `${title}: ${n}`), ['Late 2024: 6', 'Early 2025: 4', 'Late 2025: 5', 'Early 2026: 5', 'Late 2026: 0']);
   assert.deepEqual([all[0].last?.day, all[0].last?.text, all[0].until], ['2026-05-08', "The cello needs a new string. The shop by the canal has them.", null]);
   assert.equal(cameBackWords(cameBack(themes, {}, '2026-12-01')!), '12 big themes of mine went quiet before. 7 were big again a year later.');

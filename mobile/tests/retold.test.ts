@@ -227,6 +227,23 @@ test('forty thousand messages are looked through quickly', () => {
   assert.ok(performance.now() - began < 2500);
 });
 
+test('a long life is read a few lines at a time, whatever they are', () => {
+  const lines = (n = 4000) => Array.from({ length: n }, (_, i) => `the canoe and the blue bag ${i}`);
+  const kinds: [string, FileLife][] = (['notes', 'diary', 'kept', 'posts', 'stories', 'comments'] as const).map((kind) => {
+    const files = made({});
+    files[kind].set('all', lines().map((text) => (kind === 'posts' || kind === 'comments' ? ['2024-05-02', 'X', text] : ['2024-05-02', text, ''])) as never);
+    return [kind, files];
+  });
+  kinds.push(['said', made({ said: lines().map((text): Said => ['2024-05-02', 'Anna Berg', '', text]) })], ['replies', made({ replies: lines().map((text): Reply => ['2024-05-02', 'Anna Berg', 'and?', text]) })]);
+  for (const [kind, files] of kinds) {
+    const work = tellings(files, [story('The canoe')]);
+    let [step, steps] = [work.next(), 1];
+    while (!step.done) [step, steps] = [work.next(), steps + 1];
+    assert.equal(step.value.get('s1')!.length, 4000, kind);
+    assert.ok(steps > 20, `${kind}: ${steps} steps`);
+  }
+});
+
 test('Irene’s sample names the canoe, and nine days of hers tell of it', () => {
   const [one] = storiesOf(sampleStories(TODAY));
   assert.equal(one.name, 'The canoe');

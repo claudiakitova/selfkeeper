@@ -147,7 +147,12 @@ const GROUP = / \(group\)$/u;
 
 /** Finds every story in my copies, a step at a time. */
 export function* tellings(files: FileLife, stories: readonly Story[]): Generator<void, Found> {
-  const looked = stories.map(look).filter(({ all }) => all.length);
+  const looked: Looked[] = [];
+  for (const story of stories) {
+    const one = look(story);
+    if (one.all.length) looked.push(one);
+    yield;
+  }
   const found: Found = new Map(stories.map(({ id }) => [id, []]));
   if (!looked.length) return found;
   let n = 0;
@@ -167,17 +172,22 @@ export function* tellings(files: FileLife, stories: readonly Story[]): Generator
     const low = small(text);
     for (const one of looked) if (mayHave(low, one) && has(text, one)) found.get(one.id)!.push({ day, by, to: by === chat ? '' : chat, where: '', lines: [{ by, text }] });
   }
-  const own = (day: string, where: string, text: string) => {
-    for (const one of looked) if (has(text, one)) found.get(one.id)!.push({ day, by: '', to: '', where, lines: [{ by: '', text }] });
-  };
-  for (const items of files.notes.values()) for (const [day, title, note] of items) own(day, 'My note', note ? `${title}. ${note}` : title);
-  for (const items of files.diary.values()) for (const [day, text] of items) own(day, 'My diary', text);
-  for (const items of files.kept.values()) for (const [day, text] of items) own(day, 'My Keep note', text);
-  yield;
-  for (const items of files.posts.values()) for (const [day, where, text] of items) own(day, `My post on ${where}`, text);
-  for (const items of files.stories.values()) for (const [day, text] of items) own(day, 'My story on Instagram', text);
-  for (const items of files.comments.values()) for (const [day, where, text] of items) own(day, `My comment on ${where}`, text);
+  for (const [day, where, text] of ownLines(files)) {
+    if (++n % 200 === 0) yield;
+    const low = small(text);
+    for (const one of looked) if (mayHave(low, one) && has(text, one)) found.get(one.id)!.push({ day, by: '', to: '', where, lines: [{ by: '', text }] });
+  }
   return found;
+}
+
+/** What I wrote for myself or for everybody, with the words for where it stands. */
+function* ownLines(files: FileLife): Generator<[day: string, where: string, text: string]> {
+  for (const items of files.notes.values()) for (const [day, title, note] of items) yield [day, 'My note', note ? `${title}. ${note}` : title];
+  for (const items of files.diary.values()) for (const [day, text] of items) yield [day, 'My diary', text];
+  for (const items of files.kept.values()) for (const [day, text] of items) yield [day, 'My Keep note', text];
+  for (const items of files.posts.values()) for (const [day, where, text] of items) yield [day, `My post on ${where}`, text];
+  for (const items of files.stories.values()) for (const [day, text] of items) yield [day, 'My story on Instagram', text];
+  for (const items of files.comments.values()) for (const [day, where, text] of items) yield [day, `My comment on ${where}`, text];
 }
 
 /** The ones in what I wrote here: my notes, and my lines about a day. */
@@ -228,7 +238,8 @@ export function timesOf(story: Story, told: readonly Told[], mine: Mine, today: 
     if (had) had.push(one);
     else to.set(one.day, [one]);
   }
-  const heavy = [...days.values()].filter((all) => all.some(({ lines }) => lines.some(({ text }) => hard(text)))).length;
+  // a name we say often isn't a story, and its thousands of lines aren't read again
+  const heavy = days.size > TOO_MANY ? 0 : [...days.values()].filter((all) => all.some(({ lines }) => lines.some(({ text }) => hard(text)))).length;
   const inOrder = (some: Map<string, Told[]>): TheDay[] => [...some].sort(([a], [b]) => (a < b ? 1 : -1)).map(([day, all]) => ({ day, told: all }));
   return { days: inOrder(days), off: inOrder(off), left, often: days.size > TOO_MANY, hard: dark || (heavy > 0 && heavy * 3 >= days.size) };
 }
