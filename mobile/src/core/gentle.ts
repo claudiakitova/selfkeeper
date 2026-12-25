@@ -20,9 +20,13 @@ const HURTS = [
   'sadness', 'lonely', 'alone', 'hopeless', 'depress', 'anxi', 'panic', 'afraid', 'scared', 'hospital', 'surgery', 'cancer', 'sick\\b', 'pain', 'hurt', 'worst', 'hate',
   'awful', 'terribl', 'horribl', 'sorry', 'divorc', 'broke up', 'break up', 'breakup', 'fired\\b', 'laid off', 'gave up', 'give up', 'giving up', "can't go on", 'rip\\b', 'rest in peace', 'condolence',
   '(?:mini|micro)[- ]?stroke', '(?:had|having|has|a) (?:a |another )?stroke\\b', 'leuk(?:a)?emia', 'lymphoma', 'melanoma', 'sarcoma', 'carcinoma', 'metasta',
+  // a job, a home or a chance that was taken away, and what others did: "Lost my job" is no memory to open the app on
+  '(?:lost|losing|lose) (?:my|the|his|her|our|their|a) (?:job|work|house|home|flat|apartment|business|baby|license|licence)', 'layoff', 'laying off', 'made redundant', 'redundanc', 'sacked\\b', '(?:they|he|she|company|boss) let me go\\b', '(?:was|were|got|been) let go\\b', 'evict', 'bankrupt', 'foreclos',
+  'robbed\\b', 'mugged\\b', 'burgl', 'assault', 'arrested\\b', 'car (?:crash|accident)', 'homeless',
   // Russian
   'умер', 'умир', 'смерт', 'похорон', 'мертв', 'мёртв', 'убит', 'убить', 'исчезн', 'плач', 'плак', 'груст', 'печал', 'одинок', 'тоск', 'страшн', 'боюсь', 'больниц', 'операци',
   'болит', 'больно', 'боль\\b', 'болею', 'ненави', 'ужас', 'прости', 'извини', 'развод', 'развел', 'развёл', 'уволили', 'соболезн',
+  '(?:потерял|лишил)\\p{L}* (?:\\p{L}+ )?(?:работ|квартир|дом|жиль)', 'без работы', 'сократили', 'попал\\p{L}* под сокращени', 'выселил', 'выселя', 'обокрал', 'ограбил', 'банкрот', 'арестовал', 'авари', 'бездомн',
   '(?:микро|пред|мини)?инсульт', '(?:микро)?инфаркт', 'лейкоз', 'лейкеми', 'лимфом', 'меланом', 'саркома', 'карцином', 'метастаз',
 ];
 // \b knows only Latin letters, so the end of a word is spelled out

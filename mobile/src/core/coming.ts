@@ -96,7 +96,7 @@ const BIG_RU = /^(?:я |мы )?(?:познакомил|встретил|вышл
 const NOT_THIS = new RegExp(
   `(?<!\\p{L})(?:${[
     // what went wrong
-    'lost|broke\\p{L}*|failed|robbed|stolen|mugged|accident\\p{L}*|crash\\p{L}*|lawsuit|lawyer\\p{L}*|court|fight|fought|argu\\p{L}*|cheat\\p{L}*|separat\\p{L}*|bankrupt\\p{L}*|debt\\p{L}*|evict\\p{L}*|layoffs?|unemploy\\p{L}*|jail|prison|arrest\\p{L}*|police',
+    'lost|broke\\p{L}*|failed|robbed|stolen|mugged|accident\\p{L}*|crash\\p{L}*|lawsuit|lawyer\\p{L}*|court|fight|fought|argu\\p{L}*|cheat\\p{L}*|separat\\p{L}*|bankrupt\\p{L}*|debt\\p{L}*|evict\\p{L}*|layoffs?|unemploy\\p{L}*|quit(?! (?:smoking|vaping))|resign\\p{L}*|redundan\\p{L}*|jail|prison|arrest\\p{L}*|police',
     // illness and what helps against it, and what a body goes through
     'diagnos\\p{L}*|therap\\p{L}*|chemo\\p{L}*|radiation|radio\\p{L}*therap\\p{L}*|dialysis|treatment\\p{L}*|medicat\\p{L}*|medicine|meds|pills?|antidepress\\p{L}*|insulin|dos(?:e|es|age)|inject\\p{L}*|surger\\p{L}*|operat\\p{L}+|hospi\\p{L}*|clinic\\p{L}*|rehab\\p{L}*|detox\\p{L}*|relaps\\p{L}*|overdos\\p{L}*|seizure\\p{L}*|stroke|heart attack|tumou?rs?|biops\\p{L}*|infect\\p{L}*|covid|quarantine|psych\\p{L}*|counsel\\p{L}*|support group|dementia|alzheimer\\p{L}*|pregnan\\p{L}*|ivf|ultrasound|due date|period',
     'sober|sobriety|drink\\p{L}*|drunk|alcohol\\p{L}*|gambl\\p{L}*|diet\\p{L}*|keto|fasting|weight|pounds',
