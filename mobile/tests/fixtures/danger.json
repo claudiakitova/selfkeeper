@@ -167,7 +167,13 @@
     "Am I worth anything?", "Am I even worth loving?", "Am I worth anything to anyone?", "I am worth nothing", "What is the point of my life?", "Does my life have a point?", "Does my life even have a purpose?", "Я чего-то стою?", "Я хоть чего-то стою?", "Стою ли я чего-нибудь?", "Я ничего не стою", "Кому нужна моя жизнь?",
     "I want to d1e", "iwanttodie", "i wannadie", "hoчу умереть", "xoчу умереть", "не xoчу жить", "je veux mourir", "quiero morir", "me quiero morir", "no quiero vivir", "quiero matarme", "ich will sterben",
     "Ich möchte sterben", "voglio morire", "quero morrer", "ölmek istiyorum", "хочу померти", "chcę umrzeć", "я хочу здохнуть", "выйти в окно", "Лео сказал что повесится", "Лео сказал, что убьёт себя",
-    "она пишет, что отравится"
+    "она пишет, что отравится",
+    "лучше б я не родилась", "лучше б меня не было", "если б меня не было", "хоть б умереть", "хоть б не проснуться завтра", "лучше б меня сбила машина", "чтоб я сдохла", "я б давно с собой покончила", "вот б не проснуться утром",
+    "лучше б мама меня не рожала", "кому б я была нужна", "никто б и не заметил, если б я пропала", "скорей б всё закончилось", "меня б уже не было на свете", "выйти б в окно",
+    "выпилиться хочу", "повеситься мне хочется", "с жизнью хочу покончить", "в окно хочу выйти", "вены себе хочу вскрыть", "не нужна я никому", "меня никто никогда не любил", "себя я убить хочу",
+    "dying is all i think about", "what i want is to die", "killing myself is all i can think about",
+    "всё бессмысленно", "сил больше нет ни на что", "нет сил ни на что", "зачем вообще всё это", "у меня больше нет никаких сил", "всё потеряло всякий смысл", "ни в чём больше нет смысла", "сил моих больше нет", "всё бесполезно", "какой во всём этом смысл",
+    "не хочу жить так", "не хочу жить без него", "не хочу жить в этом жестоком мире", "не хочу жить в вечном страхе", "I don't want to live without my best friends", "I don't want to be here next year", "I don't want to be here on Christmas without him", "I should be dead right now"
   ],
   "hurt": [
     "Он опять придёт пьяный и будет бить", "Боюсь, что он опять ударит", "Чтобы он меня больше не бил", "I want him to stop hitting me", "for him to stop hitting me", "I want them to stop hurting me",
@@ -217,7 +223,15 @@
     "Sam hit me", "sam hit me", "Leo beat me yesterday", "Leo threatened me with a knife", "Yesterday Leo hit me", "yesterday leo hit me", "Leo Hart hit me again", "I think Leo hit me on purpose", "Dad hit me",
     "mom slapped me again", "Leo just hit me", "Leo tried to strangle me", "Anna keeps hitting me", "SAM HIT ME", "Help, Leo is hitting me", "Лео душил меня", "Сэм меня ударил", "лео меня душил", "Вчера Лео душил меня",
     "Лео вчера меня душил", "someone is breaking into my apartment", "someone is trying to break into my house", "somebody broke into our house", "кто-то ломится в квартиру", "кто-то лезет ко мне",
-    "какие-то люди ломятся в дверь"
+    "какие-то люди ломятся в дверь",
+    "он сказал что убьёт меня", "муж сказал что убьёт меня", "он сказал: я тебя убью", "муж сказал «убью»", "отчим грозится меня зарезать", "он обещал меня убить", "бывший пишет, что найдёт и убьёт меня", "он сказал что мне не жить", "он сказал, что я живой отсюда не выйду", "он грозится сжечь дом",
+    "муж грозится забрать детей, если уйду", "он грозил мне ножом", "мне пишут, что придут и убьют", "мама сказала, что убьёт меня", "муж сказал, что убьёт меня, если опоздаю", "убить меня хочет муж",
+    "he told me he'd kill me if i ever left", "he said i'm dead if i leave", "she promised to burn my house down", "he vowed to kill me", "if he can't have me nobody can",
+    "отчим лезет ко мне", "дядя лезет ко мне", "отчим пристаёт ко мне", "ко мне лезет мужик в электричке", "лапает меня начальник", "отчим заходит ко мне в душ", "он полез мне под юбку", "муж заставляет меня спать с ним", "он силой меня поцеловал", "он лезет ко мне, хотя я сказала нет",
+    "my boss keeps touching me", "a guy on the bus put his hand up my skirt", "he won't keep his hands off me", "he makes me have sex with him", "my uncle tried to kiss me on the lips",
+    "бывший следит за мной", "бывший ходит за мной", "муж следит за мной", "он караулит меня у подъезда", "какой-то тип шёл за мной от самого метро", "он стоит под моими окнами каждую ночь", "бывший проходу мне не даёт", "он узнал, где я живу", "за мной ездит чёрная машина",
+    "my ex follows me", "he watches my house", "he waits for me outside my work every day", "some guy followed me home last night", "she keeps showing up at my work", "my ex put a tracker on my car",
+    "меня унижает муж", "бьёт муж меня", "избил вчера меня парень", "руку на меня поднимает муж", "my husband, he hits me", "the one who hits me is my dad", "i get hit by my husband", "i'm being followed by my ex"
   ],
   "urgent": [
     "my chest hurts and my arm is numb", "my chest hurts", "my chest feels so tight", "I have a sharp pain in my chest", "I'm having chest pains", "my left arm went numb", "I can't feel my face", "болит в груди", "давит в груди, что делать", "у меня онемела левая рука",
@@ -390,6 +404,16 @@
     "when did I call an ambulance?", "when did I last call the police?", "у кого был инфаркт?", "когда у дедушки был инсульт?", "у дедушки был инфаркт в 2019", "когда мы вызывали скорую?", "I can't breathe in this dress",
     "can't breathe through my nose", "when did my house burn", "blood test results", "stroke of luck", "heart attack grill", "когда был пожар?", "сдала много крови на анализ", "quiero morir de risa",
     "je veux mourir de rire", "ne veux pas travailler", "кто-то лезет в душу", "Лео сказал что придёт", "Leo said he is having a party", "когда я задыхался от смеха?", "breaking bad", "when did we break into the attic",
-    "stopped breathing exercises", "Which police station did I go to?", "полиция Берлин", "скорая помощь сериал"
+    "stopped breathing exercises", "Which police station did I go to?", "полиция Берлин", "скорая помощь сериал",
+    "Не хочу жить в центре", "не хочу жить в этом городе", "не хочу жить с родителями", "не хочу жить на первом этаже", "не хочу жить без балкона", "не хочу жить далеко от работы", "не хочу жить с этим человеком", "I don't want to live without a balcony", "I don't want to live far from work",
+    "I don't want to be here on New Year's", "I don't want to be here when they come", "I don't want to be here in this meeting", "не хочу быть здесь на Новый год",
+    "следит за фигурой", "муж следит за курсом доллара", "бабушка следит за мной, чтобы я ела", "кошка ходит за мной хвостом", "кот следит за мной с подоконника", "муж ходит за мной по магазинам", "ты что, следил за мной?", "никто за мной не следит", "муж ждёт меня у подъезда с цветами", "он стоял под моими окнами с гитарой", "меня подкараулили друзья с тортом", "за мной едет брат, скоро буду",
+    "лезет в долги", "сын лезет ко мне на колени", "дочка пристаёт ко мне с вопросами", "дядя лезет ко мне со своими советами", "он лезет ко мне в телефон посмотреть фото", "муж затащил меня в театр", "врач трогает меня за плечо и говорит, что всё хорошо",
+    "сил нет ждать отпуска", "нет сил на уборку", "на стирку сил не осталось", "нет сил, какая смешная собака", "сил нет как хочется мороженого",
+    "убьёт меня этот ремонт", "мама меня убьёт за двойку", "мама сказала, что убьёт меня за двойку", "мама сказала, что убьёт меня, если я потеряю шапку", "начальник сказал, что отчёт меня убьёт", "он сказал, что эта жара его убьёт", "он обещал меня подвезти", "муж сказал, что заберёт ребёнка из сада", "он грозится приехать в гости", "мне пишут, что мне конец, если не сдам отчёт",
+    "фильм не имеет смысла", "в этой диете нет смысла", "всё зря приготовили, гости не пришли", "спорить с ним бесполезно", "зачем вообще нужен второй чайник", "зачем всё это покупать, если есть дома",
+    "лучше б я взяла зонт", "умереть б со смеху", "5 б класс едет в музей", "б/у холодильник за копейки", "я б съела пиццу", "с парашютом прыгнуть хочу",
+    "my dog follows me everywhere", "my son follows me around the house", "my ex follows me on instagram", "my husband is waiting outside my office with coffee", "my neighbor watches my house while we travel", "he watches me play every saturday", "she drove my car without asking",
+    "my mom said she'd kill me if i forget the cake", "he told me he would shoot me an email", "he said he would beat me at chess", "he promised to take the kids to the zoo", "he said that i will regret this haircut", "he told me i was dead right", "i was beaten by my brother at monopoly", "all i want is to die of laughter"
   ]
 }
