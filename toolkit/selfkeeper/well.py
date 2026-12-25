@@ -129,7 +129,7 @@ def well(life):
             at.setdefault(max(held, key=lambda company: spans[company][0]), []).append(month)  # the job I started last
     beside("Work", [(f"Months at {company}", some) for company, some in sorted(at.items(), key=lambda item: -len(item[1]))[:MOST]])
 
-    home = places.homes(life.located, life.told_homes) if life.located else {}
+    home = places.homes(life.located, life.told_homes, selfkeeper.newest_month(life)) if life.located else {}
     lived = {}
     for month in each:
         if home.get(month):

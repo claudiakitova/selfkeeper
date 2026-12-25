@@ -79,6 +79,25 @@ const FREE = whole(
   '(?:это |приложение |selfkeeper )*(?:бесплатно|бесплатное|платно|платное)', '(?:сколько|и сколько) (?:это |приложение |selfkeeper )*стоит(?: это| приложение| selfkeeper)?', '(?:надо|нужно) ли (?:за это )?платить',
 );
 /** What answers me. */
+/** "Do I need an account?" */
+const ACCOUNT = whole(
+  `(?:do|will|must) i (?:need|have|want) (?:to )?(?:have |make |create |open |set up )?(?:an? )?(?:account|login|password|email|subscription)(?: (?:for|to use) ${IT})?`,
+  `(?:do|must) i (?:need to |have to )?(?:sign up|sign in|log in|register|subscribe|pay)(?: (?:for|to use|to) ${IT})?`,
+  `(?:does|do|is) ${IT} (?:need|require|have) (?:an? )?(?:account|login|registration|subscription)`,
+  '(?:мне )?(?:нужен|нужна|нужно|надо)(?: ли)?(?: мне)? (?:аккаунт|учетная запись|регистрация|регистрироваться|подписка|пароль)', '(?:аккаунт|регистрация|подписка) (?:нужен|нужна|обязательна)',
+);
+/** "Do I need the internet?", "Do you work offline?" */
+const OFFLINE = whole(
+  `(?:do i need|(?:does|do) ${IT} (?:need|use|require)) (?:the |an? )?(?:internet|wifi|wi fi|connection|internet connection|network)(?: (?:for ${IT}|to use ${IT}))?`,
+  `(?:does|do|will|can) ${IT} (?:work|run)(?: (?:when i am|when im|if i am))? (?:offline|without (?:the |an? )?(?:internet|wifi|wi fi|connection|internet connection|network)|in airplane mode|on a plane)`,
+  `is ${IT} offline`, '(?:оно |это |ты |приложение |selfkeeper )?работает(?:шь)?(?: ли)?(?: оно| приложение)? (?:без интернета|офлайн|оффлайн|в самолете)', '(?:мне )?нужен(?: ли)? (?:интернет|вайфай)',
+);
+/** "Does it work on Android?", "Is there a computer version?" */
+const DEVICE = '(?:an? |my |the )?(?:android|iphone|ipad|ios|phone|tablet|mac|macbook|pc|windows|linux|laptop|computer|desktop)(?: phone| app| version| computer)?';
+const RUNS_ON = whole(
+  `(?:does|do|will|can) ${IT} (?:also )?(?:work|run)(?: also| too)? (?:on|with) ${DEVICE}(?: too| as well)?`, `(?:is there|do you have) ${DEVICE}`, `is ${IT} (?:available |out )?(?:on|for) ${DEVICE}`,
+  '(?:оно |это |ты |приложение |selfkeeper )?работает(?:шь)?(?: ли)?(?: оно| приложение)? на (?:android|андроиде?|айфоне|iphone|компьютере|ноутбуке|маке|mac|windows|планшете|ipad)', '(?:а )?(?:есть|существует)(?: ли)? (?:версия )?(?:для|на) (?:android|андроида?|айфона|iphone|компьютера|ноутбука|мака|mac|windows)',
+);
 const AI = whole(
   '(?:are you|am i talking to) (?:an? |just an? |some )*(?:ai|artificial intelligence|bot|robot|machine|computer|program|llm|chatbot|language model|model|chatgpt|claude|gemini|siri|apple intelligence)(?: or (?:an? )?(?:human|person|real|me))?',
   `is ${IT} (?:an? |just |using )*(?:ai|artificial intelligence|bot|chatbot|chatgpt|claude|gemini)`,
@@ -276,7 +295,9 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       { open: 'kept' },
     );
   }
-  if (FREE.test(q)) return answer('Selfkeeper is free: no ads, no subscription and no account.', 'Selfkeeper бесплатный: без рекламы, подписки и аккаунта.');
+  if (OFFLINE.test(q)) return answer('Selfkeeper works without the internet. What’s here is on this phone.', 'Selfkeeper работает без интернета. Всё, что здесь есть, лежит на этом телефоне.');
+  if (RUNS_ON.test(q)) return answer('Selfkeeper runs on phones and on computers.', 'Selfkeeper работает на телефонах и на компьютерах.');
+  if (FREE.test(q) || ACCOUNT.test(q)) return answer('Selfkeeper is free: no ads, no subscription and no account.', 'Selfkeeper бесплатный: без рекламы, подписки и аккаунта.');
   if (AI.test(q)) {
     return answer(
       'Selfkeeper searches, counts and quotes what it has read here, with no AI. Where the phone has an AI of its own, that one writes some of the answers, on this phone, and each of them says so. Nothing goes to ChatGPT or any other service.',

@@ -174,6 +174,8 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
   return photo.place !== undefined ? photo.place : towns.placeName(photo.lat, photo.lon);
 }
 
+const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
+
 export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife()): Life {
   // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot
   // from a computer counts photos too; in months this phone has photos for, the phone's photos count and the snapshot's don't.
@@ -206,7 +208,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   }
   const photoTotal = [...photoMonths.values()].reduce((sum, entry) => sum + entry.photos, 0);
   /** The country of a town: from the town list, or from a snapshot for towns the list doesn't know. */
-  const countryOf = (place: string) => towns.countryOf(place) || files.countries.get(place) || '';
+  const countryOf = (place: string) => oneName(files.countries.get(place)) || towns.countryOf(place);
 
   const fileNotes: Note[] = [];
   for (const [, items] of files.notes) {
@@ -219,7 +221,9 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     ...myHomes.map(({ place, from, until }) => ({ place, from, until })),
   ];
   const journeys = located.size ? trips(located, { countryOf, where: (place) => towns.where(place) }, told, noteDays, files.toldTrips) : [];
-  const homeByMonth = homes(located, told);
+  // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
+  const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
+  const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths));
 
   const monthNotes = new Map<string, Note[]>();
   const yearNotes = new Map<string, Note[]>();

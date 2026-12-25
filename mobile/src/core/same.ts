@@ -654,7 +654,7 @@ export function joiningAll(mine: Mine, names: string[], kept: string): [string, 
 
 // ---------- someone who may have died under another name ----------
 
-const MAYBE_GONE = 'maybegone:'; // never kept: withMaybeGone adds it to what the screens see
+export const MAYBE_GONE = 'maybegone:'; // never kept: withMaybeGone adds it to what the screens see
 
 export const maybeGoneKey = (name: string): string => `${MAYBE_GONE}${name}`;
 

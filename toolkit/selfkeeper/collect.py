@@ -70,7 +70,7 @@ BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside 
     ("facebook", lambda names: any("your_facebook_activity/" in name for name in names)),
     ("facebook", lambda names: any(re.search(r"(?:^|/)messages/[^/]+_\d+\.json$", name) for name in names)),  # the encrypted Messenger chats
     ("linkedin", lambda names: any(name.rsplit("/", 1)[-1] == "Positions.csv" for name in names)),
-    ("chatgpt", lambda names: "conversations.json" in names and ("index.html" in names or "chat.html" in names)),  # earlier exports had chat.html
+    ("chatgpt", lambda names: any(re.fullmatch(r"conversations(?:-\d+)?\.json", name) for name in names) and ("index.html" in names or "chat.html" in names)),  # a big one comes in parts; earlier exports had chat.html
     ("netflix", lambda names: any(name.endswith("ViewingActivity.csv") for name in names)),
     ("whatsapp", lambda names: any(name.rsplit("/", 1)[-1] == "_chat.txt" for name in names)),
 ]

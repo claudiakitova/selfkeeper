@@ -161,7 +161,7 @@ def records(life, chats=True):
     for month, people in life.talk.items():
         add(month, "messages", "Messages with " + top(people, 6))
     if life.located:
-        for place, start, end in home_runs(selfkeeper.places.homes(life.located, life.told_homes)):
+        for place, start, end in home_runs(selfkeeper.places.homes(life.located, life.told_homes, selfkeeper.newest_month(life))):
             add(start, "home", f"Home in {place}, {selfkeeper.when(start)} to {selfkeeper.when(end)}")
     for trip in life.trips:
         add(trip["start"], "trip", f"Trip to {', '.join(trip['places'][:6])}"
@@ -287,7 +287,7 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
      "бессонница", ("sleep",)),
     ("walk walked walking steps step active activity exercise ходила ходил хожу шаги шаг шагов прохожу проходила проходил гуляла "
      "гулял", ("steps",)),
-    ("period месячные цикл", ("period",)),
+    ("period periods месячные месячных цикл", ("period",)),
     ("mood moods feel felt feeling feelings happy happier happiest happiness unhappy sad sadder saddest sadness depressed "
      "anxious anxiety stressed stress lonely angry upset calm настроение чувствовала чувствовал чувство счастлива счастлив "
      "счастье счастливая счастливый грустно грусть грустная грустный тревожно тревога стресс одиноко устала устал "
@@ -296,6 +296,7 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
     ("уволился уволилась уволиться уволили", ("LinkedIn",)),
     ("photo photos picture pictures фото фотография фотографии фотка снимок снимки", ("photos",)),
     ("note notes заметка заметок записала записал", ("my note", "Keep note")),
+    ("diary journal дневник дневнике дневника", ("diary",)),
     ("search searched google googled искала искал гуглила гуглил", ("searches",)),
 ) for word in group.split()}
 # Left out on purpose, though they often say how someone felt: "down", "low", "well", "fine", "okay" and "doing" are
@@ -1113,7 +1114,7 @@ def person_names(found, texts):
     for record, text in zip(found, texts):
         if record["kind"] == "person":
             name = record["text"].split(": first message")[0]
-            if not name.endswith(" (group)") and not name.startswith("an unknown "):
+            if not name.endswith(" (group)") and not name.startswith("an unknown ") and not re.search(r"\S@\S", name):
                 for word in words(called(name)):
                     out.setdefault(word, set()).add(name)
     return out

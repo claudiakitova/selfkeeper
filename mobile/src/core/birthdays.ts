@@ -46,7 +46,7 @@ export function family(word: string): string | null {
 const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear', 'my', 'love', 'darling', 'friend', 'friends', 'мне', 'тебя', 'всех', 'дорогой', 'дорогая']);
 
 /** The words without which no line tells a birthday: a plain substring test before any pattern runs. */
-const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
+const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'родил', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
 
 /** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", "My birthday", at the start
  * of a line. */
@@ -174,6 +174,7 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
     if (relation) return { who: relation, how: 'named' };
     if (capitalized(name)) return { who: name, how: 'named' };
   }
+  if (/^\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?![\p{L}\p{N}_])/iu.test(text)) return { who: 'me', how: 'turned' };
   const ru = NAMED_RU.exec(text);
   if (ru) {
     const relation = family(ru[1]);

@@ -30,7 +30,7 @@ import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
 import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Ends, Guess } from './ahead.ts';
-import { readSaid } from './said.ts';
+import { readSaid, type Moment } from './said.ts';
 import { maybeGone } from './same.ts';
 import type { Pair } from './twin.ts';
 import { kinOf, kinWords } from './kin.ts';
@@ -69,6 +69,8 @@ export type LeadLife = {
   theirs?: Pair[];
   /** what I wrote to each of them, worked out when a question asks for it (said.ts: wroteToThem) */
   toThem?: () => Pair[];
+  /** everything this phone keeps of one chat, by the name in my chats, the latest first (said.ts: chatWith) */
+  talks?: (name: string) => Moment[];
   /** my digital self's guesses about the year ahead, worked out when a question asks for them (future.ts) */
   guessed?: () => Ahead;
   /** the same about one month still to come: "2027-02" */
@@ -243,7 +245,9 @@ function hits(q: Asking, look: Set<string>[], said: Set<string>): { n: number; m
 /** Whether the lines behind a counted sentence have none of the question's own words that are more than a name: the
  * sentence answers something next to what I asked ("когда я гулял с папой" counted as my steps). */
 function offTopic(q: Asking, look: Set<string>[], backing: Entry[]): boolean {
-  return !backing.some((entry) => hits(q, look, new Set(words(entry.text))).more);
+  // a home says where I live, and a trip which country, without those words in them
+  const also = (entry: Entry) => (entry.kind === 'home' ? ' live lived living home move moved city town жить жил жила живу дом город' : entry.kind === 'trip' ? ' country countries страна страны стран' : '');
+  return !backing.some((entry) => hits(q, look, new Set(words(entry.text + also(entry)))).more);
 }
 
 /** A line of my own that has every word the question asks about, one of them more than a name: "когда я гулял с папой"
@@ -333,6 +337,11 @@ function closeEnough(q: Asking, entry: Entry, look: Set<string>[]): boolean {
 /** "Why did I leave my job?", «почему я уволилась»: the last one LinkedIn says I left. */
 const LEFT_JOB = /\b(?:leave|left|leaving|quit|quitting)\s+(?:my|the|that)\s+(?:(?:last|old|previous)\s+)?job\b|(?<!\p{L})(?:уволил(?:ся|ась)|уш(?:[её]л|ла)\s+с\s+(?:(?:последней|прошлой|старой)\s+)?работы)(?!\p{L})/iu;
 
+/** "Why did I quit Corner Books": it asks about leaving. */
+const LEAVING = /\b(?:leave|left|leaving|quit|quitting|resign(?:ed)?)\b|(?<!\p{L})(?:уволил(?:ся|ась)|уш(?:[её]л|ла))(?!\p{L})/iu;
+/** What a line of mine about leaving a job says. */
+const REASON = /\b(?:quit|quitting|resign(?:ed|ing)?|leaving|left|last (?:day|week|month) (?:at|in|of)|laid off|fired|notice|because|so that)\b|(?<!\p{L})(?:уволил\p{L}*|увольня\p{L}*|уш(?:[её]л|ла)|последн\p{L}+ (?:день|недел\p{L}+)|потому что)(?!\p{L})/iu;
+
 /** Words that only hold one time against another: "did I sleep better in 2024 or 2025" is not about the line "felt better". */
 const COMPARED = new Set(`better worse best worst good bad happy sad change changed changing differ different difference лучше хуже изменился изменилась изменилось
 изменились поменялся поменялась поменялось поменяла поменял сменила сменил отличается отличаются разница`.split(/\s+/).map((word) => stem(word)));
@@ -414,6 +423,7 @@ export function phrase(entry: Entry, russian = false): string {
   if (entry.kind === 'trip') return entry.text.replace(TRIP_COUNTS, '');
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
   if (entry.kind === 'contact') return russian ? `${day}, в моих контактах: ${entry.text}` : `${on} ${day}, my contacts say: ${entry.text}`;
+  if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ: ${entry.text}` : `${on} ${day}, my list of jobs says: ${entry.text}`;
   if (entry.kind === 'LinkedIn') return russian ? `${day}, LinkedIn: ${entry.text}` : `${on} ${day}, LinkedIn says: ${entry.text}`;
   return `${day}: ${clip(entry.text)}`;
 }
@@ -1106,6 +1116,12 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     const until = step?.text.startsWith('Left ') ? `${step.day.slice(0, 7)}-99` : (step?.day ?? ''); // LinkedIn says only in which month I left
     const mine = (step && !OWN.has(step.kind) ? around.find((entry) => entry.day < until) : undefined) ?? around[0]; // a reason is from before
     if (!mine) return nothing();
+    // a line that is only from around then is no reason: it has to tell of leaving, or of the thing asked about
+    const quitting = !!step && !OWN.has(step.kind) && LEAVING.test(given);
+    if (quitting && !step!.text.startsWith('Left ')) { // the last line of leaving there, if there is one
+      return nothing();
+    }
+    if (quitting && mine !== step && !REASON.test(mine.text)) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
       return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine.kind), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };

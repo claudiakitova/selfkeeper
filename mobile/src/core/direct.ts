@@ -60,8 +60,24 @@ function helped(word: string, next: string, many: boolean): [string, string] | n
 const SINCE = /^\W*how\s+long\s+(?:(?:has|is)\s+it\s+(?:been\s+)?)?since\s+(I|we)\s+(?:(?:last|first)\s+)?([a-z]+)(?![\w'’])/iu;
 const ONCE = new Set('met began left moved started married graduated joined quit became'.split(' '));
 
+/** "What day is it?", "What year is it?", "What time is it?", «Какое сегодня число?»: all of them want today. */
+const WHAT_DAY = /^\W*(?:(?:what|which)\s+(?:day|date|month|year|time)\s+(?:is\s+it|it\s+is)|what(?:['’]?s|\s+is)\s+(?:the|today['’]?s)\s+(?:date|day|month|year|time))(?:\s+(?:now|today|again|please|right))*\W*$/iu;
+const WHAT_DAY_RU = /^[^\p{L}]*(?:а\s+)?(?:какое\s+(?:сегодня|сейчас)\s+число|какая\s+сегодня\s+дата|какой\s+(?:сейчас|сегодня|идет|идёт)\s+(?:год|месяц|день)|сколько\s+(?:сейчас\s+)?времени|который\s+час)[^\p{L}]*$/iu;
+/** "When did Daniel and I stop writing?" is when we last wrote; "When did I stop writing to Daniel?" too. */
+const STOPPED = /^\W*when\s+did\s+(.+?)\s+(?:stop|quit)\s+(?:talking|speaking|writing|texting|messaging|chatting)(?:\s+(?:to|with)\s+(?!each\s)(.+?))?(?:\s+(?:to|with)\s+each\s+other)?[\s?.!]*$/iu;
+const STOPPED_RU = /^[^\p{L}]*когда\s+(мы(?:\s+с[о]?\s+.+?)?|я)\s+переста(?:ли|ла|л)\s+(?:переписываться|общаться|писать|разговаривать|говорить)(?:\s+друг\s+другу)?(\s+.+?)?[\s?.!]*$/iu;
+/** "What did I even do last year?" */
+const EVEN = /\b(did|do|have|was|am|were|are)\s+(i|we)\s+even\s+(?=\p{L})/iu;
 /** The question itself, when it is told inside another sentence; as typed when it isn't. */
-export function direct(question: string): string {
+export function direct(asked: string): string {
+  const question = asked.replace(EVEN, '$1 $2 ');
+  const stopped = STOPPED.exec(question);
+  const alone = !!stopped && !stopped[2] && /^(?:i|we)$/iu.test(stopped[1]); // with whom isn't said
+  if (stopped && !alone) return stopped[2] && !/^(?:i|me)$/iu.test(stopped[2]) ? `When did I last write to ${/^(?:i|we)$/iu.test(stopped[1]) ? stopped[2] : stopped[1]}?` : `When did ${stopped[1]} last write${stopped[2] ? ' to me' : ''}?`;
+  const stoppedRu = STOPPED_RU.exec(question);
+  if (stoppedRu && (stoppedRu[2] || !/^(?:я|мы)$/iu.test(stoppedRu[1]))) return /^я$/iu.test(stoppedRu[1]) ? `Когда я последний раз писала${stoppedRu[2] ?? ''}?` : `Когда ${stoppedRu[1]} последний раз переписывались${stoppedRu[2] ?? ''}?`;
+  if (WHAT_DAY.test(question)) return 'What day is it today?';
+  if (WHAT_DAY_RU.test(question)) return 'Какой сегодня день?';
   const since = SINCE.exec(question);
   const did = since && PAST.get(since[2].toLowerCase());
   if (since && did) return `When did ${/^i$/i.test(since[1]) ? 'I' : 'we'} ${ONCE.has(since[2].toLowerCase()) ? '' : 'last '}${did}${question.slice(since[0].length)}`;
