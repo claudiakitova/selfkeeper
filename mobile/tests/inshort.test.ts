@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { inFull, livedThere } from '../src/core/inshort.ts';
+import type { Entry } from '../src/core/ask.ts';
+import { inFull, livedThere, movesTold, otherWords } from '../src/core/inshort.ts';
 import { typedOut } from '../src/core/hasty.ts';
 import { everydayTold } from '../src/core/noanswer.ts';
-import { irene, say } from './small.ts';
+import { mentions } from '../src/core/person.ts';
+import { irene, say, small } from './small.ts';
 
 const LAND = (town: string) => ({ Berlin: 'Germany', Krakow: 'Poland' })[town] ?? '';
 
@@ -52,4 +54,34 @@ test('a name alone leads to their page too, and dark mode to Settings', async ()
   assert.match(say(await ask('Did I watch Dark?')), /watched Dark/u);
   assert.match(say(await ask('Have I been to Germany?')), /^From January 2019 .* I lived in Berlin\.$/u);
   assert.match(say(await ask('wen did i meet leo')), /Mar 14, 2021/u);
+});
+
+const HOMES: [string, string, string][] = [['Krakow', '2015-01', '2018-12'], ['Berlin', '2019-01', '2026-12']];
+
+test('the same in other words finds what my note says', async () => {
+  const ask = small({ people: ['Leo Hart', 'Oskar'], notes: [['2024-03-02', 'Leo and I argued', 'About the move.'], ['2025-05-01', 'Oskar and I broke up', 'By the lake.'], ['2022-02-02', 'Allergic to nuts', 'The doctor said so.']], homes: HOMES });
+  for (const [question, found] of [['When did I have the argument with Leo?', /Leo and I argued/u], ['When did I fight with Leo?', /Leo and I argued/u], ['When did Oskar and I break up?', /broke up/u], ['When did I break up with Oskar?', /broke up/u], ['Am I allergic to anything?', /nuts/u], ['How many times have I moved?', /^From town to town once: to Berlin in 2019\./u], ['Сколько раз я переезжала?', /1 раз: Берлин, 2019/u]] as [string, RegExp][])
+    assert.match(say(await ask(question)), found, question);
+  assert.deepEqual(otherWords("What's my husband's name?"), ['Who is my husband?']);
+  assert.deepEqual(otherWords('Как зовут мою сестру?'), ['Кто моя сестра?']);
+  for (const question of ['When did I meet Leo?', 'What did I do in May?', 'Я была в Риме?']) assert.deepEqual(otherWords(question), []);
+  assert.equal(movesTold('How many times have I moved?', [{ place: 'Berlin', from: '2019-01' }]), 'My data knows one town where I lived, Berlin. A move inside it isn’t counted here.');
+  assert.equal(movesTold('When did I move?', [{ place: 'Berlin', from: '2019-01' }]), null);
+});
+
+test('only the trips to the place I ask about stand under the answer, and my address is mine', async () => {
+  const been = await irene()('Have I been to Portugal?');
+  assert.ok(been.kind === 'answer' && been.lines.length === 1 && been.lines.every(({ text }) => /Portugal/u.test(text)) && been.rest.some(({ text }) => /Poland/u.test(text)));
+  const ask = small({ people: ['Лёша Громов'], said: [['2026-12-28', 'Лёша Громов', 'Лёша Громов', 'новый адрес: улица Рубинштейна 12']] });
+  assert.equal((await ask('мой адрес')).kind, 'unknown');
+  assert.match(say(await ask('адрес Лёши')), /Рубинштейна/u);
+});
+
+test('a name is found in every Russian case, and a family word in small letters unless it is somebody else’s', () => {
+  const lines = (texts: string[]) => texts.map((text): Entry => ({ day: '2020-01-01', kind: 'my note', text }));
+  const found = (name: string, ...texts: string[]) => mentions(lines(texts), { name, group: false }).map(({ text }) => text);
+  assert.deepEqual(found('Илья', 'Ездили с Ильёй', 'Иль не иль', 'Письмо Илье'), ['Ездили с Ильёй', 'Письмо Илье']);
+  assert.deepEqual(found('Мама', 'Подарок маме', 'Мамонт в музее', 'День рождения мамы Лео', 'звонила его мама'), ['Подарок маме']);
+  assert.deepEqual(found('Mom', "Dinner at mom's", "Leo's mom called", 'moment of peace', 'Mom called'), ["Dinner at mom's", 'Mom called']);
+  assert.deepEqual(found('Will', 'I will go', 'Will came'), ['Will came']);
 });

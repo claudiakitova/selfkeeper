@@ -17,7 +17,7 @@ import { goesWith, type Goes } from './helps.ts';
 import { CHAT, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Person } from './life.ts';
 import { moodNumber } from './moods.ts';
-import { names, shortName } from './person.ts';
+import { mentions, names, shortName } from './person.ts';
 import type { Trip } from './places.ts';
 import { readSaid } from './said.ts';
 import { casefold, squash } from './text.ts';
@@ -464,7 +464,7 @@ function present(said: string, tools: Tools, named: () => string | null): Reply 
   }).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   const seen = new Set<string>();
   const each = wishes.filter(({ text }) => { const key = casefold(text); const had = seen.has(key); seen.add(key); return !had; });
-  const before = linesOf(tools, ({ text }) => GAVE.test(text) && (names(text, who) || names(text, called)));
+  const before = mentions(linesOf(tools, ({ text }) => GAVE.test(text)), { name: who, group: false, also: called === who ? [] : [called] });
   const born = life.birthday?.(who) ?? null;
   const day = born && `${born >= life.today.slice(5) ? life.today.slice(0, 4) : Number(life.today.slice(0, 4)) + 1}-${born}`;
   const birth = born && (russian ? `День рождения: ${Number(born.slice(3))} ${ru.OF_MONTHS[Number(born.slice(0, 2)) - 1]}.` : `${called}’s birthday is on ${MONTH_NAMES[Number(born.slice(0, 2)) - 1]} ${Number(born.slice(3))}.`);

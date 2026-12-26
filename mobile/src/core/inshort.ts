@@ -4,7 +4,10 @@
 // It comes after the question is written out (hasty.ts). Phone-only.
 
 import { placeAsked } from './again.ts';
-import { isCyrillic, placeIn } from './words.ts';
+import type { Entry } from './ask.ts';
+import { joined } from './dates.ts';
+import type { Reply } from './lead.ts';
+import { inWords, isCyrillic, placeIn, placeRu, plural } from './words.ts';
 
 const cleaned = (question: string) => question.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 
@@ -30,8 +33,8 @@ const IN_FULL: [RegExp, string][] = [
 export const inFull = (question: string): string => IN_FULL.find(([short]) => short.test(cleaned(question)))?.[1] ?? question;
 
 /** What a question about having been somewhere is made of, beside the place: "When was I last in", «Я была в». */
-const BEEN = new Set("when was were did have had has i i've ive ever last lately ago first been be go went gone visit visited in to the my a and so time years life".split(' '));
-const BEEN_RU = new Set('а и когда я была был бывала бывал ездила ездил приезжала в во на последний первый раз ли уже хоть нибудь то там'.split(' '));
+const BEEN = new Set("how often many times when was were did have had has i i've ive ever last lately ago first been be go went gone visit visited in to the my a and so time years life".split(' '));
+const BEEN_RU = new Set('а и сколько часто как когда я была был бывала бывал ездила ездил приезжала в во на последний первый раз ли уже хоть нибудь то там'.split(' '));
 /** "Was I in Berlin?", "Have I been to Germany?", "berlin": where I lived is asked as "When did I live in Berlin?". `homes` are the towns
  * I lived in, the latest last. */
 export function livedThere(question: string, homes: string[], countryOf: (town: string) => string): string {
@@ -46,4 +49,75 @@ export function livedThere(question: string, homes: string[], countryOf: (town: 
   const left = words.filter((word) => !(russian ? BEEN_RU : BEEN).has(word) && !placeAsked(word).is(town) && !placeAsked(word).is(countryOf(town)));
   if (left.length && !(left.length > 1 && (place.is(town) || place.is(countryOf(town))) && left.every((word) => `${town} ${countryOf(town)}`.toLowerCase().split(/[^\p{L}]+/u).includes(word)))) return question;
   return russian ? `Когда я жила ${placeIn(town) ?? `в ${town}`}?` : `When did I live in ${town}?`;
+}
+
+/** "Have I been to Portugal?" is told by the trips there, not by one to Poland that only sounds close. The others go to the rest. */
+export function tripsThere(question: string, reply: Reply): Reply {
+  if (reply.kind !== 'answer' || reply.from !== 'trips' || reply.lines.length < 1) return reply;
+  const asked = placeAsked(question);
+  if (!asked.known.length) return reply;
+  const there = (entry: Entry) => entry.text.split(/[(),:]|Trip to/u).some((part) => part.trim() && asked.is(part.trim()));
+  const all = [...reply.lines, ...reply.rest];
+  const right = all.filter((entry) => entry.kind === 'trip' && there(entry));
+  if (!right.length || reply.lines.every((entry) => entry.kind !== 'trip' || there(entry))) return reply;
+  return { ...reply, lines: right.slice(0, 3), rest: [...right.slice(3), ...all.filter((entry) => !right.includes(entry))] };
+}
+
+/** «Мой адрес» is not what somebody else wrote about theirs. */
+const MY_ADDRESS = /^(?:(?:какой|а|скажи|what is|what's|whats) )*(?:у меня|мой|наш|my|our) (?:(?:new|current|home|новый|домашний|точный) )*(?:address|phone number|number|адрес|номер телефона|номер|телефон)$/u;
+export function notMyAddress(question: string, reply: Reply): Reply | null {
+  if (reply.kind !== 'answer' || reply.from !== 'chats' || !MY_ADDRESS.test(cleaned(question)) || /(?<!\p{L})(?:I (?:wrote|answered)|мои слова|мой ответ|я пис)/iu.test(reply.say)) return null;
+  return { kind: 'unknown', why: isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true };
+}
+
+// ---------- the same in other words ----------
+
+/** What I may have written for what I ask: a note says "broke up", "lost", "fought", and the question "break up", "lose", "fight". */
+const PAST: Record<string, string> = {
+  'break up': 'broke up', break: 'broke', fall: 'fell', lose: 'lost', sell: 'sold', sleep: 'slept', swim: 'swam', drive: 'drove', send: 'sent', spend: 'spent', pay: 'paid', fight: 'fought', build: 'built', wear: 'wore',
+  win: 'won', grow: 'grew', catch: 'caught', drink: 'drank', sing: 'sang', ride: 'rode', choose: 'chose', teach: 'taught', quit: 'quit', steal: 'stole', freeze: 'froze', give: 'gave', find: 'found', throw: 'threw', draw: 'drew',
+};
+const DID = new RegExp(`^((?:when|where|why|who|what|how) did )((?:\\S+ and i|i and \\S+|we|i) )(${Object.keys(PAST).join('|')})(?!\\p{L})(.*)$`, 'iu');
+const KIN = '(?:husband|wife|boyfriend|girlfriend|partner|son|daughter|brother|sister|mom|mum|mother|dad|father|grandma|grandmother|grandpa|grandfather|uncle|aunt|cousin|nephew|niece|boss|best friend|cat|dog)';
+const AS_WHO: Record<string, string> = { мужа: 'муж', парня: 'парень', сына: 'сын', брата: 'брат', отца: 'отец', начальника: 'начальник', кота: 'кот', пса: 'пёс', жену: 'жена', девушку: 'девушка', дочь: 'дочь', дочку: 'дочка', сестру: 'сестра', маму: 'мама', тетю: 'тётя', начальницу: 'начальница', кошку: 'кошка', собаку: 'собака' };
+
+/** Other ways to ask the same, tried when nothing was found. */
+export function otherWords(question: string): string[] {
+  const q = question.trim().replace(/[?.!\s]+$/u, '').replace(/[’‘`]/gu, "'");
+  const low = q.toLowerCase().replace(/ё/gu, 'е');
+  const out: string[] = [];
+  if (isCyrillic(q)) {
+    const kin = /^(?:а )?(?:как|кого) (?:зовут|звать) (?:мо(?:его|ю)|нашего|нашу) (\p{L}+)$/u.exec(low)?.[1];
+    if (kin && AS_WHO[kin]) out.push(`Кто ${/[ая]$|^дочь$/u.test(AS_WHO[kin]) ? 'моя' : 'мой'} ${AS_WHO[kin]}?`);
+    if (/(?<!\p{L})поссорил/u.test(low)) out.push(q.replace(/поссорил/iu, 'поругал'));
+    if (/(?<!\p{L})поругал/u.test(low)) out.push(q.replace(/поругал/iu, 'поссорил'));
+    if (/^(?:у меня есть|есть ли у меня|какая у меня) аллерги/u.test(low)) out.push('На что у меня аллергия?');
+    return out;
+  }
+  const named = new RegExp(`^(?:what is|what's|whats|tell me) my (${KIN})'?s? (?:name|called)$`, 'iu').exec(q) ?? new RegExp(`^what is my (${KIN}) called$`, 'iu').exec(q);
+  if (named) out.push(`Who is my ${named[1].toLowerCase()}?`);
+  if (/^(?:am i allergic(?: to (?:anything|something|any .+))?|do i have (?:any |an )?allerg(?:y|ies)|(?:what are )?my allergies)$/iu.test(q)) out.push('What am I allergic to?');
+  const had = q.replace(/\bhave (?:a|an|the|that|our|my) (?:(?:big|bad|last|first) )?(?:argument|fight|quarrel|row)\b/iu, 'argue');
+  if (had !== q) out.push(`${had}?`);
+  if (/\b(?:fight|quarrel|fall out) with\b/iu.test(q)) out.push(`${q.replace(/\b(?:fight|quarrel|fall out) with\b/iu, 'argue with')}?`);
+  if (/\bargue(?: with)?\b/iu.test(had)) out.push(...['fight', 'quarrel'].map((word) => `${had.replace(/\bargue\b/iu, word)}?`));
+  const apart = /^when did (?:i break up with (\S+)|(\S+) and i break up|i and (\S+) break up)$/iu.exec(q);
+  if (apart) out.push(`${apart[1] ?? apart[2] ?? apart[3]} and I broke up when?`);
+  const did = DID.exec(q);
+  if (did) out.push(`${did[1]}${did[2]}${PAST[did[3].toLowerCase()]}${did[4]}?`);
+  return [...new Set(out)].filter((one) => one.toLowerCase() !== question.toLowerCase());
+}
+
+/** "How many times have I moved?", «Сколько раз я переезжала?» */
+const MOVES = /^(?:(?:and|so) )*how (?:many times|often) (?:have i|did i|have we|did we) (?:ever )?moved?(?: (?:house|home|flat|flats|cities|towns))?$|^(?:а )?сколько раз (?:я |мы )?(?:переезжал[аи]?|переехал[аи]?)(?: я| мы)?$/u;
+/** The moves my homes tell: between towns only, and it says so. `homes` are the towns with the month each began, the first first. */
+export function movesTold(question: string, homes: { place: string; from: string }[]): string | null {
+  if (!homes.length || !MOVES.test(cleaned(question))) return null;
+  const moves = homes.slice(1).filter((home, i) => home.place !== homes[i].place);
+  if (isCyrillic(question)) {
+    if (!moves.length) return `По моим данным, мой дом всё это время ${placeIn(homes[0].place) ?? `в ${homes[0].place}`}. Переездов внутри города в них нет.`;
+    return `Из города в город ${moves.length} ${plural(moves.length, 'раз', 'раза', 'раз')}: ${inWords(moves.map(({ place, from }) => `${placeRu(place)}, ${from.slice(0, 4)}`))}. Переезды внутри города сюда не входят.`;
+  }
+  if (!moves.length) return `My data knows one town where I lived, ${homes[0].place}. A move inside it isn’t counted here.`;
+  return `From town to town ${moves.length === 1 ? 'once' : moves.length === 2 ? 'twice' : `${moves.length} times`}: ${joined(moves.map(({ place, from }) => `to ${place} in ${from.slice(0, 4)}`))}. Moves inside a town aren’t counted.`;
 }

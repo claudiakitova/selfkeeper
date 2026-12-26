@@ -8,7 +8,7 @@ import { touchesCare } from './care.ts';
 import { count, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
-import { birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdaysIn, byTrust, CONTACT, family, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
 import { firstOf, nameless } from './names.ts';
 import { personNamed } from './today.ts';
@@ -293,17 +293,21 @@ export function names(text: string, word: string): boolean {
 }
 
 /** The endings a Russian name has in a sentence: «Аня», «Ани», «Аней»; «Иван», «Ивану», «Иваном». */
-const RU_ENDINGS = new Set(['', 'а', 'я', 'ы', 'и', 'е', 'у', 'ю', 'ой', 'ей', 'ём', 'ом', 'ем', 'ью', 'ь', 'й']);
+const RU_ENDINGS = new Set(['', 'а', 'я', 'ы', 'и', 'е', 'у', 'ю', 'ой', 'ей', 'ёй', 'ём', 'ом', 'ем', 'ью', 'ь', 'й']);
 const RU_ENDS = /[аяыиеуюьй]$/u;
 
 /** One name to look for: as typed, in small letters, and for a Russian name its stem, so any case of it is found. */
-type Wanted = { word: string; low: string; stem: string | null; anyCase: boolean };
+type Wanted = { word: string; low: string; stem: string | null; anyCase: boolean; /** a family word, in small letters too («подарок маме»), but not somebody else's ("Leo's mom") */ kin?: boolean };
 
 function wanted(word: string, anyCase = false): Wanted {
   const low = word.toLowerCase();
   const stem = /^[а-яё]{3,}$/u.test(low) ? low.replace(RU_ENDS, '') : null;
   return { word, low, stem, anyCase };
 }
+
+/** "Leo's ", "his ", «его » before a family word, and a name after it («мамы Лео»): somebody else's. */
+const ANOTHERS = /(?:['’]s|s['’]|(?<!\p{L})(?:his|her|their|your|its|a|every|any|no|его|е[её]|их|твоя|твоей|твою|твоего|твоему|ваш\p{L}*|чь\p{L}+|чуж\p{L}+))\s+$/iu;
+const OF_A_NAME = /^\s\p{Lu}/u;
 
 /** Whether `text` (`low` in small letters) has this name as a whole word, in any Russian case. Plain lookups, no pattern
  * made or run per line. */
@@ -315,10 +319,12 @@ function hasName(text: string, low: string, name: Wanted): boolean {
     let end = at + find.length;
     if (name.stem) {
       while (end < low.length && end - at - find.length < 3 && WORD_CHAR.test(low[end])) end++;
-      if (!RU_ENDINGS.has(low.slice(at + find.length, end))) continue;
+      const ending = low.slice(at + find.length, end);
+      if (!RU_ENDINGS.has(ending) || (!ending && find.endsWith('ь') && name.low !== find)) continue; // «Иль» is no «Илья»
     }
     if (WORD_CHAR.test(after(low, end))) continue;
     if (name.anyCase || !lined || text[at] === name.word[0]) return true;
+    if (name.kin && !ANOTHERS.test(text.slice(Math.max(0, at - 24), at)) && !OF_A_NAME.test(text.slice(end, end + 3))) return true;
   }
   return false;
 }
@@ -344,7 +350,7 @@ export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry
   const also = person.also ?? [];
   const words = [...new Set([...(nameless(whole) ? [] : [whole, firstName(person)]), ...also])] // dashes name nobody
     .filter((word) => [...word].length >= 2)
-    .map((word) => wanted(word, also.includes(word) && word === word.toLowerCase()));
+    .map((word): Wanted => ({ ...wanted(word, also.includes(word) && word === word.toLowerCase()), kin: word === person.name && !!family(word) }));
   if (!words.length) return [];
   return lines.filter((entry) => {
     if (!mine(entry.kind)) return false;

@@ -11,6 +11,7 @@ import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } fr
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { asMyData } from './been.ts';
+import { inCare } from './chapters.ts';
 import { aboutMyCountries, countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
@@ -79,7 +80,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
-import { inFull, livedThere } from './inshort.ts';
+import { inFull, livedThere, movesTold, notMyAddress, otherWords, tripsThere } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
 import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
@@ -771,7 +772,19 @@ async function foundFirst(question: string, at: LeadLife, before?: string): Prom
   // "Saturday what do I have", «в среду что»: the day first, and not after "What did I do on Friday?"
   const plans = plansThen(question, at.today);
   if (plans && !(before && goesOnFrom(question, before, at.today, (text) => about(text, at)))) return searched(plans, at);
+  const moved = movesTold(question, (at.homes ? homeRuns(at.homes) : []).filter(({ from }) => !inCare(at.mine, from)));
+  if (moved) {
+    const lines = at.found.filter(({ kind }) => kind === 'home');
+    return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'answer', say: moved, from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true } };
+  }
   const asked = await searched(question, at, before);
+  // nothing found: the same in other words, the way a note of mine may say it
+  if (asked.reply.kind === 'unknown') {
+    for (const other of otherWords(typedOut(question, at.people))) {
+      const found = await searched(other, at);
+      if (found.reply.kind === 'answer') return found;
+    }
+  }
   if (asked.reply.kind === 'held' && asked.reply.who) return searched(ru.isCyrillic(question) ? `Кто такой ${asked.reply.who}?` : `Who is ${asked.reply.who}?`, at);
   // something told, or a question of blame or worth, that nothing here answers: that, and who to write to
   if (asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) return asked;
@@ -1028,7 +1041,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
-  const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? saysNoPlace(meant, said_, at.people.map(({ name }) => name)) ?? withHome(said_, at.countries);
+  const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? saysNoPlace(meant, said_, at.people.map(({ name }) => name)) ?? notMyAddress(meant, said_) ?? tripsThere(meant, withHome(said_, at.countries));
   const whole = await wholeTold(meant, first, at, marks) ?? (await thatTime(meant, first, at, marks));
   if (whole) return { meant, matches, reply: whole };
   const day = thatDay(meant, at, marks);
