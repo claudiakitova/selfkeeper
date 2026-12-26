@@ -109,7 +109,6 @@ const HAS: Record<string, string> = {
   claude: 'What I asked about',
   snapchat: 'My chats',
   tiktok: 'My chats and searches',
-  vk: 'My chats and posts',
   letterboxd: 'Films I saw',
   storygraph: 'Books I read',
 };

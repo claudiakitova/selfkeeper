@@ -64,7 +64,6 @@ Selfkeeper reads these too. I haven't tried a real export of any of them yet, so
 - **Gemini:** in Google Takeout, **My Activity** as **JSON** has it. The box called Gemini doesn't: it has only your Gems.
 - **Snapchat:** [My Data](https://accounts.snapchat.com/accounts/downloadmydata) → JSON files, with your chat history and friends. It has only the messages that were saved in a chat.
 - **TikTok:** in the app: **Settings and privacy → Account → Download your data**, format **JSON**. You have about 4 days to download it once it's ready.
-- **VK:** [Data protection](https://vk.com/data_protection) → **Загрузить архив** at the end of the page. The archive is deleted after 7 days.
 - **Letterboxd:** [Settings → Data](https://letterboxd.com/settings/data/) → **Export your data**.
 - **StoryGraph:** **Manage Account** → export your library.
 

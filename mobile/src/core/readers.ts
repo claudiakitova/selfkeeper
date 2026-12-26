@@ -8,7 +8,7 @@
 import { Copies, findMe, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
-import { decode1251, JOURNAL_PAGE, journalPage, VK_PAGE, vkComments, vkMessages, vkWall } from './pages.ts';
+import { JOURNAL_PAGE, journalPage } from './pages.ts';
 import type { Towns } from './places.ts';
 import type { SaidAbout } from './same.ts';
 import type { Said } from './said.ts';
@@ -1398,34 +1398,6 @@ export function tiktok(life: FileLife, data: Json): void {
   posted(life, rows('videolist', 'title', under(data, 'post')));
 }
 
-/** VK's archive: a folder of pages for each chat, fifty messages on a page, and my own wall and comments. The number of a
- * chat tells what it is: a person's is theirs, a group's is above two billion, and a community's is below zero. */
-export function vk(life: FileLife, pages: [string, string][]): void {
-  const what = 'VK chats';
-  const chats = new Map<string, { number: number; from: string; title: string; rows: Line[]; called: Map<string, string> }>();
-  for (const [name, html] of pages) one(life, '.html', () => {
-    life.from = name.split('/')[0];
-    const folder = parentName(name);
-    if (/^wall\d/i.test(baseName(name))) return posted(life, vkWall(html).map(([id, day, said]): Thing => [`VK ${id}`, [day, 'VK', said], said, 0]));
-    if (/^comments/i.test(baseName(name))) return commented(life, vkComments(html).map(([id, day, said]): Thing => [`VK ${id}`, [day, 'VK', squash(said)], said, 0]));
-    const { title, messages } = vkMessages(html);
-    const chat = within(chats, `${life.from} ${folder}`, () => ({ number: Number(folder), from: life.from, title, rows: [], called: new Map() }));
-    for (const { id, who, name: writer, day, at, said } of messages) {
-      chat.rows.push([at, day, who || ME, chatText(said), id]);
-      if (writer) chat.called.set(who, writer);
-      life.gives(what, day);
-    }
-  });
-  if (!chats.size) return;
-  const store = copiesOf(life).chats(what, (chat) => one(life, '.html', () => toldChat(life, what, chat)));
-  for (const { number, title, rows, called } of chats.values()) {
-    if (!rows.length) continue;
-    rows.sort((a, b) => (a[0] as number) - (b[0] as number) || Number(a[4]) - Number(b[4]));
-    const kind: Kind = number < 0 ? 'channel' : number > 2e9 ? 'group' : 'one';
-    store.add(String(number), (kind === 'one' && called.get(`id${number}`)) || title, rows, { kind, called });
-  }
-}
-
 /** A time tracker's CSV (aTimeLogger and similar): Activity type, Duration, From. The totals at the end have no date. */
 export function timeTracker(life: FileLife, content: string): void {
   for (const row of csvRecords(content)) {
@@ -1603,7 +1575,7 @@ export function suffixOf(name: string): string {
 /** Files the readers below can use. Everything else in a download (photos, videos, web pages) isn't kept on the phone. */
 export function wanted(name: string): boolean {
   const suffix = suffixOf(name);
-  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix) || JOURNAL_PAGE.test(name) || VK_PAGE.test(name);
+  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix) || JOURNAL_PAGE.test(name);
 }
 
 /** What Selfkeeper reads as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one,
@@ -1636,7 +1608,7 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
 async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromComputer: number): Promise<ExportFile | null> {
   const whatsappFiles: [string, string][] = [];
   const threads: [string, Json][] = [];
-  const [snaps, friends, pages]: [[string, Json][], Json[], [string, string][]] = [[], [], []];
+  const [snaps, friends]: [[string, Json][], Json[]] = [[], []];
   const copies = copiesOf(life);
   let computer: FileLife | null = null;
   for (let n = 0; n < files.length; n++) {
@@ -1670,8 +1642,6 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         twitter(life, decode(await read(), true));
       } else if (JOURNAL_PAGE.test(name)) {
         journalEntry(life, name, decode(await read(), true));
-      } else if (VK_PAGE.test(name)) {
-        pages.push([name, decode1251(await read())]);
       } else if (suffix === '.ics') {
         calendarEvents(life, decode(await read(), true));
       } else if (suffix === '.csv') {
@@ -1710,7 +1680,6 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
   whatsapp(life, whatsappFiles);
   metaThreads(life, threads);
   snapchat(life, snaps, friends);
-  vk(life, pages);
   copies.settle();
   if (computer) {
     if (life.overlap) largest(computer, life.overlap.beside);
@@ -1926,7 +1895,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
   addSnapshot(life, openSnapshot(data));
 }
 
-const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'VK chats']);
+const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats']);
 const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
 const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each

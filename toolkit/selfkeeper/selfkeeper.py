@@ -13,8 +13,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     photo's own data when Pillow is installed (pip install pillow; iPhone .heic photos also need pillow-heif), or else
     the date in the file name
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
-  - Snapchat (chat_history.json), TikTok (user_data.json: chats, comments and searches), and VK's archive (pages of chats, posts and
-    comments)
+  - Snapchat (chat_history.json) and TikTok (user_data.json: chats, comments and searches)
   - Google searches and what I asked Gemini (Takeout's My Activity), ChatGPT and Claude conversations (conversations.json), a time
     tracker's CSV (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
   - diaries: Apple's Journal (AppleJournalEntries.zip), Day One (JSON) and Journey (its zip)
@@ -1537,32 +1536,6 @@ def tiktok(life, data):
     posted(life, said("videolist", "title", under(data, "post")))
 
 
-def vk(life, found):
-    """VK's archive: a folder of pages for each chat, fifty messages on a page, and my own wall and comments. The number of a
-    chat tells what it is: a person's is theirs, a group's is above two billion, and a community's is below zero."""
-    what, chats = "VK chats", {}
-    for name, page in found:
-        folder, base = Path(name).parent, Path(name).name.lower()
-        if base.startswith("wall"):
-            posted(life, [(f"VK {number}", (day, "VK", said), said, 0) for number, day, said in pages.vk_wall(page)])
-        elif base.startswith("comments"):
-            commented(life, [(f"VK {number}", (day, "VK", said), said, 0) for number, day, said in pages.vk_comments(page)])
-        else:
-            title, messages = pages.vk_messages(page)
-            _, rows, called = chats.setdefault(str(folder), (title, [], {}))
-            for number, who, writer_name, day, at, said in messages:
-                rows.append((at, day, who or ME, chat_text(said), number))
-                if writer_name:
-                    called[who] = writer_name
-    store = life.copies.chats(what, lambda chat: told_chat(life, what, chat)) if chats else None
-    for folder, (title, rows, called) in chats.items():
-        number = int(Path(folder).name)
-        if rows:
-            rows.sort(key=lambda row: (row[0], int(row[4])))
-            kind = "channel" if number < 0 else "group" if number > 2e9 else "one"
-            store.add(str(number), (called.get(f"id{number}") if kind == "one" else None) or title, rows, kind, called=called)
-
-
 def stamp_day(value):
     """The day in "2024-03-05 08:10", "2024.03.05", "Mar 5, 2024, 8:10 AM" or "05.03.2024 08:10"."""
     value = (value or "").strip()
@@ -1879,7 +1852,7 @@ def read_all(root, me, opened):
     life = Life(me)
     files = {name: read for name, read in entries(root, opened, life.skipped)}
     whatsapp_files, threads, photos, databases = [], [], [], []
-    snaps, friends, vk_pages = [], [], []
+    snaps, friends = [], []
     for name, read in files.items():
         life.copies.next_file()
         lower = name.lower()
@@ -1895,8 +1868,6 @@ def read_all(root, me, opened):
                 whatsapp_files.append((name, read().decode("utf-8", "replace")))
             elif pages.JOURNAL_PAGE.search(name):
                 journal_entry(life, name, read().decode("utf-8", "replace"))
-            elif pages.VK_PAGE.search(name):
-                vk_pages.append((name, read().decode("cp1251", "replace")))
             elif HTML_PAGE.search(name):
                 life.skipped[HTML] += 1
             elif base == "my_events.csv":
@@ -2013,7 +1984,6 @@ def read_all(root, me, opened):
     whatsapp(life, whatsapp_files)
     meta_threads(life, threads)
     snapchat(life, snaps, friends)
-    vk(life, vk_pages)
     life.copies.settle()
     if goes_on(life):
         life.skipped[SECOND_FILE] = len(goes_on(life))
@@ -2102,8 +2072,8 @@ def people_in_photos(life, root):
 
 # ---------- the page ----------
 
-ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Snapchat chats", "TikTok chats", "VK chats", "text messages", "calls", "emails I sent",
-         "location history files", "Facebook posts", "Instagram posts", "X posts", "VK posts", "TikTok posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
+ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Snapchat chats", "TikTok chats", "text messages", "calls", "emails I sent",
+         "location history files", "Facebook posts", "Instagram posts", "X posts", "TikTok posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
          "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "films in my Letterboxd diary", "books read", STORYGRAPH, "books read without a date", "shows watched without a date", "Keep notes",
          "searches", "searches on TikTok", "AI chats", "chats with Claude", "chats with Gemini", "time tracker entries", "Journal entries", "Day One entries", "Journey entries",
          "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]

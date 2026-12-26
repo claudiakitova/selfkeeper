@@ -78,7 +78,7 @@ export function chatWith(files: Pick<FileLife, 'replies' | 'said'>, name: string
   return out.map((one, i) => ({ one, i })).sort((a, b) => (a.one.day < b.one.day ? 1 : a.one.day > b.one.day ? -1 : b.i - a.i)).map(({ one }) => one);
 }
 
-const APPS: [what: string, app: string][] = [['WhatsApp chats', 'WhatsApp'], ['Telegram chats', 'Telegram'], ['Messenger chats', 'Messenger'], ['Instagram chats', 'Instagram'], ['Snapchat chats', 'Snapchat'], ['TikTok chats', 'TikTok'], ['VK chats', 'VK']];
+const APPS: [what: string, app: string][] = [['WhatsApp chats', 'WhatsApp'], ['Telegram chats', 'Telegram'], ['Messenger chats', 'Messenger'], ['Instagram chats', 'Instagram'], ['Snapchat chats', 'Snapchat'], ['TikTok chats', 'TikTok']];
 
 /** Where I wrote with them: "on WhatsApp and Instagram", "by text", "on Telegram and by text". Empty when nothing says (a
  * file from an older computer app). */

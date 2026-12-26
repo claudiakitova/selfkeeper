@@ -171,14 +171,14 @@ const HELLO = whole(
 
 /** Services whose copy this app doesn't read, as people type them, and what each is called. The ones it reads are in sources.ts. */
 const UNREAD: [typed: string, name: string][] = [
-  ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
+  ['vk|vkontakte|вк|вконтакте', 'VK'], ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
   ['skype|скайп', 'Skype'], ['wechat', 'WeChat'], ['kakaotalk|kakao', 'KakaoTalk'], ['microsoft teams|teams', 'Teams'], ['reddit|реддит', 'Reddit'], ['pinterest|пинтерест', 'Pinterest'], ['tumblr', 'Tumblr'], ['threads', 'Threads'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon'], ['twitch', 'Twitch'], ['tinder|тиндер', 'Tinder'], ['hinge', 'Hinge'], ['bumble', 'Bumble'],
   ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
   ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
   ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
 ];
 /** The ones it reads beside the twelve (sources.ts: MORE_SOURCES), as people type them. */
-const READ_TOO = ['snapchat', 'snap', 'снапчат', 'снэпчат', 'tiktok', 'tik tok', 'тикток', 'тик ток', 'vk', 'vkontakte', 'вк', 'вконтакте', 'apple journal', 'journal', 'day one', 'journey', 'claude', 'gemini', 'letterboxd', 'storygraph'];
+const READ_TOO = ['snapchat', 'snap', 'снапчат', 'снэпчат', 'tiktok', 'tik tok', 'тикток', 'тик ток', 'apple journal', 'journal', 'day one', 'journey', 'claude', 'gemini', 'letterboxd', 'storygraph'];
 const UNREAD_NAMES = UNREAD.map(([typed]) => typed).join('|');
 const UNREAD_WORDS = UNREAD.flatMap(([typed]) => typed.split('|'));
 
@@ -266,14 +266,14 @@ const HAD: Record<string, [company: string, russian: string]> = {
   'Instagram posts': ['Instagram', 'посты'], 'Instagram stories': ['Instagram', 'сторис'], 'Instagram chats': ['Instagram', 'переписки'],
   'X posts': ['X', 'посты'], 'Telegram chats': ['Telegram', 'переписки'], 'songs played (Spotify)': ['Spotify', 'музыка'], 'Netflix titles watched': ['Netflix', 'просмотры'],
   'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'chats with Claude': ['Claude', 'разговоры'], 'chats with Gemini': ['Google', 'разговоры с Gemini'],
-  'Snapchat chats': ['Snapchat', 'переписки'], 'TikTok chats': ['TikTok', 'переписки'], 'searches on TikTok': ['TikTok', 'поиск'], 'TikTok posts': ['TikTok', 'видео'], 'VK chats': ['VK', 'переписки'], 'VK posts': ['VK', 'посты'],
+  'Snapchat chats': ['Snapchat', 'переписки'], 'TikTok chats': ['TikTok', 'переписки'], 'searches on TikTok': ['TikTok', 'поиск'], 'TikTok posts': ['TikTok', 'видео'],
   'films in my Letterboxd diary': ['Letterboxd', 'фильмы'], 'books read (StoryGraph)': ['StoryGraph', 'книги'], 'Day One entries': ['Day One', 'дневник'], 'Journey entries': ['Journey', 'дневник'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
 };
 /** What a company is called when I type it. Meta is both of its apps here. */
 const CALLED: Record<string, string[]> = {
   google: ['Google'], гугл: ['Google'], youtube: ['Google'], ютуб: ['Google'], facebook: ['Facebook'], фейсбук: ['Facebook'], instagram: ['Instagram'], инстаграм: ['Instagram'], meta: ['Facebook', 'Instagram'], мета: ['Facebook', 'Instagram'], twitter: ['X'], твиттер: ['X'], x: ['X'],
   telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
-  snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], vk: ['VK'], vkontakte: ['VK'], вк: ['VK'], вконтакте: ['VK'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
+  snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
 };
 const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
 const KNOWS = whole(

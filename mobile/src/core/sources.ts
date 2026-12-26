@@ -463,22 +463,6 @@ export const MORE_SOURCES: Source[] = [
     again: { where: 'In the app', steps: ['My profile, ☰, "Settings and privacy", "Account", "Download your data".', 'Choose JSON, then "Request data".'] },
   },
   {
-    id: 'vk',
-    asked: { says: 'It can take a few days.', look: 1, late: 7 },
-    reads: ['VK chats', 'VK posts', 'VK comments'],
-    name: 'VK',
-    gives: 'My chats, posts and comments',
-    wait: 'Ready in hours to a few days',
-    slow: true,
-    open: { title: 'Open vk.com', url: 'https://vk.com/data_protection' },
-    steps: [
-      'Sign in. In the app the same page is under "Настройки", "О приложении", "Защита данных".',
-      'At the end of the page press "Загрузить архив" and confirm with the code VK sends me.',
-      'VK tells me when the archive is ready. I download it soon: it is deleted after 7 days.',
-    ],
-    again: { where: 'On the page', steps: ['Press "Загрузить архив" at the end and confirm with the code.', 'Download the archive within 7 days.'] },
-  },
-  {
     id: 'letterboxd',
     reads: ['films in my Letterboxd diary', 'Letterboxd comments'],
     name: 'Letterboxd',

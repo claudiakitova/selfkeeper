@@ -51,7 +51,7 @@ SERVICES = [
 ]
 NAMES = {service["key"]: service["name"] for service in SERVICES}
 # read too, and told apart when they arrive, with no steps on the page
-NAMES |= {"journal": "Apple Journal", "dayone": "Day One", "journey": "Journey", "claude": "Claude", "snapchat": "Snapchat", "tiktok": "TikTok", "vk": "VK", "letterboxd": "Letterboxd", "storygraph": "StoryGraph"}
+NAMES |= {"journal": "Apple Journal", "dayone": "Day One", "journey": "Journey", "claude": "Claude", "snapchat": "Snapchat", "tiktok": "TikTok", "letterboxd": "Letterboxd", "storygraph": "StoryGraph"}
 
 BY_NAME = [  # how each service names its download
     ("google", r"^takeout-\d{8}T\d{6}Z?(-\d+)*\.(zip|tgz)$"),
@@ -80,7 +80,6 @@ BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside 
     ("claude", lambda names: "conversations.json" in names and "users.json" in names),
     ("snapchat", lambda names: "json/chat_history.json" in names),
     ("tiktok", lambda names: any(re.fullmatch(r"(?:.*/)?user_data[^/]*\.json", name) for name in names)),
-    ("vk", lambda names: any(name.endswith("messages/index-messages.html") for name in names)),
     ("letterboxd", lambda names: "diary.csv" in names and "ratings.csv" in names),
     ("journal", lambda names: any(name.startswith("AppleJournalEntries") for name in names)),
     ("journey", lambda names: any(re.fullmatch(r"(?:.*/)?\d{13}-[0-9a-f]{16}\.json", name) for name in names)),

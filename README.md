@@ -25,7 +25,7 @@ Your photos, chats and posts are held by a dozen companies, and you only see the
 
 Selfkeeper reads a folder of exports and writes one HTML page: your life by year and month, with where you were, who you talked to, and what you posted, listened to, read and watched. This part works offline and sends nothing anywhere.
 
-It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages and calls, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT, Claude and Gemini chats, Snapchat, TikTok, VK, diaries (Apple Journal, Day One, Journey), Letterboxd, StoryGraph, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
+It reads photos, Telegram, WhatsApp, Messenger and Instagram chats, Android texts, iPhone messages and calls, sent Gmail, Google location history, Facebook, Instagram and X posts, Instagram stories, your comments, calendars, Google Keep, LinkedIn, Spotify, YouTube, Netflix, Goodreads, Google searches, ChatGPT, Claude and Gemini chats, Snapchat, TikTok, diaries (Apple Journal, Day One, Journey), Letterboxd, StoryGraph, time trackers, mood diaries, Apple Health, Google Fit, Flo, and notes you write yourself. Zips can stay zipped. [Details](toolkit/selfkeeper/).
 
 ### The app (Windows, Mac)
 

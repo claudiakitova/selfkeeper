@@ -81,8 +81,6 @@ const OTHER_APPS: [string, string][] = [
   ['Snapchat chats', 'Snapchat'],
   ['TikTok chats', 'TikTok'],
   ['searches on TikTok', 'TikTok'],
-  ['VK chats', 'VK'],
-  ['VK posts', 'VK'],
   ['chats with Claude', 'Claude'],
   ['films in my Letterboxd diary', 'Letterboxd'],
   ['books read (StoryGraph)', 'StoryGraph'],

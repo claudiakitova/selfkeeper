@@ -185,7 +185,6 @@ export const LOOK: Record<string, [IconName, Hue]> = {
   claude: ['ai', 'trip'],
   snapchat: ['message', 'time'],
   tiktok: ['message', 'plain'],
-  vk: ['message', 'place'],
   letterboxd: ['watch', 'book'],
   storygraph: ['book', 'work'],
 };

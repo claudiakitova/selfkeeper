@@ -63,7 +63,7 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 | Spotify, YouTube, Netflix, Letterboxd, Goodreads, StoryGraph | What you listened to, watched and read. From Letterboxd also what you wrote about a film |
 | Google searches (Takeout's My Activity, as JSON) | What you looked up each month |
 | ChatGPT and Claude (`conversations.json`), Gemini (Takeout's My Activity, as JSON) | What you asked about: titles and dates. If others used your account, some are theirs |
-| Snapchat (`chat_history.json`), TikTok (`user_data.json`), VK's archive (`.html` pages) | Who you talked to, and when. From TikTok and VK also your comments, from VK your posts, and from TikTok what you searched for |
+| Snapchat (`chat_history.json`), TikTok (`user_data.json`) | Who you talked to, and when. From TikTok also your comments, and what you searched for |
 | Apple's Journal (`AppleJournalEntries.zip`), Day One (its JSON export), Journey (its zip) | Your diary, without the pictures. Day One's entries also say where you were |
 | A time tracker's CSV (aTimeLogger) | Hours by activity each month |
 | A mood diary's CSV (Daylio, DailyBean) | Your mood each month, and what you wrote |

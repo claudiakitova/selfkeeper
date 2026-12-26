@@ -1,4 +1,4 @@
-"""Diaries (Day One, Apple's Journal, Journey), chats (Snapchat, TikTok, VK, Claude, Gemini), films (Letterboxd) and books
+"""Diaries (Day One, Apple's Journal, Journey), chats (Snapchat, TikTok, Claude, Gemini), films (Letterboxd) and books
 (StoryGraph): one small made-up file per format, written the way each service writes it.
 
     python -m unittest discover -s tests
@@ -30,17 +30,6 @@ def journal(header, title, *paragraphs, prompt=""):
     return (f'<!DOCTYPE html><html><head><style>div.title {{ font-weight: bold; }}</style></head>\n<body>\n<p class="p1"><span class="s1"><div class=\'pageContainer\'>'
             f'    <div class="pageHeader">{header}</div>    <div class="assetGrid"><div id="IMG1" class="gridItem assetType_photo"><img src="../Resources/IMG1.heic" class="asset_image"/></div></div>'
             f"{asked}<div class='title'>{title}</div><div class='bodyText'></span></p>\n{body}\n<p class=\"p1\"><span class=\"s1\"></div></div></span></p>\n</body>\n</html>\n")
-
-
-def vk_message(number, who, date, text, attached=""):
-    header = "Вы" if who is None else f'<a href="https://vk.com/{who[0]}">{who[1]}</a>'
-    return (f'<div class="item">\n  <div class=\'item__main\'><div class="message" data-id="{number}">\n  <div class="message__header">{header}, {date}</div>\n'
-            f'  <div>{text}<div class="kludges">{attached}</div></div>\n</div></div>\n  \n  \n</div>')
-
-
-def vk_page(crumb, *items):
-    return ('<!DOCTYPE html>\n<html>\n<head>\n  <meta charset="windows-1251">\n</head>\n<body>\n<div class="ui_crumb" >Профиль</div>'
-            f'<div class="ui_crumb" >{crumb}</div>\n{"".join(items)}\n</body></html>').encode("cp1251")
 
 
 class Sources(unittest.TestCase):
@@ -153,29 +142,6 @@ class Sources(unittest.TestCase):
         life = self.build()
         self.assertEqual((life.people["leo.hart"]["messages"], life.people["leo.hart"]["mine"]), (2, 1))  # the file doesn't say who I am, only who the other one is
 
-    def test_vk(self):
-        leo, mila = ("id2002", "Лев Харт"), ("id3003", "Мила Орлова")
-        self.write("vk/messages/2002/messages0.html", vk_page("Лев Харт", vk_message(12, None, "3 мар 2017 в 9:05:18", "Уже еду&#33;"), vk_message(11, leo, "3 мар 2017 в 9:01:02", "Ты где?<br>Суп остывает &#128512;")))
-        self.write("vk/messages/2002/messages50.html", vk_page("Лев Харт", vk_message(10, leo, "21 мая 2016 в 21:55:18", "", '<div class="attachment"><div class="attachment__description">Фотография</div></div>')))
-        self.write("vk/messages/2000000001/messages0.html", vk_page("Лодка", vk_message(21, mila, "1 авг 2018 в 10:00:00", "Кто берёт весла?"), vk_message(20, None, "1 авг 2018 в 9:00:00", "Плывём")))
-        self.write("vk/messages/-77/messages0.html", vk_page("Магазин", vk_message(31, ("club77", "Магазин"), "1 авг 2018 в 10:00:00", "Ваш заказ готов"), vk_message(30, None, "1 авг 2018 в 9:00:00", "Когда?")))
-        self.write("vk/messages/index-messages.html", vk_page("Сообщения"))
-        self.write("vk/wall/wall0.html", vk_page(
-            "Стена", '<div class="item">\n  <div class=\'item__main\'><div>\n  Первый снег\n  <div class="kludges"></div>\n</div></div><div class=\'item__main\'><div class=\'clear_fix\'><a class="post__link fl_l" href="https://vk.ru/wall1_5">https://vk.ru/wall1_5</a></div></div>\n'
-            '  <div class=\'item__tertiary\'><div class="clear_fix">\n    <span>Вы 2 ноя 2015 в 8:30</span>\n     \n    <div class="fl_r"></div>\n</div></div>\n</div>',
-            '<div class="item">\n  <div class=\'item__main\'><div class="repost">\n  <div class="repost__post">\n    <div>Чужие слова</div>\n    <div class="kludges"></div>\n  </div>\n</div></div>\n  <div class=\'item__tertiary\'><span>Вы 3 ноя 2015 в 8:30</span></div>\n</div>'))
-        self.write("vk/comments/comments.html", vk_page(
-            "Комментарии", '<div class="item">\n  <div class=\'item__main\'>Красота</div><div class=\'item__main\'><a href="https://vk.ru/wall9_5?reply=7">https://vk.ru/wall9_5?reply=7</a></div>\n  \n  <div class=\'item__tertiary\'></div><div class=\'item__tertiary\'>4 дек 2015 в 8:30</div>\n</div>'))
-        life = self.build()
-        self.assertEqual(life.people["Лев Харт"], {"first": "2016-05-21", "last": "2017-03-03", "messages": 3, "mine": 1})
-        self.assertEqual(life.replies[0][:4], ["2017-03-03", "Лев Харт", "Ты где? Суп остывает 😀", "Уже еду!"])
-        self.assertIn(["2018-08-01", "Лодка (group)", "Мила Орлова", "Кто берёт весла?"], life.said)
-        self.assertNotIn("Магазин", life.people)
-        self.assertEqual(life.sent["2018-08"], 2)  # to a shop too, but a shop isn't one of my people
-        self.assertEqual(life.posts["2015-11"], [("2015-11-02", "VK", "Первый снег")])
-        self.assertEqual(life.comments["2015-12"], [("2015-12-04", "VK", "Красота")])
-        self.assertEqual(life.read["VK chats"], 3)
-
     def test_claude_and_gemini(self):
         self.write("claude/conversations.json", [
             {"uuid": "c1", "name": "Glaze for a bowl", "created_at": "2025-02-03T10:00:00.000000Z", "updated_at": "2025-02-04T10:00:00.000000Z", "account": {"uuid": "u"},
@@ -226,7 +192,7 @@ class Arriving(unittest.TestCase):
                     ("journey", zipped("journey-multiple.zip", "1718429400000-3fe8fd2121c01e26.json")), ("claude", zipped("data-2026-12-26-batch-0000.zip", "conversations.json", "users.json")),
                     ("snapchat", zipped("mydata~1705732505000.zip", "html/chat_history.html")), ("snapchat", zipped("my snaps.zip", "index.html", "json/chat_history.json")),
                     ("tiktok", zipped("TikTok_Data_1741000000.zip", "user_data_tiktok.json")), ("tiktok", zipped("mine.zip", "user_data.json")),
-                    ("vk", zipped("Archive.zip", "index.html", "messages/index-messages.html")), ("letterboxd", zipped("letterboxd-irene-2026-12-26-10-00-utc.zip", "diary.csv")),
+                    ("letterboxd", zipped("letterboxd-irene-2026-12-26-10-00-utc.zip", "diary.csv")),
                     ("letterboxd", zipped("films.zip", "diary.csv", "ratings.csv", "profile.csv"))):
                 self.assertEqual((path.name, collect.recognize(path)), (path.name, key))
                 self.assertIn(key, collect.NAMES)

@@ -15,7 +15,7 @@ import { exchange } from './theirday.ts';
 export type AddedFile = { label: string; added: string };
 
 /** The kinds that are messages with people. */
-export const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'VK chats', 'text messages']);
+export const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'text messages']);
 
 /** What is read from other places than the services in core/sources.ts, and what I call it. */
 const OTHERS: [id: string, name: string, reads: string[]][] = [
