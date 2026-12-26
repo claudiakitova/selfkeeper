@@ -101,8 +101,8 @@ const REASONS: [IconName, string][] = [
   ['diary', 'Trust yourself'],
 ];
 
-/** From the companies to one page about her: what reclaiming a digital self means, in one picture. What it is for stands at the
- * foot of the page, apart from the example. */
+/** From the companies to one page about her: what reclaiming a digital self means, in one picture. What it is for stands lower
+ * on the page, apart from the example. */
 function Reclaim() {
   const c = useColors();
   // two slips side by side, or one under the other when the phone's text is large
@@ -140,7 +140,9 @@ function Reclaim() {
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 10, marginTop: 'auto', paddingTop: 16 }}>
+      {/* two thirds of the room that is left stand over the reasons, one third under them */}
+      <View style={{ flexGrow: 2 }} />
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 10 }}>
         {REASONS.map(([icon, words]) => (
           <View key={words} accessible style={wide ? { flex: 1, alignItems: 'center', gap: 6 } : { flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Icon name={icon} size={24} color={c.accent} />
@@ -150,6 +152,7 @@ function Reclaim() {
           </View>
         ))}
       </View>
+      <View style={{ flexGrow: 1 }} />
     </>
   );
 }
