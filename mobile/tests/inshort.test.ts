@@ -224,6 +224,20 @@ test('whether I still do it is told by the newest line about it', async () => {
   assert.match(say(await bank('When is the dinner with Leo?')), /^I have no date ahead for it here\./u);
 });
 
+test('when I last saw somebody is told by a line of mine that has us together', async () => {
+  const notes: [string, string][] = [['2027-01-04', 'Lunch with Anna at the harbor'], ['2026-12-29', 'Skating with Leo'], ['2027-01-02', 'Call with Leo, an hour'], ['2026-12-31', 'Dreamt of Sofia'], ['2025-05-05', 'Sofia came over for tea'], ['2026-12-24', 'Tea at mom’s'], ['2026-10-20', "Party with Nina's friends"], ['2026-11-28', 'Last day at Lumen']];
+  const people = ['Leo Hart', 'Anna Berg', 'Sofia Lind', 'Nina Vogel', 'Mom'];
+  const ask = small({ people, notes });
+  for (const [question, told] of [
+    ['When did I last see Anna?', /^The last time we were together in my notes: Jan 4, 2027, “Lunch with Anna at the harbor\.” We last wrote on /u], ['How long ago did I last see Anna?', /Jan 4, 2027/u], ['When did I last see Leo?', /Dec 29, 2026, “Skating with Leo/u], ['When did I last see Sofia?', /May 5, 2025/u], ['When did I last see Mom?', /Dec 24, 2026/u],
+    ['When did I last see Nina?', /^My data doesn't say when I last saw Nina/u], ['When was my last day at Lumen?', /^On Nov 28, 2026 I wrote: Last day at Lumen/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
+  // after "Leo died" nothing is counted from the last time we met
+  assert.doesNotMatch(say(await small({ people, notes: [...notes, ['2027-01-03', 'Leo died']] })('When did I last see Leo?')), /Skating/u);
+  const russian = small({ people: ['Аня Берг', 'Мама', 'Лео Харт'], notes: [['2026-12-24', 'Была у мамы'], ['2026-12-29', 'Созвонились с Лео'], ['2026-05-05', 'Лео приезжал на выходные'], ['2027-01-04', 'Обед с Аней в порту']] });
+  for (const [question, told] of [['Когда я последний раз видела маму?', /вместе 24 декабря 2026/u], ['Когда я последний раз видела Лео?', /5 мая 2026/u], ['Когда я последний раз видела Аню?', /^По моим записям, последний раз мы были вместе 4 января 2027: «Обед с Аней в порту»\. Последнее сообщение: /u]] as [string, RegExp][]) assert.match(say(await russian(question)), told, question);
+});
+
 test('the same questions in Russian', async () => {
   const ask = small({ people: ['Лео Харт'], notes: [
     ['2024-06-01', 'Купила виолончель'], ['2025-06-01', 'Продала виолончель'], ['2026-09-01', 'Начала учить португальский'], ['2026-12-01', 'Бросила учить португальский'], ['2026-04-01', 'Посадила помидоры'], ['2026-08-15', 'Первые помидоры'],
