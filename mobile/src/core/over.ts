@@ -26,6 +26,7 @@ import type { FileLife } from './readers.ts';
 import { myMessages } from './said.ts';
 import { maybeGoneKey } from './same.ts';
 import { casefold } from './text.ts';
+import { hurtSo, type Hurting } from './hurtwords.ts';
 import { goneWhen } from './thisday.ts';
 import { wordOf } from './names.ts';
 import { CASES, deathIn, DROPS, formsOf, them, type Them } from './whose.ts';
@@ -45,8 +46,10 @@ type Names = (forms: Set<string>) => boolean;
  * when we lived together. */
 type Named = [first: string, last: string | null];
 type Parting = Line & { names: string[]; from: Named[]; maybe: Named[]; likely: Named[]; silent: Named[]; soft: boolean; nobody: boolean; out: boolean };
-/** What some of my lines say: the deaths, by each word of such a line too, and the partings. */
-type Said = { deaths: Death[]; byWord: Map<string, Death[]>; begin: Map<string, string[]>; like: Map<string, string[]>; asked: Map<string, Asked | null>; parted: Parting[] };
+/** A line that says somebody hurt me (hurtwords.ts). */
+type Hurt = Line & Hurting;
+/** What some of my lines say: the deaths, by each word of such a line too, the partings, and who hurts me. */
+type Said = { shorts: [short: string, fulls: string[]][] | null; hurts: Hurt[]; deaths: Death[]; byWord: Map<string, Death[]>; begin: Map<string, string[]>; like: Map<string, string[]>; asked: Map<string, Asked | null>; parted: Parting[] };
 /** Someone as my lines may write them, and all the forms of it. */
 type Asked = { who: Them; forms: Set<string> };
 export type Over = {
@@ -63,7 +66,7 @@ const wordsOf = (text: string) => text.match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/g
 // ---------- someone who died ----------
 
 /** The words a line about a death or a parting has, in small letters, and what it may tell of then: `d` that someone died, `f` a
- * farewell, `h` a hint, `n` a death with nobody named, `c` a child who wasn't born, `p` a parting, `o` other words for one, `s` a death and `w` a parting said without the word for it (lostwords.ts). The
+ * farewell, `h` a hint, `n` a death with nobody named, `c` a child who wasn't born, `p` a parting, `o` other words for one, `s` a death and `w` a parting said without the word for it (lostwords.ts), `v` that somebody hurts me. The
  * last two are what stands right before the word or right after it, one of them at least, where the word alone is too common. */
 type Sign = [words: string, kinds: string, before?: RegExp | null, after?: RegExp];
 const THINGS = /flat|apartment|house|home|room|things|clothes|closet|papers|phone|account|number|pension/;
@@ -97,19 +100,27 @@ const SAID_PLAINLY: Sign[] = [
   ['left|leaving', 'w', /(?:^|[^a-z])i(?:.ve|.m| have| am)? (?:[a-z]+ )?$/, /^ (?:for |me(?![a-z]))/], ['broke up with me', 'w'], [each('packed', 'his|her'), 'w'], [each('wants', 'a divorce|out|to break|to split|to separate|to end|to be|to just be|us to'), 'w'], ['kicked|threw', 'w', null, /^ .* out/],
   [each('не', 'вместе|пара|муж|живём|живем|встречаемся|любит'), 'w'], [each('больше не|уже не', 'меня'), 'w'], ['разбежал|разъехал|покончено|разлюбил|бывш', 'w'], [each('решили', 'разой|расст|разъех|развес|разбеж|пожить'), 'w'], ['кончено|закончено|закончилось|кончилось', 'w', /вс[её] (?:[а-яё-]+ )?$/], ['бросил|выгнал', 'w'], ['ушел|ушёл|ушла|ухожу|уходит', 'w', /от меня (?:[а-яё-]+ )?$/, /^(?:[.!…]|$| (?:от |к друг|из семьи|насовсем|навсегда))/],
   ['порвал', 'w', null, /^[аи]? со? /], ['собрал', 'w', null, /^[аи]? .*(?:вещи|чемодан)/], ['съехал', 'w', null, /^а?(?![а-яё])/], ['на развод', 'w'], [each('встретил|встретила|нашел|нашёл|нашла', 'друг|себе друг'), 'w'], [each('хочет|предложил|предложила', 'развод|развест|расст|разой|остаться друз'), 'w'],
+  ['ran away|escaped', 'w', null, /^ from/], ['fled', 'w'], ['coming back', 'w', /(?:not|never|n.t) $/], ['сбежал|убежал', 'w', null, /^[аи]? от /], ['вернется|вернётся', 'w', /не $/],
   ['orphan|сирот|осирот|left without|both gone|both dead|no mom|no mum|no dad|no mother|no father', 's'], ["don't have|do not have", 's', null, /^ .*any ?more/], ['machines|life support|ventilator|respirator|отключил', 's'], [each('остались|осталась|остался|теперь', 'без'), 's'],
   ['no more', 'w', /and i are $/], ['thing of the past', 'w'], ['end of', 'w', null, / and me(?![a-z])|^ me and /], ["that's it", 'w', /and i[.,:]* $/], ['another woman|another man|another girl|another guy', 'w'],
   [each('took|got|moved|collected|picked up|came for|came to get|came to collect', 'his|her|all his|all her'), 'w', null, /^ (?:things|stuff|clothes|bags|belongings)/], ['asked|told', 'w', null, /^ .* to (?:leave|move out|get out|pack)/],
   ['все|всё'.split('|').flatMap((word) => ['.', '!', '…', '\n', ', конец', ' конец', ', хватит', ', точка'].map((then) => word + then)).join('|'), 'w', /(?:^|[^а-яё])со? [a-zа-яё-]+(?:,| [-–—])? $/], ['забрал|вывез', 'w', null, /^[аи]? .*(?:вещи|одежду|чемодан|и уш|, уш)/], ['попросил|велел', 'w', null, /^[аи]? .*(?:уйти|съехать|вещи)/], ['выставил', 'w'],
   [each('теперь|живет|живёт|спит', 'с другой|с другим'), 'w'], ['talk|speak|touch', 'w', /(?:n.t|not|longer|stopped)(?: really)?(?: on| in)? $/], ['общ|разговар', 'w', /(?:не|перестал[аи]?)(?: со мной)? $/],
 ];
+/** Whoever hurts me. */
+const HURTS: Sign[] = [
+  ['hit|beat|kick|push|shov|threw|throws|grab|drag|slam|attack|burned|bit', 'v', null, /^[a-z]* (?:.{0,12} )?(?:me|by|my)(?![a-z])/], ['locked|locks', 'v', null, /^ me/], ['chok|strangl|slap|punch|rape|raping|stab|assault|abuse|molest|pinned|spat', 'v'], ['kill|hurt', 'v', null, /^s? me(?![a-z])/],
+  ['afraid|scared|terrified|frightened', 'v', null, /^ of /], ['restraining|protective order|protection order|shelter', 'v'], ['reported', 'v', null, /^ .*police/],
+  ['ударил|бьет|бьёт|бьют|избил|избива|побил|душил|душит|придушил|изнасил|насилу|запер|запира|пнул|пинает|пинал|толкнул|угрожа|убить|убьет|убьёт|пощечин|пощёчин|оплеух|боюсь|боялась|убежищ|приюте|кризисном', 'v'], ['бил|била|били|таскает|таскал|страшно с|страшно рядом|заявление на|запрет на', 'v'], ['схватил', 'v', null, /^а? .*за /], ['выпускает|отпускает', 'v', /не (?:меня )?$/], ['поднял|поднимает', 'v', null, /^а? .*руку/],
+];
 /** In a chat only what can't be said of a game or a phone lightly. */
 const IN_CHATS: Sign[] = [
+  ['gone|dead', 's', null, /^(?:[.,!…\n]|$| forever| from us)/], ['ashes|coffin|eulogy|obituary', 's'],
   ['lost', 'd', /(?:i|we|just|have|.ve) $/],
   ['died|funeral|умер|сконча|погиб|похорон', 'd'], ['passed', 'd', null, /^ away/], ['не стало', 'd'], ['broke|break|split', 'p', null, /up/], ['divorc|separat|расста|разош|расход|развод|развож|развел|развёл', 'p'],
   ['left|dumped', 'p', null, /^ me/], ['бросил', 'p', null, /^[аи]? меня/], ['ушел|ушёл|ушла', 'p', null, /^ от меня/],
 ];
-const ALL = 'dfhncposw';
+const ALL = 'dfhncposwv';
 
 /** One expression that finds all of these words where a word begins, each common beginning in it once: a phone reads twenty years
  * of diary days while the app opens, and looking for one word after another takes it many times as long. */
@@ -122,7 +133,13 @@ function finder(signs: Sign[]): { find: RegExp; kinds: Kinds } {
   const branch = (words: string[], from: number): string => {
     const by = new Map<string, string[]>();
     for (const word of words) if (word.length > from) by.set(word[from], [...(by.get(word[from]) ?? []), word]);
-    const ways = [...by].map(([letter, some]) => `${letter === '.' ? '\\.' : letter === "'" ? "['’]" : letter}${branch(some, from + 1)}`);
+    // letters after which the same follows are one class: the shorter it all is, the faster
+    const after = new Map<string, string>();
+    for (const [letter, some] of by) {
+      const rest = branch(some, from + 1);
+      after.set(rest, (after.get(rest) ?? '') + (letter === "'" ? "'’" : letter));
+    }
+    const ways = [...after].map(([rest, some]) => `${some.length > 1 ? `[${some}]` : some === '.' ? '\\.' : some}${rest}`);
     const ends = words.some((word) => word.length === from);
     return !ways.length ? '' : ways.length === 1 && !ends ? ways[0] : `(?:${ways.join('|')})${ends ? '?' : ''}`;
   };
@@ -134,8 +151,8 @@ function finder(signs: Sign[]): { find: RegExp; kinds: Kinds } {
   return { find: new RegExp(`[^a-zа-яё](?:${ways.join('|')})`, 'g'), kinds };
 }
 // «Её не спасли», "He didn't wake up" in my own lines may be of someone it doesn't name
-const MINE_SIGNS = finder([...IN_MINE, ...SAID_PLAINLY.map(([words, kinds, ...around]): Sign => [words, kinds === 's' ? 'sn' : kinds, ...around])]);
-const CHAT_SIGNS = finder([...IN_CHATS, ...SAID_PLAINLY]);
+const MINE_SIGNS = finder([...HURTS, ...IN_MINE, ...SAID_PLAINLY.map(([words, kinds, ...around]): Sign => [words, kinds === 's' ? 'sn' : kinds, ...around])]);
+const CHAT_SIGNS = finder([...HURTS, ...IN_CHATS, ...SAID_PLAINLY]);
 
 const LONG = 200; // letters: a longer text is read only around the words that were found
 /** The sentence around a place in a text, with the one after it, and the one before it for "Grandpa. Rest in peace." */
@@ -151,8 +168,13 @@ function sentences(text: string, at: number): [number, number] {
 /** Which of my texts have one of the signs in them, with what they may tell of and the sentences it stands in. */
 type Found = { i: number; near: string; may: string };
 function signed(texts: string[], { find, kinds }: ReturnType<typeof finder>): Found[] {
-  const low = texts.map((text) => text.toLowerCase());
-  const all = `\n${low.join('\n')}\n`;
+  const written = `\n${texts.join('\n')}\n`;
+  let all = written.toLowerCase();
+  let low = texts; // only how long each is
+  if (all.length !== written.length) {
+    low = texts.map((text) => text.toLowerCase()); // «İ» is longer in small letters
+    all = `\n${low.join('\n')}\n`;
+  }
   const out: Found[] = [];
   let [i, starts, near] = [0, 1, [] as [number, number][]];
   const close = () => {
@@ -193,7 +215,7 @@ const FAREWELL = new RegExp(
     '(?:good ?bye|farewell|rest in peace|rest easy|r\\.?i\\.?p\\.?)[,!.]? (?:to )?(?:(?:my|our|dear|sweet|beloved|old|little) )*@(?! at the )', '@[,!.]? (?:rest in peace|rest easy|r\\.?i\\.?p)(?!\\p{L})',
     'in (?:loving )?memory of (?:(?:my|our|dear|beloved) )*@', '(?:put|putting) @ (?:to sleep|down)', '(?:let|letting) @ go(?=[.,!]|$)', '@ (?:has |just |is )*(?:crossed|over) the rainbow bridge',
     '@ (?:is|was) (?:no longer with us|in heaven|put (?:to sleep|down))', '@ (?:has )?passed(?: on)?(?=[.,!]|$| (?:last|this|on|in|yesterday|today))',
-    "@(?:'s| is| has)? (?:just |now |finally |really )*(?:gone(?=[.,!;:]|$| now| forever| too soon)|dead(?!\\p{L}))", "@'?s? (?:ashes|eulogy|obituary|cremation|wake(?![ -]?up)|grave|headstone|coffin)(?!\\p{L})", '(?:ashes|eulogy|obituary) (?:of|for) (?:my )?@', 'прах @',
+    "@(?:'s| is| has)? (?:just |now |finally |really )*(?:gone(?=[.,!;:]|$| now| forever| too soon)|dead(?!\\p{L}| (?:tired|right|wrong|serious|set|on|to me|asleep|drunk|silent|inside)))", "@'?s? (?:ashes|eulogy|obituary|cremation|wake(?![ -]?up)|grave|headstone|coffin)(?!\\p{L})", '(?:ashes|eulogy|obituary) (?:of|for) (?:my )?@', 'прах @',
     'прощай,? @', '(?:светлая|вечная) память,? @', '(?<!\\p{L})памяти @', 'царств\\p{L}+ небесн\\p{L}+,? @', '@ больше нет(?=[.,!]|$)', 'больше нет @', '(?:усыпил[аи]?|усыпить) @', '@ (?:пришлось )?усыпи',
   ].join('|'),
   'u',
@@ -428,7 +450,7 @@ const SOON = 30; // days: a last message can come in after the line, from their 
 
 // ---------- reading my lines ----------
 
-type One = { death: Death | null; parting: Parting | null };
+type One = { death: Death | null; parting: Parting | null; hurt: Hurt | null };
 /** One line. `near`: the sentences of it that tell of a loss; `may`: what they may tell of. */
 function readOne(line: Line, near = line.text, may = ALL): One {
   const { chat, fear, post } = line;
@@ -460,9 +482,11 @@ function readOne(line: Line, near = line.text, may = ALL): One {
       child: () => (child ??= mine && may.includes('c') && A_CHILD.test(low)),
     };
   }
+  const by = may.includes('v') ? hurtSo(text) : null;
+  const hurt = by && { ...line, ...by };
   const told = /[pow]/.test(may) && (!chat || toldIn(text.toLowerCase()));
-  if (!told && !may.includes('w')) return { death, parting: null };
-  return { death, parting: partingIn(line, text, !told ? [] : chat ? [text] : text.split(/(?<=[.!?;])\s+|\n+/u).filter(ofUs), may) };
+  if (!told && !may.includes('w')) return { death, parting: null, hurt };
+  return { death, hurt, parting: partingIn(line, text, !told ? [] : chat ? [text] : text.split(/(?<=[.!?;])\s+|\n+/u).filter(ofUs), may) };
 }
 /** «У Кати не стало мамы», «У Лео умер дед»: Катя and Лео are alive. */
 const AT_THEIRS = /(?<!\p{L})([Уу]) (?!меня|нас)\p{L}+(?= (?:\p{L}+ )?(?:не стало|умер|погиб|сконча))/gu;
@@ -471,8 +495,9 @@ const AT_THEIRS = /(?<!\p{L})([Уу]) (?!меня|нас)\p{L}+(?= (?:\p{L}+ )?(
 const isDeath = ({ near, nobody, child }: Death): boolean => nobody() || child() || [0, 1].some((from) => diedSo(near.replace(/[\p{L}\p{N}-]+/gu, (word, at: number) => (kinIn(word) || (at >= from && /^\p{Lu}/u.test(word)) ? '@' : OWNED.test(fold(word)) ? '%' : fold(word))))) || deathIn(near) !== null || A_FAREWELL.test(near) || A_HINT.test(near);
 
 function together(ones: Iterable<One>): Said {
-  const out: Said = { deaths: [], byWord: new Map(), begin: new Map(), like: new Map(), asked: new Map(), parted: [] };
-  for (const { death, parting } of ones) {
+  const out: Said = { shorts: null, hurts: [], deaths: [], byWord: new Map(), begin: new Map(), like: new Map(), asked: new Map(), parted: [] };
+  for (const { death, parting, hurt } of ones) {
+    if (hurt) out.hurts.push(hurt);
     if (parting) out.parted.push(parting);
     if (!death) continue;
     out.deaths.push(death);
@@ -513,6 +538,13 @@ function like(said: Said, name: string): string[] {
   return same;
 }
 
+/** Short Russian names that those lines have, with what they are short for: «Аня умерла» is of Anna Berg. */
+const SHORTS = ru.NAMES_TEXT.trim().split('\n').flatMap((line): [string, string[]][] => {
+  const [shorts, fulls] = line.split('=').map((side) => side.split(',').map((name) => name.trim()));
+  return fulls ? shorts.filter((name) => !name.endsWith('*') && ru.isCyrillic(name)).map((name) => [name, fulls.map((full) => full.replace('*', ''))]) : [];
+});
+const shortOf = (said: Said, name: string): string[] => (said.shorts ??= SHORTS.filter(([short]) => like(said, short).length)).filter(([, fulls]) => fulls.some((full) => ru.sameName(full, name))).map(([short]) => short);
+
 const A_TITLE = /^(?:aunt|uncle|cousin|mr|ms|dr|т[её]т|дяд|кузен|кузин)/iu;
 /** Whoever goes by these names, as my lines write them; null when none of those lines has a word like it. */
 function askedFor(said: Said, names: string[]): Asked | null {
@@ -528,8 +560,9 @@ function askedFor(said: Said, names: string[]): Asked | null {
   if (known !== undefined) return known;
   let asked: Asked | null = null;
   const words = names.map(wordOf);
-  if (words.some((word) => kinIn(word) !== null) || names.some((name) => wordsOf(name).some((word) => like(said, word).length))) {
-    const who = them(names);
+  const short = words.filter((word) => kinIn(word) === null && !ru.isCyrillic(word)).flatMap((word) => shortOf(said, word));
+  if (words.some((word) => kinIn(word) !== null) || names.some((name) => wordsOf(name).some((word) => like(said, word).length)) || short.length) {
+    const who = them([...names, ...short]);
     // without a capital letter, or in the other alphabet with an ending of its own («Игоря» for Igor)
     for (const form of words.filter((word) => kinOf(word) === null && !ru.isCyrillic(word)).flatMap((word) => like(said, word))) for (const one of CASES) who[one].add(form);
     const forms = new Set(formsOf(who));
@@ -591,10 +624,11 @@ type Loves = { all: { day: string; title: string; names: string[] }[]; partners:
 const TOGETHER = /(?<!\p{L})(?:together|moved in|living with|married|engaged|engagement|wedding|anniversary|замуж|женил\p{L}*|поженил\p{L}*|расписал\p{L}*|свадьб\p{L}*|съехал\p{L}* с|годовщин\p{L}*|вместе)(?!\p{L})/iu;
 const LIVED = /(?<!\p{L})(?:moved in|living (?:with|together)|married|съехал\p{L}*|замуж|женил\p{L}*|живем вместе)(?!\p{L})/iu;
 
-/** `words`: what I wrote on the app's pages, and `ones` each line of it as it was read; `sad`, the lines that tell of a loss. */
-type Had = { said: object | null; own: Said; loves: () => Loves; over: Over; words: string; ones: Map<string, One>; sad: string; typed: Said; both: Over; marks: { of: string; out: Mine } | null };
+/** `words`: what I wrote on the app's pages, and `ones` each line of it as it was read; `sad`, the lines that tell of a loss, and `dayOf`,
+ * all I wrote on a day. */
+type Had = { said: object | null; dayOf: (day: string) => string[]; lines: Line[]; own: Said; loves: () => Loves; over: Over; words: string; ones: Map<string, One>; sad: string; typed: Said; both: Over; marks: { of: string; out: Mine } | null };
 const had = new WeakMap<Life, Had>();
-const NOTHING: Said = { deaths: [], byWord: new Map(), begin: new Map(), like: new Map(), asked: new Map(), parted: [] };
+const NOTHING: Said = { shorts: [], hurts: [], deaths: [], byWord: new Map(), begin: new Map(), like: new Map(), asked: new Map(), parted: [] };
 
 function lovesOf(notes: readonly Note[]): Loves {
   const loves: Loves = { all: [], partners: [] };
@@ -626,7 +660,8 @@ function readLife(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null):
   let read: Loves | null = null; // only when something is over: most of my notes tell of other things
   const loves = () => (read ??= lovesOf(notes));
   const over = overOf([own], loves);
-  const now: Had = { said: files?.replies ?? null, own, loves, over, words: '', ones: new Map(), sad: '', typed: NOTHING, both: over, marks: null };
+  const dayOf = (day: string) => [...lines.filter((line) => line.day === day).map(({ text }) => text), ...chats.filter(([on]) => on === day).map(([, , , text]) => text)];
+  const now: Had = { said: files?.replies ?? null, dayOf, lines, own, loves, over, words: '', ones: new Map(), sad: '', typed: NOTHING, both: over, marks: null };
   had.set(life, now);
   return now;
 }
@@ -641,7 +676,7 @@ function readBoth(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, 
   if (words === now.words) return now;
   now.words = words;
   now.ones = new Map(lines.map((line, i) => [keys[i], now.ones.get(keys[i]) ?? readOne(line)]));
-  const sad = [...now.ones].filter(([, { death, parting }]) => (death && isDeath(death)) || parting);
+  const sad = [...now.ones].filter(([, { death, parting, hurt }]) => (death && isDeath(death)) || parting || hurt);
   const of = sad.map(([key]) => key).join('\n');
   if (of !== now.sad) {
     now.sad = of;
@@ -769,6 +804,28 @@ function writeStill(life: Life, person: Person, day: string, end: string): boole
   return months >= 6;
 }
 
+/** My child, or a cat: they hit and bite, and it is nothing of the kind. */
+const A_CHILD_OF_MINE = /(?<!\p{L})(?:son|daughter|child|kid|baby|toddler|nephew|niece|grandson|granddaughter|cat|dog|puppy|kitten|pet|сын\p{L}*|доч\p{L}*|реб[её]нок|малыш\p{L}*|племянни\p{L}*|внук|внучка|кот|кошка|кот[её]нок|собака|п[её]с|щенок)(?!\p{L})/iu;
+function childIn(lines: Line[], first: string): boolean {
+  if (first.length < 2) return false;
+  const words = new RegExp(`(?<!\\p{L})(?:my|our|мо[йяегоюё]+|наш\\p{L}*) (?:\\p{L}+ )?(?:son|daughter|baby|kid|cat|dog|puppy|kitten|сын\\p{L}*|доч\\p{L}*|кот\\p{L}*|кошк\\p{L}*|собак\\p{L}*|п[её]с) ${first}|(?<!\\p{L})${first} (?:was born|is born|родил(?:ся|ась))`, 'iu');
+  return lines.some(({ text }) => words.test(text));
+}
+/** Names that end like a woman's and are a man's. */
+const HIS_NAME = /^(?:nikita|ilya|ilia|luca|luka|joshua|sasha|misha|grisha|kolya|vanya|petya|dima|pasha|yura|gena|kostya|tolya|vova|zhenya|seryozha|serezha|alyosha|lyosha|lesha|styopa|fedya|vasya|vitya|borya|slava|ezra|никита|илья|лука|саша|миша|гриша|коля|ваня|петя|дима|паша|юра|гена|костя|толя|вова|женя|сережа|алеша|леша|лева|степа|федя|вася|витя|боря|слава|фома)$/u;
+/** Whom I turned to, or was with, isn't the one who did it: "I called Anna", «рассказала Лео». */
+const TURNED_TO = /(?<!\p{L})(?:told|tell|call(?:ed|ing)?|text(?:ed)?|ask(?:ed)?|with|to|at|from|for|see|saw|thanks?|met|visit(?:ed)?|wrote|write|helped|рассказал|сказал|позвонил|звонил|написал|попросил|спасибо|у|к|с|со|от|для)а? $/iu;
+/** Who may be the "he" of a line: named in it, or in another one of that day. `alone`: only the line itself is read, and whom I turned to is
+ * left out; in the others they are one more person it may be. */
+function whoDoes(text: string, unnamed: 'he' | 'she', alone: boolean): string[] {
+  return [...text.matchAll(/(?<!\p{L})\p{L}[\p{L}-]+/gu)].flatMap(({ 0: word, index }) => {
+    if (NOT_NAMES.test(word) || A_PRONOUN.test(fold(word)) || (kinIn(word) === null && !/^\p{Lu}/u.test(word))) return [];
+    if (TURNED_TO.test(text.slice(Math.max(0, index - 14), index))) return alone ? [] : [word];
+    const low = fold(word);
+    return kinIn(word) === null && unnamed === 'he' && /[aая]$/u.test(low) && !HIS_NAME.test(low) ? [] : [word];
+  });
+}
+
 /** Tells whether a mark or a line says who died in the year before a day: then "Christmas without him" is about that one. */
 function whoDied(life: Life, mine: Mine, all: Said[]): (day: string) => boolean {
   const marked: string[] = [];
@@ -794,13 +851,14 @@ const again = (line: Line, called: string[][], loves: () => Loves): boolean => l
  * three people away, none of them does. Without these limits twenty years of poems and old sorrows left a page with nobody on it. A
  * name too many I can answer with "They passed away"; that a friend is missing from a page I would never notice.
  */
-function lostIn(life: Life, mine: Mine, { own, typed, loves }: Had): Map<string, 'died' | 'over'> {
+function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: written }: Had, hurting: Set<string>): Map<string, 'died' | 'over'> {
   const out = new Map<string, 'died' | 'over'>();
   const end = life.people.reduce((day, { last, group }) => (!group && last > day ? last : day), '');
   if (!end) return out; // no chats: nobody to bring up
   const [quiet, longQuiet] = [addDays(end, -SEEN), addDays(end, -SEEN_OTHERS)];
   const all = [own, typed];
   const parted = all.flatMap((lines) => lines.parted);
+  const hurts = all.flatMap((lines) => lines.hurts);
   const known: Known[] = life.people.filter(({ group }) => !group).map((person) => {
     const words = said(mine, mineKey.personIs(person.name)) ?? '';
     const kin = (words ? relationOf(words)?.kin : null) ?? kinOf(wordOf(person.name));
@@ -808,7 +866,7 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves }: Had): Map<string,
     return { person, words, kin, names, called: names.map((one) => wordsOf(one).map(fold)).filter((one) => one.length), partner: PARTNER.test(words) };
   });
   const byFirst = new Map<string, Known[]>();
-  if (parted.length) for (const one of known) for (const first of new Set(one.called.map(([word]) => word))) byFirst.set(first, [...(byFirst.get(first) ?? []), one]);
+  if (parted.length || hurts.length) for (const one of known) for (const first of new Set(one.called.map(([word]) => word))) byFirst.set(first, [...(byFirst.get(first) ?? []), one]);
   const firsts = new Map<string, Known[]>();
   /** Everyone with this first name, in either alphabet. */
   const named = (first: string): Known[] => {
@@ -818,7 +876,7 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves }: Had): Map<string,
   };
   /** Those a line may mean by a name: the words after the first one must fit when both have them. */
   const called = ([first, second]: Named): Known[] => named(first).filter((one) => one.called.some(([word, ...rest]) => alike(first, word) && (!second || !rest.length || rest.some((other) => alike(second, other)))));
-  if (parted.length) for (const name of loves().partners) {
+  if (parted.length || hurts.length) for (const name of loves().partners) {
     const [most] = called(name).sort((a, b) => b.person.messages - a.person.messages); // "Moved in with Leo", and I know four
     if (most) most.partner = true;
   }
@@ -887,6 +945,39 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves }: Had): Map<string,
     if (daily.length === 1) guesses.add(daily[0]);
   }
 
+  // whoever hurts me, also when we write on: somebody who is hit writes too
+  for (const line of hurts) {
+    const soon = addDays(endOf(line.day), SOON);
+    const grown = (one: Known) => one.person.first <= soon && !A_CHILD_OF_MINE.test(one.words) && !childIn(written, one.called[0]?.[0] ?? '');
+    const best = (some: Known[]) => nearest(some.filter(grown), endOf(line.day)).sort((a, b) => Number(b.partner) - Number(a.partner))[0];
+    const whom = (first: string, last: string | null) => {
+      const kin = kinIn(first);
+      const some = kin ? known.filter((one) => one.kin === kin) : called([fold(first), last ? fold(last) : null]);
+      const one = best(some);
+      // "Leo" beside "Leo Hart" may be the same one in another app
+      return one ? [one, ...some.filter((other) => other !== one && grown(other) && one.called[0].length > 1 && other.called.every((words) => words.length === 1))] : [];
+    };
+    let found = line.names.flatMap(([first, last]) => { const them = whom(first, last); return them.length || !last ? them : whom(last, null); }); // "Drunk Leo"
+    if (!found.length && line.partner) found = known.filter((one) => one.partner && grown(one));
+    if (!found.length && line.unnamed && !line.post && !line.names.length) {
+      for (const texts of [[line.text], line.day.length === 10 ? [line.text, ...dayOf(line.day)] : []]) {
+        const names = [...new Set(texts.flatMap((text) => whoDoes(text, line.unnamed as 'he' | 'she', texts.length === 1)))];
+        const some = new Set(names.flatMap((name) => whom(name, null)).filter((one) => !one.kin || (line.unnamed === 'he' ? HE : SHE).has(one.kin)));
+        const turnedTo = texts.length > 1 && !texts.some((text) => whoDoes(text, line.unnamed as 'he' | 'she', true).some((name) => whom(name, null).some((one) => some.has(one))));
+        const firsts = new Set([...some].map(({ person }) => fold(wordsOf(person.name)[0] ?? '')));
+        if (firsts.size > 1) break;
+        if (firsts.size && !turnedTo) {
+          found = [...some];
+          break;
+        }
+      }
+    }
+    for (const one of found) {
+      mark(one, 'over');
+      if (!said(mine, mineKey.personMayComeUp(one.person.name))) hurting.add(one.person.name);
+    }
+  }
+
   // a line about a death that names nobody; whether it does is only looked at when somebody went silent then
   const told = whoDied(life, mine, all);
   const family = known.filter(({ kin }) => kin);
@@ -918,13 +1009,27 @@ export function withDied(mine: Mine, life: Life, files: Pick<FileLife, 'replies'
   for (const key in mine) if (key.startsWith('person:') && /:(?:is|names|may-come-up|gone)$/u.test(key)) of += `\n${key} ${mine[key]}`;
   if (now.marks?.of !== of) {
     const out: Mine = {};
-    if (now.own.deaths.length || now.own.parted.length || now.typed.deaths.length || now.typed.parted.length || / (?:late|died|passed)|покойн|умер|не стало/iu.test(of)) {
-      for (const [name, lost] of lostIn(life, mine, now)) out[maybeGoneKey(name)] = lost;
+    if (now.own.deaths.length || now.own.parted.length || now.typed.deaths.length || now.typed.parted.length || now.own.hurts.length || now.typed.hurts.length || / (?:late|died|passed)|покойн|умер|не стало/iu.test(of)) {
+      const hurting = new Set<string>();
+      for (const [name, lost] of lostIn(life, mine, now, hurting)) out[maybeGoneKey(name)] = lost;
+      for (const name of hurting) out[`${HURTS_ME}${name}`] = 'yes';
     }
     now.marks = { of, out };
   }
   const { out } = now.marks;
   return Object.keys(out).length ? { ...mine, ...out } : mine;
+}
+
+const HURTS_ME = 'hurtsme:'; // never kept, as the other marks of withDied
+/** Whether a line of mine says that they hurt me (hurtwords.ts). withDied keeps them out as somebody I parted from; besides, nobody offers them
+ * to me as somebody to turn to, also when I chose them as mine. It ends when the line is gone, or when I let them come up again. */
+export const hurtsMe = (mine: Mine, name: string): boolean => said(mine, `${HURTS_ME}${name}`) !== null;
+
+/** Whether a line of mine of this year ("2026") says that somebody hurt me, with a name or without one. */
+export function hurtIn(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, mine: Mine, year: string): boolean {
+  const { own, typed } = readBoth(life, files, mine);
+  const known = (first: string) => kinIn(first) !== null || life.people.some(({ name, group }) => !group && alike(fold(wordsOf(name)[0] ?? ''), fold(first)));
+  return [...own.hurts, ...typed.hurts].some((line) => line.day.startsWith(year) && (line.sure || line.partner || line.unnamed !== null || line.names.some(([first]) => known(first))));
 }
 
 /** What withDied marked them with: 'died', by a line of mine, or 'over', when we parted or it isn't sure; null for neither. */

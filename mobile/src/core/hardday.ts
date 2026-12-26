@@ -9,7 +9,7 @@ import { aboutLines, hiddenKey, myPeopleList, type Drafts, type MyPerson } from 
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
-import { lostBy } from './over.ts';
+import { hurtsMe, lostBy } from './over.ts';
 import { firstOf, wordOf } from './names.ts';
 import { alsoCalled, isGone, isQuiet, numberFor, phoneOf, type Phones } from './people.ts';
 import { names } from './person.ts';
@@ -71,7 +71,7 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
   }
   const byFirst = new Map<string, string[]>();
   for (const person of people) {
-    if (person.group || isGone(mine, person.name) || lostBy(mine, person.name) === 'died') continue;
+    if (person.group || isGone(mine, person.name) || lostBy(mine, person.name) === 'died' || hurtsMe(mine, person.name)) continue;
     const first = wordOf(person.name);
     if (person.name !== first && note.includes(person.name) && !known.has(person.name)) return person.name;
     if (!words.has(first)) continue;
@@ -90,16 +90,20 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
  * The hard-day page. The people are the one list Me and People show (about.ts: myPeopleList), without anyone I keep out
  * of Today unless my own note names them. First comes the person my note names, else one I chose, else the closest; of
  * two alike, the one whose number I typed, then the one whose number is in my contacts (`phones`). Someone who has died is
- * never the one to call: they are in `remembered`. The note at the top is the newest one that names someone I can still
+ * never the one to call: they are in `remembered`. Whoever a line of mine says hurts me isn't here at all, not even when I chose them or my
+ * note names them. The note at the top is the newest one that names someone I can still
  * call, else the newest; the rest wait below.
  */
 export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, drafts: Drafts, phones?: Phones): HardDay {
-  const all = myPeopleList(life, mine, today);
+  const everyone = myPeopleList(life, mine, today);
+  const all = everyone.filter((person) => !hurtsMe(mine, person.name));
+  const hurt = everyone.filter((person) => hurtsMe(mine, person.name));
   const living = all.filter((person) => !person.gone);
   const notes = saidUnder(mine, 'self:').map(([, words]) => words).reverse(); // the newest first
 
   let named: string | null = null;
-  let note: string | null = notes[0] ?? null;
+  // "Call Leo" from before isn't the first thing to read
+  let note: string | null = notes.find((words) => !hurt.some((person) => namedAt(words, person, alsoCalled(mine, person.name)) >= 0)) ?? null;
   for (const words of notes) {
     const found = living
       .map((person) => ({ person, at: namedAt(words, person, alsoCalled(mine, person.name)) }))
