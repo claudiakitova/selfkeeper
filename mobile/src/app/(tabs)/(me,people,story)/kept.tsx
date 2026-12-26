@@ -88,7 +88,7 @@ export default function Kept() {
           <Section>Left out</Section>
           <Card>
             <T kind="small" soft>
-              What Selfkeeper didn&apos;t read, and why.
+              What Selfkeeper didn&apos;t read, and why
             </T>
             {left.map((line) => (
               <T key={line} kind="small">

@@ -19,7 +19,7 @@ import { pairs } from '../../../core/twin.ts';
 import { CallButton } from '../../../ui/Call';
 import { Reach } from '../../../ui/ask/Reach';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Label, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useAbout } from '../../../ui/me/about';
 import { BIG, FirstPerson, OtherPeople } from '../../../ui/me/hard';
@@ -48,8 +48,8 @@ export default function HardDay() {
       <Stack.Screen options={{ title: 'A hard day' }} />
       <View style={{ gap: 4 }}>
         {name ? <T kind="title" header>{`I'm ${calledMe(source === 'sample' ? '' : myNameTyped, name, files.me)}`}</T> : null}
-        <T style={BIG}>{`Today is ${dayInWords(today)}.`}</T>
-        {day.home ? <T style={BIG}>{day.home}</T> : null}
+        <T style={BIG}>{`Today is ${dayInWords(today)}`}</T>
+        {day.home ? <T style={BIG}>{asHeader(day.home)}</T> : null}
       </View>
 
       {day.note ? (

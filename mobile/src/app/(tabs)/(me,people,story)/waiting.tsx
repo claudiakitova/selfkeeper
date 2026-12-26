@@ -17,7 +17,7 @@ import { useChores } from '../../../ui/ahead/chores';
 import { DoneLine, HowOften, RemovedRow, removedWords } from '../../../ui/ahead/parts';
 import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, Rewrite, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Row, Screen, T, useFieldWidth } from '../../../ui/kit';
+import { asHeader, Button, Card, Group, Row, Screen, T, useFieldWidth } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
@@ -314,7 +314,7 @@ function ChoreCard({
       </T>
       {before ? (
         <T kind="small" soft>
-          {before}
+          {asHeader(before)}
         </T>
       ) : null}
       {runs || one.spent ? <Clock one={one} /> : null}

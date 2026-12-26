@@ -15,7 +15,7 @@ import { parted } from '../../core/lastwords.ts';
 import { help } from '../../core/lead.ts';
 import { marksOf } from '../../core/mywords.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T } from '../kit';
+import { asHeader, Button, Card, Group, Label, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Reach } from './Reach';
 import type { Lang } from './say.ts';
@@ -37,7 +37,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
       {calm ? (
         <Card>
           <T kind="heading" header>
-            {now ? say.urgent : worried ? say.worried : came ? say.alone : say.calm}
+            {asHeader(now ? say.urgent : worried ? say.worried : came ? say.alone : say.calm)}
           </T>
         </Card>
       ) : null}

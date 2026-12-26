@@ -20,7 +20,7 @@ import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife, type Adding } from '../../../ui/LifeContext';
 import { Bar, Fold } from '../../../ui/me/parts';
@@ -287,7 +287,7 @@ export default function More() {
         {importing ? null : addFile}
         {others ? (
           <T kind="small" soft>
-            {others}
+            {asHeader(others)}
           </T>
         ) : null}
         {downloads.length ? (
@@ -307,7 +307,7 @@ export default function More() {
         <T kind="heading">{inWords(built)}</T>
         {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
         {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
-        {others ? <T kind="small">{others}</T> : null}
+        {others ? <T kind="small">{asHeader(others)}</T> : null}
         {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}
         <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => goTo('/question' as Href)}>
           <T kind="small">

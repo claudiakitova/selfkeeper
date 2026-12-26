@@ -5,7 +5,7 @@
 import { alsoIn, inWords } from '../../../core/progress.ts';
 import { putOffUntil } from '../../../core/renew.ts';
 import { goTo } from '../../../ui/go';
-import { Button, Group, Row, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Group, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { BuildingCard } from '../../../ui/me/building';
 import { useNewer } from '../../../ui/me/newer';
@@ -28,7 +28,7 @@ export default function MyData() {
       {!step ? <T>{inWords(now)}</T> : <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} onNoPhotos={enough} />}
       {others ? (
         <T kind="small" soft>
-          {others}
+          {asHeader(others)}
         </T>
       ) : null}
       {!sample && !usesPhotos && canReadPhotos && !noPhotos && now.next?.why !== 'photos' ? <AddPhotos onAdd={startWithPhotos} onNo={enough} /> : null}

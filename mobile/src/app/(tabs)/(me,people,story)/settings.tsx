@@ -162,7 +162,7 @@ export default function Settings() {
             Danger zone
           </T>
         </View>
-        <T style={{ fontWeight: '600' }}>This can’t be undone.</T>
+        <T style={{ fontWeight: '600' }}>This can’t be undone</T>
         <T kind="small">
           {also}{START_OVER} Selfkeeper asks me once more first.
         </T>

@@ -169,6 +169,10 @@ function Reasons() {
           When you have a big choice to make, it shows how you chose before and what mattered to you.
         </Reason>
       </View>
+      <T kind="tiny" soft style={{ marginTop: 14 }}>
+        An example from Irene, who is made up
+      </T>
+      <Then was="What Irene dreaded" first="Nobody will come to the studio opening" now="How it went" then="Forty people" />
     </>
   );
 }
@@ -271,17 +275,17 @@ function Predicts({ full = false }: { full?: boolean }) {
   );
 }
 
-/** One line on Me before and after it is corrected, as Me shows it: a guess with where it comes from, then my own words with nothing under them. */
-function Corrected() {
+/** Two lines, one that became the other: a dread and how it went, a guess and the words that corrected it. */
+function Then({ was, first, now, then }: { was: string; first: string; now: string; then: string }) {
   const c = useColors();
   return (
     <View style={{ gap: 6, marginTop: 6 }}>
       <View accessible style={{ gap: 6 }}>
         <T kind="tiny" soft style={{ fontWeight: '600' }}>
-          What it guessed
+          {was}
         </T>
         <View style={[styles.line, { backgroundColor: c.field, borderColor: c.line }]}>
-          <T soft>I live in Potsdam</T>
+          <T soft>{first}</T>
         </View>
       </View>
       <View style={{ alignItems: 'center', transform: [{ rotate: '90deg' }] }}>
@@ -289,10 +293,10 @@ function Corrected() {
       </View>
       <View accessible style={{ gap: 6 }}>
         <T kind="tiny" soft style={{ fontWeight: '600' }}>
-          After you correct it
+          {now}
         </T>
         <View style={[styles.line, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
-          <T style={{ fontWeight: '600' }}>I live in Berlin</T>
+          <T style={{ fontWeight: '600' }}>{then}</T>
         </View>
       </View>
     </View>
@@ -327,7 +331,7 @@ function YouDecide({ short = false }: { short?: boolean }) {
       <Point icon="trash" tint="watch" title="You can delete everything">
         One button in Settings empties the app. Your data stays on the phone.
       </Point>
-      <Corrected />
+      <Then was="What it guessed" first="I live in Potsdam" now="After you correct it" then="I live in Berlin" />
     </>
   );
 }

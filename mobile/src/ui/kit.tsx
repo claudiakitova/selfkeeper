@@ -139,6 +139,9 @@ export function Screen({ children, padTop = true, tab = false, scroller }: { chi
   );
 }
 
+/** A sentence that Ask says too, as a header or as the one line under it: without its period (tests/headers.test.ts). */
+export const asHeader = (sentence: string): string => sentence.replace(/(?<!\.)\.$/u, '');
+
 /** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
