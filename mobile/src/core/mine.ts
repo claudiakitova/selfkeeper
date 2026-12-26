@@ -77,9 +77,11 @@ export const mineKey = {
  * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, `on`, the
  *   year or month I was first there; `id` is the town as my photos call it, or as I typed it
  * - land: a country on that list: `as` another name, `add` and `on` as above
+ * - remind: when my phone reminds me of a date (`before`: "7 0", a week before and on the day; its `day`; `shown`: the words may stand
+ *   on a locked phone); `id` is a mark of the date (remind.ts)
  * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */
-export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned', 'town', 'land'] as const;
+export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned', 'town', 'land', 'remind'] as const;
 export type KindOfMine = (typeof KINDS_OF_MINE)[number];
 
 /** What I said under a key, trimmed, or null. */

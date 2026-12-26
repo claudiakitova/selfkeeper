@@ -5,6 +5,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { KeepReminders } from '../ui/KeepReminders';
 import { LifeProvider } from '../ui/LifeContext';
 import { Lock } from '../ui/Lock';
 import { isDark, useColors } from '../ui/theme';
@@ -36,6 +37,7 @@ export default function Layout() {
               <Stack.Screen name="intro" options={{ title: '' }} />
               <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
             </Stack>
+            <KeepReminders />
           </ThemeProvider>
         </Lock>
       </LifeProvider>

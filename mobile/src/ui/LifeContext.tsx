@@ -48,6 +48,7 @@ import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
 import { withTyped, type Typed } from '../core/typed.ts';
+import { tellPhone } from '../data/remind';
 import { loadTowns } from '../data/towns';
 import { typedIn } from '../data/typed';
 import { goTo } from './go';
@@ -823,6 +824,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     stopsNow.current = NOT_READING;
     downloadsNow.current = [];
     setStops(NOT_READING);
+    void tellPhone([]).catch(() => undefined); // nor does the phone remind me of anything from here
     await forgetEverything();
     clearLeftovers(null); // the picker's copies too, if any were left
     clearShared();

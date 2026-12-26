@@ -706,12 +706,12 @@ test('how a month will feel is no guess: my mood diary says what it was like bef
   assert.equal(text(await asker({ 'care:2025': 'yes' })('Will January be hard for me?')), "I can't know how I'll feel. In my mood diary January was most often okay in 2023, most often okay in 2024 and most often good in 2026.");
 });
 
-test('"Remind me to" offers a note for that day, and says that nothing here rings', async () => {
+test('"Remind me to" offers a note for that day, and says that my phone can remind me', async () => {
   const flowers = await ask('Remind me to buy flowers for Mom on January 5');
   assert.ok(flowers.kind === 'answer' && flowers.plan === '2027-01-05' && flowers.planned === 'Buy flowers for Mom', JSON.stringify(flowers));
-  assert.equal(flowers.say, "I can write it down for Jan 5, 2027. Selfkeeper sends no reminders, but it will be on Today when that day is near.");
+  assert.equal(flowers.say, "I can write it down for Jan 5, 2027. Under it I choose when my phone reminds me, and it will be on Today when that day is near.");
   const call = await ask('Can you remind me to call Leo tomorrow?');
-  assert.ok(call.kind === 'answer' && call.plan === '2026-12-24' && call.planned === 'Call Leo' && call.say === 'I can write it down for tomorrow. Selfkeeper sends no reminders, but it will be on Today.', JSON.stringify(call));
+  assert.ok(call.kind === 'answer' && call.plan === '2026-12-24' && call.planned === 'Call Leo' && call.say === 'I can write it down for tomorrow. Under it I choose when my phone reminds me, and it will be on Today.', JSON.stringify(call));
   const russian = await ask('Напомни мне позвонить маме завтра');
   assert.ok(russian.kind === 'answer' && russian.plan === '2026-12-24' && russian.planned === 'Позвонить маме', JSON.stringify(russian));
   // "remind me when" and "remind me about our trip" ask to remember

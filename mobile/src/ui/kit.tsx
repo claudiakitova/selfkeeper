@@ -506,6 +506,7 @@ const ICONS = {
   send: { ios: 'arrow.up', android: 'arrow_upward' },
   close: { ios: 'xmark', android: 'close' },
   check: { ios: 'checkmark', android: 'check' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

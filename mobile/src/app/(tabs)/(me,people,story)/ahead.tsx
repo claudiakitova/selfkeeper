@@ -2,7 +2,7 @@
 // them by month: birthdays, how long it has been since I met someone or moved, trips, what I planned and what is in my
 // calendar. Under each stands what my own data has from the last time (src/core/lasttime.ts), and a month with no date has one
 // line from the same month of an earlier year. Nothing on this page is a guess. A tap on a date shows those times, with my
-// words and photos of them, and starts a plan for that day.
+// words and photos of them, starts a plan for that day, and lets my phone remind me before it (src/core/remind.ts).
 // Worked out a moment after the page opens, so it opens at once.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -11,17 +11,18 @@ import { View } from 'react-native';
 
 import { bornYear, fileNotes } from '../../../core/about.ts';
 import { dateKey, datesOff, setDateOff } from '../../../core/comesup.ts';
-import { allMonths, countdown, hiddenDates, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
+import { allMonths, countdown, hiddenDates, onDay, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
 import { memories, timesBefore, type KnownThen } from '../../../core/lasttime.ts';
-import { parted, withoutParted } from '../../../core/lastwords.ts';
 import type { Mine } from '../../../core/mine.ts';
+import { datesAhead, remindId } from '../../../core/remind.ts';
 import { BackRow } from '../../../ui/ahead/parts';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Dates, Once } from '../../../ui/me/dates';
 import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
+import { MyReminders } from '../../../ui/me/remind';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
@@ -30,8 +31,7 @@ const FAR = 200; // days: a date further away than this isn't counted down to
 /** What is left of this year and all of the next one. */
 function find(known: KnownThen, born: string | null): Found {
   const now = Number(known.today.slice(0, 4));
-  const quiet = (name: string) => parted(known.files, name, known.today);
-  const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), withoutParted(sureDates(known, `${year}-01-01`, `${year}-12-31`, born), known.life.people, quiet)]);
+  const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), datesAhead(known, `${year}-01-01`, `${year}-12-31`, born)]);
   return { years, hidden: hiddenDates(known, born) };
 }
 
@@ -53,7 +53,7 @@ function pageOf(known: KnownThen, { years: all }: Found, wanted: (string | null 
 export default function MyYear() {
   const { life, files, ends, mine: allMine, setMine, notes, homes, source, today, phone, photos } = useLife();
   const c = useColors();
-  const asked = useLocalSearchParams<{ year?: string }>().year;
+  const { year: askedYear, date: reminded } = useLocalSearchParams<{ year?: string; /** a tap on a reminder: the mark of its date */ date?: string }>();
   const [chosen, setChosen] = useState<string | null>(null);
   // what I took off just now keeps its row, with Undo, until I leave: the page is worked out as if I hadn't
   const [off, setOff] = useState<Mine>({});
@@ -68,6 +68,7 @@ export default function MyYear() {
     return () => clearTimeout(wait);
   }, [known, born]);
   const isOff = useCallback((date: Sure) => Object.hasOwn(off, dateKey(date.key)), [off]);
+  const asked = useMemo(() => (reminded ? found?.years.find(([, dates]) => dates.some(({ key }) => remindId(key) === reminded))?.[0] : undefined) ?? askedYear, [found, reminded, askedYear]);
   const page = useMemo(() => (known && found ? pageOf(known, found, [chosen, asked], isOff) : null), [known, found, chosen, asked, isOff]);
   const before = useMemo(() => datesOff(mine, found?.hidden), [mine, found]);
   const takeOff = (date: Sure, yes: boolean) => {
@@ -127,13 +128,14 @@ export default function MyYear() {
         return (
           <View key={`${year} ${month ?? ''}`} style={{ gap: 10 }}>
             <Section>{month ? name : `Some time in ${year}`}</Section>
-            {once ? <Once line={once} /> : <Dates dates={dates} year={year} name={name} memories={told.rows} before={(date) => timesBefore(known, date)} isOff={isOff} onOff={takeOff} />}
+            {once ? <Once line={once} /> : <Dates dates={dates} year={year} name={name} memories={told.rows} before={(date) => timesBefore(known, date)} isOff={isOff} onOff={takeOff} first={reminded} />}
           </View>
         );
       })}
       <View style={{ marginTop: 14, gap: 12 }}>
         <Button title="Add a birthday" icon="cake" kind="quiet" onPress={birthday} />
       </View>
+      <MyReminders dates={found.years.flatMap(([, dates]) => dates)} />
       {before.length ? (
         <Fold title="Dates I hid" detail={count(before.length, 'date')} icon="archive" tint="plain">
           <Group>

@@ -11,6 +11,7 @@ import { count, span, when } from '../../core/dates.ts';
 import type { Memory, MonthLine, Then } from '../../core/lasttime.ts';
 import type { Life } from '../../core/life.ts';
 import { shortName } from '../../core/person.ts';
+import { remindId } from '../../core/remind.ts';
 import { shorten, tripCover } from '../../core/story.ts';
 import { RemovedRow } from '../ahead/parts';
 import { goTo } from '../go';
@@ -18,6 +19,7 @@ import { Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconNa
 import { useLife } from '../LifeContext';
 import { Strip } from '../parts';
 import { useColors, type Hue } from '../theme';
+import { RemindMe, useReminderLine } from './remind';
 
 const ICON: Record<Kind, [IconName, Hue]> = {
   birthday: ['cake', 'calendar'], yearly: ['heart', 'mood'], since: ['heart', 'people'], friend: ['message', 'post'], days: ['star', 'trip'], trip: ['trip', 'trip'],
@@ -49,17 +51,21 @@ type Dated = {
   /** whether I took it off just now: its row says so, with Undo */
   isOff: (date: Sure) => boolean;
   onOff: (date: Sure, off: boolean) => void;
+  /** the date a reminder led here for (core/remind.ts: remindId): its row is open */
+  first?: string;
 };
 
 /** The dates of one month, or the plans for the whole year. */
-export function Dates({ dates: every, year, name, memories, before, isOff, onOff }: Dated) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
+export function Dates({ dates: every, year, name, memories, before, isOff, onOff, first }: Dated) {
   const most = mostOf(every);
+  const came = first ? every.find(({ key }) => remindId(key) === first) : undefined;
+  const [open, setOpen] = useState<string | null>(came?.key ?? null);
+  const [all, setAll] = useState(!!came && !most.includes(came));
   const folds = most.length < every.length;
   const dates = all ? every : most;
   const { life, today } = useLife();
   const coverOf = useCoverOf();
+  const reminded = useReminderLine();
   const c = useColors();
   return (
     <Group>
@@ -68,24 +74,26 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
         const memory = memories.get(date.key);
         const times = on ? before(date) : [];
         const last = i === dates.length - 1 && !folds;
+        const reminder = reminded(date);
         if (isOff(date)) return <RemovedRow key={date.key} title="This date doesn’t show anymore" detail={date.text} last={last} onUndo={() => onOff(date, false)} />;
         return (
           <View key={date.key} style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${date.text}. ${onDay(date, year)}${memory ? `. ${memory.whole}` : ''}`}
+              accessibilityLabel={`${date.text}. ${onDay(date, year)}${reminder ? `. ${reminder}` : ''}${memory ? `. ${memory.whole}` : ''}`}
               accessibilityHint={on ? undefined : 'Shows where it comes from, and a way to plan something'}
               accessibilityState={{ expanded: on }}
               aria-expanded={on}
               onPress={() => setOpen(on ? null : date.key)}
               style={({ pressed }) => ({ backgroundColor: pressed ? c.field : 'transparent' })}
             >
-              <Line date={date} year={year} cover={coverOf(date)} memory={on ? undefined : memory} open={on} />
+              <Line date={date} year={year} cover={coverOf(date)} memory={on ? undefined : memory} reminder={reminder} open={on} />
             </Pressable>
             {on ? (
               <View style={styles.more}>
                 {date.why ? <T kind="small" soft>{date.why}</T> : null}
                 {times.length ? <View style={styles.times}>{times.map((then) => <Before key={then.day} then={then} known={date.why} />)}</View> : null}
+                <RemindMe date={date} />
                 {date.plan ? (
                   <Button title="Change my plan" icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { id: date.note! } })} />
                 ) : (
@@ -164,7 +172,7 @@ export function Once({ line: { day, short, whole, photoId } }: { line: MonthLine
 }
 
 const LARGE_TEXT = 1.2; // from here on the words stand under the date, and so does the line from the last time
-function Line({ date, year, cover, memory, open }: { date: Sure; year: string; cover: string | null; memory?: Memory; open: boolean }) {
+function Line({ date, year, cover, memory, reminder, open }: { date: Sure; year: string; cover: string | null; memory?: Memory; reminder: string; open: boolean }) {
   const c = useColors();
   const { fontScale } = useWindowDimensions();
   const { photos, source } = useLife();
@@ -180,6 +188,12 @@ function Line({ date, year, cover, memory, open }: { date: Sure; year: string; c
           <T kind="tiny" soft>
             {date.plan ? `My plan. ${weekdayOf(date, year)}` : weekdayOf(date, year)}
           </T>
+          {reminder && !open ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Icon name="bell" size={11} color={c.accent} />
+              <T kind="tiny" style={{ color: c.accent, flexShrink: 1 }}>{reminder}</T>
+            </View>
+          ) : null}
         </View>
         {date.birthday && date.person ? (
           <Avatar name={date.person} size={SIZE} />

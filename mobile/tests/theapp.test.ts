@@ -195,7 +195,8 @@ test('how to add a birthday, and whether it reminds me', async () => {
   }
   for (const question of ['Can you remind me?', 'Will it remind me about birthdays?', 'Do you send notifications?', 'Ты будешь мне напоминать?']) {
     const reply = await said(question);
-    assert.ok(reply.from === 'app' && /no reminders|напоминаний Selfkeeper не присылает/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+    assert.ok(reply.from === 'app' && reply.open === 'ahead' && /^(?:Yes, on the days I choose|Да, в те дни).*My 2027.*Remind me/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+    assert.match(aboutTheApp(question, true, '2026-12-23')!.say, /^(?:Not on Android yet|На Android пока нет)/);
   }
   assert.equal((await said("Remind me about Grandpa's birthday")).say, "Grandpa's birthday is on June 18, from my notes.");
   // about my life, not about the app

@@ -124,14 +124,14 @@ export function Section({ children }: { children: string }) {
 /**
  * A chip to tap, at least 44 points tall. With `on` it is one of a few choices: the chosen one is filled, bold and has a
  * check mark (not told by color alone), and a screen reader hears it as a chosen radio button. `label` is what a screen
- * reader says instead of the title ("Mar 2023, one of my best months").
+ * reader says instead of the title ("Mar 2023, one of my best months"). `many`: more than one of them can be on.
  */
-export function Choice({ title, label, on, onPress }: { title: string; label?: string; on?: boolean; onPress: () => void }) {
+export function Choice({ title, label, on, many, onPress }: { title: string; label?: string; on?: boolean; many?: boolean; onPress: () => void }) {
   const c = useColors();
   const choice = on !== undefined;
   return (
     <Pressable
-      accessibilityRole={choice ? 'radio' : 'button'}
+      accessibilityRole={choice ? (many ? 'checkbox' : 'radio') : 'button'}
       accessibilityState={choice ? { checked: on, selected: on } : undefined}
       accessibilityLabel={label ?? title}
       onPress={onPress}

@@ -458,9 +458,16 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
     );
   }
   if (REMINDS.test(q)) {
+    if (android) {
+      return answer(
+        `Not on Android yet. Today shows a birthday when it's near, and ${year} has every date I know.`,
+        `На Android пока нет. Близкий день рождения видно в Today, а все даты, которые здесь известны, в ${today ? year : 'странице моего года'}.`,
+        { open: 'ahead' },
+      );
+    }
     return answer(
-      `No, Selfkeeper sends no reminders. Today shows a birthday when it's near, and ${year} has every date I know.`,
-      `Нет, напоминаний Selfkeeper не присылает. Близкий день рождения видно в Today, а все даты, которые здесь известны, в ${today ? year : 'странице моего года'}.`,
+      `Yes, on the days I choose, at 10 in the morning. In ${year} a tap on a date opens "Remind me": a month before, a week before, the day before or on the day. A plan with a day has it too.`,
+      `Да, в те дни, которые я выберу, в 10 утра. В ${today ? year : 'странице моего года'} нажатие на дату открывает «Remind me»: за месяц, за неделю, за день или в сам день. У плана с датой это тоже есть.`,
       { open: 'ahead' },
     );
   }
