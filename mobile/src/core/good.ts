@@ -26,6 +26,7 @@ import { isGone, isQuiet } from './people.ts';
 import { names } from './person.ts';
 import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
+import { besideLinks, secret } from './secret.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
 import { MAYBE_GONE, maybeGone } from './same.ts';
 import { letRest } from './themes.ts';
@@ -124,7 +125,7 @@ export function goodThings({ life, replies, photos, moods, ownWords = [] }: Gath
     const text = said.trim();
     const at = theirDay(answered, wrote);
     const day = at.day;
-    if (!text || text.length > LONGEST || isLow(answered) || isLow(day) || !warm(text)) continue;
+    if (!text || text.length > LONGEST || isLow(answered) || isLow(day) || !warm(text) || secret(text) || besideLinks(text) === 0) continue;
     const key = `w:${person}\n${text.toLocaleLowerCase()}`;
     const before = words.get(key);
     if (before && before.day >= day) continue;
@@ -151,7 +152,7 @@ export function goodThings({ life, replies, photos, moods, ownWords = [] }: Gath
   const said = new Set<string>();
   const add = (day: string, given: string) => {
     const text = given.trim();
-    if (!text || said.has(text) || text.length > LONGEST || isLow(day)) return;
+    if (!text || said.has(text) || text.length > LONGEST || isLow(day) || secret(text) || besideLinks(text) === 0) return;
     said.add(text);
     out.push({ kind: 'mine', key: `m:${text}`, text, day });
   };

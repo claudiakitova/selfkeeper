@@ -26,6 +26,7 @@ import { joins, MAYBE_GONE, maybeGone, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
 import { firstOf, wordOf } from './names.ts';
 import { letRest } from './themes.ts';
+import { besideLinks, LINK, secret, wordCount } from './secret.ts';
 import { wroteOn, type TheirDay } from './theirday.ts';
 import { asPair, type Pair } from './twin.ts';
 import { well } from './well.ts';
@@ -165,8 +166,6 @@ export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean 
 /** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
 export { inCare };
 
-const LINK = /https?:\/\/|www\./i;
-const wordCount = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /**
  * How well a talk stands by itself years later: a question and its answer, or warm words, both short enough to read at
@@ -194,7 +193,7 @@ type Pick = { rank: number; moment: Moment | null; line: string; photoIds: strin
 /** The best thing of one day, or null when it has nothing I'd keep. Chats with someone gone or quiet are left out. */
 function pickOf(life: Life, day: string, replies: Replied, mine: Mine, calm: (...words: string[]) => boolean = () => true): Pick | null {
   const line = linesOf(mine).get(day) ?? '';
-  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) && !letRest(mine, line) && calm(line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
+  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) && !letRest(mine, line) && !secret(line) && calm(line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
   let photoIds: string[] = [];
   let trip: Moment | null = null;
   for (const m of momentsOn(life, day, replies)) {
@@ -204,7 +203,10 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine, calm: (..
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     if (m.kind === 'calendar' && namesGone(mine, m.text)) continue; // the birthday of someone who has died, in last year's calendar
     const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
-    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
+    const words = besideLinks(m.kind === 'post' ? m.text.slice(m.text.indexOf(': ') + 2) : m.text);
+    if (words === 0 || secret(m.text) || secret(m.said ?? '')) continue; // a link alone is no memory
+    const thin = m.kind === 'reply' ? worth < 1 : words !== null && words < 3;
+    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : thin ? THIN_TALK : RANK[m.kind];
     if (rank === undefined) continue;
     if (m.kind !== 'photos' && (!mayMention(mine, m.text, m.said) || letRest(mine, m.text) || letRest(mine, m.said ?? ''))) continue;
     // only what would lead is read word by word
