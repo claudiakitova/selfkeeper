@@ -125,6 +125,8 @@ export type Life = {
   trips: Trip[];
   /** month → home town */
   homes: Map<string, string>;
+  /** the last month of the newest home here, when I said that I left it then: where I live now isn't known */
+  homeLeft?: string;
   people: Person[];
   photos: number;
   notes: number;
@@ -245,6 +247,9 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
   const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
   const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths), notSo.homes);
+  const lastHome = lastOf(homeByMonth);
+  const toldLast = told.filter(({ place }) => place === homeByMonth.get(lastHome));
+  const homeLeft = toldLast.some(({ until }) => (until.length === 4 ? `${until}-12` : until.slice(0, 7)) === lastHome) && toldLast.every(({ until }) => until) ? lastHome : undefined;
 
   const monthNotes = new Map<string, Note[]>();
   const yearNotes = new Map<string, Note[]>();
@@ -371,6 +376,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     months,
     trips: journeys,
     homes: homeByMonth,
+    ...(homeLeft ? { homeLeft } : {}),
     people,
     photos: photoTotal,
     countryOf,

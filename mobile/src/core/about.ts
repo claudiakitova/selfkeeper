@@ -60,7 +60,7 @@ export type AboutLine = { slot: string; text: string; source: string | null; min
 
 /** What the drafting reads: all of it is small (a map by month, a list of people, a few lines). */
 export type AboutInput = {
-  life: (Pick<Life, 'homes' | 'months' | 'people'> & Partial<Pick<Life, 'countryOf' | 'whereIs'>>) | null;
+  life: (Pick<Life, 'homes' | 'months' | 'people'> & Partial<Pick<Life, 'countryOf' | 'whereIs' | 'homeLeft'>>) | null;
   work: FileLife['work'] | null;
   /** what was read of each source (readers.ts), for whether the jobs came from LinkedIn */
   read?: FileLife['read'];
@@ -146,10 +146,10 @@ function lastMonth(today: string): string {
 
 /** "I live in Berlin.", from where home was in the latest month my data has. When that is neither this month nor the
  * one before, the source says so ("from my homes, as of Aug 2025") and `then` says it with its time: it is what my data
- * knew, not what is true today. */
-export function homeLine(homes: Map<string, string>, today: string): Draft | null {
+ * knew, not what is true today. After a home I said I left (`left`, its last month) there is no line: where I live now is for me to write. */
+export function homeLine(homes: Map<string, string>, today: string, left?: string): Draft | null {
   const month = latest(homes.keys(), today);
-  if (!month) return null;
+  if (!month || (month === left && left < today.slice(0, 7))) return null;
   const place = homes.get(month) as string;
   const text = `I live in ${place}.`;
   if (month >= lastMonth(today)) return { text, source: 'from my homes' };
@@ -422,7 +422,7 @@ export function draftAbout({ life, work, read, wrote, mine, today }: AboutInput)
   const drafts: Drafts = {};
   const news = newsAbout({ life, work, wrote, today });
   const from = (one: Wrote) => `from my note of ${when(one.day)}`;
-  const home = news.home ? { text: `I live in ${news.home.place}.`, source: from(news.home) } : life ? homeLine(life.homes, today) : null;
+  const home = news.home ? { text: `I live in ${news.home.place}.`, source: from(news.home) } : life ? homeLine(life.homes, today, life.homeLeft) : null;
   if (home) drafts.home = home;
   const people = peopleLine(life, mine, today);
   if (people) drafts.people = people;
