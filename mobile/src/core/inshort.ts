@@ -120,7 +120,7 @@ export function withHoliday(question: string, reply: Reply, found: Entry[], tell
 // ---------- the same in other words ----------
 
 /** What I may have written for what I ask: a note says "broke up", "lost", "fought", and the question "break up", "lose", "fight". */
-const PAST: Record<string, string> = {
+export const PAST: Record<string, string> = {
   'break up': 'broke up', break: 'broke', fall: 'fell', lose: 'lost', sell: 'sold', sleep: 'slept', swim: 'swam', drive: 'drove', send: 'sent', spend: 'spent', pay: 'paid', fight: 'fought', build: 'built', wear: 'wore',
   win: 'won', grow: 'grew', catch: 'caught', drink: 'drank', sing: 'sang', ride: 'rode', choose: 'chose', teach: 'taught', quit: 'quit', steal: 'stole', freeze: 'froze', give: 'gave', find: 'found', throw: 'threw', draw: 'drew',
 };

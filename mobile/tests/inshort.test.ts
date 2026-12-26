@@ -157,3 +157,28 @@ test('what I did is told by a line that says I did it, not by a wish or somebody
   assert.match(say(await small({ notes: [['2024-10-01', 'Quit coffee'], ['2025-02-01', 'Did not manage to quit coffee']] })('How long since I quit coffee?')), /since October 1, 2024/u);
   assert.match(say(await small({ people: ['Mom'], notes: [['2024-03-01', 'Mom sold our car']] })('When did I sell my car?')), /Mom sold our car/u, 'ours is mine too');
 });
+
+test('the last time I did something is the newest line of mine that says so', async () => {
+  const notes: [string, string, string?][] = [['2024-03-02', 'Lost my keys'], ['2026-05-02', 'Lost my keys again', 'At the gym.'], ['2026-06-02', 'Leo lost his keys'], ['2026-07-02', 'Nearly lost my keys'], ['2020-03-02', 'Bought the car', 'Red.'], ['2022-03-02', 'Bought the car a new battery'],
+    ['2025-02-01', 'I cried at the station'], ['2026-02-01', 'Cried all evening'], ['2023-02-01', 'Lost the baby'], ['2024-02-01', 'Lost the baby again'], ['2026-08-02', 'I want to lose weight'], ['2026-08-03', 'Want to sell the bike'], ['2027-02-01', 'Broke my phone'], ['2023-05-05', 'Потеряла паспорт'], ['2025-05-05', 'Снова потеряла паспорт']];
+  const ask = small({ people: ['Leo Hart'], notes });
+  for (const question of ['When did I last lose my keys?', 'When was the last time I lost my keys?', 'When did I lose my keys last?']) assert.match(say(await ask(question)), /^On May 2, 2026 I wrote: Lost my keys again/u, question);
+  assert.equal(say(await ask('When did I lose my keys?')), 'On Mar 2, 2024, my note says: “Lost my keys.” And again on May 2, 2026.');
+  assert.match(say(await ask('When did I last cry?')), /^On Feb 1, 2026 I wrote/u);
+  assert.match(say(await ask('Когда я последний раз теряла паспорт?')), /^5 мая 2025/u);
+  // something else done to it isn't the same once more, and a loss is told once
+  assert.doesNotMatch(say(await ask('When did I buy the car?')), /again/u);
+  assert.doesNotMatch(say(await ask('When did I lose the baby?')), /And again/u);
+  // what I want, and a day still ahead, are no last time
+  for (const question of ['When did I last lose weight?', 'When did I lose weight?', 'When did I sell the bike?', 'When did I last break my phone?']) assert.match(say(await ask(question)), /^\? Nothing here says so/u, question);
+  assert.match(say(await ask('When did I want to sell the bike?')), /Want to sell the bike/u);
+  // the last one is in a time I handle with care: the one before it isn't the last
+  assert.match(say(await small({ people: ['Leo Hart'], notes, mine: { 'care:2026-05': '1' } })('When did I last lose my keys?')), /^\? That is from a time I handle with care/u);
+});
+
+test("somebody else's thing isn't where mine is", async () => {
+  const ask = small({ people: ['Leo Hart'], notes: [['2026-03-02', "Leo's passport is in the drawer"], ['2026-03-03', 'My keys are at the office']] });
+  assert.match(say(await ask('Where is my passport?')), /^\? Nothing here says so/u);
+  assert.match(say(await ask("Where is Leo's passport?")), /drawer/u);
+  assert.match(say(await ask('Where are my keys?')), /office/u);
+});

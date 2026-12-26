@@ -19,8 +19,8 @@ const MORE = new Map<string, string>(
     [
       ['Mom', 'mama mamma momma mummy маму мамой мамочку мамочки мамочке мамули мамуле'],
       ['Dad', 'papa pops папу папой папочку папочки папочке папули отец отца отцу отцом'],
-      ['Grandma', 'nana gran grannie babushka oma бабушку бабушкой бабули бабуле бабулю бабуся'],
-      ['Grandpa', 'granddad grandad gramps grandpapa dedushka opa дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
+      ['Grandma', 'nana gran gramma grannie babushka oma бабушку бабушкой бабули бабуле бабулю бабуся'],
+      ['Grandpa', 'granddad grandad gramps grandpapa grampa grampy dedushka opa дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
       ['Sister', 'сестру сестрой сестрёнки сестрёнке сестрёнку сестричка'],
       ['Brother', 'братом братишка братик'],
     ] as [string, string][]
