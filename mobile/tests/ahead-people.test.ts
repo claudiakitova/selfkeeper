@@ -45,7 +45,7 @@ test('her page: where they stopped, ways to begin, and the count beside its list
 
 test('no number stands beside a name on the card, and what I mark takes it off and brings it back', () => {
   assert.ok(!/\d+ times|answered|in ten|%/.test(JSON.stringify(writeToday(irene()))));
-  const quiet = Object.fromEntries(quietKept({}, 'Daniel Ross', true).filter(([, words]) => words)) as Mine;
+  const quiet = Object.fromEntries(quietKept({}, 'Daniel Ross', true, '2027-01-05').filter(([, words]) => words)) as Mine;
   assert.equal(writeToday(irene(quiet)), null);
   assert.equal(writeToday(irene({ [mineKey.personGone('Daniel Ross')]: 'yes' })), null);
   assert.equal(writeToday(irene({ [mineKey.part('letter', 'Daniel Ross', 'on')]: '2026-12-25' })), null);

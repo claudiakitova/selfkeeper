@@ -24,6 +24,10 @@ test('having been where I lived is asked as living there', () => {
   for (const question of ['Когда я была в Берлине?', 'Я была в Германии?', 'берлин']) assert.equal(asked(question), 'Когда я жила в Берлине?', question);
   for (const question of ['Was I in Berlin in May 2021?', 'Was I in Berlin with Anna?', 'What did I do in Berlin?', 'Was I in Lisbon?', 'Berlin photos', 'Я была в Берлине с Анной?', 'Was I happy in Berlin?', '']) assert.equal(asked(question), question);
   assert.equal(livedThere('Was I in Berlin?', [], LAND), 'Was I in Berlin?');
+  // I moved away, and went there on a trip since
+  const back = (question: string) => livedThere(question, ['Berlin', 'Krakow'], LAND, (town, is) => town === 'Berlin' && (is('Berlin') || is('Germany')));
+  for (const question of ['When was I last in Berlin?', 'When did I last go to Berlin?', 'When was I last in Germany?', 'Когда я была в Берлине последний раз?']) assert.equal(back(question), question);
+  assert.equal(back('Was I in Berlin?'), 'When did I live in Berlin?');
 });
 
 test('letters mixed up in the words that ask are put right, and a name stays', () => {
@@ -128,4 +132,28 @@ test('where I put a thing, what it cost, who asked me to marry them, and Christm
     ['Where did I put my passport?', /blue folder/u], ['Where do I keep my passport?', /blue folder/u], ['When did Leo propose?', /On the bridge/u], ['When did we get engaged?', /On the bridge/u], ['Did I find my wallet?', /Viktor/u],
     ['How much did I pay for the bike?', /120 euros/u], ['How much did the bike cost?', /120 euros/u], ['What did I do on Christmas 2025?', /Christmas at Mom’s.*Slept till noon/u], ['Did I buy a car?', /^\? Nothing here says so\.$/u],
   ] as [string, RegExp][]) assert.match(say(await ask(question)), found, question);
+});
+
+test('no age is counted for a child who didn’t live, nor from a line that tells of a birth later', async () => {
+  const old = async (...notes: [string, string, string?][]) => say(await small({ notes })('How old is Oskar?'));
+  const none = '? Nothing here says how old Oskar is.';
+  const born: [string, string] = ['2022-10-05', 'Oskar was born'];
+  assert.equal(await old(['2022-10-05', 'Oskar was born', '3,2 kg. He sleeps a lot.']), 'Oskar was born on Oct 5, 2022, and is 4 now.');
+  for (const more of [['2023-10-06', "Oskar's phone died"], ['2023-10-06', "Anna's cat died"], ['2023-10-06', 'Our cat died']] as [string, string][]) assert.match(await old(born, more), /is 4 now/u, more[1]);
+  for (const notes of [
+    [['2022-10-05', 'Oskar was born', 'He did not live.']], [['2022-10-05', 'Oskar was born still']], [born, ['2022-10-06', 'Oskar', 'He died at noon.']], [born, ['2023-10-06', 'Our son died', 'Oskar was only one.']], [born, ['2023-10-06', 'We buried our son today']], [born, ['2023-10-06', 'Oskar, our cat, passed away']],
+    [['2025-10-05', 'Oskar was born in 1998']], [['2024-10-05', 'Two years since Oskar was born']], [['2024-10-05', 'Oskar was born three weeks ago']],
+  ] as [string, string, string?][][]) assert.equal(await old(...notes), none, notes.map(([, ...text]) => text.join(' / ')).join(', '));
+  assert.equal(say(await small({ notes: [['2022-10-05', 'Oskar was born', 'He did not live.']] })('How old will Oskar be in 2030?')), none);
+});
+
+test('what I did is told by a line that says I did it, not by a wish or somebody else’s day', async () => {
+  const ask = small({ people: ['Leo Hart', 'Anna Berg', 'Mom', 'Dad'], notes: [
+    ['2025-11-01', 'Leo quit smoking'], ['2025-10-01', 'I want to quit smoking'], ['2025-09-01', 'Can’t quit coffee'], ['2025-08-01', 'If I quit coffee I will sleep better'],
+    ['2024-02-01', 'Anna lost her job'], ['2024-03-01', 'Mom sold her car'], ['2024-04-01', 'Dad bought a boat for 2000 euros'], ['2024-05-01', 'Leo’s passport is in the drawer'], ['2024-06-01', 'Lost my keys'],
+  ] });
+  for (const question of ['How long since I quit smoking?', 'When did I quit smoking?', 'How long since I quit coffee?', 'When did I lose my job?', 'Did I sell my car?', 'How much did I pay for the boat?', 'Where did I put my passport?']) assert.equal(say(await ask(question)), '? Nothing here says so.', question);
+  assert.match(say(await ask('When did I lose my keys?')), /Lost my keys/u);
+  assert.match(say(await small({ notes: [['2024-10-01', 'Quit coffee'], ['2025-02-01', 'Did not manage to quit coffee']] })('How long since I quit coffee?')), /since October 1, 2024/u);
+  assert.match(say(await small({ people: ['Mom'], notes: [['2024-03-01', 'Mom sold our car']] })('When did I sell my car?')), /Mom sold our car/u, 'ours is mine too');
 });

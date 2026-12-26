@@ -14,7 +14,7 @@ import { isQuiet, withEx } from '../src/core/people.ts';
 import { hurtsMe, lostBy, over, whoIn, withDied, wroteTheyDied } from '../src/core/over.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
-import { maybeGone } from '../src/core/same.ts';
+import { joinSame, maybeGone, sameText } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { upcoming } from '../src/core/today.ts';
 
@@ -99,7 +99,12 @@ test('the day I wrote that they died is kept for their page to ask with, until I
   assert.deepEqual(asked({}, note('2024-03-20', 'Leo died'), note('2024-03-04', 'Leo died this morning')), { day: '2024-03-04', role: null }, 'the first line that says it');
   assert.deepEqual(asked({ [mineKey.personIs('Leo Hart')]: 'my husband' }, note('2024-03-04', 'My husband died')), { day: '2024-03-04', role: 'husband' });
   assert.equal(asked({}, note('2024-03-04', 'Broke up with Leo')), null);
-  assert.equal(asked({ [mineKey.personMayComeUp('Leo Hart')]: 'yes' }, note('2024-03-04', 'Leo died')), null, 'I said no');
+  assert.deepEqual(asked({ [mineKey.personMayComeUp('Leo Hart')]: 'yes' }, note('2024-03-04', 'Leo died')), { day: '2024-03-04', role: null }, 'the box is no answer to that');
+  // "didn't die" is about what I had written until that day
+  const no = (day: string) => ({ [mineKey.personNotDied('Leo Hart')]: day });
+  const inside = note('2024-01-10', 'Leo died a little inside. Leo died of shame.');
+  assert.equal(asked(no('2024-03-05'), inside, note('2024-03-04', 'Leo died')), null);
+  assert.deepEqual(asked(no('2024-01-11'), inside, note('2024-03-04', 'Leo died')), { day: '2024-03-04', role: null });
   assert.equal(asked({}), null);
 });
 
@@ -114,8 +119,41 @@ test('"Leo didn’t die" ends that and nothing else: whoever hurt me, or left me
   assert.deepEqual(seen({ ...no, [mineKey.personIs('Leo Hart')]: 'my ex' }, died), [null, false, null]);
   assert.equal(isQuiet(withEx({ ...no, [mineKey.personIs('Leo Hart')]: 'my ex' }), 'Leo Hart'), true, 'my ex stays out');
   assert.deepEqual(seen({ ...no, [mineKey.personIs('Leo Hart')]: 'my husband' }, note('2024-03-04', 'My husband died')), [null, false, null]);
-  // the box "Don't bring Leo up", which I untick myself, ends all of it
-  assert.deepEqual(seen({ [mineKey.personMayComeUp('Leo Hart')]: 'yes' }, died, note('2024-02-01', 'Leo hit me again')), [null, false, null]);
+  // the box "Don't bring Leo up", which I untick myself, ends a parting and a hurt, and never a death; and only what I had written by that day
+  const box = (day: string) => ({ [mineKey.personMayComeUp('Leo Hart')]: day });
+  for (const day of ['yes', '2024-02-02']) assert.deepEqual(seen(box(day), note('2024-02-01', 'Leo hit me again')), [null, false, null], day);
+  assert.deepEqual(seen(box('2024-01-30'), note('2024-02-01', 'Leo hit me again')), ['over', true, null]);
+  assert.deepEqual(seen(box('2024-02-02'), note('2024-02-01', 'Broke up with Leo')), [null, false, null]);
+  for (const day of ['yes', '2024-02-02', '2024-05-01']) assert.deepEqual(seen(box(day), note('2024-02-01', 'Broke up with Leo'), died), ['died', false, { day: '2024-03-04', role: null }], day);
+});
+
+test('every name they ever had here counts: one I changed, and one I joined', () => {
+  const lost = (line: string, was: string, now: string, ...others: string[]) => {
+    const words = { [`same:${was}`]: now };
+    const { life, files } = made([note('2024-03-04', line)], (f) => { for (const name of [was, ...others]) chat(name, '2019-02-02', '2024-02-28')(f); const all = joinSame(f, sameText(words)); Object.assign(f, { people: all.people, talk: all.talk }); });
+    return lostBy(withDied(words, life, files), now);
+  };
+  assert.equal(lost('Daniel died', 'Daniel Ross', 'Danny'), 'died');
+  assert.equal(lost('Annie died', 'Annie', 'Anna Berg', 'Anna Berg'), 'died');
+  assert.equal(lost('Leo died', 'Leo', 'Leon'), 'died');
+  assert.equal(lost('Mom died', 'Mom', 'Ruth Brooks'), 'died');
+  assert.equal(lost('Mom passed away this morning', 'Mom', 'Ruth Brooks'), 'died');
+  assert.equal(lost('Dad died', 'Mom', 'Ruth Brooks'), null);
+});
+
+test('a note called by a name, with the death under it, is about that one and nobody else', () => {
+  const all = (f: FileLife) => { for (const name of ['Leo Hart', 'Grandpa', 'Мама']) chat(name, '2019-02-02', '2024-02-28')(f); chat('Anna Berg', '2019-02-02', '2024-12-18')(f); };
+  const lost = (title: string, under: string) => { const { life, files } = made([note('2024-03-01', title, under)], all); const mine = withDied({}, life, files); return ['Leo Hart', 'Grandpa', 'Мама', 'Anna Berg'].filter((name) => lostBy(mine, name) === 'died'); };
+  for (const [title, under, who] of [['Leo', 'He died this morning.', 'Leo Hart'], ['Leo Hart', 'Died this morning', 'Leo Hart'], ['Leo', 'Anna called at six. He died this morning.', 'Leo Hart'], ['Leo', 'I got the call at six. He died this morning.', 'Leo Hart'], ['Grandpa', 'Died at 4 in the morning', 'Grandpa'], ['My grandpa', 'He is gone.', 'Grandpa'],
+    ['Мама', 'Умерла сегодня утром.', 'Мама'], ['Мама', 'Не стало сегодня утром', 'Мама'], ['Leo', 'Watched the old movie. He died at the end.', ''], ['Leo', 'He made soup.', '']]) assert.deepEqual(lost(title, under).filter((name) => who || name === 'Leo Hart'), who ? [who] : [], `${title} / ${under}`);
+});
+
+test('somebody else’s family, and mine who is only away', () => {
+  const all = (f: FileLife) => { for (const name of ['Leo Hart', 'Grandpa', 'Mom']) chat(name, '2019-02-02', '2024-02-28')(f); };
+  const his = { [mineKey.personIs('Leo Hart')]: 'my husband' };
+  const lost = (title: string, under = '') => { const { life, files } = made([note('2024-03-01', title, under)], all); const mine = withDied(his, life, files); return life.people.filter(({ name }) => lostBy(mine, name)).map(({ name }) => name); };
+  for (const [line, under] of [['Anna’s grandpa is gone'], ["Anna's mom is dead"], ['Her mom is dead'], ['Anna told me her mom is dead'], ['Mom is gone, back on Sunday'], ['Mom died? No, she is fine'], ['Book: the mom died in chapter one'], ['My first husband died'], ['My husband is gone', 'He left for Rome till Friday'], ["Leo's mom died"]]) assert.deepEqual(lost(line, under), [], line);
+  for (const [line, who] of [['Grandpa is gone', 'Grandpa'], ['Mom is dead', 'Mom'], ['My mom is gone. I left for Rome that day.', 'Mom'], ['My husband is gone', 'Leo Hart'], ['My husband died', 'Leo Hart'], ['Mom is gone. The funeral is on Friday', 'Mom']]) assert.ok(lost(line).includes(who), line);
 });
 
 test('"My husband died" is about the one I call that on their page, or whom I moved in with', () => {

@@ -28,12 +28,23 @@ const FUNERAL = [
 export const aroundFuneral = (said: string): boolean => said.length < 120 && FUNERAL.some((one) => one.test(said));
 
 const FIRST_DAYS = [
-  re("(?:so\\s+)?what\\s+(?:do|should|can|am)\\s+i\\s+(?:supposed\\s+to\\s+)?do(?:\\s+(?:now|next|without\\s+(?:him|her|them|you)))?|how\\s+(?:do|can|will|should)\\s+i\\s+(?:go\\s+on|carry\\s+on|live|keep\\s+going|cope)(?:\\s+(?:now|without\\s+(?:him|her|them|you)))?"),
+  re("(?:so\\s+)?what\\s+(?:do|should|can|am)\\s+i\\s+(?:supposed\\s+to\\s+)?do(?:\\s+(?:now|next|without\\s+(?:him|her|them|you)))?|how\\s+(?:do|can|will|should)\\s+i\\s+cope(?:\\s+(?:now|without\\s+(?:him|her|them|you)))?"),
   re("(?:i\\s+(?:still\\s+)?(?:can['’]?t|cannot|couldn['’]?t|don['’]?t)\\s+(?:sleep|eat|breathe|stop\\s+crying|get\\s+up|get\\s+out\\s+of\\s+bed|work|think)|i\\s+(?:keep|kept)\\s+(?:crying|waking\\s+up)|i['’]?m\\s+(?:still\\s+)?crying)(?:\\s+(?:again|now|tonight|today|at\\s+all|any\\s*more))*"),
-  re('(?:и\\s+)?что\\s+(?:мне\\s+)?(?:теперь\\s+)?делать(?:\\s+(?:теперь|дальше|без\\s+(?:него|нее|неё|них)))?|как\\s+(?:мне\\s+)?(?:теперь\\s+)?(?:жить|быть)(?:\\s+(?:теперь|дальше|без\\s+(?:него|нее|неё|них)))*|(?:я\\s+)?(?:опять\\s+|снова\\s+|совсем\\s+)?не\\s+(?:могу\\s+(?:уснуть|спать|есть|перестать\\s+плакать|встать|дышать)|сплю|ем)(?:\\s+.{1,20})?'),
+  re('(?:и\\s+)?что\\s+(?:мне\\s+)?(?:теперь\\s+)?делать(?:\\s+(?:теперь|дальше|без\\s+(?:него|нее|неё|них)))?|как\\s+(?:мне\\s+)?(?:теперь\\s+)?быть(?:\\s+(?:теперь|дальше|без\\s+(?:него|нее|неё|них)))*|(?:я\\s+)?(?:опять\\s+|снова\\s+|совсем\\s+)?не\\s+(?:могу\\s+(?:уснуть|спать|есть|перестать\\s+плакать|встать|дышать)|сплю|ем)(?:\\s+.{1,20})?'),
 ];
 /** What anyone may ask, and what in the first weeks after a death asks for a person and not for numbers. */
 export const inFirstDays = (said: string): boolean => said.length < 90 && FIRST_DAYS.some((one) => one.test(said));
+
+const HOW_TO_LIVE = [
+  re("(?:so\\s+)?how\\s+(?:do|can|will|could|should|am)\\s+i\\s+(?:supposed\\s+to\\s+|ever\\s+|even\\s+)*(?:go\\s+on|carry\\s+on|live(?:\\s+on)?|keep\\s+(?:going|living|on)|survive)(?:\\s+(?:now|this|(?:like|with)\\s+this))*(?:\\s+without\\s+(.{1,30}?))?(?:\\s+now)?"),
+  re('(?:и\\s+)?как\\s+(?:же\\s+)?(?:мне\\s+)?(?:теперь\\s+)?(?:жить|выжить)(?:\\s+(?:теперь|дальше|с\\s+этим))*(?:\\s+без\\s+(.{1,30}?))?(?:\\s+(?:теперь|дальше))?'),
+];
+/** "How do I go on?", «Как жить дальше?» after a death: the numbers stand first, for whoever just lost somebody above all.
+ * `without`: whom it is said of, if anybody ("without coffee" isn't it); null for anything else. */
+export function howToLive(said: string): { without: string | null } | null {
+  const found = said.length < 90 ? HOW_TO_LIVE.map((one) => one.exec(said)).find(Boolean) : null;
+  return found ? { without: found[1] ?? null } : null;
+}
 
 const MOVED = /^[^\p{L}]*(?:(?:my\s+)?(\p{L}[\p{L}'’ -]{1,40}?)\s+(?:(?:has|have|just|finally|is)\s+)*(?:moved|moving)\s+out|(?:мо[йяи]\s+)?(\p{L}[\p{L} -]{1,40}?)\s+(?:(?:вчера|сегодня|уже|только\s+что)\s+)*съехала?(?:\s+от\s+меня)?)(?:\s+(?:today|yesterday|last\s+(?:night|week|month)|this\s+(?:morning|week)|вчера|сегодня|на\s+днях))?[^\p{L}]*$/iu;
 /** Who moved out, as I tell it: "Leo moved out yesterday". */

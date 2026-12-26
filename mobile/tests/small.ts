@@ -9,8 +9,10 @@ import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import type { Reply } from '../src/core/lead.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
+import { withDied } from '../src/core/over.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
+import { withMaybeGone } from '../src/core/same.ts';
 import { sampleFromJson, sampleMine, sampleWaiting } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
 
@@ -69,7 +71,7 @@ export function small({ notes = [], posts = [], diary = [], calendar = [], searc
   f.toldHomes.push(...homes);
   const own: Note[] = notes.map(([date, title, note = '']) => ({ id: `${date} ${title}`, date, title, note }));
   const built = buildLife(photos.map(([day, place], i) => ({ id: `p${i}`, day, place })), own, [], towns, f);
-  const at = lifeToAsk({ life: built, files: f, notes: own, mine, today, name: 'Irene Brooks', records: records(f, built, own), pairs: pairs(f) });
+  const at = lifeToAsk({ life: built, files: f, notes: own, mine: withDied(withMaybeGone(mine, built), built, f), today, name: 'Irene Brooks', records: records(f, built, own), pairs: pairs(f) });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
 }
 

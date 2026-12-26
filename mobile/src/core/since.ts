@@ -16,6 +16,7 @@ import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
 import { namesIt } from './jobday.ts';
 import { phrase, type LeadLife, type Reply } from './lead.ts';
+import { asksEnding, iDid } from './mydoing.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -266,7 +267,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   // "since I quit coffee": my own line with every word of it says so, and no job I left does. I asked for it, so it may be told
   if (kind === 'since' && AT_WORK.test(about) && !working_(about)) {
     const all = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) || AT_WORK.test(stem));
-    const said = all.length > 1 ? life.found.filter((entry) => wrote(entry) && entry.day.length >= 7 && entry.day <= life.today).filter(({ text }) => all.every((stem) => words(text.split(': ')[0]).includes(stem))) : [];
+    const said = all.length > 1 ? life.found.filter((entry) => wrote(entry) && entry.day.length >= 7 && entry.day <= life.today).filter(({ text }) => all.every((stem) => words(text.split(': ')[0]).includes(stem)) && iDid(text)) : [];
     if (said.length) return line(said.sort((a, b) => (day1(a.day) < day1(b.day) ? 1 : -1))[0]);
   }
   // "the bookshop" is the job whose first day my own line tells: "Started at the bookshop"
@@ -333,7 +334,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   };
   // "since Leo", "between Lisbon and Anna": the day we met, and no line that only has the name in it
   if (kind === 'since' && who !== null && stems.every((stem) => sameName(who, stem))) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
-  const all = mine.filter(({ text }) => has(text));
+  const all = mine.filter(({ text }) => has(text) && (!asksEnding(about) || iDid(text)));
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
   // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
   const got = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/[:.!]\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);

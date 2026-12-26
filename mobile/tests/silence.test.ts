@@ -50,7 +50,7 @@ test('nobody who has died, whom I keep out, an ex, or whose last words are in a 
   assert.deepEqual(on({ [mineKey.care('2024-05')]: 'yes' }), [], 'the last words are from May');
   assert.deepEqual(on({ [mineKey.care('2024-03')]: 'yes' }), ['Daniel']);
   // "Don't bring Daniel up", and taking it back
-  const set = (one: boolean) => Object.fromEntries(quietKept({}, 'Daniel', one).filter(([, words]) => words)) as Mine;
+  const set = (one: boolean) => Object.fromEntries(quietKept({}, 'Daniel', one, '2027-01-05').filter(([, words]) => words)) as Mine;
   assert.deepEqual(on(set(true)), []);
   assert.deepEqual(on(set(false)), ['Daniel']);
 });

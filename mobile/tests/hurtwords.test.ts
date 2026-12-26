@@ -120,7 +120,7 @@ test('it ends when the line is gone or when I let them come up again, not when I
   assert.deepEqual(marked('Leo hit me again', 'note', { [mineKey.personMayComeUp('Leo Hart')]: 'yes' }), []);
   assert.deepEqual(marked('Leo made soup', 'note'), []);
   const { seen } = lifeWith('Leo hit me again', 'note');
-  assert.deepEqual(quietKept(seen, 'Leo Hart', false), [[mineKey.personQuiet('Leo Hart'), null], [mineKey.personMayComeUp('Leo Hart'), 'yes']]);
+  assert.deepEqual(quietKept(seen, 'Leo Hart', false, '2026-11-26'), [[mineKey.personQuiet('Leo Hart'), null], [mineKey.personMayComeUp('Leo Hart'), '2026-11-26']]);
 });
 
 test('"A hard day" never offers whoever hurts me, not even when I chose them or my note names them', () => {

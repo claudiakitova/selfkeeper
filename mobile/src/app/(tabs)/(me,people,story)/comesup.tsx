@@ -44,8 +44,8 @@ export default function WhatComesUp() {
     const before = Object.fromEntries(back.flatMap(({ was }) => was.filter((each): each is [string, string] => each[1] !== null)));
     const undone = back.flatMap(({ one }) => (one.key.startsWith('plan ') ? [{ id: one.key.slice('plan '.length), title: one.title }] : []));
     const memory = (day: string) => (life ? memoryOf(life, day, files.replies, mine) : null);
-    return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))], { memory, dates });
-  }, [mine, asks, plans, back, life, files, dates]);
+    return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))], { memory, dates, today });
+  }, [mine, asks, plans, back, life, files, dates, today]);
   const elsewhere = useMemo(() => hiddenElsewhere(mine), [mine]);
   const shown = all ? list : list.slice(0, FIRST);
   const keep = (writes: Hidden['back']) => writes.forEach(([key, words]) => setMine(key, words));

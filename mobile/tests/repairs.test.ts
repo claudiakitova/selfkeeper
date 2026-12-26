@@ -34,7 +34,7 @@ test('a note about a baby on the way never leads Today', () => {
 test('"my ex" ticks "Keep out of Today", also when I wrote it long ago, and a tick I take off stays off', () => {
   const name = 'Leo Hart';
   const is = (words: string): Mine => ({ [mineKey.personIs(name)]: words });
-  const change = (mine: Mine, on: boolean): Mine => Object.fromEntries(Object.entries({ ...mine, ...Object.fromEntries(quietKept(withEx(mine), name, on)) }).filter(([, words]) => words !== null)) as Mine;
+  const change = (mine: Mine, on: boolean): Mine => Object.fromEntries(Object.entries({ ...mine, ...Object.fromEntries(quietKept(withEx(mine), name, on, '2027-01-05')) }).filter(([, words]) => words !== null)) as Mine;
   for (const words of ['my ex', 'my ex-boyfriend', 'мой бывший', 'бывший муж']) assert.ok(isQuiet(withEx(is(words)), name), words);
   for (const words of ['my boyfriend', 'my friend from school', 'an example to me', 'my ex-boss', 'бывший коллега', 'бывшая соседка']) assert.ok(!isQuiet(withEx(is(words)), name), words);
   // taken off, it stays off, and I can tick it again

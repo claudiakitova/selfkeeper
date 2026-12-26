@@ -101,8 +101,44 @@ function tokens(clause: string): Token[] {
   return out;
 }
 
-const OTHERS = new Set('his her their your whose a an another someone somebody every його его ее их твой твоя твоего твоей твою ваш ваша вашего вашей чей чья чужой чужая один одна'.split(' '));
+const OTHERS = new Set('his her their your whose the a an another someone somebody every його его ее их твой твоя твоего твоей твою ваш ваша вашего вашей чей чья чужой чужая один одна'.split(' '));
 const TIME_WORDS = /^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|today|yesterday|now)$/u;
+
+/** Whether a family word is somebody else's, by what stands before it and after it: "Anna's grandpa", "her mom", "the mom", «мамы Лены». For
+ * the parts of a text whose words stand at the odd places. */
+export function anothers(parts: string[], i: number): boolean {
+  if (kinOf(parts[i]) === null) return false;
+  const [before, after] = [fold(parts[i - 2] ?? ''), parts[i + 2] ?? ''];
+  if ((before === 's' && /['’]$/u.test(parts[i - 3] ?? '')) || (/^['’]\s/u.test(parts[i - 1] ?? '') && before.endsWith('s')) || OTHERS.has(before)) return true;
+  return ru.isCyrillic(parts[i]) && ((parts[i + 1] === ' ' && isCapital(after) && ru.isCyrillic(after)) || parts.some((word, n) => n + 2 < i && n % 2 === 1 && fold(word) === 'у' && !/^(?:меня|нас|мо\p{L}+|наш\p{L}+)$/iu.test(parts[n + 2])));
+}
+
+/** "Mom died? No, she is fine": what is asked and answered with no isn't so. */
+export const unasked = (text: string): string => (text.includes('?') ? text.replace(/[^.!?\n]*\?\s*(?=(?:no|nope|not true|thank god|нет|неправда)(?!\p{L}))/giu, '') : text);
+
+/** "I miss Leo since he died": the name before it says who. */
+export const sinceThey = (text: string): string => (!/he\s+(?:died|passed)/.test(text) ? text : text.replace(/(?<![\p{L}'’-])(\p{Lu}\p{L}+)((?:\s+\p{Ll}+){0,4}?\s+(?:since|after|when|before|because|until)\s+)(?:he|she)(?=\s+(?:died|passed\s+away)(?!\p{L}))/gu, '$1$2$1'));
+
+const NAME_ALONE = /^\s*((?:(?:my|мой|моя)\s+)?(\p{L}[\p{L}'’-]+)(?:\s+\p{Lu}[\p{L}'’-]+){0,2})[.:]\s+(\S[\s\S]*)$/iu;
+const ON_A_SCREEN = /(?<!\p{L})(?:dream\p{L}*|nightmares?|films?|movies?|books?|novel|episode|season|series|character|game|chapter|снил\p{L}*|приснил\p{L}*|сон|фильм\p{L}*|сериал\p{L}*|книг\p{L}*|игр[аеы])(?!\p{L})/iu;
+/** A note called only by a name, with "He died this morning." or «Умерла сегодня утром» under it: the same said of the one in its title, up to
+ * the sentence that names somebody else. `known`: whether the title is the name of anybody. */
+export function ofItsTitle(text: string, known: (word: string) => boolean): string {
+  const [, title, first, under] = NAME_ALONE.exec(text) ?? [];
+  if (!title || !(isCapital(first) || kinOf(first)) || !known(first) || ON_A_SCREEN.test(under)) return text;
+  const name = title.split(/\s+/u).slice(-1)[0] === first ? first : title.replace(/^(?:my|мой|моя)\s+/iu, '');
+  let another = false;
+  const told = under.split(/(?<=[.!?…\n])\s+|\n+/u).map((one) => {
+    if (another) return one;
+    const said = one
+      .replace(/^(?:He|She|Он|Она)(?=['’\s])/iu, name)
+      .replace(/^(?:died|passed|gone|умер(?:ла)?|скончал(?:ся|ась)|погиб(?:ла)?|уш(?:[её]л|ла)|похоронил[аи]?)(?!\p{L})/iu, (word) => `${name} ${word.toLowerCase()}`)
+      .replace(/^(не стало|похоронили|похороны)(?=[\s.,!]|$)/iu, (words) => `${words} ${casesOf(fold(first)).gen[0].replace(/^./u, (letter) => letter.toUpperCase())}`);
+    another = said === one && [...one.matchAll(/(?<!^)(?<![\p{L}'’-])\p{L}[\p{L}-]+/gu)].some(([word]) => (isCapital(word) && word.length > 1 && fold(word) !== fold(first)) || (kinOf(word) !== null && fold(word) !== fold(first)));
+    return said;
+  });
+  return `${title}. ${told.join(' ')}`;
+}
 
 /** Whether the word at `i` names them, in this case, and it's them and not somebody else's ("Leo's dad", «папа Лены»). */
 function isThem(t: Token[], i: number, kase: Case, who: Them): boolean {
@@ -141,7 +177,7 @@ function object(t: Token[], at: number): number {
 // ---------- someone died ----------
 
 const UNREAL = /(?<![\p{L}])(?:if|dream\p{L}*|nightmares?|afraid|fear(?:ed|s)?|scared|imagin\p{L}*|almost|nearly|would|could|wish\p{L}*|game|movie|film|episode|season|character|novel|если|снил\p{L}*|приснил\p{L}*|сон|сне|кошмар\p{L}*|боюсь|боял\p{L}*|чуть|едва|бы|фильм\p{L}*|сериал\p{L}*|игр[аеы]|роман\p{L}*)(?![\p{L}])/iu;
-const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|shame|inside)|умер(?:ла|ли)?\s+(?:со|от|с)\s+(?:смех\p{L}*|скуки|стыда|голода)/iu;
+const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|shame|inside|(?:just\s+)?a\s+(?:little|bit)|for\s+a\s+(?:second|moment|minute)|(?:her|his|my|their|the)\s+(?:\p{L}+\s+)?hair)|умер(?:ла|ли)?\s+(?:со|от|с)\s+(?:смех\p{L}*|скуки|стыда|голода)/iu;
 /** A word a line about a death has: the cheap look before reading a line in pieces. */
 const DEATHS = ['died', 'passed away', 'death', 'funeral', 'memorial', 'burial', 'lost ', 'buried', 'умер', 'скончал', 'погиб', 'похорон', 'не стало', 'смерть', 'поминк'];
 /** The same words whole, for finding such lines by Ask's index (ask.ts: linesWith). */
@@ -152,7 +188,7 @@ export const formsOf = (who: Them): string[] => [...new Set([...CASES.flatMap((o
 const AFTER_LOST = /^(?:today|yesterday|to|last|this|on|in|too|when|after|at|and|so)$/u;
 
 /** Whether a line says that they died: "Dad died", "Dad's funeral", "we lost Dad", «папа умер», «похороны дяди Коли». */
-export const saysDied = (text: string, who: Them): boolean => deathIn(text)?.(who) ?? false;
+export const saysDied = (text: string, who: Them): boolean => deathIn(ofItsTitle(text, () => true))?.(who) ?? false;
 
 /** A line with the name after a family word left out: "Grandma Rosa died" says that Grandma died, when I ask of no other. The name stays
  * after somebody else's ("Leo's grandma Rosa") and when it isn't one ("Grandma Died"). */
@@ -176,7 +212,7 @@ export function saysBorn(text: string, who: Them): boolean {
 export function deathIn(text: string): ((who: Them) => boolean) | null {
   const low = text.toLowerCase();
   if (!DEATHS.some((word) => low.includes(word))) return null;
-  const clauses = pieces(text).filter((clause) => !UNREAL.test(clause) && !JOKED.test(clause)).map(tokens);
+  const clauses = pieces(unasked(sinceThey(text))).filter((clause) => !UNREAL.test(clause) && !JOKED.test(clause)).map(tokens);
   if (!clauses.length) return null;
   return (who) => clauses.some((t) => {
     return t.some((one, i) => {

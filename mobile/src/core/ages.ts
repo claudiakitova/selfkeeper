@@ -9,7 +9,7 @@ import type { Sure } from './coming.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
-import { formsOf, saysBorn, them } from './whose.ts';
+import { formsOf, saysBorn, saysDied, them } from './whose.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
 
@@ -64,11 +64,31 @@ export function theirAge(question: string, life: LeadLife, marks: Marks, named: 
 }
 
 const BIRTH_WORDS = /(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})/iu;
+/** Told later, or of a day that isn't the line's own: "born in 1998", "two years since Mia was born", "three weeks ago". */
+const NOT_THAT_DAY = /(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})[^.!?\n]{0,40}(?:(?<!\d)(?:19|20)\d\d(?!\d)|(?<!\p{L})(?:ago|yesterday|last (?:week|month|year|spring|summer|fall|autumn|winter)|on (?:the )?(?:\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|назад|вчера|прошл\p{L}+ \p{L}+|\d{1,2} (?:январ|феврал|март|апрел|ма|июн|июл|август|сентябр|октябр|ноябр|декабр)\p{L}+)(?!\p{L}))|(?<!\p{L})(?:since|when|before|after|until|if|remember\p{L}*|years?|anniversary|с тех пор|когда|после|до того|лет|года?)(?!\p{L})[^.!?\n]{0,30}(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})/iu;
+/** That they didn't live, as the note about the birth may say it. */
+const NOT_LIVING = /(?<!\p{L})(?:did(?:n['’]t| not) (?:live|make it|survive|breathe|wake)|born (?:still|asleep|sleeping|dead)|stillb\p{L}+|lived (?:for )?(?:only |just )?(?:an?|one|two|three|\d+|a few) (?:hours?|minutes?|days?|weeks?)|no heartbeat|died|passed away|не выжил[аи]?|м[её]ртв\p{L}*|мертворожд\p{L}*|умер(?:ла)?|прожил[аи]?)(?!\p{L})/iu;
+const A_CHILD = '(?:son|daughter|baby|child|boy|girl|kid|twins?|сын\\p{L}*|доч\\p{L}*|реб[её]н\\p{L}*|малыш\\p{L}*|мальчик\\p{L}*|девочк\\p{L}*)';
+const OURS = `(?:my|our|мо\\p{L}+|наш\\p{L}*) (?:\\p{L}+ )?${A_CHILD}(?!\\p{L})`;
+/** "Our son died", "We buried our son today": nothing is counted on then, whichever of them it was. */
+const CHILD_DIED = new RegExp(`${OURS}[^.!?\\n]{0,24}(?<!\\p{L})(?:died|dead|passed away|gone|did(?:n['’]t| not) (?:live|make it|survive)|умер(?:ла)?|погиб(?:ла)?|не выжил[аи]?)(?!\\p{L})|(?<!\\p{L})(?:lost|buried|goodbye to|funeral (?:of|for)|умер(?:ла)?|похоронили|потеряли|не стало|похороны) ${OURS}`, 'iu');
+/** "Pixel, our cat, passed away" */
+const BESIDE = /,\s*(?:my|our|мо\p{L}+|наш\p{L}*)\s[^,.!?\n]{1,30},/giu;
+/** Whether a line of mine, from that day on, says that they died. */
+function died(life: LeadLife, name: string, from: string): boolean {
+  const who = them([name]);
+  return life.found.some(({ kind, day, text }) => (wrote({ kind } as Entry) || kind === 'calendar') && day >= from && (CHILD_DIED.test(text) || saysDied(text.replace(BESIDE, ''), who)));
+}
+
 /** The line of mine that says they were born, dated that day: "Oskar was born", also when I ask about «Оскару». */
 function birthLine(life: LeadLife, name: string): Entry | undefined {
+  return bornSaid(life, name).find((entry) => !NOT_THAT_DAY.test(entry.text) && !NOT_LIVING.test(entry.text) && !life.over?.(entry.day, entry.text) && !died(life, name, entry.day));
+}
+/** Every line that says they were born, whatever came of it. */
+function bornSaid(life: LeadLife, name: string): Entry[] {
   const who = them([name], true, 'dat');
   const says = (text: string) => saysBorn(text, who) || [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].some(([word]) => sameName(word, name) && saysBorn(text, them([word])));
-  return life.found.find((entry) => wrote(entry) && entry.day.length === 10 && entry.day <= life.today && BIRTH_WORDS.test(entry.text) && says(entry.text) && tellable(life, entry.text) && !life.over?.(entry.day, entry.text));
+  return life.found.filter((entry) => wrote(entry) && entry.day.length === 10 && entry.day <= life.today && BIRTH_WORDS.test(entry.text) && says(entry.text) && tellable(life, entry.text));
 }
 
 /** The same from a line of mine that says when they were born. */
@@ -80,10 +100,12 @@ export function ageFromBirth(question: string, life: LeadLife, marks: Marks, nam
   if (name && (marks.gone.has(name) || marks.quiet.has(name))) return null;
   const russian = ru.isCyrillic(question);
   const line = birthLine(life, name ?? asked.who);
-  if (!line) return null;
-  const born = Number(line.day.slice(0, 4));
+  // born, and nothing to count from it: never how old they would be, nor what else that year has
+  if (!line && !bornSaid(life, name ?? asked.who).length) return null;
   const now = Number(life.today.slice(0, 4));
   const who = name ? firstOf(name) : asked.who.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+  if (!line) return { kind: 'unknown', why: russian ? 'Возраст здесь не записан.' : `Nothing here says how old ${who} is.`, rest: [], sure: true };
+  const born = Number(line.day.slice(0, 4));
   const years = (n: number) => `${n} ${ru.plural(n, 'год', 'года', 'лет')}`;
   const day = russian ? ru.date(when(line.day)) : when(line.day);
   const tell = (text: string): Reply => ({ kind: 'answer', say: text, from: 'mine', lines: [line], rest: [], sure: true });
