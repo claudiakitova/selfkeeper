@@ -28,7 +28,7 @@ import { maybeGoneKey } from './same.ts';
 import { casefold } from './text.ts';
 import { hurtSo, TURNED_TO, type Hurting, type Known as Knows } from './hurtwords.ts';
 import { goneWhen } from './thisday.ts';
-import { SERVICE, wordOf } from './names.ts';
+import { ofPerson, wordOf } from './names.ts';
 import { anothers, CASES, deathIn, DROPS, formsOf, ofItsTitle, sinceThey, them, unasked, type Them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -595,11 +595,6 @@ const SMALL_WORD = new Set(
 мой моя мое мои наш наша рай рая раю свет света свету светом светы мила милы вера веры вере веру верой надежда надежды надежде надежду надеждой любовь любви любовью слава славы славе славу славой роман романа роману романом романе лев льва льву львом роза розы розе розу розой марта мая май майя лилия лилии лада злата мир мира миру миром том тома тому томом дан дана дано рад рада марк марка марки марку муза музы лето лета лес лед лёд леса юг`.split(/\s+/),
 );
 const everyday = (word: string): boolean => !isCloseWord(word) && (SMALL_WORD.has(word) || ru.COMMON.has(word) || ru.ORDINARY.has(word) || ru.looksLikePast(word));
-
-/** The name without what a computer's file says of the chat: "Instagram · Leo Hart · message request" is Leo Hart. Empty for an account that is
- * gone: no line of mine can name it. */
-const ofPerson = (name: string): string => { const own = name.includes(' · ') ? name.trim().replace(SERVICE, '').replace(/ · .*$/u, '') : name; return NOT_ONE.test(own) ? '' : own; };
-const NOT_ONE = /^(?:deleted account|(?:facebook|instagram|linkedin|telegram|whatsapp) (?:user|member)|unknown|an unknown (?:number|address)|\(unknown\))(?!\p{L})/iu;
 
 const A_TITLE = /^(?:aunt|uncle|cousin|mr|ms|dr|т[её]т|дяд|кузен|кузин)/iu;
 /** Whoever goes by these names, as my lines write them; null when none of those lines has a word like it. */
