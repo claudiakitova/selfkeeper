@@ -219,8 +219,8 @@ function Predicts({ full = false }: { full?: boolean }) {
           How many chores you had put off for a month or longer took under an hour.
         </Point>
       ) : null}
-      <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 people']}>
-        You say if you think you&apos;ll move. It shows how many other people who thought so did move.
+      <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 times']}>
+        You say if you think you&apos;ll move, and it shows how likely that is.
       </Point>
       {full ? (
         <Point icon="calendar" tint="calendar" title="What&apos;s coming in 2027?">
