@@ -18,7 +18,9 @@ import { daysWithSomething, dayView, longDate } from './day.ts';
 import { daysOld } from './daysold.ts';
 import { direct } from './direct.ts';
 import { aboutFirstLast } from './firstlast.ts';
-import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
+import { goesOnFrom } from './followup.ts';
+import { onTrip } from './ontrip.ts';
+import { aboutFuture, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, myBirthYear, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { lived, toCome as planToCome } from './planned.ts';
@@ -657,6 +659,9 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
   if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
+  // "And in 2024?", "and to Anna?": the question before, about that
+  const whole = before ? goesOnFrom(question, before, at.today, (text) => about(text, at)) : null;
+  if (whole) return firstAnswer(whole, at);
   const sees = await seeingTheLost(question, at, before);
   if (sees) return { meant: question, matches: { kind: 'nothing' }, reply: sees };
   // "I'm moving on" can be a sad sentence. The day I moved in with somebody is no answer to it
@@ -804,7 +809,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   const aged = AGE_ASKED.test(meant) ? await ageWhen(meant, at, marks, myBirthYear(at), async () => lead(await answer(at.found, meant, undefined, Infinity, 30, at.today, marks), meant, at, marks)) : null;
   if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
   // the note is called what I typed, not by the names in my chats
-  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
+  const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);

@@ -407,7 +407,7 @@ test('which dates are coming up: birthdays and anniversaries, which are no guess
   assert.ok(ours.kind === 'answer' && ours.say.includes('Our wedding anniversary is on March 20.'), JSON.stringify(ours).slice(0, 300));
   const many: Note[] = [...wedding, ...['Leo', 'Nina', 'Tom'].map((name, n) => ({ id: name, date: `2025-03-2${n + 2}`, title: `${name}’s birthday`, note: '' }))];
   const march = await asker({}, many)('What will March be like?');
-  assert.ok(march.kind === 'answer' && march.say === "Anna's birthday is on March 13. On March 14 it's six years since I met Leo. Our wedding anniversary is on March 20. Leo's birthday is on March 22. And 3 more dates.", JSON.stringify(march).slice(0, 400));
+  assert.ok(march.kind === 'answer' && march.say === "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo. Our wedding anniversary is on March 20. Leo's birthday is on March 22. And 2 more dates.", JSON.stringify(march).slice(0, 400));
   // no plan is written down, but these are good to know
   for (const [question, why] of [
     ['Any plans for March?', "I haven't written anything down for March 2027. On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo."], ['Any plans for this weekend?', "I haven't written anything down for this weekend."],

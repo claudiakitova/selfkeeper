@@ -6,8 +6,8 @@ import { test } from 'node:test';
 
 import { each, irene, none, small } from './small.ts';
 
-const YEAR = /^I already know 12 dates in the rest of 2027\. On March 14 it's six years since I met Leo\./u;
-const YEAR_RU = /^До конца 2027 года я уже знаю 12 дат\. 14 марта будет 6 лет: «Met Leo»\./u;
+const YEAR = /^I already know 12 dates in the rest of 2027\. On March 9 it's three years since I adopted Pixel the cat\. Anna's birthday is on March 13\. On March 14 it's six years since I met Leo\./u;
+const YEAR_RU = /^До конца 2027 года я уже знаю 12 дат\. 9 марта будет 3 года: «Adopted Pixel the cat»\. 13 марта день рождения: Anna\. 14 марта будет 6 лет: «Met Leo»\./u;
 
 test('"this year" finds the same dates as the year by its number', async () => {
   await each(irene(), [
@@ -61,8 +61,8 @@ test('the year after it has all its dates too', async () => {
 
 test('the rest of the year begins with its dates', async () => {
   await each(irene(), [
-    ['What is coming up in the rest of the year?', /^On March 14 it's six years/u],
-    ['What will the rest of the year be like?', /^On March 14 it's six years/u],
+    ['What is coming up in the rest of the year?', /^On March 9 it's three years/u],
+    ['What will the rest of the year be like?', /^On March 9 it's three years/u],
   ]);
 });
 

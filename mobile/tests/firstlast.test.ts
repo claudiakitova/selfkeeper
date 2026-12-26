@@ -114,7 +114,7 @@ test('words from a time I handle with care stay closed', async () => {
 test('a day to come: what is over says so first', async () => {
   await each(irene(), [
     ['When is the dentist?', 'I have no date ahead for it here. On Jan 15, 2020, my calendar says: Dentist'],
-    ['When is my next trip?', '? I have no date ahead for it here.'],
+    ['When is my next trip?', /^No trip is written down yet\. /u],
     ["When is Mom's birthday?", /^Mom's birthday is on May 9/],
     ['When did I go to the dentist?', 'On Jan 15, 2020, my calendar says: Dentist'],
   ]);

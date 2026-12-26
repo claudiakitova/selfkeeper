@@ -45,6 +45,11 @@ function searchedFor(what: string): string {
   return said;
 }
 
+/** What was searched for and when: "the cello in 2024", «виолончель в 2024 году». */
+const IN_A_TIME = [re(`(?<what>.+?)(?<time>(?:,? (?:between|since|until|before|after|${TIME}))+)`), re(`(?<what>.+?)(?<time>(?:,? (?:между|до|после|${TIME_RU}))+)`)];
+/** "Did I search for it for the first time in 2024?" is about the very first one, whenever it was. */
+const VERY_FIRST = /^(?:did|have) .*(?<!\p{L})(?:for the (?:very )?first time|first (?:search|googl|look))|^искал[аи]? ли .*(?<!\p{L})(?:впервые|в (?:самый )?первый раз)/u;
+
 const LISTED = 12; // searches of a month in one line
 const MONTHS_BELOW = 9; // lines under the answer
 
@@ -58,7 +63,9 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks, is
   const russian = ru.isCyrillic(question);
   const all = (russian ? WHAT_RU : WHAT).map((one) => one.exec(q)?.groups).find(Boolean);
   const asked = all ? null : ONE[+russian].exec(q)?.groups;
-  const what = asked ? searchedFor(asked.what) : null;
+  const said = asked ? IN_A_TIME[+russian].exec(asked.what)?.groups : null;
+  const dated = said && timesIn(said.time, life.today).times.length === 1 ? said : null;
+  const what = asked ? searchedFor(dated?.what ?? asked.what) : null;
   if ((!all && !what) || !life.months) return null;
   // "lately" is what the newest of them are
   const { times, vague } = timesIn(q.replace(/(?<!\p{L})(?:lately|recently|недавно|в последнее время)(?!\p{L})/gu, ' '), life.today);
@@ -72,12 +79,19 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks, is
   const quote = (query: string) => (russian ? `«${query}»` : `“${query}”`);
   const list = (some: string[]) => (russian ? ru.inWords(some.map(quote)) : joined(some.map(quote)));
 
+  const [name, from, until] = times[0] ?? [null, 0, 9999 * 12];
+  const at = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const inTime = (month: string) => at(month) >= from && at(month) <= until;
+  const during = russian ? ru.during(from, until) : `${/ to /u.test(name ?? '') ? 'from' : 'in'} ${name}`;
+
   if (what) {
     // "Did I search for flights to Lisbon?": a search with all of these words
     const stems = words(what);
     if (!stems.length) return null;
-    const those = every.flatMap(({ month, searches }) => searches.filter(([query]) => { const said = new Set(words(query)); return stems.every((stem) => said.has(stem)); }).map(([query, times_]) => ({ month, query, times_ }))).filter(({ month }) => !hide?.({ day: month }));
-    if (!those.length) return none(russian ? 'Таких слов в моих запросах здесь нет.' : 'No search of mine here has these words.');
+    const named = every.flatMap(({ month, searches }) => searches.filter(([query]) => { const said = new Set(words(query)); return stems.every((stem) => said.has(stem)); }).map(([query, times_]) => ({ month, query, times_ }))).filter(({ month }) => !hide?.({ day: month }));
+    if (!named.length) return none(russian ? 'Таких слов в моих запросах здесь нет.' : 'No search of mine here has these words.');
+    const those = dated && !VERY_FIRST.test(q) ? named.filter(({ month }) => inTime(month)) : named;
+    if (!those.length) return none(russian ? `${during[0].toUpperCase()}${during.slice(1)} таких слов в моих запросах нет.` : `No search of mine from ${name} has these words.`);
     if (asked?.many && !those.some(({ query }) => isHard(query))) {
       const n = those.reduce((sum, { times_ }) => sum + times_, 0);
       const [newest, oldest] = [those[0].month, those[those.length - 1].month];
@@ -89,10 +103,7 @@ export function aboutSearches(question: string, life: LeadLife, marks: Marks, is
     return answered(russian ? `Запрос ${quote(one.query)} был в ${label(one.month)}.` : `I searched for ${quote(one.query)} in ${label(one.month)}.`, { see: one.month });
   }
 
-  const [name, from, until] = times[0] ?? [null, 0, 9999 * 12];
-  const at = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
-  const then = every.filter(({ month }) => at(month) >= from && at(month) <= until);
-  const during = russian ? ru.during(from, until) : `${/ to /u.test(name ?? '') ? 'from' : 'in'} ${name}`;
+  const then = every.filter(({ month }) => inTime(month));
   if (!then.length) return none(russian ? `Поисковых запросов ${during} здесь нет.` : `No search of mine from ${name} is here.`);
   const free = then.filter(({ month }) => !hide?.({ day: month }));
   if (!free.length) return none(russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.');

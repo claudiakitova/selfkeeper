@@ -96,7 +96,7 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
   // asked in June, the birthdays of this year that are over aren't here: the answer says which ones these are
   const over = birthdays && !theirs.length && year === now && right(life.coming(`${now + 1}-01-01`, `${now + 1}${addDays(life.today, -1).slice(4)}`)).length > 0;
   const lead = !over ? '' : russian ? `В ${now} году ещё впереди: ` : `Still to come in ${now}: `;
-  if (some.length) return { kind: 'answer', say: `${lead}${saidDates(some, russian, { next })}`, from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
+  if (some.length) return { kind: 'answer', say: `${lead}${saidDates(some, russian, { next, near: year === now ? 2 : 0 })}`, from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
   if (birthdays && !whose && year === now) {
     const gone = right(life.coming(`${now + 1}-01-01`, `${now + 1}-12-31`)).filter(({ day }) => day && day.slice(5) < life.today.slice(5));
     if (gone.length) {

@@ -28,6 +28,12 @@ export function irene(mine: Mine = {}, today = TODAY, more: Partial<Parameters<t
   const at = lifeToAsk({ life, files: sample.files, notes: [], mine, today, name: 'Irene Brooks', records: lines, pairs: replies, ...more });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
 }
+/** Asking her one question after the other, each with the one before it as the screen gives it. */
+export function ireneTalks(today = TODAY): (question: string) => Promise<Reply> {
+  const at = lifeToAsk({ life, files: sample.files, notes: [], mine: {}, today, name: 'Irene Brooks', records: lines, pairs: replies });
+  let before: string | undefined;
+  return async (question) => { const { reply, meant } = await firstAnswer(question, at, before); before = meant; return reply; };
+}
 /** Asking her as the app shows her: with what she wrote on her pages, her reminders and the towns. A mark of null takes one of hers away. */
 export function ireneWithPages(marks: Record<string, string | null> = {}, today = TODAY): Ask {
   const mine = Object.fromEntries(Object.entries({ ...sampleMine(today), ...marks }).filter((one): one is [string, string] => one[1] !== null));

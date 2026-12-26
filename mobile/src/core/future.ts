@@ -8,6 +8,7 @@
 //
 // Phone only, like the dates and the guesses themselves.
 
+import { tidy } from './again.ts';
 import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, NEEDED, PHOTOS, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type What } from './ahead.ts';
 import { messagesWith } from './answers.ts';
 import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
@@ -54,6 +55,11 @@ const COMES_BACK = /\b(?:who|anyone|anybody|someone|somebody)\b.*\b(?:be|come|co
 /** Where I'll go, and what a plan of mine says when it is a trip. */
 const TRAVEL = /\b(?:travel\w*|trips?|vacation|holidays?|fly)\b|\bwhere (?:will|am) i (?:go|going|be going|fly|visit)\b|(?<![а-яё])(?:поед(?:у|ем)|поездк|полеч|путешеств|отпуск)/u;
 const A_TRIP = /\b(?:trip|flight|fly|flying|travel\w*|hotel|train to|vacation|holidays?|airport|visit\w*)\b|(?<![а-яё])(?:поезд|рейс|перел[её]т|вылет|отел|отпуск|путешеств|самол[её]т|аэропорт)/u;
+/** "What is my next trip?", "Where am I going next?" ask what "Where will I travel?" asks. The next holiday is a day of the calendar. */
+const NEXT_TRIP = [
+  /^(?:(?:and|so) )?(?:(?:what|where|when|which)(?:'s| is| are| will)? |(?:what|how many) trips? |tell me about |do i (?:already )?have )?(?:(?:(?:my|our|the|a) )?(?:next|upcoming) (?:trips?|vacation|flight|journey)|(?:my|our) next (?:holidays?|travels?))(?: (?:be|going to be|to))?$|^where (?:am|are|do|will) (?:i|we) (?:going|go|travell?ing|travel|flying|fly|off)(?: to)? next$|^(?:how many|what|which|any|do i have any|are there any|have i got any) trips (?:are |do i have |have i )?(?:planned|coming up|ahead)$/u,
+  /^(?:а )?(?:(?:какая|какое|какой|когда|куда|где)(?: будет)? )?(?:(?:у меня|у нас|моя|мое|мой|наша|наше|наш) )*(?:следующая поездка|ближайшая поездка|(?:следующее|ближайшее) путешествие|(?:следующий|ближайший) отпуск)$|^куда (?:я|мы) (?:еду|едем|лечу|летим) (?:дальше|в следующий раз)$|^(?:какие|сколько) (?:у меня |у нас )?(?:запланирован[оы] )?поезд(?:ки|ок)(?: запланирован[оы]| впереди)$/u,
+];
 /** Nobody can know these, and an app has no business guessing. */
 export const NEVER =
   /\b(?:die|dying|death|dead|sick|ill|illness|disease|cancer|dementia|alzheimer\w*|healthy|health|forget|memory|pregnan\w*|baby|happy|happier|sad|depress\w*|anxious|lonely|alone|rich|poor|money|earn\w*|lottery|win|marry|married|wedding|divorc\w*|love|break up|(?:stay|be|live) together)\b|(?:умр|умер|смерт|боле(?:ть|ю|зн)|забол|рак(?:ом)?(?![а-яё])|деменц|альцгеймер|здоров|забуд|памят|берем|реб[её]н|счастлив|груст|депресс|одинок|богат|бедн|деньг|зарабат|лотере|замуж|жен(?:юсь|ат)|свадьб|разв[её]д|любов|любить|расста)/u;
@@ -369,7 +375,7 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
 }
 
 /** The dates of a time ahead that I already know, in sentences, "" when there are none. */
-const known = (life: LeadLife, from: string, until: string, russian: boolean): string => saidDates(life.coming?.(from, until) ?? [], russian);
+const known = (life: LeadLife, from: string, until: string, russian: boolean): string => saidDates(life.coming?.(from, until) ?? [], russian, { near: 2 });
 const WRITTEN = (russian: boolean, soon: Soon | null = null) => (russian ? `Вот что записано на ${soon ? soon.ru : 'потом'}.` : `This is what I wrote down for ${soon ? soon.en : 'later'}.`);
 /** What I wrote down for later, and first what is for today or for this month: "Today: “The exhibition with Mom”." */
 function writtenAhead(lines: Entry[], today: string, russian: boolean, soon: Soon | null = null): string {
@@ -385,7 +391,7 @@ const bareLine = (text: string) => text.trim().replace(/[.…]+$/u, '');
 /** Asks what comes, not what my life will be like. */
 const COMING = /\b(?:coming|ahead|in store|dates?)\b|впереди|(?<![а-яё])дат[аы]?(?![а-яё])/u;
 /** What I already know about the year asked about or, when none is named, about the twelve months to come: its dates, and what
- * I wrote down for it. Asked what is `next`, the nearest dates. */
+ * I wrote down for it. Asked what is `next`, the nearest dates; of this year the two nearest are said too. */
 function knownAhead(life: LeadLife, year: number | null, next: boolean, russian: boolean): Answered {
   const now = Number(life.today.slice(0, 4));
   const later = addDays(life.today, 365);
@@ -402,7 +408,7 @@ function knownAhead(life: LeadLife, year: number | null, next: boolean, russian:
     const why = russian ? `Дат${time} здесь пока нет: ни дней рождения, ни годовщин, ни планов.` : `No date${time} is here yet: no birthday, no anniversary and no plan.`;
     return { kind: 'unknown', why, rest: [], sure: true, plan: year === null || year === now ? addDays(life.today, 1) : String(year), more: true };
   }
-  const said = `${next || n < 3 ? '' : `${howMany(n, year, now, russian)} `}${saidDates(dates, russian, { next })}`;
+  const said = `${next || n < 3 ? '' : `${howMany(n, year, now, russian)} `}${saidDates(dates, russian, { next, near: year === now ? 2 : 0 })}`;
   return answered(lines.length ? `${said} ${russian ? 'И вот что записано.' : 'And this is what I wrote down.'}` : said, 'data');
 }
 /** "I already know 12 dates in my 2027." */
@@ -685,6 +691,12 @@ function withoutTitles(q: string, { titles }: LeadLife): string {
   return q;
 }
 
+/** The next trip: what I wrote down for later, or that none is and how often I went before. */
+export function nextTrip(question: string, life: LeadLife, marks: Marks): Reply | null {
+  const russian = ru.isCyrillic(question);
+  return NEXT_TRIP[+russian].test(tidy(question)) ? aboutFuture(russian ? 'Куда я поеду?' : 'Where will I travel?', life, marks) : null;
+}
+
 /** The answer to a question about the future, or null when it isn't one, or is one for the search. `named` finds a
  * person written another way («Нине»), only when it's needed. `before` says what a time of the year was like in other years. */
 export function aboutFuture(question: string, life: LeadLife, marks: Marks, named: () => string | null = () => null, before: (soon: Soon) => Reply | null = () => null): Answered | null {
@@ -749,7 +761,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     if (year !== null && year < now) return null;
     const some = life.coming?.(year === null || year === now ? life.today : `${year}-01-01`, year === null ? addDays(life.today, 365) : `${year}-12-31`) ?? [];
     const only = /anniversar|годовщин/u.test(q) ? some.filter(({ kind }) => kind !== 'birthday' && kind !== 'calendar') : some;
-    if (only.length) return { kind: 'answer', say: saidDates(only, russian, { next: year === null }), from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
+    if (only.length) return { kind: 'answer', say: saidDates(only, russian, { next: year === null, near: year === now ? 2 : 0 }), from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
     const what = /anniversar|годовщин/u.test(q);
     return { kind: 'unknown', why: russian ? `${what ? 'Годовщин' : 'Дней рождения и годовщин'} нет ни в моём календаре, ни в заметках, ни в постах.` : `No ${what ? 'anniversary' : 'birthday or anniversary'} is written down in my calendar, notes or posts.`, rest: [], sure: true };
   }
