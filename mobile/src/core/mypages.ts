@@ -11,18 +11,19 @@
 import { tidy } from './again.ts';
 import { words as wordsIn } from './ask.ts';
 import { apartIn, awayIn, inDanger, type Around } from './ahead-me.ts';
-import { writeNow, readPeople } from './ahead-people.ts';
+import { readPeople, timesNow, writeNow } from './ahead-people.ts';
 import { chores, laterChores, openChores, runningChore, type Chore } from './chores.ts';
 import { askedToday, better, betterWords, closedOnes, dreads, type Dread } from './dread.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
-import { askOn, askWords, moves, saidWords, thenWords, waiting, type Move } from './move.ts';
+import { askOn, askWords, moves, myBirthYear, saidWords, thenWords, waiting, type Move } from './move.ts';
 import type { OneThing } from './onething.ts';
 import type { WaitingReminder } from './phone.ts';
 import type { Towns } from './places.ts';
 import { heldBack, inMyNotes, lookFor, storiesOf, tellings, timesOf, timesWords, type Story, type Times } from './retold.ts';
+import { silenceWords } from './silence.ts';
 import type { ChatEnds } from './today.ts';
 import { decided, sampleSearches, wantedPlaces, type WantedPlace } from './wanted.ts';
 import { cameTrue, cameTrueWords, happened, wanted, wishes, type Wish } from './wishes.ts';
@@ -41,6 +42,10 @@ export type MyPages = {
   places: () => WantedPlace[] | null;
   /** who waits for a word from me after a long silence: the same one as on People */
   silent: () => OneThing | null;
+  /** the times I wrote first after a long silence, as that page counts them; null while there are too few */
+  wroteFirst: () => { words: string; all: number; sameDay: number } | null;
+  /** the year I was born, if I said it */
+  born: () => number | null;
 };
 export type Given = Around & { notes: Note[]; reminders?: readonly WaitingReminder[]; towns?: Towns | null; ends?: ChatEnds; sample?: boolean; day: string };
 
@@ -67,6 +72,12 @@ export function myPages({ life, files, mine, today, notes, reminders = [], towns
     },
     places: once(() => (life && towns ? wantedPlaces({ life, towns, mine, today, more: sample ? sampleSearches(today) : [] }).filter(({ name }) => decided(mine, notes, name, today) === null) : null)),
     silent: once(() => (life ? writeNow(readPeople({ life, files, mine, ends, today, sample })) : null)),
+    wroteFirst: once(() => {
+      const times = life && timesNow(readPeople({ life, files, mine, ends, today, sample }));
+      const said = times && silenceWords(times, today);
+      return said ? { words: said.words, all: times.times.length, sameDay: times.sameDay } : null;
+    }),
+    born: once(() => myBirthYear(mine, notes)),
   };
 }
 

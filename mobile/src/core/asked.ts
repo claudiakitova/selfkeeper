@@ -83,6 +83,7 @@ import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
 import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
+import { asksMove, foretold } from './willit.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
 import { wereTogether } from './wewere.ts';
@@ -1146,6 +1147,13 @@ async function searched(question: string, at: LeadLife, before?: string): Promis
   if (away) return { ...found, reply: away };
   if (love && !why) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
   const first = why ? { ...found, reply: { kind: 'unknown' as const, why, rest: [], sure: true as const } } : found;
+  // nothing says whether it will, or only a line that is near it: how it went before, from the pages about what is ahead of me. A move I wrote
+  // down a day for comes first
+  const odds = first.reply.kind === 'unknown' || (first.reply.kind === 'answer' && !first.reply.sure) ? foretold(first.meant, at) : null;
+  if (odds) {
+    const day = asksMove(first.meant) ? toldPlan((await answerTo('Am I moving?', at)).reply, at) : null;
+    return { ...first, matches: { kind: 'nothing' }, reply: day ? stillPlanned(day, at.today, ru.isCyrillic(question)) : odds };
+  }
   // "my mom died", "I got fired" aren't questions: "Nothing here says so", somebody's old line about it or a job from LinkedIn is no answer to that
   if (!hardNews(question) || (first.reply.kind === 'answer' && first.reply.from !== 'chats' && first.reply.from !== 'work') || first.reply.kind === 'help' || first.reply.kind === 'held') return first;
   return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), write: question.trim() } };
