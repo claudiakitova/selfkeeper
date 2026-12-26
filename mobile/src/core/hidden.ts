@@ -39,7 +39,7 @@ export function hiddenElsewhere(mine: Mine): Elsewhere[] {
     ...(good ? [{ key: 'good', title: 'Something good', detail: `${count(good, 'thing')} I took out`, to: '/good' }] : []),
     ...(lines ? [{ key: 'think', title: 'How I think', detail: `${count(lines, 'line')} I took out`, to: '/think' }] : []),
     ...(places ? [{ key: 'countries', title: 'Countries and towns', detail: `${count(places, 'name')} I took off`, to: '/countries' }] : []),
-    ...(tookChangesOff(mine) ? [{ key: 'changes', title: CHANGED, detail: 'Not on My story', to: '/shifted' }] : []),
+    ...(tookChangesOff(mine) ? [{ key: 'changes', title: CHANGED, detail: 'I took it off My story', to: '/shifted' }] : []),
     ...(titles ? [{ key: 'undated', title: 'Shows and books without a date', detail: `${count(titles, 'title')} I don’t remember`, to: '/undated' }] : []),
   ];
 }
