@@ -19,6 +19,14 @@ const WHOSE = /(?:ин|ына|ина|ов|ова|ев|ева)$/u;
 /** The service a computer's file puts before a name ("Instagram · Leo Hart"): not a part of the name. */
 export const SERVICE = /^(?:Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · (?=\S)/u;
 
+/** The name without what a computer's file says of the chat: "Instagram · Leo Hart · message request" is Leo Hart. Empty for an account that is
+ * gone ("deleted account"): no line of mine can name it. */
+export function ofPerson(name: string): string {
+  const own = name.includes(' · ') ? name.trim().replace(SERVICE, '').replace(/ · .*$/u, '') : name;
+  return NOBODY.test(own) ? '' : own;
+}
+const NOBODY = /^(?:deleted account|(?:facebook|instagram|linkedin|telegram|whatsapp) (?:user|member)|unknown|an unknown (?:number|address)|\(unknown\))(?!\p{L})/iu;
+
 const bare = (word: string) => word.replace(/[:;,.]+$/u, '') || word;
 const plain = (word: string) => bare(word).toLowerCase().replace(/ё/g, 'е');
 
