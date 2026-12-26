@@ -5,7 +5,7 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, wroteOf, type AboutLine, type Slot } from './about.ts';
 import { afterToday, answer, asking, CARE_IS_IN, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
-import { aboutAgain, placeAsked, tellable, trips } from './again.ts';
+import { aboutAgain, placeAsked, quote, tellable, trips } from './again.ts';
 import { ageFromBirth, ageOnTrip, died, theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
@@ -85,6 +85,7 @@ import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everA
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
+import { wereTogether } from './wewere.ts';
 import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
 import { aboutLatest, asLast } from './latest.ts';
 import { withYear } from './whichyear.ts';
@@ -733,9 +734,27 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const first = await foundFirst(question, at, before);
   const mine = someoneElses(question, first.reply, at) ? { ...first, matches: { kind: 'nothing' as const }, reply: { kind: 'unknown' as const, why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: first.reply.kind === 'answer' ? first.reply.lines : [], sure: true as const } } : first;
+  const seen = lastSeen(question, first.reply, at);
+  if (seen) return { ...first, reply: seen };
   const answered = onceMore(question, mine.reply.kind === 'unknown' ? ((await byOldName(mine.meant, at)) ?? mine) : mine, at);
   if (answered.reply.kind === 'unknown' && !answered.reply.sure && /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u.test(answered.reply.why) && (await isInCare(question, at, before))) return { ...answered, reply: { ...answered.reply, why: CARE_IS_IN[ru.isCyrillic(question) ? 'ru' : 'en'], sure: true } };
   return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
+}
+
+/** "When did I last see Anna?": by the newest line of mine that has us together, and not only when we last wrote. */
+function lastSeen(question: string, reply: Reply, at: LeadLife): Reply | null {
+  const unsaid = reply.kind === 'answer' ? /^My data doesn't say when I last saw |нашей последней встречи (?:с |в моих данных нет)/u.test(reply.say) : /(?<!\p{L})last (?:see|saw|meet|met|(?:hang|hung) out with|visit|visited)(?!\p{L})|последний раз (?:(?:я |мы )?(?:у?видел|встречал|встретил|навещал))/iu.test(question);
+  const who = unsaid ? about(question, at).person : null;
+  if (!who || marksOf(at.mine).gone.has(who) || lostBy(at.mine, who) !== null) return null;
+  const hide = careHidden(marksOf(at.mine), question, at.today);
+  const lines = at.found.filter((entry) => OWN.has(entry.kind) && entry.day.length === 10 && entry.day <= at.today && wereTogether(entry.text, who) && !hide?.(entry) && !at.over?.(entry.day, entry.text)).sort((a, b) => (a.day < b.day ? 1 : -1));
+  if (!lines.length) return null;
+  // an old line is no proof that we haven't met since: what it is, and when we last wrote
+  const russian = ru.isCyrillic(question);
+  const [{ day, text }] = lines;
+  const written = reply.kind === 'answer' ? (/ (We last wrote on [^.]+\.|Последнее сообщение: [^.]+\.)$/u.exec(reply.say)?.[0] ?? '') : '';
+  const say = russian ? `По моим записям, последний раз мы были вместе ${ru.date(when(day))}: ${quote(text, true)}${written}` : `The last time we were together in my notes: ${when(day)}, ${quote(text, false)}${written}`;
+  return { kind: 'answer', say, from: 'note', lines: [...lines.slice(1, 3), ...(reply.kind === 'answer' ? reply.lines : []).filter((line) => !lines.includes(line))].slice(0, 3), rest: [], sure: true };
 }
 
 const SOMEONE_LOST = /(?<!\p{L})(?:bab(?:y|ies)|child\p{L}*|kids?|twins?|pregnan\p{L}*|friends?|pet|puppy|kitten|реб[её]н\p{L}*|малыш\p{L}*|беременн\p{L}*|друг\p{L}*|подруг\p{L}*)(?!\p{L})/iu;
@@ -981,6 +1000,9 @@ async function leftWork(question: string, at: LeadLife): Promise<Awaited<ReturnT
   if (news && (!news.at || /chang|switch|смен|менял/iu.test(question)) && (!where || ANY_WORK.test(where) || its(news.text) || its(newest))) {
     return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'answer', say: phrase({ kind: 'my note', day: news.day, text: news.text } as Entry, russian), from: 'mine', lines: [], rest: [], sure: true } };
   }
+  // "Last day at Lumen", as I wrote it
+  const wrote = day && at.found.filter(({ kind, text, day: on }) => OWN.has(kind) && on.length === 10 && on <= at.today && !undone(text) && (ANY_WORK.test(where) ? /(?<!\p{L})last day (?:at|of) (?:work|the office|my job)|последний (?:рабочий )?день на работе/iu.test(text) : /(?<!\p{L})last (?:work(?:ing)? )?day(?!s)(?!\p{L})|последний (?:рабочий )?день/iu.test(text) && its(text))).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+  if (wrote) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'answer', say: phrase(wrote, russian), from: 'mine', lines: [], rest: [], sure: true } };
   if (!day || russian) return null;
   // LinkedIn may know the month I left; never the line about the first day there
   const known = await answerTo(ANY_WORK.test(where) ? 'When did I leave my job?' : `When did I leave ${where}?`, at);
