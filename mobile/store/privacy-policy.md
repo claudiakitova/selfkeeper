@@ -28,7 +28,7 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 ## What it keeps, and where
 
 - the day and place of each photo
-- the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
+- the text parts of the downloads you add (chats, posts, journals, lists and the like), never the photos or videos inside them
 - from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
 - the other messages in your chats and groups, with who wrote them (the latest 20,000), so Ask can find them
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
