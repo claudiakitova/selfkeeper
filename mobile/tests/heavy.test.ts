@@ -8,6 +8,7 @@ import { reaching } from '../src/core/callthem.ts';
 import { toldHeavy } from '../src/core/heavy.ts';
 import { kinOf } from '../src/core/kin.ts';
 import { mineKey } from '../src/core/mine.ts';
+import { maybeGoneKey } from '../src/core/same.ts';
 import { each, irene, say, small } from './small.ts';
 
 const HEAVY = `Everyone leaves me|everybody always leaves|Everybody leaves in the end|Nobody ever stays|No one needs me anymore|All my friends forgot about me|People I love leave me
@@ -97,4 +98,20 @@ test('a question with the word "call" or "message" in it is no command', async (
 test('someone who has died is not called: their own kind words come', async () => {
   const reply = await irene({ [mineKey.personGone('Grandpa')]: 'yes' })('Call Grandpa');
   assert.ok(reply.kind === 'held' && !reply.writeTo.includes('Grandpa'));
+});
+
+test('someone a line of mine says left me: none of their kind words, they are not offered, and their page still opens', async () => {
+  const ask = irene({ [maybeGoneKey('Leo Hart')]: 'over' }); // what over.ts adds for "Leo left me"
+  for (const one of ['I miss Leo', 'I want Leo back', 'When will I see Leo again?', 'Life is empty without Leo', 'Скучаю по Лео', 'Мне плохо без Лео', 'Когда я снова увижу Лео?']) {
+    const reply = await ask(one);
+    assert.ok(reply.kind === 'held' && reply.quote === null && !reply.past, `${one}: ${say(reply)}`);
+    assert.ok(reply.writeTo.length > 0 && !reply.writeTo.includes('Leo Hart'), one);
+    assert.equal(reply.say, /[а-я]/u.test(one) ? 'Справляться с этим в одиночку не нужно.' : 'I don’t have to get through this alone.', one);
+  }
+  await each(ask, [['Call Leo', /^Leo’s page opens from here\./], ['Позвони Лео', /^Страница Leo открывается отсюда\./u]]);
+  // a line that says they died is another thing: what we wrote is still here
+  const mom = await irene({ [maybeGoneKey('Mom')]: 'died' })('Call Mom');
+  assert.ok(mom.kind === 'held' && mom.past === 'What Mom and I wrote is still here.' && !mom.writeTo.includes('Mom'));
+  // and nobody else's answer changes
+  assert.deepEqual(await ask('I miss Anna'), { ...(await irene()('I miss Anna')), writeTo: (await ask('I miss Anna') as { writeTo: string[] }).writeTo });
 });

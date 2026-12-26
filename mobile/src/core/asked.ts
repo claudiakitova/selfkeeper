@@ -50,6 +50,7 @@ import { aboutWords, isParents, notHereAnyMore, notHereYet, ofUs, whichOfThem, w
 import { maybeGone } from './same.ts';
 import { firstOf } from './names.ts';
 import { aboutOccasions } from './occasions.ts';
+import { lostBy } from './over.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
@@ -438,10 +439,13 @@ async function diedSaid(who: string, question: string, at: LeadLife): Promise<Aw
   return one.reply.kind === 'answer' && one.reply.from === 'mine' ? one : null;
 }
 
-/** Whether somebody has died: marked so by me, or told so by a line of mine. */
+/** Somebody a line of mine says I parted from, or who went silent around such a line (over.ts: withDied). Not one I said has died. */
+const maybeParted = (at: LeadLife, name: string): boolean => lostBy(at.mine, name) === 'over' && !marksOf(at.mine).gone.has(name);
+
+/** Whether somebody has died: marked so by me, or told so by a line of mine. Not when we parted: they are alive. */
 async function lostNow(who: string, question: string, at: LeadLife): Promise<boolean> {
   const them = about(who, at).person;
-  return (them !== null && (marksOf(at.mine).gone.has(them) || maybeGone(at.mine, them))) || (await diedSaid(who, question, at)) !== null;
+  return (them !== null && (marksOf(at.mine).gone.has(them) || (maybeGone(at.mine, them) && !maybeParted(at, them)))) || (await diedSaid(who, question, at)) !== null;
 }
 
 /** "Where do I live?" when the home I typed has no end: my own word, also when nothing else here has a day after it. */
@@ -575,8 +579,10 @@ function linesBefore(who: string, question: string, at: LeadLife): Entry[] {
 }
 
 /** Someone who has died, asked about as if it could still be: their own kind words, that what we wrote is here, their page, and the way to a
- * person beside it. Null without a chat of theirs. */
+ * person beside it. Null without a chat of theirs. Someone who left me gets none of it: "Miss you too" would hurt, so it is the kind
+ * sentence and people who are here. */
 async function stillHere(gone: string, russian: boolean, at: LeadLife): Promise<Reply | null> {
+  if (maybeParted(at, gone)) return heavyDay(russian ? 'я' : 'I', at, marksOf(at.mine), gone);
   const { reply } = await answerTo(gone, at);
   if (reply.kind !== 'held') return null;
   const name = shortName({ name: gone, group: false }, at.people as unknown as Life['people']);
@@ -683,6 +689,7 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
     const them = about(missed, at).person;
     const past = lost?.reply.kind === 'answer' ? lost.reply.say : null;
     if (past && !(them && maybeGone(at.mine, them))) return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), them), past } };
+    if (!past && them && maybeParted(at, them)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), them) };
     const one = await answerTo(missed, at);
     if (one.reply.kind === 'held') return past ? { ...one, reply: { ...one.reply, past } } : one;
   }
