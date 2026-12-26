@@ -242,7 +242,7 @@ function FromPhone({ what, title, lines, about, asks, children }: { what: What; 
     return (
       <Screen padTop={false}>
         <Card>
-          <T kind="small">{source === 'sample' ? `In the made-up life there is no ${name} to read. In my own life I turn it on here.` : `This phone can't bring ${name} by itself.`}</T>
+          <T kind="small">{source === 'sample' ? `The made-up life comes without ${name}. In my own life I turn this on here.` : `This phone can't bring ${name} by itself.`}</T>
         </Card>
       </Screen>
     );
