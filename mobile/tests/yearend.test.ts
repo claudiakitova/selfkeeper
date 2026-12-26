@@ -63,7 +63,7 @@ test('never a year that could hurt, and nobody I keep out', () => {
     assert.ok(!todaysQuestions({ ...at, mine }).some((question) => question.includes('2025')), JSON.stringify(mine));
   }
   // nobody marked, but a note of mine tells of it
-  // the card names people and counts, so only a death keeps it away; the question's answer shows lines of mine, so any hard one does
+  // the card names people and counts, so only a death or somebody who hurt me keeps it away; the question's answer shows lines of mine, so any hard one does
   for (const [date, title, there, asked] of [
     ['2025-04-02', 'Grandpa died', false, false],
     ['2025-11-20', 'Mom’s funeral', false, false],
@@ -73,7 +73,10 @@ test('never a year that could hurt, and nobody I keep out', () => {
     ['2025-04-02', 'The scan was bad. It is cancer. Surgery in January.', true, false],
     ['2025-04-02', 'Lost my job', true, false],
     ['2025-04-02', 'Dad had a stroke', true, false],
-    ['2025-04-02', 'He hit me. I told everyone I fell.', true, false],
+    ['2025-04-02', 'He hit me. I told everyone I fell.', false, false],
+    ['2025-04-02', 'Leo hit me again', false, false],
+    ['2025-04-02', 'Лео меня ударил', false, false],
+    ['2019-04-02', 'Leo hit me again', true, true],
     ['2025-04-02', 'Leo left me', true, false],
     ['2025-04-02', 'Лео ушёл от меня', true, false],
     ['2025-04-02', 'Planted tomatoes on the balcony', true, true],
