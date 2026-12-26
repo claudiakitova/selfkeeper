@@ -52,7 +52,7 @@ export const mineKey = {
   /** something that doesn't come up by itself anymore: "yes"; `what` is one of COMES_UP (comesup.ts) */
   upOff: (what: string) => `up:off:${what}`,
   /** one memory ("memory", its day: "yes") or one date ("date", what it is about: how the page says it) that doesn't come up anymore */
-  upNot: (kind: 'memory' | 'date' | 'story', id: string) => `up:not:${kind}:${id}`,
+  upNot: (kind: 'memory' | 'date' | 'story' | 'people', id: string) => `up:not:${kind}:${id}`,
   /** something of mine with a few parts of its own (KINDS_OF_MINE), each part under its own key: "dread:k3x:text" */
   part: (kind: KindOfMine, id: string, part: string) => `${kind}:${id}:${part}`,
 };

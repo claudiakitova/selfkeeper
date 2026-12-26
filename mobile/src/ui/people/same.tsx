@@ -5,10 +5,11 @@
 // core/same.ts, the messages in core/said.ts.
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { inCare } from '../../core/chapters.ts';
+import { sameOff, setSameOff } from '../../core/comesup.ts';
 import { wayBack } from '../../core/mine.ts';
 import { count, joined, when } from '../../core/dates.ts';
 import type { Life, Person } from '../../core/life.ts';
@@ -18,7 +19,7 @@ import { firstName } from '../../core/person.ts';
 import { chatWhere, chatWith, groupsWith } from '../../core/said.ts';
 import {
   alreadyNamed,
-  askedByItself,
+  betterName,
   directlyJoined,
   joining,
   joiningAll,
@@ -40,13 +41,13 @@ import {
   takeApart,
   worthAsking,
 } from '../../core/same.ts';
-import { DoneLine } from '../ahead/parts';
+import { BackRow, DoneLine } from '../ahead/parts';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, T } from '../kit';
 import { useLife } from '../LifeContext';
-import { FindField, Fold } from '../me/parts';
+import { FindField } from '../me/parts';
 import { useColors } from '../theme';
-import { QuietLink, useFieldTyping, WordsField } from './parts';
+import { QuietLink, Told, useFieldTyping, WordsField } from './parts';
 
 const SHOWN = 8; // names shown while I look for the other one
 const LINES = 4; // exchanges shown when I open the messages, and how many more each tap adds
@@ -236,7 +237,7 @@ function PickRow({ person, last, onPress }: { person: Person; last: boolean; onP
 
 /**
  * Under the name on a person's page: "Combine with another name" opens a field to find the other name, then asks which name to
- * show. The page I started from keeps its name unless I pick the other one; then I'm taken to that page. It stood last on the
+ * show. The better name of the two stands first, from whichever page I started; with the other page's name I'm taken to that page. It stood last on the
  * page, and I didn't find it there (Dec 25, 2026).
  */
 export function Combine({ life, person }: { life: Life; person: Person }) {
@@ -280,12 +281,19 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
 
   if (picked) {
     const words = joinWords(chatName(person), chatName(picked));
+    const both = [
+      { title: words.keepHere, name: here, go: () => join(picked.name, here) },
+      { title: words.keepOther, name: picked.name, go: () => join(here, picked.name) },
+    ];
+    // the name I know them by stands first, not "Instagram · Leo Hart" because I came from its page
+    if (betterName(person, picked) !== here) both.reverse();
     return (
       <Card style={{ gap: 10 }}>
         <Side person={picked} stacked />
         <T kind="small">{words.line}</T>
-        <Button title={words.keepHere} onPress={() => join(picked.name, here)} />
-        <Button title={words.keepOther} kind="plain" onPress={() => join(here, picked.name)} />
+        {both.map(({ title, name, go }, i) => (
+          <Button key={name} title={title} kind={i ? 'plain' : 'primary'} onPress={go} />
+        ))}
         <Button title="Cancel" kind="quiet" onPress={close} />
       </Card>
     );
@@ -371,41 +379,77 @@ function Side({ person, stacked }: { person: Person; stacked: boolean }) {
   );
 }
 
+/** What I did just now on the card. `goesOn`: the next pair is asked about at once. `off`: I hid the section (true) or brought it back
+ * (false), which is true only until I do the other at the other end of the page. */
+type Done = { title: string; detail?: string; goesOn?: boolean; off?: boolean; undo: () => void };
+type Says = (words: [string, string | null][], what: Omit<Done, 'undo'>) => void;
+
+const TWO_TAPS = 700; // ms in which a second quick tap in the same spot isn't an answer to the next pair
+
 /**
  * On People, under My people: "Same person?" about one person at a time, with every name spelled the same on one card:
- * "Yes, the same", "No" and, when I'm not sure or don't want to see them, "Skip". Neither is asked again; on a person's page I
- * can still join them (Combine). Skip puts the whole question away: from then on it waits at the end of People (`atEnd`), where I
- * open it myself, and there Skip goes on to the next. Names with only one or two messages aren't asked about. Nothing is joined
- * without my tap. Shows nothing when there is nobody to ask about.
+ * "Yes, the same", "No" and, when I'm not sure or don't want to see them, "Skip", which goes on to the next. None is asked again; on
+ * a person's page I can still join them (Combine). "Hide this section" puts all of it away: from then on one row waits
+ * at the end of People (`atEnd`) and in Settings, where everything I hid is, and a tap on it brings the section back. Names with only one or two messages aren't asked about. Nothing is joined without my tap.
+ * Shows nothing when there is nobody to ask about.
  */
-export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked: boolean; atEnd?: boolean }) {
+export function SameCard({ life, stacked, atEnd = false, onPlace, onShow }: { life: Life; stacked: boolean; atEnd?: boolean; onPlace?: (y: number) => void; onShow?: () => void }) {
   const { mine, setMine, today } = useLife();
   // the pairs are worked out once per life; what I said is only a filter over them
   const pairs = pairsOf(life);
   const byName = useMemo(() => new Map(life.people.map((p) => [p.name, p] as const)), [life]);
-  const here = askedByItself(mine) !== atEnd;
+  const here = sameOff(mine) === atEnd;
   const ask = useMemo(
     () => (here ? worthAsking(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join)), (name) => byName.get(name)?.messages ?? 0) : []),
     [here, pairs, mine, today, byName],
   );
   const question = oneQuestion(ask);
-  // what I answered just now stands in its place, with the way back, and the next pair waits until I ask for it or come again:
-  // two quick taps in one spot joined two pairs (Dec 26, 2026). Skip at the top puts the card away at once.
-  const [done, setDone] = useState<{ title: string; undo: () => void } | null>(null);
+  // what I did just now, with the way back. After Yes and No it stands in the place of the card, and the next pair waits until I ask
+  // for it or come again: two quick taps in one spot joined two pairs (Dec 26, 2026). After Skip it is a line on the next card.
+  const [did, setDone] = useState<Done | null>(null);
+  const done = did && (did.off === undefined || did.off === sameOff(mine)) ? did : null;
+  const turned = useRef(0); // when another pair came into the same spot
   useFocusEffect(useCallback(() => () => setDone(null), []));
-  if (done) return <DoneLine title={done.title} onUndo={done.undo} also={question ? { title: 'Ask me about the next one', go: () => setDone(null) } : undefined} />;
-  if (!question) return null;
+  if (!done && !question) return null;
+
+  const next = () => {
+    turned.current = Date.now();
+    setDone(null);
+  };
+  const says = (words: [string, string | null][], what: Omit<Done, 'undo'>) => {
+    if (Date.now() - turned.current < TWO_TAPS) return;
+    const back = wayBack(mine, words);
+    for (const [key, said] of words) setMine(key, said);
+    if (what.goesOn) turned.current = Date.now();
+    setDone({ ...what, undo: () => (back.forEach(([key, said]) => setMine(key, said)), next()) });
+  };
+  const hide = (off: boolean) => says([setSameOff(off)], off ? { title: 'This section is hidden.', detail: 'I can bring it back in Settings, under “What comes up by itself”, or at the very end of this page.', off } : { title: 'This section is back.', detail: 'It’s near the top of this page, under My people.', off });
+
+  // after Skip the next card says it; hidden, or brought back, just now: only the line, wherever I tapped
+  if (done && !(done.goesOn && question)) {
+    const also = done.off === false && onShow ? { title: 'Take me there', go: onShow } : done.off === undefined && question ? { title: 'Ask me about the next one', go: next } : undefined;
+    return <DoneLine title={done.title} detail={done.detail} onUndo={done.undo} also={also} />;
+  }
+  if (atEnd)
+    return (
+      <Group>
+        <BackRow title="Names that may be one person" detail={`${count(questionsIn(ask), 'question')}, hidden`} back="Show again" last onPress={() => hide(false)} />
+      </Group>
+    );
+  return (
+    <View onLayout={(e) => onPlace?.(e.nativeEvent.layout.y)}>
+      <Ask question={question!} byName={byName} stacked={stacked} skipped={done} says={says} onHide={() => hide(true)} />
+    </View>
+  );
+}
+
+/** The card itself. `skipped`: the pair I skipped just now, in a line with the way back. */
+function Ask({ question, byName, stacked, skipped, says, onHide }: { question: { keep: string; join: string[] }; byName: ReadonlyMap<string, Person>; stacked: boolean; skipped: Done | null; says: Says; onHide: () => void }) {
+  const { mine, today } = useLife();
   const { keep, join } = question;
   const people = [keep, ...join].map((name) => byName.get(name) as Person);
   const all = joined(people.map(chatName));
-  const more = questionsIn(ask);
-  const says = (words: [string, string | null][], title: string | null) => {
-    const back = wayBack(mine, words);
-    for (const [key, said] of words) setMine(key, said);
-    if (title) setDone({ title, undo: () => (back.forEach(([key, said]) => setMine(key, said)), setDone(null)) });
-  };
-
-  const card = (
+  return (
     <Card style={{ gap: 10 }}>
       <T kind="subheading" header>
         Same person?
@@ -417,21 +461,22 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
       <T kind="small" soft>
         {suggestWords({ keep, join: join[0] })}
       </T>
-      <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), `${all} are one person now.`)} />
+      <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), { title: `${all} are one person now.` })} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), `${all} stay apart.`)} />
-        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), atEnd ? `I won’t be asked about ${all} again.` : null)} />
+        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), { title: `${all} stay apart.` })} />
+        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), { title: `I won’t be asked about ${all} again.`, detail: 'On their page I can still combine them.', goesOn: true })} />
       </View>
-      <T kind="small" soft>
-        {atEnd ? 'If I’m not sure, I skip them. I won’t be asked about them again.' : `Skip puts this question away for good.${more > 1 ? ' Other names wait at the end of this page.' : ''}`}
-      </T>
+      {skipped ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          <Told words={[skipped.title, skipped.detail].filter(Boolean).join(' ')} />
+          <QuietLink title="Undo" label={`Undo. ${skipped.title}`} onPress={skipped.undo} />
+        </View>
+      ) : (
+        <T kind="small" soft>
+          If I’m not sure, I skip them. I won’t be asked about them again, and on their page I can still combine them.
+        </T>
+      )}
+      <QuietLink title="Hide this section" label="Hide this section, Same person?" onPress={onHide} />
     </Card>
-  );
-  if (!atEnd) return card;
-  return (
-    <Fold title="Names that may be one person" detail={`${count(more, 'question')} waiting${more === 1 ? '' : ', none of them urgent'}`} icon="people" tint="plain">
-      {card}
-      {more > 1 ? <Button kind="quiet" title="Skip them all" label={`Skip all ${more}, and don’t ask about any of them again`} onPress={() => says(ask.map((pair) => [skipKey(pair.keep, pair.join), today]), 'I won’t be asked about any of these names again.')} /> : null}
-    </Fold>
   );
 }

@@ -10,8 +10,8 @@
 // first part, also while I search: one letter finds a thousand people. Under My people, one "Same person?" card asks about
 // one likely pair of names at a time (ui/people/same.tsx). Whom I took off People is in no list here, only behind the last row
 // of the page, where I put them back, and when I type the name.
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, type ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
@@ -74,6 +74,9 @@ export default function People() {
     return () => clearTimeout(handle);
   }, [life, files]);
   const stacked = isStacked(width, fontScale);
+  // where "Same person?" stands, to take me there when I bring it back at the end of the page
+  const scroller = useRef<ScrollViewInstance>(null);
+  const sameAt = useRef(0);
   const under = buttonsUnder(ofMine, width, fontScale);
 
   if (!life?.people.length) {
@@ -109,7 +112,7 @@ export default function People() {
   const showAll = () => setOpenFor(query.trim());
 
   return (
-    <Screen tab>
+    <Screen tab scroller={scroller}>
       <TitleHeading title="People" />
 
       <FindField value={query} onChange={setQuery} placeholder="Find someone" />
@@ -140,7 +143,7 @@ export default function People() {
       {!searching ? <WaitingForMe /> : null}
 
       {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
-      {!searching ? <SameCard life={life} stacked={stacked} /> : null}
+      {!searching ? <SameCard life={life} stacked={stacked} onPlace={(y) => (sameAt.current = y)} /> : null}
 
       {!searching && (inTouch || newer.length || drifted.length) ? (
         <>
@@ -263,7 +266,7 @@ export default function People() {
       ) : null}
       {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
       {!searching ? <AYearLater /> : null}
-      {!searching ? <SameCard life={life} stacked={stacked} atEnd /> : null}
+      {!searching ? <SameCard life={life} stacked={stacked} atEnd onShow={() => scroller.current?.scrollTo({ y: Math.max(0, sameAt.current - 80), animated: true })} /> : null}
       {!searching && off.length ? (
         <Fold title="What I took off People" detail={count(off.length, 'name')} icon="archive" tint="plain">
           <Group>

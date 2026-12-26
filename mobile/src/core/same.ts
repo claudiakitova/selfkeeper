@@ -545,6 +545,12 @@ function keepFirst(a: Seen, b: Seen): Maybe {
   return a.person.name <= b.person.name ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
 }
 
+/** Which of the two names to offer first when I join them by hand: the same rule, whichever page I started from. The first one when nothing tells. */
+export function betterName(here: Person, other: Person): string {
+  const [a, b] = [seenAs(here), seenAs(other)];
+  return a && b ? keepFirst(a, b).keep : here.name;
+}
+
 /** A word as it sounds, in one alphabet: «Верескова» and "Vereskova", «Юля» and "Julia" (not "Yulia" alone), «Дмитрий» and "Dmitry". */
 export function sounds(word: string): string {
   return latin(word)
@@ -673,9 +679,16 @@ const SKIPPED = 'sameskip:';
 /** "Skip" to a pair: I'm not sure, or don't want to see it. Never asked again, and nothing is said about whether they are one person. */
 export const skipKey = (a: string, b: string): string => `${SKIPPED}${notSameKey(a, b).slice(NOT_SAME.length)}`;
 
-/** "Skip" puts the whole question away: with one pair skipped it no longer stands under My people. The other pairs wait at the end of
- * People, where I open them myself. */
-export const askedByItself = (mine: Mine): boolean => !Object.keys(mine).some((key) => key.startsWith(SKIPPED) && marked(mine, key));
+/** The marks of the pairs I skipped, without those I have joined by hand since: Settings has them in one row, to be asked again. */
+export function skippedPairs(mine: Mine): string[] {
+  const to = joins(mine);
+  const kept = (name: string) => to.get(name) ?? name;
+  return Object.keys(mine).filter((key) => {
+    if (!key.startsWith(SKIPPED) || !marked(mine, key)) return false;
+    const [a, b] = key.slice(SKIPPED.length).split('\n');
+    return kept(a) !== kept(b);
+  });
+}
 
 const LATER_DAYS = 30;
 /** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
