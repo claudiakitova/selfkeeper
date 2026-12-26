@@ -122,11 +122,12 @@ const LONG = 260; // letters of one line of mine here; the day's page has all of
 function Before({ then: { day, until, lines, photoIds }, known }: { then: Then; known: string }) {
   const c = useColors();
   const at = until ? span(day, until) : when(day);
+  const said = known.startsWith(at);
   const open = () => goTo(until ? { pathname: '/trip/[id]', params: { id: day } } : { pathname: '/day/[day]', params: { day } });
   return (
     <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-        {known.startsWith(at) ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
+      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, minHeight: said ? 0 : 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        {said ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
         {lines.map((line) => (
           <View key={line.key} style={{ gap: 1 }}>
             <T kind="small">{`“${shorten(line.text, LONG)}”`}</T>
