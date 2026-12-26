@@ -82,7 +82,7 @@ export default function SoFar() {
       tint: 'people',
       label: 'Wrote most with',
       text: `${sofar.closest.name}, ${count(sofar.closest.messages, 'message')} since ${when(sofar.closest.since)}`,
-      open: '/(people)/people',
+      open: `/person/${encodeURIComponent(sofar.closest.name)}`,
     });
   }
   if (sofar.favouriteArtist) firsts.push({ icon: 'music', tint: 'music', label: 'Listened to most', text: sofar.favouriteArtist.name });

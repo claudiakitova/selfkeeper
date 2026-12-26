@@ -5,7 +5,7 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, wroteOf, type AboutLine, type Slot } from './about.ts';
 import { afterToday, answer, asking, CARE_IS_IN, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
-import { aboutAgain, tellable } from './again.ts';
+import { aboutAgain, placeAsked, tellable } from './again.ts';
 import { ageOnTrip, theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
@@ -30,7 +30,7 @@ import { aroundFuneral, inFirstDays, movedOut, wantsThem } from './loss.ts';
 import { nobodyHere, reaching, theirPage } from './callthem.ts';
 import { toldHeavy } from './heavy.ts';
 import { hardNews, heavyDay, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
-import type { Life, Note } from './life.ts';
+import { homeRuns, type Life, type Note } from './life.ts';
 import { letGo, movesOn, partsFrom } from './letgo.ts';
 import { aboutLately, saysNoPlace } from './lately.ts';
 import { lookBack, type LookedBack } from './lookback.ts';
@@ -60,7 +60,7 @@ import { lostBy } from './over.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
-import { CANT_ANSWER, beyondData } from './noanswer.ts';
+import { CANT_ANSWER, beyondData, everydayTold } from './noanswer.ts';
 import { plansThen } from './dayfirst.ts';
 import { inOrder, sameWords } from './samewords.ts';
 import { aboutSearches } from './searched.ts';
@@ -79,6 +79,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
+import { inFull, livedThere } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
 import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
@@ -224,6 +225,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records: all,
     people: life.people,
     months: life.months,
     homes: life.homes,
+    countryOf: life.countryOf,
     toldHomes: homes,
     over: (day, text) => isOver(known, day, text),
     pairs,
@@ -772,8 +774,12 @@ async function foundFirst(question: string, at: LeadLife, before?: string): Prom
   const asked = await searched(question, at, before);
   if (asked.reply.kind === 'held' && asked.reply.who) return searched(ru.isCyrillic(question) ? `Кто такой ${asked.reply.who}?` : `Who is ${asked.reply.who}?`, at);
   // something told, or a question of blame or worth, that nothing here answers: that, and who to write to
-  if ((asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) || !beyondData(question, asked.reply.kind === 'unknown' ? asked.reply.why : null)) return asked;
-  return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), note: null, say: CANT_ANSWER[ru.isCyrillic(question) ? 'ru' : 'en'] } };
+  if (asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) return asked;
+  const written = typedOut(question, at.people);
+  const why = CANT_ANSWER[ru.isCyrillic(question) ? 'ru' : 'en'];
+  if (everydayTold(written, (words) => placeAsked(words).known.length > 0)) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why, rest: 'rest' in asked.reply ? asked.reply.rest : [], everyday: true } };
+  if (!beyondData(written, asked.reply.kind === 'unknown' ? asked.reply.why : null)) return asked;
+  return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), note: null, say: why } };
 }
 /** "I don't know who I am without this job" and an old post with "without" in it; "I sleep on his side of the bed" and my hours of
  * sleep: something found that has one word of what I told, and answers nothing. */
@@ -1002,7 +1008,9 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (NEXT_BIRTHDAYS.test(question)) marks.maybe = new Set([...(marks.maybe ?? []), ...parted()]);
   at = unlessAsked(at, question);
   const whom = (who: string) => (about(who, at).person ? who : null);
-  const asked = sameWords(goingOn(asLast(inOrder(typedOut(question, at.people), whom)), before ? yearToCome(before, at) : null), at.today, whom);
+  const lived = at.homes?.size && at.countryOf ? [...new Set(homeRuns(at.homes).map(({ place }) => place))] : [];
+  const out = livedThere(inFull(typedOut(question, at.people)), lived, at.countryOf ?? (() => ''));
+  const asked = sameWords(goingOn(asLast(inOrder(out, whom)), before ? yearToCome(before, at) : null), at.today, whom);
   const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(withYear(lastMonth(plain, at.today), at, (q) => namesIn(q, at))), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);

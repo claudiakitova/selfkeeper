@@ -66,6 +66,8 @@ export type LeadLife = {
   /** the months of my life, for who my people are (about.ts: myPeopleList) */
   months?: Life['months'];
   homes?: Life['homes'];
+  /** the country of a town of mine (inshort.ts) */
+  countryOf?: (town: string) => string;
   /** my name, the year I was born and the lines about me as Me shows them (`linesRu`: as a Russian question hears them); mine first; `guessed` when what is said of them isn't all typed by me */
   me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean; /** a new home and a new job I wrote about, newer than what my data knows */ news?: { home: Wrote | null; work: (Wrote & { at: string | null }) | null } };
   /** my books and shows, with a date and without (known.ts: titlesOf) */
@@ -145,7 +147,7 @@ export type Reply =
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
-  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true; /** whose birthday isn't here: a name, or "me" */ birthdayOf?: string }
+  | { kind: 'unknown'; why: string; rest: Entry[]; tell?: string; sure?: true; /** an everyday thing I told (noanswer.ts): no way to help under it */ everyday?: true; /** nothing here is from the time asked, and it says so */ otherTime?: true; plan?: string; /** the first words of a note that would answer it next time */ begin?: string; noteOn?: string; more?: true; /** whose birthday isn't here: a name, or "me" */ birthdayOf?: string }
   /** words that may mean someone is in danger (danger.ts): how to reach a person now, and nothing beside it. `call` are
    * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true; /** it can't wait: the emergency numbers come first */ now?: true }
@@ -1128,7 +1130,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     // the newest of their kind words, and the next one when I type the name again
     const quote = nextOf(life.told, wordsFrom(theirs, alone, LINES, hide).filter((one) => warmth(one.said) > 1), lineKey) ?? wordsFrom(theirs, alone, 1, hide)[0];
     if (!quote && hide && wordsFrom(theirs, alone, 1).length) return { kind: 'unknown', why: inCareSaid(alone, russian, 'all'), rest: show(all.filter((entry) => entry.kind === 'person')) };
-    return { kind: 'held', quote: quote ?? null, note: null, writeTo: marks.gone.has(alone) || maybeGone(life.mine, alone) || life.parted?.(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
+    return { kind: 'held', quote: quote ?? null, note: null, person: alone, writeTo: marks.gone.has(alone) || maybeGone(life.mine, alone) || life.parted?.(alone) ? writeTo(life, marks) : [alone, ...writeTo(life, marks).filter((name) => name !== alone)].slice(0, 3) };
   }
   if (asksWhoToWrite(given)) {
     const silent = ONLY_WRITE.test(given) ? (life.pages?.silent() ?? null) : null;

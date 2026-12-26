@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { offNow, plansNow, writeNow, yearNow, type Read } from '../../core/ahead-people.ts';
+import { count } from '../../core/dates.ts';
 import { openPlans, saidWhen } from '../../core/noday.ts';
 import type { OneThing } from '../../core/onething.ts';
 import { goTo } from '../go';
@@ -46,11 +47,11 @@ const ROWS: ((read: Read) => Partial<Rows>)[] = [
     const plans = plansNow(read);
     const open = openPlans(plans);
     const offered = plans.filter((one) => one.offered);
-    // with nothing open, what I suggested, what has a day by now and what I took off is still one tap away
+    // with nothing open, what I suggested and what has a day by now is still one tap away; what I took off waits at the end of People
     if (open.length) return { plans: { title: NO_DAY, detail: open.map(({ title }) => title).join(', ') } };
     if (offered.length) return { plans: { title: 'Waiting for an answer', detail: offered.map(({ title }) => title).join(', ') } };
     if (plans.length) return { plans: { title: 'Plans with my people', detail: plans.map(({ title, agreed }) => `${title}, ${saidWhen(agreed as string, read.today)}`).join('. ') } };
-    return { plans: offNow(read).length ? { title: NO_DAY, detail: 'What I took off this list' } : null };
+    return { plans: null };
   },
 ];
 
@@ -69,14 +70,16 @@ export function WaitingForMe() {
   );
 }
 
-const NO_YEAR = { year: false };
-const YEAR = [(read: Read) => ({ year: yearNow(read) !== null })];
-/** At the end of People: it is read once, not every week. */
+const NO_YEAR = { year: false, off: 0 };
+const YEAR = [(read: Read) => ({ year: yearNow(read) !== null }), (read: Read) => ({ off: plansNow(read).length ? 0 : offNow(read).length })];
+/** At the end of People: it is read once, not every week. With no plan left on the list, the ones I took off are here too. */
 export function AYearLater() {
-  if (!useSteps(YEAR, NO_YEAR)?.year) return null;
+  const found = useSteps(YEAR, NO_YEAR);
+  if (!found || !(found.year || found.off)) return null;
   return (
     <Group>
-      <Row icon="time" tint="people" title="How many still write a year later" detail="A count over all my chats, no names" last onPress={() => goTo('/stay')} />
+      {found.off ? <Row icon="archive" tint="plain" title="Plans I took off" detail={count(found.off, 'plan')} last={!found.year} onPress={() => goTo('/noday')} /> : null}
+      {found.year ? <Row icon="time" tint="people" title="How many still write a year later" detail="A count over all my chats, no names" last onPress={() => goTo('/stay')} /> : null}
     </Group>
   );
 }

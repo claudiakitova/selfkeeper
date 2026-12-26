@@ -245,6 +245,11 @@ const DELETE = whole(
  * they come from my own phone, and those companies say they can't read them. */
 /** "Where are my notes?", "How do I change what I wrote yesterday?": where my own words are, and what I can do with them there. */
 const WHAT_I_WROTE = '(?:(?:my |the |a |an |all my |old |own )*(?:notes?|diary|journal|lines?|entry|entries|answers?|words)|(?:everything |all |the (?:things|lines?|notes?) )?(?:that )?(?:what )?i(?:\'ve|ve| have)? (?:wrote|written|typed|write|type|said)(?: down)?)(?: (?:about (?:today|a day|the day)|here|in here|in this app|in the app|today|yesterday|before|earlier|last (?:week|month|year)|down))*';
+/** Light or dark. */
+const DARK_MODE = whole(
+  '(?:(?:how (?:do|can|to)(?: i)?|can i|where (?:is|can i find)|is there(?: a| any)?|turn on|turn off|switch(?: to| on| off)?|change to|use|set|have|the|a) )*(?:dark|light|night) (?:mode|theme|look)(?: (?:on|off))?',
+  '(?:(?:как|где|можно|есть ли|включить|выключить|сделать|мне|поставить) )*(?:темн|светл|ночн)\\p{L}+ (?:тем[ау]|режим|оформление)(?: (?:включить|выключить|включается))?',
+);
 const MY_WRITING = whole(
   `where(?:'s| is| are| did| do| does| can| will)? (?:i (?:find|see|read|open|get) )?${WHAT_I_WROTE}(?: (?:go|gone|kept|saved|stay|end up|live))?`,
   `(?:(?:how|where) (?:do|can|could|to|should)(?: i)? |can i |i want to |let me )(?:find|see|read|open|change|edit|fix|correct|rewrite|update|delete|remove|erase|take back|undo) ${WHAT_I_WROTE}`,
@@ -426,6 +431,9 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       'В «My story», под своим годом и месяцем и на странице своего дня. Там это можно изменить или убрать. А ещё можно спросить здесь: хватит одного слова оттуда.',
       { open: 'story' },
     );
+  }
+  if (DARK_MODE.test(q)) {
+    return answer('In Settings, near the top: Dark mode. It can be on, off, or the same as my phone.', 'В настройках, сверху: Dark mode. Включить, выключить или как на телефоне.', { open: 'settings' });
   }
   if (DELETE.test(q)) {
     return answer(

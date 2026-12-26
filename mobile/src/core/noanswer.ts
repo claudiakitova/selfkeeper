@@ -118,6 +118,26 @@ const OF_WORTH_RU = any([
   '^как (?:(?:мне|же|теперь|дальше|вообще|с этим|без него|без нее|жить) )*(?:жить|простить себя|пережить|смириться|отпустить|справиться|забыть (?:его|ее|их)|перестать (?:плакать|скучать|винить|любить))(?!\\p{L})',
 ]);
 
+/** "I lost my keys", "i want pizza", «хочу в Лиссабон»: told, answered by nothing, and no hard day either. Only what is plainly an everyday
+ * thing is listed: anything else I tell keeps the people I could write to and the way to help. */
+const EVERYDAY_THING =
+  'keys?|car keys|wallet|phone|charger|laptop|passwords?|pin|umbrella|glasses|sunglasses|bag|tickets?|passport|receipts?|headphones|earbuds|airpods|gloves|hat|scarf|socks|photos|pictures|files|notes|shoes|sneakers|boots|coat|jacket|dress|jeans|bike|car|computer|sofa|couch|desk|lamp|plants?|groceries|milk|eggs|bread|cheese|fruit|pizza|coffee|tea|sushi|pasta|burgers?|ice cream|chocolate|cakes?|cookies|soup|salad|sandwich|fries|tacos|ramen|snacks?|lunch|dinner|breakfast|haircut|manicure|vacation|holiday|cats|dogs|animals|music|books|movies|films|summer|winter|spring|autumn|fall|rain|snow|the sea|the beach|the mountains|hiking|swimming|cooking|baking|reading|running|dancing|painting|football|tennis|chess|yoga';
+const EVERYDAY_PLACE = 'the beach|the sea|the mountains|the movies|the cinema|the gym|the park|the pool|the zoo|the store|the shop|the market|a museum|the museum|a concert|the concert|the library';
+const EVERYDAY = any([
+  `^(?:(?:and|so|ok|hey|oh|ugh|today) )*(?:i|i've|i'm) (?:(?:really|just|also|still|always|already) )*(?:want|need|like|love|hate|lost|forgot|found|bought|got|ordered|ate|had|can't find|cannot find|left|broke) (?:(?:my|a|an|the|some|more|new|old|another|good|nice|big|small|home) )*(?:${EVERYDAY_THING})(?: (?:again|today|tonight|now|at home|please|so much|a lot))*$`,
+  `^i (?:(?:really|just|also|still) )*(?:want|need|have|would like|'d like) to go to (?:${EVERYDAY_PLACE})(?: (?:today|tonight|tomorrow|this weekend|soon|again))*$`,
+]);
+const EVERYDAY_RU = any([
+  '^(?:(?:а|и|ну|ой|блин|опять|снова|сегодня) )*(?:(?:я|мне|у меня|очень|так|просто|тоже|уже|опять|всегда) )*(?:хочу|хочется|нуж(?:ен|на|но|ны)|надо|люблю|обожаю|нрав(?:ится|ятся)|потерял[а-я]*|забыл[а-я]*|нашл?[аё]?л?|купил[а-я]*|заказал[а-я]*|не могу найти|съел[а-я]*) (?:(?:я|мне|мо[йеяюи]|свои|свой|свою|нов\\p{L}{2}|стар\\p{L}{2}|вкусн\\p{L}{2}|дома) )*(?:ключи|кошел[её]к|телефон|зарядк[ау]|ноутбук|парол[ьи]|зонт|зонтик|очки|сумк[ау]|билеты?|паспорт|карт[ау]|чеки?|наушники|перчатки|шапк[ау]|шарф|носки|фото|фотографии|туфли|кроссовки|сапоги|пальто|куртк[ау]|платье|джинсы|велосипед|машин[ау]|диван|ламп[ау]|цветы|продукты|молоко|яйца|хлеб|сыр|фрукты|пицц[ау]|кофе|чай|суши|паст[ау]|бургер|мороженое|мороженого|шоколад|шоколадку|шоколада|торт|суп|салат|стрижк[ау]|маникюр|отпуск|кот(?:ов|ики)|кош(?:ек|ки)|собак[аи]?|животных|музык[ау]|книги|кино|фильмы|лето|зим[ау]|весн[ау]|осень|дождь|снег|море|на море|в горы|в кино|в музей|на концерт|в бассейн|в отпуск)(?: (?:сегодня|завтра|опять|снова|уже|очень|сильно))*$',
+]);
+/** Told, and plainly an everyday thing; `place`: whether some words are only a town or a country. */
+export function everydayTold(question: string, place: (words: string) => boolean): boolean {
+  const said = plain(question);
+  if ((ru.isCyrillic(question) ? EVERYDAY_RU : EVERYDAY).test(said)) return true;
+  const to = /^i (?:(?:really|just|also|still) )*(?:want|would like|need|have) to (?:go to|visit|see|move to|fly to) (\p{L}+(?: \p{L}+)?)$/u.exec(said) ?? /^(?:(?:я|мне|очень|так) )*(?:хочу|хочется) (?:(?:поехать|съездить|слетать|полететь) )?(?:в|на) (\p{L}+(?: \p{L}+)?)$/u.exec(said);
+  return !!to && place(to[1]);
+}
+
 /** "Nothing here says so", that it hasn't happened yet, or who "she" is. "Dad's messages aren't here yet" says more, and stays. */
 const SAYS_LITTLE = /^(?:Nothing here says so|Здесь об этом ничего не сказано|That hasn’t happened yet|Этого ещё не было|That one is mine to decide|Это решать мне|Nothing here says who “|I haven’t said who my|Здесь не видно, кто|Здесь не сказано, кто)/u;
 

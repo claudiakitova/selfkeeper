@@ -154,6 +154,7 @@ export function ChangeName({ life, person }: { life: Life; person: Person }) {
         {person.group ? null : (
           <Button
             title="Yes, the same"
+            label={`Yes, ${shown} and ${name} are one person`}
             onPress={() => {
               field.finish(shown);
               write(joining(mine, here, taken.name), taken.name);
@@ -430,6 +431,7 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
   return (
     <Fold title="Names that may be one person" detail={`${count(more, 'question')} waiting${more === 1 ? '' : ', none of them urgent'}`} icon="people" tint="plain">
       {card}
+      {more > 1 ? <Button kind="quiet" title="Skip them all" label={`Skip all ${more}, and don’t ask about any of them again`} onPress={() => says(ask.map((pair) => [skipKey(pair.keep, pair.join), today]), 'I won’t be asked about any of these names again.')} /> : null}
     </Fold>
   );
 }

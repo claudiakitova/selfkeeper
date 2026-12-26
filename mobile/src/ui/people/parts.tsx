@@ -271,7 +271,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
       onPress={field.start}
       style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
     >
-      <T kind="small" style={{ color: c.accent }}>
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
         {wording.ask}
       </T>
     </Pressable>

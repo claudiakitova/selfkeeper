@@ -46,6 +46,7 @@ export function MyLines({ naming }: { naming: ReactNode }) {
   const [all, setAll] = useState(false);
   const folds = lines.length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
   const empty = firstEmpty(drafts, mine);
+  const onlyAdd = lines.length <= FIRST; // nothing more is known: the tap adds a line, and unfolds nothing
   return (
     <View accessibilityLabel="About me">
       {naming}
@@ -77,14 +78,14 @@ export function MyLines({ naming }: { naming: ReactNode }) {
       {folds && (lines.length > FIRST || canAdd(lines)) ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: all }}
-          onPress={() => setAll(!all)}
+          accessibilityState={onlyAdd ? undefined : { expanded: all }}
+          onPress={() => (onlyAdd ? openLine(undefined) : setAll(!all))}
           style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            {all ? 'Less' : 'More about me'}
+            {onlyAdd ? 'Add something about me' : all ? 'Less' : 'More about me'}
           </T>
-          <View style={{ transform: [{ rotate: all ? '-90deg' : '90deg' }] }}>
+          <View style={{ transform: [{ rotate: onlyAdd ? '0deg' : all ? '-90deg' : '90deg' }] }}>
             <Icon name="chevron" size={12} color={c.accent} />
           </View>
         </Pressable>

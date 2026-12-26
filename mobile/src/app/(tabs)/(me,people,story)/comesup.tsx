@@ -56,7 +56,7 @@ export default function WhatComesUp() {
         {COMES_UP.map((what) => {
           const on = comesUp(mine, what);
           const { title, detail } = COMES_UP_WORDS[what];
-          return <Tick key={what} title={title} detail={detail} label={title} on={on} onPress={() => keep([setComesUp(what, !on)])} />;
+          return <Tick key={what} title={title} detail={detail} label={`${title}. ${detail}`} on={on} onPress={() => keep([setComesUp(what, !on)])} />;
         })}
       </Group>
 
