@@ -21,7 +21,7 @@ export function Loading() {
 }
 
 /** The first screen: four short pages (intro.tsx), then where to start. They say "you", and the buttons already "my": what comes
- * after them is written as "I", and the last line says so.
+ * after them is written as "I", and Me says so until it knows my name.
  * Someone who was already asked for their photos, hit a problem, or comes from the made-up life opens on Where to start.
  * `onStart` hears which page opens once the tabs are there. */
 export function Welcome({ onStart }: { onStart: (page: Href) => void }) {
@@ -91,9 +91,6 @@ function WhereToStart({ onStart }: { onStart: (page: Href) => void }) {
       ) : null}
       <Button title="Look around a made-up life first" kind={canReadPhotos || canAddFiles ? 'plain' : 'primary'} onPress={startWithSample} />
       {canAddFiles ? <Button title="Decide later" kind="quiet" onPress={startWithDownloads} /> : null}
-      <T kind="small" soft>
-        From here on, “I” in the app is you.
-      </T>
     </>
   );
 }

@@ -138,7 +138,12 @@ export default function Me() {
           <T kind="small" soft>
             {SAMPLE_WORDS}
           </T>
-        ) : null}
+        ) : name || naming ? null : (
+          // the introduction says "you"; from here on it is "I", and "I'm Anna" makes that plain by itself
+          <T kind="small" soft>
+            In the app, “I” is you
+          </T>
+        )}
       </View>
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
       <MyLines naming={name || naming ? null : <NameLine sample={sample} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined)} />} />

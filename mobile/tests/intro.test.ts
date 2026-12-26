@@ -72,10 +72,10 @@ test('what explains the app says you, and only what is asked or pressed says I',
   for (const [name, code] of [['intro.tsx', intro], ['start.tsx', start.slice(start.indexOf('function WhereToStart'), start.indexOf('export function Reading')).replace(/detail="([^"]*)"/gu, '\n$1\n')]]) {
     const plain = code.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|&quot;.*?&quot;|“[^”]*”/gmu, '').split('\n').map((line) => line.trim())
       .filter((line) => /^[A-Z&a-z][^={}<>;]*$/u.test(line) && / /u.test(line) && !/^(?:import|export|const|return|function)\b/u.test(line));
-    assert.ok(plain.length > (name === 'intro.tsx' ? 40 : 4), `${name}: ${plain.length} lines`);
+    assert.ok(plain.length > (name === 'intro.tsx' ? 40 : 3), `${name}: ${plain.length} lines`);
     for (const line of plain) assert.doesNotMatch(line.replaceAll('&apos;', "'"), /(?<![\p{L}'])(?:I|I'm|I've|I'd|my|mine|me)(?![\p{L}])/u, `${name}: ${line}`);
   }
-  assert.ok(start.includes('From here on, “I” in the app is you.'));
+  assert.match(readFileSync(new URL('../src/app/(tabs)/(me)/index.tsx', import.meta.url), 'utf8'), /name \|\| naming \? null : \([^]*?In the app, “I” is you/u);
 });
 
 test('how long a copy takes is what the list of services says', () => {

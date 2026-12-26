@@ -140,8 +140,8 @@ function Reclaim() {
           </View>
         ))}
       </View>
-      {/* two thirds of the room that is left stand over the reasons, one third under them */}
-      <View style={{ flexGrow: 2 }} />
+      {/* most of the room that is left stands over the reasons, a little under them */}
+      <View style={{ flexGrow: 5 }} />
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: 10 }}>
         {REASONS.map(([icon, words]) => (
           <View key={words} accessible style={wide ? { flex: 1, alignItems: 'center', gap: 6 } : { flexDirection: 'row', alignItems: 'center', gap: 12 }}>
