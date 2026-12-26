@@ -223,24 +223,24 @@ function Predicts({ full = false }: { full?: boolean }) {
     <>
       <Top title="What it predicts">It counts how things went in your life before. The numbers here are an example from a made-up life.</Top>
       <Point icon="trip" tint="trip" title="Where will I go next?" share={[4, 5, '4 of 5 times']}>
-        A place you keep looking up, and how often places like that became a trip.
+        A place you keep looking up, and how often places like that became a trip
       </Point>
       <Point icon="star" tint="note" title="Will my wishes come true?" share={[3, 5, '3 of 5 wishes']}>
-        How many of your big wishes came true within two years.
+        How many of your big wishes came true within two years
       </Point>
       <Point icon="mood" tint="mood" title="Will it be as bad as I think?" share={[6, 9, '6 of 9 times']}>
-        How often the things you dreaded went better than you thought.
+        How often the things you dreaded went better than you thought
       </Point>
       <Point icon="message" tint="post" title="Will an old friend write back?" share={[8, 14, '8 of 14 times']}>
-        How often friends answered the same day when you wrote after a long silence.
+        How often friends answered the same day when you wrote after a long silence
       </Point>
       {full ? (
         <Point icon="check" tint="book" title="How long will this chore take?" share={[10, 12, '10 of 12 chores']}>
-          How many chores you had put off for a month or longer took under an hour.
+          How many chores you had put off for a month or longer took under an hour
         </Point>
       ) : null}
       <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 times']}>
-        You say if you think you&apos;ll move, and it shows how likely that is.
+        You say if you think you&apos;ll move, and it shows how likely that is
       </Point>
       {full ? (
         <Point icon="calendar" tint="calendar" title="What&apos;s coming in 2027?">
@@ -290,19 +290,19 @@ function YouDecide({ short = false }: { short?: boolean }) {
     <>
       <Top title="You decide what it says">It&apos;s about you, so you have the last word</Top>
       <Point icon="note" tint="note" title="You can correct it">
-        If your home, a trip or a person is wrong, you change it, and your version stays.
+        If your home, a trip or a person is wrong, you change it, and your version stays
       </Point>
       <Point icon="heart" tint="mood" title="You choose what comes up">
-        You can hide a person, a date or a question, and bring it back in Settings.
+        You can hide a person, a date or a question, and bring it back in Settings
       </Point>
       {short ? null : (
         <Point icon="search" tint="search" title="Every answer has a source">
-          Each answer shows the lines it comes from, with their dates, so you can check it.
+          Each answer shows the lines it comes from, with their dates, so you can check it
         </Point>
       )}
       {short ? null : (
         <Point icon="info" tint="plain" title="Guesses are marked">
-          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
+          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess
         </Point>
       )}
       <Point icon="lock" tint="book" title="Where your life is kept">
@@ -366,22 +366,22 @@ function WhatItKnows() {
     <>
       <Top title="What it knows">It&apos;s made from what you already have, so you don&apos;t need to write your life down</Top>
       <Point icon="book" tint="book" title="Your story">
-        Your years and months, from your first photo to today: where you lived, every trip, and what happened.
+        Your years and months, from your first photo to today: where you lived, every trip, and what happened
       </Point>
       <Point icon="people" tint="people" title="Your people">
-        Everyone you&apos;ve written to: since when, how much, and where you stopped.
+        Everyone you&apos;ve written to: since when, how much, and where you stopped
       </Point>
       <Point icon="place" tint="place" title="Your places">
-        Your homes and trips, worked out from the day and place of each photo, and the countries and towns you&apos;ve been to.
+        Your homes and trips, worked out from the day and place of each photo, and the countries and towns you&apos;ve been to
       </Point>
       <Point icon="post" tint="post" title="Your words">
-        Your chats, posts, notes and diary, and what you searched for, read, watched and listened to.
+        Your chats, posts, notes and diary, and what you searched for, read, watched and listened to
       </Point>
       <Point icon="moon" tint="time" title="Your days">
-        Your sleep, steps, moods and cycle from the apps you already use, beside the rest of your life.
+        Your sleep, steps, moods and cycle from the apps you already use, beside the rest of your life
       </Point>
       <Point icon="diary" tint="note" title="How you think">
-        What you value and how you made your big choices, with the quotes they come from.
+        What you value and how you made your big choices, with the quotes they come from
       </Point>
     </>
   );
@@ -393,20 +393,20 @@ function WhatItGives() {
     <>
       <Top title="What it gives you">Something to ask, on an ordinary day and on a hard one</Top>
       <Point icon="archive" tint="work" title="Keep your data">
-        If you leave a service or lose an account, your copy stays on your phone.
+        If you leave a service or lose an account, your copy stays on your phone
       </Point>
       <Point icon="mood" tint="mood" title="Worry less">
-        When you dread something, it shows how often things went better than you thought.
+        When you dread something, it shows how often things went better than you thought
       </Point>
       <Point icon="diary" tint="note" title="Trust yourself">
-        When you have a big choice to make, it shows how you chose before and what mattered to you.
+        When you have a big choice to make, it shows how you chose before and what mattered to you
       </Point>
       <Point icon="search" tint="search" title="Answers you can check">
         Ask &quot;When did I meet Leo?&quot;, &quot;How did I sleep last month?&quot; or &quot;How will a new job go?&quot; Each answer
         shows what it comes from.
       </Point>
       <Point icon="past" tint="time" title="Something you forgot">
-        Tap &quot;Tell me something I forgot&quot;, and it shows something you once wrote.
+        Tap &quot;Tell me something I forgot&quot;, and it shows something you once wrote
       </Point>
       <Point icon="message" tint="people" title="Someone to write to">
         It shows who you haven&apos;t written to in a long while, and where you stopped. You send everything yourself.
@@ -416,7 +416,7 @@ function WhatItGives() {
         you&apos;d write it.
       </Point>
       <Point icon="heart" tint="mood" title="A page for a hard day">
-        Large type, your people one tap away, a note you left yourself on a better day, and numbers to call.
+        Large type, your people one tap away, a note you left yourself on a better day, and numbers to call
       </Point>
       <Point icon="sun" tint="trip" title="What made you well">
         Your moods beside your work, homes and people, so you see what your good stretches had in common. It doesn&apos;t diagnose
@@ -511,10 +511,10 @@ function HowLong() {
       </Point>
       <Waits />
       <Point icon="message" tint="people" title="Once your chats are in">
-        You can ask about people, and it learns how you write.
+        You can ask about people, and it learns how you write
       </Point>
       <Point icon="refresh" tint="time" title="For years">
-        New photos join each time you open Selfkeeper, and you add notes and plans as life goes on.
+        New photos join each time you open Selfkeeper, and you add notes and plans as life goes on
       </Point>
     </>
   );

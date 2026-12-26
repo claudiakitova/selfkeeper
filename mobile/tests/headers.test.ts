@@ -30,7 +30,7 @@ const attribute = (tag: Tag, name: string) => {
   return found && ts.isJsxAttribute(found) ? found.initializer : undefined;
 };
 const inside = (node: Node): Node[] => (ts.isJsxElement(node) || ts.isJsxFragment(node) ? node.children.filter((child) => !ts.isJsxText(child) || child.text.trim()) : []);
-const plain = (text: string) => text.replaceAll('&apos;', "'").replace(/\s+/gu, ' ').trim();
+const plain = (text: string) => text.replaceAll('&apos;', "'").replaceAll('&quot;', '"').replace(/\s+/gu, ' ').trim();
 const dot = (text: string) => /(?<!\.)\.$/u.test(plain(text));
 // a sentence that a function gives, `${so} Then more`, counts as one before the next
 const oneSentence = (text: string) => !/[.!?…]["”’')]*\s+\S|\}\s+\p{Lu}/u.test(plain(text));
@@ -43,6 +43,9 @@ function wrong(file: string): string[] {
   const headers = (texts: string[]) => out.push(...texts.filter(dot).map((text) => `${file}: ${plain(text)}`));
   const under = (node: Node) => {
     const all = inside(node);
+    const before = all.at(-2);
+    // {words()} The app is free: what a function says stands before a new sentence, so it is a paragraph
+    if (before && ts.isJsxExpression(before) && before.expression && ts.isCallExpression(before.expression) && ends(all.at(-1)).every((text) => /^\p{Lu}/u.test(plain(text)))) return;
     if (all.slice(0, -1).some((part) => ends(part).some((text) => !oneSentence(`${text} x`)))) return;
     headers(ends(all.at(-1)).filter(oneSentence));
   };
@@ -50,7 +53,11 @@ function wrong(file: string): string[] {
     if (isTag(node)) {
       for (const name of ['title', 'heading']) headers(ends(attribute(node, name)));
       headers(ends(attribute(node, 'sub')).filter(oneSentence));
-      if (['DoneLine', 'RemovedRow', 'BackRow', 'Heading'].includes(nameOf(node))) headers(ends(attribute(node, 'detail')).filter(oneSentence));
+      // whatever has a title or a label may have one line under it: a row of a list, a switch, a point of the introduction
+      if (['title', 'label', 'heading'].some((name) => attribute(node, name)) || ['DoneLine', 'RemovedRow', 'BackRow', 'Heading'].includes(nameOf(node))) {
+        for (const name of ['detail', 'note', 'hint', 'text', 'body', 'words', 'worth', 'about', 'line', 'lines', 'sub']) headers(ends(attribute(node, name)).filter(oneSentence));
+        if (attribute(node, 'title') && !['Screen', 'Card', 'Section'].includes(nameOf(node)) && inside(node).every((one) => !isTag(one))) under(node);
+      }
       if (nameOf(node) === 'T' && header(node)) headers(ends(inside(node).at(-1)));
       if (nameOf(node) === 'Top') under(node);
     }
