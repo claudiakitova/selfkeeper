@@ -17,6 +17,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
+import { each, irene } from './small.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -485,7 +486,7 @@ test('from July on both years can be asked about, each by its own dates', async 
   assert.match(await say('What will my 2028 be like?'), /^I already know \d+ dates in my 2028\. .*On March 14 it's seven years since I met Leo\. /);
   const next = await say('Who will I still be writing to next year?');
   assert.match(next, /^I can't know that yet\. In [A-Z][a-z]+ \d{4} I wrote most with /);
-  assert.match(await say('What will my 2029 be like?'), /That is my life today, not a guess/);
+  assert.match(await say('What will my 2029 be like?'), /That is my life (?:today|as of \p{L}+ \d{4}), not a guess/u);
 });
 
 test('a guess says nothing of a month that is over', async () => {
@@ -769,4 +770,12 @@ test('more steps today than yesterday: what is counted so far, and no guess', as
   }
   const none = await ask('Will I walk more today than yesterday?');
   assert.ok(none.kind === 'unknown' && none.why === 'There are no steps here from yesterday, so there is nothing to compare.');
+});
+
+test('where I live is told as of the month my data ends in, in both languages', async () => {
+  await each(irene({}, '2027-01-05'), [
+    ['Where will I live in 2027?', "If everything stays as it is now, in 2027 I'd live in Berlin, and Anna and I would have written for 8 years. That is my life as of November 2026, not a guess."],
+    ['Где я буду жить в 2027?', 'Если всё останется как сейчас, в 2027 году: дом: Берлин, Anna Berg и я на связи 8 лет. Это моя жизнь на ноябрь 2026 года, а не догадка.'],
+    ['Расскажи обо мне', 'Меня зовут Irene Brooks. Дом (ноябрь 2026): Берлин. Близкие: Anna, Leo и дедушка. Работа по LinkedIn (ноябрь 2026): Lumen Studio, senior designer.'],
+  ]);
 });

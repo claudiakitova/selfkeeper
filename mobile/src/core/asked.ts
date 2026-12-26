@@ -115,9 +115,10 @@ function inRussianToo(line: AboutLine, life: Life, mine: Mine, today: string): s
   }
   // what my data knew long ago is said with its month
   const then = /^(?:(?:LinkedIn|My list of jobs) says that in|In) (\p{L}+) (\d{4}) I /u.exec(line.text);
-  const at = then ? ` (${ru.date(`${then[1]} ${then[2]}`)})` : '';
-  const home = /I lived? in (.+)\.$/u.exec(line.text);
-  if (line.slot === 'home' && home) return `Дом${at}: ${ru.placeRu(home[1])}.`;
+  const month = (name: string, year: string) => ` (${ru.monthLabel(Number(year) * 12 + MONTH_NAMES.indexOf(name))})`;
+  const at = then ? month(then[1], then[2]) : '';
+  const home = /I lived? in (.+?)(?:, as of (\p{L}+) (\d{4}))?\.$/u.exec(line.text);
+  if (line.slot === 'home' && home) return `Дом${home[2] ? month(home[2], home[3]) : at}: ${ru.placeRu(home[1])}.`;
   const work = /I work(?:ed)? at (.+?)(?: as an? (.+))?\.$/u.exec(line.text);
   if (line.slot === 'work' && work) return `Работа по ${line.text.startsWith('My list') ? 'моему списку' : 'LinkedIn'}${at}: ${work[1]}${work[2] ? `, ${work[2]}` : ''}.`;
   return null;
@@ -659,8 +660,8 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   // "Life is hard without Dad" about someone who has died gets what "I miss Dad" gets
   const without = heavy?.who && (await lostNow(heavy.who, question, at)) ? heavy.who : null;
   if (heavy && !without) {
-    const own = await answerTo(question, at);
-    return own.reply.kind === 'held' || own.reply.kind === 'help' ? own : { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine), heavy.who && about(heavy.who, at).person) };
+    const own = leadAtOnce(question, at, marksOf(at.mine)) ?? aboutDark(question, at, marksOf(at.mine));
+    return { meant: question, matches: { kind: 'nothing' }, reply: own?.kind === 'held' || own?.kind === 'help' ? own : heavyDay(question, at, marksOf(at.mine), heavy.who && about(heavy.who, at).person) };
   }
   const reach = reaching(question);
   if (reach) {

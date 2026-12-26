@@ -565,7 +565,10 @@ function oneGuess(ahead: Ahead, life: LeadLife, marks: Marks, russian: boolean):
 function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): string {
   const lines = life.me?.lines ?? [];
   const first = (pattern: RegExp) => lines.map((line) => pattern.exec(line)?.[1]).find(Boolean);
-  const home = first(/^I live in ([^.]+)\.$/u);
+  const home = first(/^I live in ([^.]+?)(?:, as of \p{L}+ \d{4})?\.$/u);
+  // where my data ends before today, it is my life of that month
+  const [, name, last] = lines.map((line) => /^I live in [^.]+, as of (\p{L}+) (\d{4})\.$/u.exec(line)).find(Boolean) ?? [];
+  const now = name ? (russian ? `на ${ru.monthLabel(Number(last) * 12 + MONTH_NAMES.indexOf(name))} года` : `as of ${name} ${last}`) : russian ? 'сегодня' : 'today';
   const work = first(/^(?:(?:LinkedIn|My list of jobs) says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
   const friend = ahead.stay?.people.find(({ chance }) => chance >= 0.65)?.name;
   const since = friend ? life.people.find((p) => p.name === friend)?.first.slice(0, 4) : undefined;
@@ -579,7 +582,7 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
       ...(friend && years > 0 ? [`${ru.personRu(friend)} и я на связи ${years} ${ru.plural(years, 'год', 'года', 'лет')}`] : []),
     ];
     if (!parts.length) return `${year} год слишком далеко для догадки.`;
-    return `Если всё останется как сейчас, в ${year} году: ${parts.join(', ')}. Это моя жизнь сегодня, а не догадка.`;
+    return `Если всё останется как сейчас, в ${year} году: ${parts.join(', ')}. Это моя жизнь ${now}, а не догадка.`;
   }
   const parts = [
     ...(born && born < 100 ? [`I'd turn ${born}`] : []),
@@ -587,7 +590,7 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
     ...(friend && years > 0 ? [`${called(friend, life.people as never)} and I would have written for ${years} ${years === 1 ? 'year' : 'years'}`] : []),
   ];
   if (!parts.length) return `${year} is too far to guess.`;
-  return `If everything stays as it is now, in ${year} ${parts.length === 2 ? parts.join(', and ') : joined(parts)}. That is my life today, not a guess.`;
+  return `If everything stays as it is now, in ${year} ${parts.length === 2 ? parts.join(', and ') : joined(parts)}. That is my life ${now}, not a guess.`;
 }
 
 /** How good my guesses are: how often the ones here were right when tried on my past. Null when the question is another one. */

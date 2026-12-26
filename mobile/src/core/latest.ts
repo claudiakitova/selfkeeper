@@ -168,7 +168,9 @@ export function aboutLatest(question: string, life: LeadLife, marks: Marks): Rep
     return answered(russian ? `${ruSeveral[last ? 0 : 1]}${during || ' здесь'}: ${ru.date(when(top.day))}${towns.length ? `, ${ru.inWords(towns.map(ru.placeRu))}` : ''}.`
       : `The ${last ? 'last' : 'first'} photos${during || ' here'} are from ${at(top.day, false)}${towns.length ? `, taken in ${joined(towns)}` : ''}.`, [top, ...every.filter((entry) => entry !== top && !hide?.(entry))]);
   }
-  const open = every.filter((entry) => !hide?.(entry) && !hard(entry.text) && tellable(life, entry.text));
+  // a life has thousands of notes, and only the nearest are shown: no more of them are read
+  const open: Entry[] = [];
+  for (const entry of every) if (!hide?.(entry) && !hard(entry.text) && tellable(life, entry.text) && open.push(entry) > 30) break;
   if (!open.length) return null;
   const say = russian ? `${ruOne[last ? 0 : 1]}${during || ' здесь'}: ${at(open[0].day, true)}. ${quote(open[0].text, true, 30)}` : `${head(1, false)} from ${at(open[0].day, false)}. ${quote(open[0].text, false, 30)}`;
   return { ...(answered(say, open.slice(1), open[0].day) as Extract<Reply, { kind: 'answer' }>), apart: true };
