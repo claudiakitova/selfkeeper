@@ -102,7 +102,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
       ...saidUnder(mine, 'chapter:').map(([rest, words]) => line(when(rest.split(':')[0]), words)),
       ...saidUnder(mine, 'care:').filter(([, words]) => words !== 'yes').map(([time, words]) => line(when(time), words)),
     ]),
-    part('What I dreaded, and how it was', things('dread', 'text', 'how', 'line')),
+    part('What I was worried about, and how it was', things('dread', 'text', 'how', 'line')),
     part('Letters to myself', things('toself', 'text')),
     part('Big things I want', things('wish', 'text', 'step')),
     part('On my list', things('chore', 'text')),

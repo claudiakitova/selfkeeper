@@ -1,4 +1,4 @@
-// "What am I dreading?", "What is on my list?", "How many of my wishes came true?", "How many times did I tell the canoe story?",
+// "What am I worried about?", "What is on my list?", "How many of my wishes came true?", "How many times did I tell the canoe story?",
 // «Чего я хочу?»: the pages about what is ahead of me, asked about. An answer says what its page says, in the page's own words where
 // it has them (dread.ts, wishes.ts, chores.ts, move.ts, wanted.ts, retold.ts), and a button opens the page.
 //
@@ -134,11 +134,11 @@ const DREAD = [
 ];
 /** Fear in other words: what I wrote about it myself is told too (self.ts). */
 const AFRAID = [
-  re(`what (?:am i|i'm|i am) ${VERY}(?:afraid|scared|frightened|worried|nervous|anxious|terrified) (?:of|about)${NOW}|what do i ${VERY}(?:fear|worry about)${NOW}|what are my (?:biggest |greatest |worst )?(?:fears|worries)${NOW}|what (?:scares|worries|frightens) me${NOW}`),
+  re(`(?:what (?:am i|have i been|i'm|i am)|(?:show me |list )?(?:the )?things (?:that )?i(?:'m| am)) ${VERY}(?:afraid|scared|frightened|worried|nervous|anxious|terrified) (?:of|about)${NOW}|what do i ${VERY}(?:fear|worry about)${NOW}|what are my (?:biggest |greatest |worst )?(?:fears|worries)${NOW}|what (?:scares|worries|frightens) me${NOW}`),
   re(`чего я ${VERY_RU}(?:боюсь|опасаюсь)${NOW_RU}|что меня ${VERY_RU}(?:пугает|тревожит|беспокоит)${NOW_RU}|(?:какие у меня|какие мои|мои) (?:главные |самые большие )?страхи|(?:о чем|за что) я ${VERY_RU}(?:тревожусь|беспокоюсь|переживаю)${NOW_RU}`),
 ];
 const BETTER = [
-  re("how (?:many|often|much)(?: of)?(?: the| my)?(?: things)?(?: (?:that |what )?i(?:'ve| have|'d| had)? (?:dread(?:ed)?|been dreading)| dreads) (?:went|go|did go|turned out|were|was) (?:better|well|fine|ok)(?: than i (?:thought|feared|wrote|expected))?|how did (?:the )?(?:things (?:that )?i(?:'ve| had)? dreaded|what i dreaded) (?:go|turn out)"),
+  re("how (?:many|often|much)(?: of)?(?: the| my)?(?: things)?(?: (?:that |what )?i(?:'ve| have|'d| had| was)?(?: been)? (?:dread(?:ed|ing)?|worr(?:y|ied) about)| dreads| worries) (?:went|go|did go|turned out|were|was) (?:better|well|fine|ok)(?: than i (?:thought|feared|wrote|expected))?|how did (?:the )?(?:things (?:that )?i(?:'ve| had| was)? (?:dreaded|worried about)|what i (?:dreaded|was worried about)) (?:go|turn out)"),
   re('(?:как|чем) (?:прошло|закончилось|кончилось) (?:то, )?чего я (?:боял(?:ась|ся)|опасал(?:ась|ся))'),
 ];
 const WISH = [
@@ -272,7 +272,7 @@ export function aboutMyPages(question: string, { pages, mine, today }: LeadLife,
       if (wrote?.kind === 'answer') return said && closedOnes(pages.dreads()).length ? { ...wrote, say: `${wrote.say} ${said}`, open: 'dread' } : wrote;
       if (!said) return wrote;
     }
-    return answered(said ?? (russian ? 'Здесь пока ничего не записано.' : 'Nothing I dread is written down here.'), { open: 'dread' });
+    return answered(said ?? (russian ? 'Здесь пока ничего не записано.' : "Nothing I'm worried about is written down here."), { open: 'dread' });
   }
 
   if (asks(CAME)) {

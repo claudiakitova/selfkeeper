@@ -25,7 +25,7 @@ export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'ho
 export type PartOfMine = (typeof PARTS)[number];
 export const PART_TITLES: Record<PartOfMine, string> = {
   notes: 'My notes and plans', days: 'A line about a day', answers: 'What I was asked, and answered', self: 'Notes to myself', people: 'About my people', about: 'About me', homes: 'Where I lived',
-  places: 'Countries and towns', times: 'Times of my life', dread: 'What I dreaded', letters: 'Letters to myself', wish: 'Big things I want', chore: 'On my list', story: 'Stories we tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
+  places: 'Countries and towns', times: 'Times of my life', dread: 'What I was worried about', letters: 'Letters to myself', wish: 'Big things I want', chore: 'On my list', story: 'Stories I tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
 };
 
 /** One thing I wrote. */
@@ -118,7 +118,7 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
     const opens = at(parts.opens);
     const closed = opens > today && !parts.how && parts.apart === undefined ? `Closed until ${when(opens)}` : null;
     const day = at(parts.day) || (opens ? addDays(opens, -1) : '');
-    put('dread', id, parts.text, { more: [parts.how ?? '', parts.line ?? ''], under: closed ?? (day ? `For ${when(day)}` : wroteOn(at(parts.on))), at: day || at(parts.on), closed, instead: closed ? 'Something I dread' : null, key, gone, page: { to: '/dread', title: 'What am I dreading?' } });
+    put('dread', id, parts.text, { more: [parts.how ?? '', parts.line ?? ''], under: closed ?? (day ? `For ${when(day)}` : wroteOn(at(parts.on))), at: day || at(parts.on), closed, instead: closed ? "Something I'm worried about" : null, key, gone, page: { to: '/dread', title: 'What am I worried about?' } });
   }
   for (const { id, parts, key, gone } of things('toself')) {
     if (!parts.text) continue;

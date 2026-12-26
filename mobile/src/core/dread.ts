@@ -91,7 +91,7 @@ export function better(all: Dread[]): Often | null {
   return yes * 2 >= answered.length ? often(yes, answered.length) : null;
 }
 
-export const betterWords = ({ yes, all }: Often): string => `Of ${all} things I dreaded, ${yes} went better than I wrote.`;
+export const betterWords = ({ yes, all }: Often): string => `Of ${all} things I was worried about, ${yes} went better than I wrote.`;
 
 /** What stands under one that is over: how it was in my words, else in the word I chose, and its day. */
 export function howLine({ how, line, day }: Dread, today: string): string {

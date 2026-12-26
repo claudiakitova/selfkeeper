@@ -207,8 +207,8 @@ test("somebody's birthday: what I wrote about it, and a year with nothing says s
   const next = await ask("How will Grandpa's birthday go?");
   assert.equal(say(next), `Grandpa turns 94 on June 18. ${table}`);
   assert.ok(next.kind === 'answer' && next.plan === '2027-06-18' && next.day === '2023-06-18');
-  assert.equal(say(await ask("How was Mom's birthday last year?")), 'Nothing here is written about Mom\'s birthday in 2025. On May 9, 2021 I wrote: “С днём рождения, мама! Happy birthday, Mom.”');
-  assert.equal(say(await ask('Как прошёл день рождения мамы в прошлом году?')), 'О дне рождения мамы в 2025 году здесь ничего не написано. 9 мая 2021, мои слова: «С днём рождения, мама! Happy birthday, Mom».');
+  assert.equal(say(await ask("How was Mom's birthday last year?")), 'Nothing here is written about Mom\'s birthday in 2025. On May 9, 2021 I wrote: “Happy birthday, Mom. Thank you for everything.”');
+  assert.equal(say(await ask('Как прошёл день рождения мамы в прошлом году?')), 'О дне рождения мамы в 2025 году здесь ничего не написано. 9 мая 2021, мои слова: «Happy birthday, Mom. Thank you for everything».');
   assert.equal(say(await ask('What did I write to Anna for her last birthday?')), '? Nothing I wrote to Anna on Mar 13, 2026 is here.');
   assert.equal(say(await ask("How was Leo's birthday last year?")), "? Leo's birthday isn't in my data.");
   // when it is, whose it is, and what to give are other questions

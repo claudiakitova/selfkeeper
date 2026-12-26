@@ -40,7 +40,7 @@ export function Share({ yes, of, words }: { yes: number; of: number; words: stri
   );
 }
 
-/** "Of 9 things I dreaded, 6 went better than I wrote." with its dots, and what belongs under it. */
+/** "Of 9 things I was worried about, 6 went better than I wrote." with its dots, and what belongs under it. */
 export function HowOften({ words, count, note, children }: { words: string; count: Often; note?: string; children?: ReactNode }) {
   return (
     <Card>

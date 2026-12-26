@@ -67,7 +67,7 @@ test('a year of the made-up life: how each date went last time, in her own words
     ['Six years since I met Leo', "“At Anna's birthday party.”"],
     ['Five years since I moved in with Leo', '“Boxes everywhere. We wanted a home with room for both our desks.”'],
     ['Two years since Japan', '“Two weeks in Japan, and I want to stay forever.”'],
-    ["Mom's birthday", '2021: “С днём рождения, мама! Happy birthday, Mom.”'],
+    ["Mom's birthday", '2021: “Happy birthday, Mom. Thank you for everything.”'],
     ['One year since Kraków', '“He showed me the street he grew up on.”'],
     ['Three years since I started at Lumen Studio', '“First day at Lumen. Everyone was kind.”'],
     ['Grandpa turns 94', '2023: “Grandpa turned 90 today. Four generations around one table.”'],

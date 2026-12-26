@@ -18,7 +18,7 @@ const lines = ({ first, rows }: Forecast) => [first, ...rows].map(({ title, deta
 
 const EN = [
   ["I'll probably go to Lisbon", 'It came up in November, December and January. Places like that became a trip within half a year.', '4/5', 'about 4 of 5 times', 'wanted'],
-  ['What I dread will go better', 'It went better than I wrote', '6/9', '6 of 9 times', 'dread'],
+  ['What worries me will go better', 'It went better than I wrote', '6/9', '6 of 9 times', 'dread'],
   ['An old friend will write back', 'The same day, if I write first', '8/14', '8 of 14 times', 'silence'],
   ['Some of my wishes will come true', '“A garden of my own”, “See the northern lights” and 5 more', '3/5', 'about 3 of 5 in two years', 'wishes'],
   ['13 dates are sure', 'Grandpa turns 94 on June 18', '', '', 'ahead'],

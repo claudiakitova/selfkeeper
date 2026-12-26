@@ -1,4 +1,4 @@
-// What am I dreading? I write it down with its day, and it is closed until the day after: until then the page says only that it
+// What am I worried about? I write it down with its day, and it is closed until the day after: until then the page says only that it
 // is closed and until when. Then my words come back, and it asks once how it was. How often it went better than I wrote is
 // counted from my own answers. What tells of a death or an illness, or falls in a time I handle with care, closes and comes back
 // too, without a question and without a count. The rules are in core/dread.ts and core/ahead-me.ts. Opened from Me; with `id`,
@@ -92,7 +92,7 @@ export default function DreadPage() {
 
   return (
     <>
-      <Stack.Screen options={{ title: only ? 'How was it really?' : 'What am I dreading?' }} />
+      <Stack.Screen options={{ title: only ? 'How was it really?' : 'What am I worried about?' }} />
       <Screen padTop={false}>
         {now ? opened(now) : null}
         {only ? (
@@ -149,7 +149,7 @@ function NewOne({ first, onNotNow, onClose }: { first: boolean; onNotNow?: () =>
       <Write
         typing="dread:new"
         field="dread"
-        label="What am I dreading?"
+        label="What am I worried about?"
         placeholder="The driving test. I’ll stall at the first light."
         tall
         button={until ? `Close it until ${until}` : 'Put it away'}

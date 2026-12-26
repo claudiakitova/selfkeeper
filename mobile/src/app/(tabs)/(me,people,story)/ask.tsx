@@ -422,7 +422,7 @@ function AskPage() {
                 </>
               ) : (
                 <T kind="small" soft>
-                  Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what we wrote in my chats and
+                  Selfkeeper looks through everything it has on this phone: my notes, posts, photos, chats and
                   more.
                 </T>
               )}

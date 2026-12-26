@@ -9,7 +9,7 @@ Timeline export, Facebook posts with Meta's broken text encoding, Instagram post
 In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from, and comes
 minutes or a few hours later, now and then the next morning (answered).
 Her last year and a bit (NEW: September 2025 to November 2026) was added later, with dice of its own, so that everything
-before it stayed as it was. The same goes for what "Looking back" and "Stories we tell" need (LOOKED_UP and after it): six
+before it stayed as it was. The same goes for what "Looking back" and "Stories I tell" need (LOOKED_UP and after it): six
 years of searches that turn from English to German, more AI chats every year, a cello that went quiet in May 2026, and
 a canoe that got away from her and Anna in 2019. None of it is in her chats, so every count of her messages stays as it was.
 """
@@ -53,7 +53,7 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
             ("It's cold, wear a scarf", "I'm wearing two"), ("How is Grandpa's knee?", "better. he walked to the garden today"),
             ("Send me a photo", "sending one now"), ("Good night, my dear", "good night, Mom ❤️"),
             ("Did you get the package?", "it came today, thank you!"), ("When will I see you?", "next weekend, I'll take the early train"),
-            ("Как ты?", "всё хорошо, мам. позвоню вечером"), ("Спокойной ночи", "спокойной ночи, мам ❤️")],
+            ("How are you?", "all good, Mom. I'll call you tonight"), ("Sleep well", "sleep well, Mom ❤️")],
     "Leo Hart": [("See you at 7?", "yes! I'll bring wine"), ("What do you want for dinner?", "pasta. it's always pasta"),
                  ("Running late, sorry", "no rush, I'm still at the studio"), ("I miss you", "miss you more. home by 8"),
                  ("How was your day?", "long. tell you over dinner"), ("Movie tonight?", "yes, you pick this time"),
@@ -81,10 +81,10 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
 }
 TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
 HOURS = {  # the hours a message of theirs makes sense in; any other message can come at any hour of the day
-    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Спокойной ночи": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
+    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Sleep well": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
     "What do you want for dinner?": (15, 19), "Are you free tonight?": (12, 18), "Did you eat today?": (18, 21), "Running late, sorry": (16, 19),
     "Did you get home ok?": (21, 23), "Did you get home safely?": (19, 22), "Lunch?": (11, 13), "How was your day?": (17, 20),
-    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "Как ты?": (9, 17), "Are you home?": (16, 21),
+    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "How are you?": (9, 17), "Are you home?": (16, 21),
 }
 CAN_WAIT = {  # messages it is natural to answer the next morning
     "Love you, sweetheart", "How are you, sweetheart?", "The tomatoes are ripe", "I found your old drawings", "Come visit soon", "How are you holding up?",
@@ -353,7 +353,7 @@ def meta(text):
 def social():
     posts = [("2019-03-02", "First day at the bookshop. Smells like paper and coffee."), ("2019-09-02", "Back to school: evening design course, twice a week. I want to make things, not just sell them."),
              ("2019-10-13", "Krakow in the fall is unreal."), ("2020-04-11", "Week four at home. Baking bread like everyone else."),
-             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "С днём рождения, мама! Happy birthday, Mom."),
+             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "Happy birthday, Mom. Thank you for everything."),
              ("2021-08-16", "Lisbon, you have my heart."), ("2022-04-02", "Boxes everywhere. We wanted a home with room for both our desks."),
              ("2023-06-18", "Grandpa turned 90 today. Four generations around one table."), ("2024-03-10", "Meet Pixel. She owns us now."),
              ("2025-04-15", "Two weeks in Japan, and I want to stay forever."),

@@ -43,7 +43,7 @@ export default function ToldPage() {
   const held = one !== undefined && heldBack(one.story);
   return (
     <Screen padTop={false}>
-      <Stack.Screen options={{ title: one ? 'A story we tell' : 'Stories we tell' }} />
+      <Stack.Screen options={{ title: one ? 'A story I tell' : 'Stories I tell' }} />
       {!stories ? <T soft>Looking through my messages…</T> : null}
       {one && held ? <OnlyKept story={one.story} onRemove={() => remove(one.story)} /> : null}
       {one && !held ? <Told key={id} one={one} /> : null}
@@ -235,7 +235,7 @@ function NameOne({ today, open }: { today: string; open: boolean }) {
     <>
       <Card>
         <Head>
-          <T kind="heading">Name a story we tell</T>
+          <T kind="heading">Name a story I tell</T>
         </Head>
         <T kind="small" soft>
           I give it a name, and the phone finds every day it was told

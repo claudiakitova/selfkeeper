@@ -295,6 +295,22 @@ export const SOURCES: Source[] = [
     },
   },
   {
+    id: 'claude',
+    asked: { says: 'The link comes by email.', look: 0, late: 3 },
+    reads: ['chats with Claude'],
+    name: 'Claude',
+    gives: 'What I asked about, with dates',
+    wait: 'Ready in hours to a few days',
+    open: { title: 'Open claude.ai', url: 'https://claude.ai/settings' },
+    steps: [
+      'The Claude app on a phone has no export, so I sign in on this page.',
+      'Open "Privacy" and press "Export data".',
+      'A link comes by email. It works for 24 hours and maybe only once, so I download the file as soon as it comes.',
+    ],
+    help: { title: 'The steps on their help page', url: 'https://support.claude.com/en/articles/9450526-export-your-claude-data' },
+    again: { where: 'On the page', steps: ['Open "Privacy" and press "Export data".', 'Download the file as soon as the link comes: it works for 24 hours.'] },
+  },
+  {
     id: 'telegram',
     reads: ['Telegram chats'],
     name: 'Telegram',
@@ -373,7 +389,7 @@ export const SOURCES: Source[] = [
   },
 ];
 
-/** Where more of my words are, beside the twelve services above: they stand under one row of their own, and don't count in "5 of 12 services". */
+/** Where more of my words are, beside the services above: they stand under one row of their own, and don't count in "5 of 13 services". */
 export const MORE_SOURCES: Source[] = [
   {
     id: 'journal',
@@ -410,22 +426,6 @@ export const MORE_SOURCES: Source[] = [
     now: true,
     steps: ['In the Journey app: "Settings", then "Data & Cloud Services", then the place my journal is kept in.', 'Press "Export" and choose the ZIP file, not a document.', 'Save the zip to this phone.'],
     again: { where: 'In the Journey app', steps: ['"Settings", "Data & Cloud Services", the place my journal is kept in, then "Export".', 'Choose the ZIP file, and save it to this phone.'] },
-  },
-  {
-    id: 'claude',
-    asked: { says: 'The link comes by email.', look: 0, late: 3 },
-    reads: ['chats with Claude'],
-    name: 'Claude',
-    gives: 'What I asked about, with dates',
-    wait: 'Ready in hours to a few days',
-    open: { title: 'Open claude.ai', url: 'https://claude.ai/settings' },
-    steps: [
-      'The Claude app on a phone has no export, so I sign in on this page.',
-      'Open "Privacy" and press "Export data".',
-      'A link comes by email. It works for 24 hours and maybe only once, so I download the file as soon as it comes.',
-    ],
-    help: { title: 'The steps on their help page', url: 'https://support.claude.com/en/articles/9450526-export-your-claude-data' },
-    again: { where: 'On the page', steps: ['Open "Privacy" and press "Export data".', 'Download the file as soon as the link comes: it works for 24 hours.'] },
   },
   {
     id: 'signal',

@@ -51,7 +51,7 @@ function place(life: LeadLife, russian: boolean): Foreseen | null {
 function dread(life: LeadLife, russian: boolean): Foreseen | null {
   const count = life.pages && better(life.pages.dreads());
   if (!count) return null;
-  return { id: 'dread', open: 'dread', title: russian ? 'То, что меня пугает, пройдёт лучше' : 'What I dread will go better', detail: russian ? 'Выходило лучше, чем мне казалось' : 'It went better than I wrote', ...drawn(count, russian) };
+  return { id: 'dread', open: 'dread', title: russian ? 'То, что меня пугает, пройдёт лучше' : 'What worries me will go better', detail: russian ? 'Выходило лучше, чем мне казалось' : 'It went better than I wrote', ...drawn(count, russian) };
 }
 
 /** The same day when at least half of them did, and otherwise that they wrote back at all. */

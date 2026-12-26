@@ -238,7 +238,7 @@ export function replyWords(lang: Lang) {
     close: 'Close, but not an answer',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
-    open: { someone: 'Add someone by hand', ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I dreading?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story we tell', comesup: 'What comes up by itself', silence: 'After a long silence', wrote: 'Everything I wrote', out: 'Take out a chat or a service', letters: 'Letters to myself' },
+    open: { someone: 'Add someone by hand', ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I worried about?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story I tell', comesup: 'What comes up by itself', silence: 'After a long silence', wrote: 'Everything I wrote', out: 'Take out a chat or a service', letters: 'Letters to myself' },
     openDay: 'Open that day',
     see: (time: string) => (time.length === 4 ? `See my ${time}` : `See ${monthTitle(time)}`),
     plan: 'Write down a plan',

@@ -103,7 +103,7 @@ function Body() {
       <Stack.Screen name="comesup" options={{ title: 'What comes up by itself' }} />
       <Stack.Screen name="wanted" options={{ title: 'Places that keep coming up' }} />
       <Stack.Screen name="move" options={{ title: 'Do I expect to move?' }} />
-      <Stack.Screen name="dread" options={{ title: 'What am I dreading?' }} />
+      <Stack.Screen name="dread" options={{ title: 'What am I worried about?' }} />
       <Stack.Screen name="birthdays" options={{ title: 'Three birthdays' }} />
       <Stack.Screen name="someone" options={{ title: 'Add someone' }} />
       <Stack.Screen name="letters" options={{ title: 'A letter to myself' }} />

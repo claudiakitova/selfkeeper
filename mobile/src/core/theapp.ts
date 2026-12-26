@@ -177,7 +177,7 @@ const UNREAD: [typed: string, name: string][] = [
   ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
   ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
 ];
-/** The ones it reads beside the twelve (sources.ts: MORE_SOURCES), as people type them. */
+/** The ones it reads beside those (sources.ts: MORE_SOURCES), as people type them. */
 const READ_TOO = ['signal', 'сигнал', 'snapchat', 'snap', 'снапчат', 'снэпчат', 'tiktok', 'tik tok', 'тикток', 'тик ток', 'apple journal', 'journal', 'day one', 'journey', 'claude', 'gemini', 'letterboxd', 'storygraph'];
 const UNREAD_NAMES = UNREAD.map(([typed]) => typed).join('|');
 const UNREAD_WORDS = UNREAD.flatMap(([typed]) => typed.split('|'));

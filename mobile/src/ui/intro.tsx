@@ -211,7 +211,7 @@ function Predicts({ full = false }: { full?: boolean }) {
         How many of your big wishes came true within two years
       </Point>
       <Point icon="mood" tint="mood" title="Will it be as bad as I think?" share={[6, 9, '6 of 9 times']}>
-        How often the things you dreaded went better than you thought
+        How often the things you were worried about went better than you thought
       </Point>
       <Point icon="message" tint="post" title="Will an old friend write back?" share={[8, 14, '8 of 14 times']}>
         How often friends answered the same day when you wrote after a long silence
@@ -334,7 +334,7 @@ function InTime() {
         <Moment icon="trip" tint="trip" when="August 2021" words="Nine days in Lisbon" small="Found from the day and place of the photos" />
         <Moment icon="person" tint="people" when="Today" words="Irene lives in Berlin" small="The closest people are Anna, Leo and Grandpa. If a line is wrong, Irene can change it." />
         <Moment icon="cake" tint="mood" when="June 18" words="Grandpa turns 94" small="What Irene wrote about it before stands under the date" />
-        <Moment icon="note" tint="note" when="A day Irene dreads" words="Irene writes it down" small="The note stays closed until the day after. Then the app asks how it really was." last />
+        <Moment icon="note" tint="note" when="A day Irene is worried about" words="Irene writes it down" small="The note stays closed until the day after. Then the app asks how it really was." last />
       </View>
     </>
   );
@@ -376,7 +376,7 @@ function WhatItGives() {
         If you leave a service or lose an account, your copy stays on your phone
       </Point>
       <Point icon="mood" tint="mood" title="Worry less">
-        When you dread something, it shows how often things went better than you thought
+        When something worries you, it shows how often things went better than you thought
       </Point>
       <Point icon="diary" tint="note" title="Trust yourself">
         When you have a big choice to make, it shows how you chose before and what mattered to you

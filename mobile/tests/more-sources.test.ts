@@ -40,12 +40,12 @@ test('each of them has steps, a wait the lists know, and a name of its own', () 
   }
 });
 
-test('they don’t count in "5 of 12 services", and are said beside them', async () => {
+test('they don’t count in "5 of 13 services", and are said beside them', async () => {
   const life = buildLife([], [], [], towns, await read(claude, journal, snaps));
   const built = building(life.read, false, {});
   assert.equal(built.total, SOURCES.length + 1);
-  assert.equal(built.done, 0);
-  assert.equal(alsoIn(life.read), 'Also in: Day One, Snapchat and Claude.');
+  assert.equal(built.done, 1, 'Claude is one of the thirteen');
+  assert.equal(alsoIn(life.read), 'Also in: Day One and Snapchat.');
 });
 
 test('a life with only a diary has its months', async () => {

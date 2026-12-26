@@ -49,7 +49,7 @@ export function meCard({ letters = [], dreads, moves, chores, things, notes = []
   if (dread) {
     return {
       label: dread.opens === today ? 'Opened today' : `Opened on ${dateIn(dread.opens, today)}`,
-      title: 'Something I dreaded is open again',
+      title: 'One of my worries is open again',
       detail: `I wrote it on ${dateIn(dread.on, today)}`,
       button: 'How was it really?',
       to: '/dread',
@@ -89,7 +89,7 @@ export function meCard({ letters = [], dreads, moves, chores, things, notes = []
 export function mePages({ letters = [], dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things' | 'notes'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
   const pages: Page[] = [
     { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes), invite: WISHES_INVITE, calm: WISHES_INVITE, used: wishes.length > 0 },
-    { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
+    { key: 'dread', title: 'What am I worried about?', short: 'my worries', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
     { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE, calm: WAITING_INVITE, used: chores.length > 0 },
     { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today), calm: moveInvite(born, today), used: moves.length > 0 },
     { key: 'letters', title: 'A letter to myself', short: 'a letter to myself', line: lettersLine(letters, today), invite: LETTERS_INVITE, calm: LETTERS_CALM, used: letters.length > 0 },

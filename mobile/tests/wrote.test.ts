@@ -68,7 +68,7 @@ test('each thing once, part by part, with when it was', () => {
     'places: Sopot / I added it, there in 1994',
     'times: A time I handle with care / 2021, with care',
     'times: The bookshop years / My name for the time from Mar 2019',
-    'dread: Something I dread / Closed until Jan 5, 2027',
+    "dread: Something I'm worried about / Closed until Jan 5, 2027",
     'wish: Learn the cello / I wrote it on Jan 10, 2022',
     'chore: Renew my passport / ',
     'story: How we met / ',
@@ -109,7 +109,7 @@ test('a search looks in my words, in what stands under them and in the title of 
   assert.equal(findWrote(wrote(), '  ').length, wrote().length);
   // closed: neither found by its words nor shown by a search for its date
   assert.deepEqual(found('exam'), []);
-  assert.ok(findWrote(wrote(), 'closed until').every((own) => rowWords(own, MINE) === 'Something I dread'));
+  assert.ok(findWrote(wrote(), 'closed until').every((own) => rowWords(own, MINE) === "Something I'm worried about"));
 });
 
 test('words that may mean danger say nothing on their row', () => {

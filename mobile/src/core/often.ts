@@ -1,4 +1,4 @@
-// How often something came true, counted in my own past: "Of 9 things I dreaded, 6 went better than I wrote." One rule for
+// How often something came true, counted in my own past: "Of 9 things I was worried about, 6 went better than I wrote." One rule for
 // every page that says such a thing: a count shows only once there are enough cases for it to mean something, and before
 // that the cases themselves show, without a count. It is a count of what happened, never a chance next to a name.
 //

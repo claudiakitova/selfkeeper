@@ -14,7 +14,7 @@ import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { lived } from '../core/planned.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
-import { SAMPLE_SAVED, sampleFromJson, sampleMine } from '../core/sample.ts';
+import { SAMPLE_MARKS, SAMPLE_SAVED, sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
@@ -891,8 +891,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   // a service I took out is none I still have to add, so nothing asks for a copy of it
   const shownList = useMemo(
-    () => ({ ...checklist, ...Object.fromEntries(outs(words).flatMap(({ what, id, on }) => (what === 'service' ? [[id, { status: 'skip', on, out: true } satisfies SourceState]] : []))) }),
-    [checklist, words],
+    () => ({ ...(sample ? SAMPLE_MARKS : {}), ...checklist, ...Object.fromEntries(outs(words).flatMap(({ what, id, on }) => (what === 'service' ? [[id, { status: 'skip', on, out: true } satisfies SourceState]] : []))) }),
+    [sample, checklist, words],
   );
 
   const typed = useMemo((): Typed => ({ mine: words, notes: keptNotes, homes, name: prefs.name }), [words, keptNotes, homes, prefs.name]);

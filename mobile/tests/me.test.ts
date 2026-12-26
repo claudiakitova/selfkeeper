@@ -31,7 +31,7 @@ import { lifeSoFar } from '../src/core/moments.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { building } from '../src/core/progress.ts';
-import { sampleFromJson } from '../src/core/sample.ts';
+import { SAMPLE_MARKS, sampleFromJson } from '../src/core/sample.ts';
 import { SOURCES } from '../src/core/sources.ts';
 import { dataEnd } from '../src/core/today.ts';
 
@@ -69,9 +69,9 @@ test('three numbers: photos, messages and countries, or the next ones this life 
 });
 
 test('progress in a line, and the next step in a sentence', () => {
-  // always "12 of 12 services", the one count of services every screen shows
-  assert.equal(progressLine(building(life.read, true)), `My photos and ${SOURCES.length} of ${SOURCES.length} services are in`);
-  // never "0 of 12": it reads as failing on the first day
+  // "12 of 12 services", the one count of services every screen shows: Irene doesn't use Claude
+  assert.equal(progressLine(building(life.read, true, SAMPLE_MARKS)), `My photos and ${SOURCES.length - 1} of ${SOURCES.length - 1} services are in`);
+  // never "0 of 13": it reads as failing on the first day
   assert.equal(progressLine(building(new Map(), false)), 'My digital self starts here · next: Photos');
   assert.equal(progressLine(building(new Map(), true)), 'My photos are in · next: WhatsApp');
   assert.ok(!progressLine(building(new Map(), true)).includes('0 of'));

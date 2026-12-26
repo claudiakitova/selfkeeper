@@ -68,7 +68,7 @@ export function topNumbers(life: Life | null, countries: number): Figure[] {
 }
 
 /** "My photos and WhatsApp are in · next: Telegram", the line under "Add to my digital self" on Me: said the way
- * progress.ts inWords says it, by names until three services are in, since "0 of 12" reads as failing. */
+ * progress.ts inWords says it, by names until three services are in, since "0 of 13" reads as failing. */
 export function progressLine(b: Building): string {
   return b.next ? `${inWords(b)} · next: ${b.next.name}` : inWords(b);
 }
@@ -322,7 +322,7 @@ export function keptKinds(life: Life): KeptKind[] {
 }
 
 /**
- * The line over everything read: "From my photos and 12 services", and the other apps when some kinds came from apps
+ * The line over everything read: "From my photos and 13 services", and the other apps when some kinds came from apps
  * that aren't among the services (a mood diary, Apple Health, a time tracker). It counts services the way Me and Add do,
  * and nothing else, so the three never show different numbers.
  */
