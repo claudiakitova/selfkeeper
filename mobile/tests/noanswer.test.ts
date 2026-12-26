@@ -52,7 +52,7 @@ test('a search with no question mark is one, and what is found is told', async (
   const ask = irene();
   for (const question of [...SEARCHED, ...SEARCHED_RU]) assert.ok(['answer', 'unknown'].includes((await ask(question)).kind), question);
   // told, and something of mine answers it
-  for (const question of ['I moved in with Leo in 2022', 'I went to Lisbon with Leo', 'I sleep badly lately', 'we adopted a cat', 'Я плохо сплю']) assert.equal((await ask(question)).kind, 'answer', question);
+  for (const question of ['I moved in with Leo in 2022', 'I went to Lisbon with Leo', 'I sleep badly lately', 'we adopted a cat', 'I may have gone to Lisbon in 2021', 'I’m going to Lisbon in July', 'Я плохо сплю', 'Мы ездили в Лиссабон летом', 'Я познакомилась с Лео в марте']) assert.equal((await ask(question)).kind, 'answer', question);
 });
 
 test('an answer that says more than nothing stays, and so does a question that data can answer', () => {

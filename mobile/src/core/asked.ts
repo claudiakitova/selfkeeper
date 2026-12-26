@@ -663,7 +663,10 @@ function onlyAWord(question: string, reply: Reply): boolean {
   if (!FROM_A_LINE.has(reply.from)) return false;
   const own = new Set(wordsIn(question));
   const said = new Set(wordsIn([reply.say, ...reply.lines.slice(0, 1).map(({ text }) => text)].join(' ')));
-  return own.size > 1 && [...own].filter((stem) => said.has(stem)).length < 2;
+  const both = [...own].filter((stem) => said.has(stem));
+  // a trip to the place I name, and the day I met the one I name, are what I told
+  if ((reply.from === 'trips' && both.length) || /(?<!\p{L})(?:met|познаком\p{L}+)(?!\p{L})/iu.test(question)) return false;
+  return own.size > 1 && both.length < 2;
 }
 async function searched(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
