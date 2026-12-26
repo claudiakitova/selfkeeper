@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import type { Part } from '../src/core/ahead-me.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { askOn, askWords, BORN_KEY, cameWords, hasNumbers, howWords, isDue, moveInvite, moveLine, moves, moveToday, myBirthYear, sampleMove, saidWords, saying, study, thenWords, waiting, type Says } from '../src/core/move.ts';
+import { askOn, askWords, BORN_KEY, cameWords, hasNumbers, howWords, isDue, moveInvite, moveLine, moves, moveToday, myBirthYear, NOBODY, sampleMove, saidWords, SAYS, saying, study, thenWords, waiting, type Says } from '../src/core/move.ts';
 
 const TODAY = '2027-01-08';
 const put = (mine: Mine, id: string, parts: Part[]) => parts.reduce((now, [part, words]) => withMine(now, mineKey.part('move', id, part), words), mine);
@@ -15,12 +15,11 @@ test("the study's numbers, for my age group and my own answer", () => {
   assert.deepEqual([share(1990, 'yes'), share(1990, 'unsure'), share(1990, 'no')], [70, 53, 26]);
   assert.equal(study(2000, 'no', TODAY)?.words, 'Of people in their twenties who said no, about a third had a new address a year later.');
   assert.equal(study(1990, 'unsure', TODAY)?.words, 'Of people from 30 to 42 who didn’t know, about half had a new address about two years later.');
-  assert.match(study(1990, 'no', TODAY)?.note ?? '', /^26 of 100\. From the National Longitudinal Survey of Youth 1997, US Bureau of Labor Statistics: people born 1980 to 1984/);
+  // whose numbers they are is in the code and the docs: on the screen nobody needs it
+  assert.equal(study(1990, 'no', TODAY)?.note, '26 of 100. It is not about me. A move inside the same city counts.');
+  for (const words of [NOBODY, ...SAYS.map(({ value }) => study(1997, value, TODAY)?.note ?? '')]) assert.ok(!/study|survey|bureau|america|\bUS\b/i.test(words), words);
   // a year of birth can mean two ages: what it says is right for both
   assert.match(study(1997, 'no', TODAY)?.note ?? '', /I turn 30 this year, so I’m counted with them\./);
-  // why it answers with two years: at that age it asks every other year
-  assert.match(study(1990, 'no', TODAY)?.note ?? '', /At that age it asks them every two years\./);
-  assert.ok(!/every two years/.test(study(2002, 'no', TODAY)?.note ?? ''));
   assert.ok(!/I turn/.test(`${study(1996, 'no', TODAY)?.note}${study(1998, 'no', TODAY)?.note}`));
 });
 
