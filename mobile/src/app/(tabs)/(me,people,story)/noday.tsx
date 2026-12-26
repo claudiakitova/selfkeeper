@@ -12,7 +12,7 @@ import { mineKey } from '../../../core/mine.ts';
 import { daysTaken, eveningsFree, nextDays, offerWords, saidWhen, weekdayName, type NoDay } from '../../../core/noday.ts';
 import { shortName } from '../../../core/person.ts';
 import { dateLabel } from '../../../core/today.ts';
-import { BackRow, DoneLine, Said } from '../../../ui/ahead/parts';
+import { BackRow, DidISend, DoneLine, Said } from '../../../ui/ahead/parts';
 import { usePlanNote } from '../../../ui/ahead/writing';
 import { openMessages, sendLine, useCalendar, usePeopleAhead } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
@@ -133,6 +133,7 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
   const [day, setDay] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false); // whether I sent it, where the phone doesn't say
   if (calendar === undefined) return <Loading />; // my calendar is being read
   const free = calendar ? eveningsFree(calendar, today, { taken }) : [];
   const near = free.length ? free : nextDays(today, 7);
@@ -141,12 +142,14 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
   const pick = (each: string) => {
     setDay(each === day ? null : each);
     setMore(false);
+    setAsking(false);
   };
   const offer = async () => {
     if (!day) return;
     setFailed(false);
     const how = await openMessages(offerWords(plan, day, today));
     if (how === 'failed') setFailed(true);
+    else if (how === 'unsure') setAsking(true);
     else if (how === 'opened') onOffered(day);
   };
   return (
@@ -162,12 +165,18 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
         <>
           <SectionHeading title={`My words to ${who}`} />
           <Said>{offerWords(plan, day, today)}</Said>
-          <Button title={`Suggest ${weekdayName(day)} to ${who}`} icon="message" onPress={offer} />
-          <View accessibilityLiveRegion="polite" aria-live="polite">
-            <T kind="small" soft>
-              {sendLine(failed)}
-            </T>
-          </View>
+          {asking ? (
+            <DidISend onYes={() => onOffered(day)} onNo={() => setAsking(false)} />
+          ) : (
+            <>
+              <Button title={`Suggest ${weekdayName(day)} to ${who}`} icon="message" onPress={offer} />
+              <View accessibilityLiveRegion="polite" aria-live="polite">
+                <T kind="small" soft>
+                  {sendLine(failed)}
+                </T>
+              </View>
+            </>
+          )}
         </>
       ) : (
         <T kind="small" soft>{`I tap a day, and see my words to ${who} before I send them.`}</T>

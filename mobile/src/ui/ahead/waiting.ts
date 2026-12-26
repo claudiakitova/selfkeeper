@@ -2,7 +2,7 @@
 // next evenings are free in the phone's calendar.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 
 import { phoneRecords } from '../../../modules/phone-records';
 import { noDayNow, readPeople, sampleEvenings, writeNow, type Read } from '../../core/ahead-people.ts';
@@ -70,10 +70,11 @@ export function useCalendar(): Evenings | null | undefined {
 }
 
 /** Hands my words to the phone, which asks where they go: nothing is sent before I press send there. `back`: I closed that
- * without choosing. On Android the phone doesn't say so, and in a browser it says nothing at all. */
-export async function openMessages(words: string): Promise<'opened' | 'back' | 'failed'> {
+ * without choosing. `unsure`: only an iPhone says so, and everywhere else I'm asked (parts.tsx: `DidISend`). */
+export async function openMessages(words: string): Promise<'opened' | 'unsure' | 'back' | 'failed'> {
   try {
     const done = (await Share.share({ message: words })) as { action: string } | undefined;
+    if (Platform.OS !== 'ios') return 'unsure';
     return done?.action === Share.dismissedAction ? 'back' : 'opened';
   } catch {
     return 'failed';

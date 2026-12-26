@@ -88,6 +88,9 @@ test('not today: quiet until its day, or off my list, and back again', () => {
   // put off while the clock runs: the time so far is kept
   const running = put({}, coat.id, starting(coat, NOW));
   assert.equal(only(read(put(running, coat.id, puttingOff(only(read(running, [COAT])), '2027-01-16', NOW + 4 * MINUTE)), [COAT])).spent, 4 * MINUTE);
+  // taken off the list after its clock ran, and put back: the time is still there
+  const ran = put({}, coat.id, takingOff(only(read(running, [COAT])), TODAY, NOW + 4 * MINUTE));
+  assert.equal(only(read(put(ran, coat.id, again(only(read(ran, [COAT])))), [COAT])).spent, 4 * MINUTE);
 });
 
 test('undoing Done gives back the time it had', () => {

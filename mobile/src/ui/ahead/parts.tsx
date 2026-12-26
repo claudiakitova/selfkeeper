@@ -53,6 +53,17 @@ function useSaid(words: string) {
   useEffect(() => AccessibilityInfo.announceForAccessibility(words), [words]);
 }
 
+/** After my messages were open, on a phone that doesn't say whether anything was sent from there. */
+export function DidISend({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
+  return (
+    <Card>
+      <T kind="subheading">Did I send it?</T>
+      <Button title="Yes, I sent it" icon="check" onPress={onYes} />
+      <Button title="Not yet" kind="quiet" onPress={onNo} />
+    </Card>
+  );
+}
+
 /** What I just did, with the way back. */
 export function DoneLine({ title, detail, onUndo }: { title: string; detail?: string; onUndo: () => void }) {
   useSaid(title);

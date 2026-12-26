@@ -22,7 +22,7 @@ import { shortName } from '../../../core/person.ts';
 import { maybeGone } from '../../../core/same.ts';
 import { lastWrote, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Times } from '../../../core/silence.ts';
 import { keepOutLine } from '../../../core/today.ts';
-import { DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
+import { DidISend, DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
 import { openMessages, sendLine, usePeopleAhead } from '../../../ui/ahead/waiting';
 import { Help } from '../../../ui/ask/Help';
 import { langOf } from '../../../ui/ask/say';
@@ -91,6 +91,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
   const key = mineKey.part('letter', name, 'on');
   const typing = useTyping('letter-typing', key, '', source === 'sample');
   const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false); // whether I sent it, where the phone doesn't say
   const stopped = useMemo(() => whereWeStopped(read, name), [read, name]);
   const begin = useMemo(() => openings(read, person), [read, person]);
   const next = useMemo(() => silentToday(read, today), [read, today]);
@@ -104,10 +105,13 @@ function Letter({ read, person }: { read: Read; person: Person }) {
     setFailed(false);
     const how = await openMessages(words);
     if (how === 'failed') setFailed(true);
-    else if (how === 'opened') {
-      setMine(key, today); // Undo is right there, when I sent nothing after all
-      forget();
-    }
+    else if (how === 'unsure') setAsking(true);
+    else if (how === 'opened') wrote();
+  };
+  const wrote = () => {
+    setAsking(false);
+    setMine(key, today); // Undo is right there, when I sent nothing after all
+    forget();
   };
   /** Takes my words off the phone. The way back has them while I'm on this page. */
   const forget = () => {
@@ -177,12 +181,18 @@ function Letter({ read, person }: { read: Read; person: Person }) {
           ))}
         </View>
       ) : null}
-      <Button title="Open my messages with this" icon="message" disabled={!words} onPress={open} />
-      <View accessibilityLiveRegion="polite" aria-live="polite">
-        <T kind="small" soft>
-          {sendLine(failed)}
-        </T>
-      </View>
+      {asking && words ? (
+        <DidISend onYes={wrote} onNo={() => setAsking(false)} />
+      ) : (
+        <>
+          <Button title="Open my messages with this" icon="message" disabled={!words} onPress={open} />
+          <View accessibilityLiveRegion="polite" aria-live="polite">
+            <T kind="small" soft>
+              {sendLine(failed)}
+            </T>
+          </View>
+        </>
+      )}
       {help}
       <QuietLink strong title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
     </>

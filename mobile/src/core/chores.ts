@@ -119,7 +119,7 @@ export const takingOff = (one: Chore, today: string, now: number): Part[] => [..
 /** Every part one can have, emptied: what comes before putting it back exactly as it was. */
 export const cleared: Part[] = ['text', 'on', 'from', 'running', 'spent', 'minutes', 'done', 'back', 'gone', 'apart'].map((part) => [part, null]);
 /** On my list again as it was, with the time it had. */
-export const again = (one: Chore): Part[] => [['done', null], ['gone', null], ['back', null], ['spent', one.minutes ? String(one.minutes * 60_000) : null], ['minutes', null]];
+export const again = (one: Chore): Part[] => [['done', null], ['gone', null], ['back', null], ...(one.minutes === null ? [] : [['spent', String(one.minutes * 60_000)] as Part]), ['minutes', null]];
 
 /** Whether the clock may have been left on: it ran for hours in one go. */
 export const leftOn = ({ running }: Chore, now: number): boolean => running !== null && now - running > FORGOTTEN * 60_000;
