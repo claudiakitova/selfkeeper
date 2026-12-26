@@ -5,12 +5,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { addBeen, before, changeFirst, changeLand, changeTown, offTheList, partTowns, saidFirst, takeLandOff, takeTownsOff, townsOf, type BeenForm, type Done, type MyTown, type Writes, type Wrong } from '../../../core/been.ts';
+import { addBeen, before, changeFirst, changeLand, changeTown, offTheList, partTowns, saidFirst, takeLandOff, takeTownsOff, townsOf, yearsThere, type BeenForm, type Done, type MyTown, type Writes, type Wrong } from '../../../core/been.ts';
 import type { Life } from '../../../core/life.ts';
 import { countryLine } from '../../../core/story.ts';
 import { BackRow, DoneLine } from '../../../ui/ahead/parts';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
+import { useLargeText } from '../../../ui/me/parts';
 import { useTyping } from '../../../ui/me/typing';
 import { Loading } from '../../../ui/start';
 import { NO_COUNTRY, useBeen } from '../../../ui/story/been';
@@ -91,7 +92,7 @@ function Page({ life, name }: { life: Life; name: string }) {
                 onPart={() => change('They’re towns of their own again.', partTowns(each, mine))}
               />
             ) : (
-              <TownRow key={each.town} each={each} first={!i} onPress={() => setTown(each.town)} />
+              <TownRow key={each.town} each={each} when={life ? yearsThere(each, life, mine) : ''} first={!i} onPress={() => setTown(each.town)} />
             ),
           )}
         </Card>
@@ -151,18 +152,19 @@ function Page({ life, name }: { life: Life; name: string }) {
   );
 }
 
-function TownRow({ each, first, onPress }: { each: MyTown; first: boolean; onPress: () => void }) {
+function TownRow({ each, when, first, onPress }: { each: MyTown; /** the years I was there */ when: string; first: boolean; onPress: () => void }) {
   const c = useColors();
-  const also = alsoCalled(each);
+  const large = useLargeText();
+  const also = [when, alsoCalled(each)].filter(Boolean).join('. ');
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[each.town, also].filter(Boolean).join('. ')}
-      accessibilityHint="Opens it, to change it or take it off"
+      accessibilityHint="Opens this town, to change it or take it off"
       onPress={onPress}
-      style={({ pressed }) => [styles.town, { borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.town, large ? { flexDirection: 'column', alignItems: 'flex-start', gap: 6 } : null, { borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: c.line, opacity: pressed ? 0.6 : 1 }]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={[large ? null : { flex: 1 }, { gap: 2 }]}>
         <T>{each.town}</T>
         {also ? (
           <T kind="small" soft>

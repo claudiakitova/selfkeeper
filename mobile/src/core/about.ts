@@ -17,6 +17,7 @@ import { homeRuns, type Life, type Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { hurts } from './gentle.ts';
 import { isEx } from './kin.ts';
+import { markOf } from './markof.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { firstOf } from './names.ts';
 import { homeNews, jobNews, type HomeNews, type JobNews, type Wrote } from './newnews.ts';
@@ -377,7 +378,7 @@ export function mattersLine(ownWords: OwnWord[]): Draft | null {
   return { text: `What matters to me: ${/[.!?…]$/.test(text) ? text : `${text}.`}`, source: `from my own words, ${found.day.slice(0, 4)}` };
 }
 
-/** The line about what matters that I said no to, so How I think doesn't offer the same one again. */
+/** A mark of the line about what matters that I said no to (markof.ts), so How I think doesn't offer the same one again. */
 export const notThisLineKey = 'about-not:matters';
 
 /**
@@ -388,7 +389,7 @@ export const notThisLineKey = 'about-not:matters';
 export function mattersOffer(ownWords: OwnWord[], mine: Mine): Draft | null {
   if (said(mine, mineKey.about('matters')) || marked(mine, hiddenKey('matters'))) return null;
   const line = mattersLine(ownWordsShown(ownWords, mine));
-  return line && line.text !== said(mine, notThisLineKey) ? line : null;
+  return line && markOf(line.text) !== said(mine, notThisLineKey) ? line : null;
 }
 
 /** My notes and my diary as sentences with their days, for whether I wrote about a new home or a new job. */

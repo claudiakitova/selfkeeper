@@ -179,7 +179,7 @@ const letters = (text: string): number => text.match(/\p{L}/gu)?.length ?? 0;
 
 /** Our last few words to each other, oldest first, as far back as it takes to say something; nothing that is hard, from a time
  * in care or about someone who doesn't come up. Empty when the very last ones can't be shown. */
-export function whereWeStopped({ files, mine }: Know, name: string): Turn[] {
+export function whereWeStopped({ files, mine }: Pick<Know, 'files' | 'mine'>, name: string): Turn[] {
   const out: Turn[] = [];
   const turns = kept(files).turns.get(name) ?? [];
   const last = turns.at(-1)?.day ?? '';

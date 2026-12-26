@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
-import { addBeen, before, changeFirst, changeLand, changeTown, landsOn, listChanged, myCountries, offTheList, partTowns, placesOf, saidFirst, takeLandOff, takeTownsOff, townsOf, type BeenForm, type BeenLife, type Done, type Writes, type Wrong } from '../src/core/been.ts';
+import { addBeen, asMyData, before, changeFirst, changeLand, changeTown, firstOnList, landsOn, listChanged, myCountries, myTowns, offTheList, partTowns, placesOf, saidFirst, takeLandOff, takeTownsOff, townsOf, yearsThere, type BeenForm, type BeenLife, type Done, type Writes, type Wrong } from '../src/core/been.ts';
 import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
@@ -271,4 +271,33 @@ test('a town where the country belongs is put under its country, and a word nobo
   assert.ok('problem' in wrong && wrong.sure);
   assert.equal(fine(addBeen({ ...FORM, country: 'Narnia' }, at({}), {}, TODAY, true)).country, 'Narnia');
   assert.ok('problem' in tryAdd({}, { country: 'Rome', town: 'Ostia' }));
+});
+
+test('Ask knows a place by the name I gave it, and says my first country and all my towns from my list', async () => {
+  const named = renameLand(rename({}, 'Japan', 'Kyoto', { town: 'Old capital', country: 'Japan' }), 'Portugal', 'Portugalia');
+  assert.equal(await say('When was I in Portugalia?', named), await say('When was I in Portugal?', {}));
+  assert.equal(await say('When was I in old capital?', named), await say('When was I in Kyoto?', {}));
+  assert.equal(asMyData('When was I in Portugalia?', life, {}), 'When was I in Portugalia?');
+  // a name something else in my data has already stays what I typed
+  assert.equal(asMyData('When was I in Berlin?', life, { [mineKey.part('town', 'Kyoto', 'as')]: 'Berlin' }), 'When was I in Berlin?');
+  // the first one, by the list I put right
+  const paris = add({}, { country: 'France', town: 'Paris', year: '2009' });
+  for (const question of ['What was the first country I went to?', 'Which was the first country I visited?', 'What was my first country?']) assert.equal(await say(question, paris), 'The first country on my list is France, in 2009.', question);
+  assert.equal(await say('Первая страна, где я была?', paris), 'Первая страна в моём списке: Франция, 2009.');
+  assert.match(await say('What was the first country I went to?', {}), /first trip/u, 'as before, when I changed nothing');
+  assert.equal(firstOnList(life, paris)?.country, 'France');
+  // the towns: with home when I changed nothing, and the ones on my list when I did
+  assert.match(await say('How many towns have I been to?', {}), /^I went to (\d+) places on my trips: .+\. With home, in Berlin, that makes \d+\.$/u);
+  const said = /^I've been to (\d+) towns: (.+)\.$/u.exec(await say('How many towns have I been to?', paris));
+  assert.ok(said && Number(said[1]) === myTowns(life, paris).length && /Paris/u.test(said[2]), String(said));
+});
+
+test('a town says the years I was there, so a wrong one can be told', () => {
+  const when = (mine: Mine, country: string, name: string) => yearsThere(town(mine, country, name), life, mine);
+  assert.equal(when({}, 'Portugal', 'Lisbon'), '2021 and 2022');
+  assert.equal(when({}, 'Japan', 'Kyoto'), '2025');
+  assert.equal(when(add({}, { country: 'France', town: 'Paris', year: '2009' }), 'France', 'Paris'), '2009');
+  assert.equal(yearsThere({ ids: ['Berlin'] }, life, {}), `${life.years[0].year} to 2026`);
+  // a time I handle with care says nothing
+  assert.equal(yearsThere({ ids: ['Lisbon'] }, life, { [mineKey.care('2021')]: 'yes' }), '2022');
 });

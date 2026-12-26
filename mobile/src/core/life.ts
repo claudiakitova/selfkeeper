@@ -487,7 +487,7 @@ const MOOD_PLAIN = new Map([['rad', 'very good'], ['meh', 'okay']]);
 /**
  * A month's mood, said only as far as the days go, in plain words (selfkeeper.py: mood_words): "mostly good" when more
  * than half the days were; "most often good" when it leads with less; "as often very good as okay" when two are the same;
- * "very good, good and okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers.
+ * "very good, good and okay, 4 days each" when more are; "3.8 on average" for moods kept as numbers.
  */
 export function moodWords(days: Dated2[]): string {
   if (/on average/.test(moodLine(days))) return moodLine(days).replace(/ \([^)]*\)$/, '');
@@ -496,5 +496,5 @@ export function moodWords(days: Dated2[]): string {
   const ranked = mostCommon(times);
   const top = ranked.filter(([, n]) => n === ranked[0][1]).map(([mood]) => mood);
   if (top.length === 1) return `${ranked[0][1] * 2 > days.length ? 'mostly' : 'most often'} ${top[0]}`;
-  return top.length === 2 ? `as often ${top[0]} as ${top[1]}` : `${joined(top)}, the same number of days each`;
+  return top.length === 2 ? `as often ${top[0]} as ${top[1]}` : `${joined(top)}, ${count(ranked[0][1], 'day')} each`;
 }

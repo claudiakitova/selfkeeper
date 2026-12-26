@@ -22,6 +22,7 @@ import {
   WHO_TYPING,
   alsoCalled,
   askGone,
+  asksGone,
   diedWords,
   goneWhen,
   isClose,
@@ -345,11 +346,11 @@ export function PhoneLine({ person, startOpen }: { person: Person; /** from the 
 }
 
 /** A quiet line in the accent color, a fingertip tall, that opens a field in its place. */
-export function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
+export function QuietLink({ title, label, onPress }: { title: string; label?: string; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} style={styles.link}>
-      <T kind="small" style={{ color: c.accent, fontWeight: strong ? '600' : undefined }}>
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
         {title}
       </T>
     </Pressable>
@@ -387,9 +388,9 @@ export function OtherNames({ person }: { person: Person }) {
     );
   }
   return names ? (
-    <QuietLink strong title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
+    <QuietLink title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
   ) : (
-    <QuietLink strong title={ask} onPress={field.start} />
+    <QuietLink title={ask} onPress={field.start} />
   );
 }
 
@@ -445,9 +446,9 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
               add(person.name);
               onAdded(person.name);
             }}
-            style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
+            style={({ pressed }) => [styles.add, { borderColor: c.soft, opacity: pressed ? 0.75 : 1 }]}
           >
-            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            <T kind="small" style={{ fontWeight: '600' }}>
               Yes, mine
             </T>
           </Pressable>
@@ -459,9 +460,9 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
               takeOff(person.name);
               onNo(person);
             }}
-            style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
+            style={({ pressed }) => [styles.add, { borderColor: c.soft, opacity: pressed ? 0.75 : 1 }]}
           >
-            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+            <T kind="small" style={{ fontWeight: '600' }}>
               No
             </T>
           </Pressable>
@@ -508,9 +509,18 @@ export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birt
 }
 
 /** On top of someone's page after I wrote that they died, until I say yes or no. */
-export function AskGone({ person, wrote }: { person: Person; wrote: { day: string; role: string | null } }) {
-  const { setMine } = useLife();
+export function AskGone({ person, wrote }: { person: Person; wrote: { day: string; role: string | null } | null }) {
+  const { mine, setMine, today } = useLife();
+  // what I answered just now, with the way back until I leave the page
+  const [done, setDone] = useState<{ key: string; title: string; detail: string } | null>(null);
+  const answer = (key: string, words: string, title: string, detail: string) => {
+    setMine(key, words);
+    setDone({ key, title, detail });
+  };
+  if (done && !isGone(mine, person.name)) return <DoneLine title={done.title} detail={done.detail} onUndo={() => (setMine(done.key, null), setDone(null))} />;
+  if (!wrote || !asksGone(mine, person.name, today)) return null;
   const words = askGone(person, wrote);
+  const first = firstName(person);
   return (
     <Card style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
@@ -522,7 +532,8 @@ export function AskGone({ person, wrote }: { person: Person; wrote: { day: strin
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Button title="Yes" label={words.yes} kind="outline" onPress={() => setMine(mineKey.personGone(person.name), 'yes')} />
-        <Button title="No" label={words.no} kind="outline" onPress={() => setMine(mineKey.personMayComeUp(person.name), 'yes')} />
+        <Button title="Not now" label={words.later} kind="outline" onPress={() => answer(mineKey.personAskLater(person.name), today, words.laterDone, `${first} doesn’t come up by itself, and nothing here offers me to write.`)} />
+        <Button title={words.no} kind="outline" onPress={() => answer(mineKey.personNotDied(person.name), 'yes', `${words.no}.`, 'I won’t be asked that again.')} />
       </View>
     </Card>
   );
@@ -590,12 +601,12 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   const first = firstName(person);
   const guessed = ofMine.some((one) => one.person.name === person.name && !one.chosen);
   const asks = guessAsks(first);
-  const close = isClose(mine, person.name);
+  const close = isClose(mine, person.name) || (isGone(mine, person.name) && ofMine.some((one) => one.person.name === person.name));
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
   // whom my own lines say I lost doesn't come up already: the box says so, and taking the tick off lets them come up again
   const kept = quiet || maybeGone(mine, person.name);
-  const asked = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null;
+  const asked = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null && asksGone(mine, person.name, today);
   const off = offWords(first);
   const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
   if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
@@ -640,7 +651,8 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
       ) : !person.group && person.last < addMonths(today, -STALE) ? (
         <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), today)} />
       ) : null}
-      <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />
+      {/* for someone who has died it stands last on the page (Died): it isn't the first thing to offer then */}
+      {gone ? null : <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />}
     </View>
   );
 }
@@ -686,7 +698,8 @@ export function Died({ person }: { person: Person }) {
   return (
     <Group style={{ marginTop: 28 }}>
       <Row title={when ? 'Change when' : 'Say when'} onPress={field.start} />
-      <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last />
+      <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last={isOff(mine, person.name)} />
+      {isOff(mine, person.name) ? null : <Row title={offWords(firstName(person)).take} onPress={() => offPeople(mine, person.name, true).forEach(([each, said]) => setMine(each, said))} last />}
     </Group>
   );
 }
@@ -696,7 +709,7 @@ const styles = StyleSheet.create({
   offer: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, minHeight: 44 },
   warm: { marginHorizontal: 16, paddingVertical: 12, gap: 3 },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  add: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  add: { borderWidth: 1.5, minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tick: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 16, paddingVertical: 10 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

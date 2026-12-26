@@ -35,6 +35,7 @@ import {
   withTyping,
   workLine,
 } from '../src/core/about.ts';
+import { markOf } from '../src/core/markof.ts';
 import { when } from '../src/core/dates.ts';
 import { buildLife } from '../src/core/life.ts';
 import { askLife, FIXED, landing } from '../src/core/questions.ts';
@@ -297,7 +298,7 @@ test('what matters to me is offered in How I think and is never on Me by itself'
   const text = offer?.text as string;
   assert.equal(mattersOffer(OWN_WORDS, withMine({}, mineKey.about('matters'), text)), null, 'it is on Me already');
   assert.equal(mattersOffer(OWN_WORDS, withMine({}, hiddenKey('matters'), 'yes')), null, 'I hid that line');
-  const no = withMine({}, notThisLineKey, text);
+  const no = withMine({}, notThisLineKey, markOf(text));
   assert.equal(mattersOffer(OWN_WORDS, no), null, 'I said no to it');
   assert.ok(mattersOffer([...OWN_WORDS, { day: '2024-06-01', text: 'I love the sea.' }], no), 'a newer sentence is another offer');
 });

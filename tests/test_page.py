@@ -507,7 +507,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(said(rad=5, meh=5, good=4), "as often very good as okay")
         self.assertEqual(said(good=8, meh=6), "mostly good")
         self.assertEqual(said(good=6, meh=4, rad=4), "most often good")
-        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, the same number of days each")
+        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, 2 days each")
         self.assertEqual(selfkeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
 
     def test_my_trips(self):

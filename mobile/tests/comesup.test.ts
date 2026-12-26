@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { offNow, readPeople } from '../src/core/ahead-people.ts';
-import { sureDates } from '../src/core/coming.ts';
-import { COMES_UP, comesUp, dateId, dateOff, datesOff, dayOff, daysOff, fromCalendar, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
+import { hiddenDates, sureDates } from '../src/core/coming.ts';
+import { COMES_UP, comesUp, dateId, dateKey, dateOff, datesOff, dayOff, daysOff, fromCalendar, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
 import { hiddenElsewhere, hiddenThings } from '../src/core/hidden.ts';
 import { letGo } from '../src/core/letgo.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -17,8 +17,9 @@ import { askLife, homesNotAsked, putOff, pickQuestion, questionById, TIRED_DAYS,
 import { sampleFromJson } from '../src/core/sample.ts';
 import { hideWriting, silentToday, type Know } from '../src/core/silence.ts';
 import { aboutTheApp } from '../src/core/theapp.ts';
-import { marksOf, memories, yearLines } from '../src/core/thisday.ts';
-import { addDays } from '../src/core/dates.ts';
+import { marksOf, memories, memoryOf, yearLines } from '../src/core/thisday.ts';
+import { addDays, when } from '../src/core/dates.ts';
+import { shorten } from '../src/core/story.ts';
 import { upcoming } from '../src/core/today.ts';
 
 const TODAY = '2027-01-05';
@@ -57,11 +58,13 @@ test('a date I took off is gone in every year, by whatever number it is told', (
   const pixel = all.filter(({ text }) => /Pixel/.test(text));
   assert.ok(pixel.length > 1, 'years and days of the same thing');
   assert.equal(new Set(pixel.map(({ key }) => dateId(key))).size, 1);
-  const mine = keep({}, [setDateOff(pixel[0].key, pixel[0].text)]);
+  const mine = keep({}, [setDateOff(pixel[0], true)]);
   const left = sureDates({ ...known, mine }, '2027-01-01', '2028-12-31');
   assert.ok(!left.some(({ text }) => /Pixel/.test(text)));
   assert.equal(left.length, all.length - pixel.length);
-  assert.deepEqual(datesOff(mine), [[Object.keys(mine)[0], pixel[0].text]]);
+  assert.deepEqual(datesOff(mine, hiddenDates({ ...known, mine })), [[Object.keys(mine)[0], pixel[0].text]], 'its words are read from my data');
+  assert.doesNotMatch(JSON.stringify(mine), /Pixel/, 'and never kept beside what I typed');
+  assert.match(datesOff(mine)[0][1], /^A date, /u, 'when the note is gone only the day is said');
   assert.deepEqual(keep(mine, datesOff(mine).map(([key]) => [key, null])), {});
   // every date of the page has a name of its own that is the same a year later
   const years = [all.filter(({ day, month }) => (day ?? month ?? '').startsWith('2027')), all.filter(({ day, month }) => (day ?? month ?? '').startsWith('2028'))].map((some) => new Set(some.filter(({ kind }) => kind === 'birthday').map(({ key }) => dateId(key))));
@@ -73,7 +76,7 @@ test('a birthday I took off My 2027 is not near on Today either', () => {
   const [next] = sureDates({ life, files, mine: {}, today: TODAY }, TODAY, '2027-12-31').filter(({ kind }) => kind === 'birthday');
   const before = addDays(next.day as string, -3);
   assert.ok(upcoming(life, before, 9).some(({ day }) => day === next.day));
-  assert.ok(!upcoming(life, before, 9, undefined, undefined, undefined, keep({}, [setDateOff(next.key, next.text)])).some(({ day, birthday }) => birthday && day === next.day));
+  assert.ok(!upcoming(life, before, 9, undefined, undefined, undefined, keep({}, [setDateOff(next, true)])).some(({ day, birthday }) => birthday && day === next.day));
 });
 
 test('an event of my calendar is only itself, and goes when the calendar is taken out', () => {
@@ -82,9 +85,11 @@ test('an event of my calendar is only itself, and goes when the calendar is take
   assert.equal(dateId('since 2024-03-09 Adopted Pixel 2027-03-09'), dateId('days 2024-03-09 Adopted Pixel 1000'));
   assert.equal(dateId('friend Leo Hart 2027-03-09'), dateId('days Leo Hart 3000'));
   assert.notEqual(dateId('friend Leo Hart 2027-03-09'), dateId('friend Anna Berg 2027-03-09'));
-  const mine = keep({}, [setDateOff('calendar 2027-02-01 Dentist', 'Dentist'), setDateOff('friend Leo Hart 2027-03-09', 'Four years')]);
+  const mine = keep({}, [setDateOff({ key: 'calendar 2027-02-01 Dentist', kind: 'calendar', day: '2027-02-01', month: '2027-02' }, true), setDateOff({ key: 'friend Leo Hart 2027-03-09', kind: 'friend', day: '2027-03-09', month: '2027-03' }, true)]);
   assert.ok(dateOff(mine, 'calendar 2027-02-01 Dentist') && !dateOff(mine, 'calendar 2027-02-08 Dentist'));
-  assert.deepEqual(fromCalendar(mine), [mineKey.upNot('date', 'calendar 2027-02-01 Dentist')]);
+  assert.doesNotMatch(JSON.stringify(mine), /Dentist|Leo/);
+  assert.deepEqual(datesOff(mine).map(([, text]) => text), ['A date from my calendar, Feb 1, 2027', 'A date, Mar 9, 2027']);
+  assert.deepEqual(fromCalendar(mine), [dateKey('calendar 2027-02-01 Dentist')]);
 });
 
 const know = (mine: Mine): Know => readPeople({ life, files, mine, ends: null, today: TODAY, sample: true });
@@ -135,13 +140,13 @@ test('everything I hid is in one list, and each comes back with its own marks', 
     [mineKey.personOff('Book Shop'), 'yes'], [mineKey.personQuiet('Book Shop'), 'yes'],
     [mineKey.personQuiet('Grandpa'), 'yes'], [mineKey.personGone('Grandpa'), 'March 2026'],
     [mineKey.part('letter', 'Daniel Ross', 'off'), '2027-01-02'],
-    setDayOff('2021-01-05', true), setDateOff('mine 2027-05-01', 'I turn 30'),
+    setDayOff('2021-01-05', true), setDateOff({ key: 'mine 2027-05-01', kind: 'birthday', day: '2027-05-01', month: '2027-05' }, true),
     ...putOff(question, '2027-01-02', true),
     [mineKey.part('chore', 'k1', 'text'), 'Sew on the buttons'], [mineKey.part('chore', 'k1', 'hidden'), 'yes'],
     [mineKey.part('place', 'Kyoto', 'out'), '2027-01-02'],
   ]);
   const list = hiddenThings(mine, asks, [{ id: 'p1', title: 'Coffee with Kai' }]);
-  assert.deepEqual(list.map(({ title }) => title), ['Where I live', 'Book Shop', 'Leo Hart', 'Writing to Daniel Ross', 'Coffee with Kai', 'Jan 5, 2021', 'I turn 30', question.words, 'Sew on the buttons', 'Kyoto']);
+  assert.deepEqual(list.map(({ title }) => title), ['Where I live', 'Book Shop', 'Leo Hart', 'Writing to Daniel Ross', 'Coffee with Kai', 'Jan 5, 2021', 'A birthday, May 1', question.words, 'Sew on the buttons', 'Kyoto']);
   let back = mine;
   for (const one of list) back = keep(back, one.back);
   assert.deepEqual(hiddenThings(back, asks), []);
@@ -150,16 +155,23 @@ test('everything I hid is in one list, and each comes back with its own marks', 
 });
 
 test('a memory I hid is known by how it begins, and pages with a list of their own are named', () => {
-  const [hid] = hiddenThings(keep({}, [setDayOff('2021-01-05', true, 'Is the poster ready?')]), askLife(life, []));
-  assert.equal(hid.detail, 'A memory: Is the poster ready?');
+  const [{ day }] = memories(life, TODAY, undefined, files.replies, {}).cards;
+  const marks = keep({}, [setDayOff(day, true)]);
+  const memory = (one: string) => memoryOf(life, one, files.replies, marks);
+  assert.ok(memory(day));
+  assert.equal(hiddenThings(marks, askLife(life, []), [], { memory })[0].detail, `A memory: ${shorten(memory(day) as string, 70)}`);
+  assert.deepEqual(Object.values(marks), ['yes'], 'nothing it says is kept');
+  // the chat or the note is gone: only the day is left
+  assert.deepEqual(hiddenThings(marks, askLife(life, []), [], { memory: () => null }).map(({ title, detail }) => [title, detail]), [[when(day), 'A memory']]);
   assert.deepEqual(hiddenElsewhere({}), []);
   const mine = keep({}, [
     [mineKey.care('2023'), 'The year Grandpa died'], [mineKey.care('2021-03'), 'yes'],
-    ['good-not:k', 'Berlin'], ['think-not:k', 'I love rain'], [mineKey.part('town', 'Sintra', 'off'), 'yes'], [mineKey.part('land', 'Spain', 'off'), 'yes'],
+    ['good-not:k', 'Berlin'], ['think-not:k', 'I love rain'], [mineKey.part('town', 'Sintra', 'off'), 'yes'], [mineKey.part('land', 'Spain', 'off'), 'yes'], [mineKey.when('book', 'Momo'), '?'], [mineKey.when('book', 'Emma'), '2010'],
   ]);
   assert.deepEqual(hiddenElsewhere(mine).map(({ title, detail, to }) => [title, detail, to]), [
     ['2023', 'I handle it with care', '/year/2023'], ['Mar 2021', 'I handle it with care', '/month/2021-03'],
     ['Something good', '1 thing I took out', '/good'], ['How I think', '1 line I took out', '/think'], ['Countries and towns', '2 names I took off', '/countries'],
+    ['Shows and books without a date', '1 title I don’t remember', '/undated'],
   ]);
 });
 
@@ -173,4 +185,9 @@ test('Ask knows where things are stopped, and where what I hid is', () => {
   assert.equal(answer?.say, 'On Daniel’s page I can tap “Don’t ask me to write to Daniel”. Nothing else changes then.');
   assert.match(letGo("Don't suggest writing to Daniel", life.people, { [mineKey.part('letter', 'Daniel Ross', 'off')]: '2027-01-02' })?.say ?? '', /anymore/);
   assert.match(letGo("Don't show me Daniel anymore", life.people, {})?.say ?? '', /bring Daniel up/);
+  // to take somebody off is on their page too, and a Russian order finds a name in Latin letters
+  for (const said of ['Delete Daniel', 'Remove Daniel Ross', 'How do I remove Daniel?']) assert.match(letGo(said, life.people, {})?.say ?? '', /Take Daniel off People/, said);
+  assert.match(letGo('Удали Лео', life.people, {})?.say ?? '', /Take Leo off People/);
+  for (const said of ['Не показывай мне Лео', 'Скрой Лео']) assert.equal(letGo(said, life.people, {})?.person, 'Leo Hart', said);
+  for (const said of ["Delete Daniel's birthday", 'Delete everything', 'Удали запись про Анну', 'Remove the tag']) assert.equal(letGo(said, life.people, {}), null, said);
 });

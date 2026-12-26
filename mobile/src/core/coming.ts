@@ -12,7 +12,7 @@
 
 import { birthdayIn, maybeBirthday } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
-import { dateOff } from './comesup.ts';
+import { dateKey, dateOff, datesOff } from './comesup.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
@@ -345,9 +345,9 @@ function myBirthday(life: Life): string | null {
 
 /**
  * Every date between two days still to come that I already know, in their order; the ones known only by their month come
- * first in it. `born` is the year I was born, for my own birthday.
+ * first in it. `born` is the year I was born, for my own birthday. `hidden`: also those I took off.
  */
-export function sureDates(known: Known, from: string, until: string, born: string | null = null): Sure[] {
+export function sureDates(known: Known, from: string, until: string, born: string | null = null, hidden = false): Sure[] {
   const { life, files, mine, today } = known;
   const start = from > today ? from : today;
   if (start > until) return [];
@@ -392,7 +392,16 @@ export function sureDates(known: Known, from: string, until: string, born: strin
   const whole = ({ day, month }: Item) => day !== null || month === null || until >= addDays(addMonths(`${month}-01`, 1), -1);
   const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar];
   const at = (one: Item) => one.day ?? one.month ?? '';
-  return all.filter((one) => whole(one) && !dateOff(mine, one.key)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
+  return all.filter((one) => whole(one) && (hidden || !dateOff(mine, one.key))).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
+}
+
+/** How the page says the dates I hid that are still in my data, by what puts each back (comesup.ts: datesOff). */
+export function hiddenDates(known: Known, born: string | null = null): Map<string, string> {
+  const year = Number(known.today.slice(0, 4));
+  const out = new Map<string, string>();
+  if (!datesOff(known.mine).length) return out;
+  for (const date of sureDates(known, `${year}-01-01`, `${year + 1}-12-31`, born, true)) if (dateOff(known.mine, date.key) && !out.has(dateKey(date.key))) out.set(dateKey(date.key), date.text);
+  return out;
 }
 
 // ---------- the page and its words ----------

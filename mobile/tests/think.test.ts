@@ -93,13 +93,15 @@ test('a line I took out is gone from there, also as a reason, and comes back whe
   const mind = thinking(await irene());
   const choice = mind.choices.find((one) => one.why.length > 0)!;
   const reason = choice.why[0];
-  let mine = withMine({}, notThisQuoteKey(reason), reason.text);
+  let mine = withMine({}, notThisQuoteKey(reason), 'yes');
   const left = withoutOut(mind, mine).choices.find((one) => one.text === choice.text)!;
   assert.deepEqual(left.why, choice.why.slice(1));
   assert.ok(!withoutOut(mind, mine).values.some((one) => one.day === reason.day && one.text === reason.text));
-  mine = withMine(mine, notThisQuoteKey(choice), choice.text);
+  mine = withMine(mine, notThisQuoteKey(choice), 'yes');
   assert.equal(withoutOut(mind, mine).choices.length, mind.choices.length - 1);
-  assert.deepEqual(quotesOut(mine).map(([, line]) => line), [choice.text, reason.text]);
+  assert.deepEqual(quotesOut(mine, mind).map(([, line]) => line), [choice.text, reason.text]);
+  assert.ok(!JSON.stringify(mine).includes(reason.text), 'the line stays only where I wrote it');
+  assert.match(quotesOut(mine)[0][1], /^A line of \w{3} /u, 'the note is gone');
   for (const [key] of quotesOut(mine)) mine = withMine(mine, key, null);
   assert.equal(withoutOut(mind, mine), mind);
 });

@@ -122,7 +122,7 @@ function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: No
     <>
       {words}
       <PickDay read={read} plan={plan} who={who} taken={daysTaken(notes, plans, today)} onOffered={(day) => setMine(part('offered'), day)} />
-      <QuietLink strong title="Take it off this list" label={`Take ${plan.title} off this list`} onPress={onOff} />
+      <QuietLink title="Take it off this list" label={`Take ${plan.title} off this list`} onPress={onOff} />
     </>
   );
 }
@@ -160,7 +160,7 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
           <Chip key={each} title={dateLabel(each)} on={each === day} onPress={() => pick(each)} />
         ))}
       </View>
-      {more ? null : <QuietLink strong title="Another day" onPress={() => setMore(true)} />}
+      {more ? null : <QuietLink title="Another day" onPress={() => setMore(true)} />}
       {day ? (
         <>
           <SectionHeading title={`My words to ${who}`} />

@@ -43,6 +43,7 @@ import {
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { mineKey, saidUnder, withMine, type Mine } from '../core/mine.ts';
 import { withDied } from '../core/over.ts';
+import { withoutCopies } from '../core/markof.ts';
 import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
@@ -407,7 +408,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             };
       setSettings(now);
       setMyNotes(notes);
-      wordsNow.current = words && typeof words === 'object' ? words : {};
+      // older versions kept some words of my chats beside my own: only their marks stay (core/markof.ts)
+      wordsNow.current = words && typeof words === 'object' ? withoutCopies(words) : {};
+      if (wordsNow.current !== words) void save('mine', wordsNow.current);
       setMyWords(wordsNow.current);
       setMyHomes(homes);
       setChecklist(marks);

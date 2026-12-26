@@ -54,7 +54,7 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
     return (
       <Card>
         <T kind="subheading">{done.question.words}</T>
-        <T kind="small">{done.outcome === 'never' ? 'I won’t ask that again.' : timesPutOff(done.question.id, mine) >= TIRED ? 'Then I won’t ask it for a few months.' : 'Another day, then. It will come back some time.'}</T>
+        <T kind="small">{done.outcome === 'never' ? 'This question won’t come again. In Settings I can bring it back.' : timesPutOff(done.question.id, mine) >= TIRED ? 'This question rests for a few months.' : 'Another day, then. It will come back some time.'}</T>
         <View style={styles.row}>
           <Button
             title="Undo"

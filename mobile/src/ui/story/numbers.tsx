@@ -8,7 +8,7 @@ import { careOf, chapterKey, chapterParts, chapterWords, inCare, openYear, ownOf
 import { yearComing } from '../../core/coming.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import { homesNotAsked } from '../../core/questions.ts';
-import { chapterLine, chapterTitle, mayStand, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
+import { chapterLine, chapterTitle, mayStand, oftenTitled, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
 import { undatedLine } from '../../core/undated.ts';
 import { goTo } from '../go';
 import { Icon, T } from '../kit';
@@ -32,12 +32,13 @@ export function YearNumbers({ life }: { life: Life }) {
   const book = told?.book;
   const keys = useChapterKeys();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
+  const often = useMemo(() => oftenTitled(life.years), [life]);
   const story = useMemo(() => (book ? turned(book.chapters) : []), [book]);
   // worked out once per life; only the few years touched by a care mark are worked out again when my words change
   const photoOf = useMemo(() => (id: string) => photos.get(id), [photos]);
   const plain = useMemo(
-    () => new Map<string, Row>(life.years.map((year) => [year.year, { pictures: yearPictures(year, life.months, photoOf), ...yearSaid(year, runs), closed: false }])),
-    [life, photoOf, runs],
+    () => new Map<string, Row>(life.years.map((year) => [year.year, { pictures: yearPictures(year, life.months, photoOf), ...yearSaid(year, runs, undefined, often), closed: false }])),
+    [life, photoOf, runs, often],
   );
   const rows = useMemo(() => {
     const out = new Map(plain);
@@ -51,10 +52,10 @@ export function YearNumbers({ life }: { life: Life }) {
       const shown = openYear(year, mine, life.homes);
       const hidden = (month: string) => inCare(mine, month);
       if (shown === year && !runs.some((run) => run.from.startsWith(year.year) && hidden(run.from))) continue;
-      out.set(year.year, { pictures: yearPictures(shown, life.months, photoOf), ...yearSaid(shown, runs, hidden), closed: false });
+      out.set(year.year, { pictures: yearPictures(shown, life.months, photoOf), ...yearSaid(shown, runs, hidden, often), closed: false });
     }
     return out;
-  }, [plain, life, mine, photoOf, runs]);
+  }, [plain, life, mine, photoOf, runs, often]);
   /** The first thing I wrote in a run of years I remember, in my words. Never a line from a time I handle with care, nor one
    * about something hard: that stays on the page of these years. */
   const firstNote = (years: string[]) => {

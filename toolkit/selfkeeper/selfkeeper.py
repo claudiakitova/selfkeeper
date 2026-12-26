@@ -1866,7 +1866,7 @@ MOOD_PLAIN = {"rad": "very good", "meh": "okay"}  # the mood app's words, said p
 def mood_words(days):
     """A month's mood, said only as far as the days go, in plain words: "mostly good" when more than half the days were;
     "most often good" when it leads with less; "as often very good as okay" when two are the same; "very good, good and
-    okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers."""
+    okay, 4 days each" when more are; "3.8 on average" for moods kept as numbers."""
     count = f" <span class=n>({len(days)} day{'' if len(days) == 1 else 's'})</span>"
     if "on average" in mood_line(days):
         return mood_line(days)
@@ -1877,7 +1877,7 @@ def mood_words(days):
         return f"{'mostly' if ranked[0][1] * 2 > len(days) else 'most often'} {top[0]}{count}"
     if len(top) == 2:
         return f"as often {top[0]} as {top[1]}{count}"
-    return f"{', '.join(top[:-1])} and {top[-1]}, the same number of days each{count}"
+    return f"{', '.join(top[:-1])} and {top[-1]}, {ranked[0][1]} day{'' if ranked[0][1] == 1 else 's'} each{count}"
 
 
 def newest_month(life):

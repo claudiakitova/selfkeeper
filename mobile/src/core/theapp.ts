@@ -243,6 +243,14 @@ const DELETE = whole(
 
 /** Whose copy each kind came from, and what a Russian answer calls it. WhatsApp's chats and Apple's Health aren't here:
  * they come from my own phone, and those companies say they can't read them. */
+/** "Where are my notes?", "How do I change what I wrote yesterday?": where my own words are, and what I can do with them there. */
+const WHAT_I_WROTE = '(?:(?:my |the |a |an |all my |old |own )*(?:notes?|diary|journal|lines?|entry|entries|answers?|words)|(?:everything |all |the (?:things|lines?|notes?) )?(?:that )?(?:what )?i(?:\'ve|ve| have)? (?:wrote|written|typed|write|type|said)(?: down)?)(?: (?:about (?:today|a day|the day)|here|in here|in this app|in the app|today|yesterday|before|earlier|last (?:week|month|year)|down))*';
+const MY_WRITING = whole(
+  `where(?:'s| is| are| did| do| does| can| will)? (?:i (?:find|see|read|open|get) )?${WHAT_I_WROTE}(?: (?:go|gone|kept|saved|stay|end up|live))?`,
+  `(?:(?:how|where) (?:do|can|could|to|should)(?: i)? |can i |i want to |let me )(?:find|see|read|open|change|edit|fix|correct|rewrite|update|delete|remove|erase|take back|undo) ${WHAT_I_WROTE}`,
+  '(?:а )?где (?:(?:все )?мо[йяи] (?:заметк[аи]|записи|дневник|слова|ответы)|(?:все )?то что я (?:писала?|написала?|записала?)|(?:найти|посмотреть) (?:мои (?:заметки|записи)|то что я (?:писала?|написала?|записала?)))(?: (?:вчера|сегодня|раньше|здесь))*',
+  '(?:как|где|можно(?: ли)?) (?:мне )?(?:изменить|исправить|поправить|удалить|найти|переписать) (?:(?:мою|свою|мои|свои|эту) )?(?:заметк[уи]|запис[ьи]|строчк[уи]|то что я (?:писала?|написала?|записала?))(?: (?:вчера|сегодня|раньше|здесь))*',
+);
 const HAD: Record<string, [company: string, russian: string]> = {
   searches: ['Google', 'поиск'], 'location history files': ['Google', 'мои места'], 'YouTube videos watched': ['Google', 'просмотры на YouTube'], 'calendar events': ['Google', 'календарь'], 'Keep notes': ['Google', 'заметки'],
   'Facebook posts': ['Facebook', 'посты'], 'Messenger chats': ['Facebook', 'переписки'],
@@ -410,6 +418,13 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       'I choose that in Settings, under What comes up by itself: memories, dates, people to write to, one thing for today and questions, each on or off.',
       'Это выбирается в настройках, на странице «What comes up by itself»: воспоминания, даты, кому написать, одно дело на сегодня и вопросы. Каждое можно включить или выключить.',
       { open: 'comesup' },
+    );
+  }
+  if (MY_WRITING.test(q)) {
+    return answer(
+      'In My story, each under its year and month, and on the page of its day. There I can change it or take it out. A word from it, asked here, finds it too.',
+      'В «My story», под своим годом и месяцем и на странице своего дня. Там это можно изменить или убрать. А ещё можно спросить здесь: хватит одного слова оттуда.',
+      { open: 'story' },
     );
   }
   if (DELETE.test(q)) {

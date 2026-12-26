@@ -14,8 +14,8 @@ import {
   typedMinutes, underAnHour, underAnHourWords, waitedWords, type Chore,
 } from '../../../core/chores.ts';
 import { useChores } from '../../../ui/ahead/chores';
-import { DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
-import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
+import { DoneLine, HowOften, RemovedRow, removedWords } from '../../../ui/ahead/parts';
+import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, Rewrite, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Row, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
@@ -113,6 +113,7 @@ export default function WaitingPage() {
         onLater={(day) => does(one, 'later', puttingOff(one, day, time()))}
         onOff={() => takesOff(one)}
         onOut={one.reminder ? undefined : () => removes(one)}
+        onWords={one.reminder ? undefined : (words, risky) => (put(one.id, [['text', words], ...(risky ? [RISKY] : [])]), risky ? setKept(one.id) : undefined)}
         onShow={one.hidden ? () => put(one.id, [['hidden', null]]) : undefined}
       />
     );
@@ -120,7 +121,7 @@ export default function WaitingPage() {
   /** One that isn't on the list now, in a row that opens, or in its place that it is there again or that I removed it. */
   const row = (one: Chore, last: boolean, line: string, button: string, parts: Part[], more?: ReactNode): ReactNode =>
     gone.is(one) ? (
-      <RemovedRow key={one.id} last={last} onUndo={() => gone.undo(one)} />
+      <RemovedRow key={one.id} title={removedWords(one.text, one.risky || heavy(one))} last={last} onUndo={() => gone.undo(one)} />
     ) : one.id in did ? (
       <RemovedRow key={one.id} title="It’s on my list again." last={last} onUndo={() => undo(one)} />
     ) : (
@@ -135,8 +136,8 @@ export default function WaitingPage() {
 
   return (
     <Screen padTop={false}>
-      <InPlace some={some} title={(one) => one.text} line={(one) => (one.spent ? `${minutesWords(Math.floor(one.spent / 60_000))} so far. The clock is stopped` : sinceWords(one, today))} card={(one) => (stays(one) ? card(one) : null)} gone={gone} onOpen={(one) => setOpen(one.id)} />
-      <ShowAll all={list.length} shown={some.length} every={every} onChange={setEvery} />
+      <InPlace some={some} title={(one) => one.text} line={(one) => (one.spent ? `${minutesWords(Math.floor(one.spent / 60_000))} so far. The clock is stopped` : sinceWords(one, today))} card={(one) => (stays(one) ? card(one) : null)} gone={gone} onOpen={(one) => setOpen(one.id)} removed={(one) => removedWords(one.text, one.risky || heavy(one))} />
+      <ShowAll all={list.filter((one) => !(one.id in did) && !gone.is(one)).length} shown={some.filter((one) => !(one.id in did) && !gone.is(one)).length} every={every} onChange={setEvery} />
 
       {writes || !list.length ? (
         <Card>
@@ -273,6 +274,7 @@ function ChoreCard({
   onLater,
   onOff,
   onOut,
+  onWords,
   onShow,
 }: {
   one: Chore;
@@ -283,20 +285,27 @@ function ChoreCard({
   onLater: (day: string) => void;
   onOff: () => void;
   onOut?: () => void;
+  /** my own words, put right; what a reminder says is changed in Reminders */
+  onWords?: (words: string, risky: boolean) => void;
   /** I hid it on Me: the way back */
   onShow?: () => void;
 }) {
   const { today } = useLife();
   const [not, setNot] = useState(false);
+  const [rewrites, setRewrites] = useState(false);
   const runs = one.running !== null;
   return (
     <Card>
       <T kind="small" soft>
         {sinceWords(one, today)}
       </T>
-      <T kind="heading" header>
-        {one.text}
-      </T>
+      {rewrites && onWords ? (
+        <Rewrite typing={`chore:${one.id}:text`} field="chore" label="Something on my list" words={one.text} onClose={() => setRewrites(false)} onKeep={onWords} />
+      ) : (
+        <T kind="heading" header>
+          {one.text}
+        </T>
+      )}
       {before ? (
         <T kind="small" soft>
           {before}
@@ -312,8 +321,8 @@ function ChoreCard({
             ))}
           </Choices>
           <Small>
-            {/* my own words are removed; what a reminder brought is only taken off, and stays in Reminders */}
-            {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : <Button title="Take it off this list" kind="quiet" onPress={onOff} />}
+            {/* what a reminder brought is only taken off here, and stays in Reminders; my own words have "Remove it" on the card */}
+            {onOut ? null : <Button title="Take it off this list" kind="quiet" onPress={onOff} />}
             <Button title="Leave it here" kind="quiet" onPress={() => setNot(false)} />
           </Small>
         </>
@@ -323,6 +332,12 @@ function ChoreCard({
           {runs ? <Button title="Stop for now" kind="plain" onPress={onStop} /> : <Button title="Not today" kind="plain" onPress={() => setNot(true)} />}
           {runs ? null : <Button title="It’s done" kind="quiet" onPress={onDone} />}
           {onShow ? <Button title="Show it on Me again" kind="quiet" onPress={onShow} /> : null}
+          {runs || rewrites || !onWords ? null : (
+            <Small>
+              <Button title="Change the words" label={`Change the words: ${one.text}`} kind="quiet" onPress={() => setRewrites(true)} />
+              {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : null}
+            </Small>
+          )}
         </>
       )}
     </Card>

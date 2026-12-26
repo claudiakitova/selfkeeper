@@ -325,6 +325,7 @@ export function Row({
   title,
   detail,
   icon,
+  face,
   tint,
   onPress,
   last,
@@ -334,6 +335,8 @@ export function Row({
 }: {
   title: string;
   detail?: string;
+  /** a person: their own circle instead of a sign */
+  face?: string;
   icon?: IconName;
   tint?: Hue;
   onPress?: () => void;
@@ -346,7 +349,7 @@ export function Row({
   const c = useColors();
   const body = (
     <View style={styles.row}>
-      {icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
+      {face ? <Avatar name={face} size={30} /> : icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
       <View
         style={{
           flex: 1,

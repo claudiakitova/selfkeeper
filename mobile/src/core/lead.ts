@@ -114,6 +114,8 @@ export type LeadLife = {
   /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
   over?: (day: string, text: string) => boolean;
   /** the countries I lived in and went to, counted as My life so far does (countries.ts) */
+  /** a question with my data's own name for a place, instead of the one I gave it on my list (been.ts) */
+  placed?: (question: string) => string;
   countries?: () => Countries;
   /** my pages about what is ahead of me (mypages.ts) */
   pages?: MyPages;
@@ -402,6 +404,10 @@ function answerSaid(text: string, russian: boolean): string {
   if (!place || russian) return clip(text);
   return /^(?:in|at|near|on)\s/iu.test(place[3]) || /(?<![\p{L}])I(?![\p{L}])/u.test(place[3]) ? clip(text) : `I ${place[1] ? 'was born' : 'grew up'} in ${place[3]}.`;
 }
+
+/** Where one line of mine that is the whole answer stands: its day, else its month or year. The answer may have cut it short, and there it can
+ * be read and changed. */
+const itsPage = (entry: Entry): { day?: string; see?: string } => (!OWN.has(entry.kind) || !/^\d{4}/u.test(entry.day) || entry.kind === 'my words' || entry.kind === 'my answer' ? {} : entry.day.length === 10 ? { day: entry.day } : { see: entry.day.slice(0, 7) });
 
 /** One line as a sentence of mine: "On May 27, 2024 I wrote: ...", "On Feb 24, 2021 Mom wrote: ...". */
 export function phrase(entry: Entry, russian = false): string {
@@ -1015,7 +1021,7 @@ function personReply(life: LeadLife, marks: Marks, name: string, asks: 'who' | '
   // near lines are about them: how much we wrote, not other people's counts
   const near = [...new Set([...life.found.filter((entry) => entry.kind === 'person' && entry.text.startsWith(`${name}: `)), ...rest.filter((entry) => entry.text.includes(name))])];
   if (warm.length) return { kind: 'answer', say: said_(warm[0]), from: 'chats', lines: used.slice(1, 4), rest, tell };
-  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), from: fromOf(lines[0]), lines: lines.slice(1), rest, tell };
+  if (lines.length) return { kind: 'answer', say: phrase(lines[0], russian), ...itsPage(lines[0]), from: fromOf(lines[0]), lines: lines.slice(1), rest, tell };
   const left = from(all);
   if (left && theirs.length) return { kind: 'answer', say: said_(theirs[0]), from: 'chats', lines: theirs.slice(1, 4).map((quote) => asLine(quote, russian)), rest, tell }; // from another time
   const why = russian ? `Пока не записано, кто ${name} для меня.` : `I haven't said who ${name} is to me yet.`;
@@ -1166,7 +1172,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   // a line of mine can't count: "how many bikes do I have" is not "Bought a bike"
   const own = found && !nameless(found) && !(COUNTS.test(given) && !/\d/u.test(found.text)) && !noThen(found, then, q, given, life, russian) ? found : null;
   if (a.kind === 'nothing') {
-    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: [] };
+    if (own) return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), ...itsPage(own), from: fromOf(own), lines: [], rest: [] };
     return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [] };
   }
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}), ...(a.birthdayOf ? { birthdayOf: a.birthdayOf } : {}) };
@@ -1174,7 +1180,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
   if (own && (!a.summary || (!a.whole && !BIRTHDAYS_TOLD.test(a.summary) && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
-    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
+    return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), ...itsPage(own), from: fromOf(own), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }
   if (a.summary) {
     const say = timesIn(given, life.today).times.length > 1 ? a.summary : shortened(a.summary, q, russian); // each time its sentence
@@ -1204,7 +1210,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
     if (quitting && mine !== step && !REASON.test(mine.text)) return nothing();
     if (mine) {
       const lines = a.top.filter((entry) => entry !== mine && !NEVER_LEAD.has(entry.kind)).slice(0, 2);
-      return { kind: 'answer', say: phrase(mine, russian), from: fromOf(mine), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
+      return { kind: 'answer', say: phrase(mine, russian), ...itsPage(mine), from: fromOf(mine), lines: show(lines), rest: show(all.filter((entry) => entry !== mine && !lines.includes(entry))) };
     }
   }
   // "when did I watch Pachinko" is not answered by the day I read the book
@@ -1225,5 +1231,5 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   const none = noThen(top, then, q, given, life, russian);
   if (none) return { ...nothing(), why: none, sure: true, otherTime: true } as Reply;
   const lines = a.top.filter((entry) => entry !== top).slice(0, 2);
-  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), from: fromOf(top), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
+  return { kind: 'answer', say: `${before(top)}${phrase(top, russian)}`, ...other(top), ...itsPage(top), from: fromOf(top), lines: show(lines), rest: show(all.filter((entry) => entry !== top && !lines.includes(entry))) };
 }

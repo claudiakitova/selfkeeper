@@ -4,6 +4,8 @@
 //
 // Phone only: these are marks I make on the phone (mine.ts), so there is no Python twin.
 
+import { when } from './dates.ts';
+import { markOf } from './markof.ts';
 import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
 
 /** In the order the page has them. */
@@ -27,10 +29,9 @@ export const setComesUp = (what: ComesUp, on: boolean): [key: string, words: str
 
 // ---------- one memory ----------
 
-/** "Not this one": nothing of this day comes up by itself. It stays in My story and in Ask. */
+/** "Hide this": nothing of this day comes up by itself. It stays in My story and in Ask. Only the day is kept, not what the memory said. */
 export const dayOff = (mine: Mine, day: string): boolean => marked(mine, mineKey.upNot('memory', day));
-/** `words`: how the memory I hid begins, so that I know it again in the list of what I hid. */
-export const setDayOff = (day: string, off: boolean, words = ''): [key: string, words: string | null] => [mineKey.upNot('memory', day), off ? words.trim() || 'yes' : null];
+export const setDayOff = (day: string, off: boolean): [key: string, words: string | null] => [mineKey.upNot('memory', day), off ? 'yes' : null];
 /** Those days, the newest first. */
 export const daysOff = (mine: Mine): string[] => saidUnder(mine, 'up:not:memory:').map(([day]) => day).sort().reverse();
 
@@ -48,14 +49,24 @@ export function dateId(key: string): string {
   if (days) return /^\d{4}-\d\d/u.test(days) ? `since ${days}` : `friend ${days}`;
   return once;
 }
-/** Whether I took this date off: "Don't show this date". */
-export const dateOff = (mine: Mine, key: string): boolean => marked(mine, mineKey.upNot('date', dateId(key)));
-/** `text` is how the page says it, so the list of what I took off can say it too. */
-export const setDateOff = (key: string, text: string | null): [key: string, words: string | null] => [mineKey.upNot('date', dateId(key)), text];
-/** What I took off, as [what puts it back, how the page said it]. */
-export const datesOff = (mine: Mine): [key: string, text: string][] => saidUnder(mine, 'up:not:date:').map(([id, text]) => [mineKey.upNot('date', id), text]);
-/** What I took off that came from the phone's calendar: with "Turn off and take it out" its words go too. */
-export const fromCalendar = (mine: Mine): string[] => datesOff(mine).map(([key]) => key).filter((key) => key.startsWith(mineKey.upNot('date', 'calendar ')));
+/** What puts it back. A date names a person or says what my calendar does, so it is a mark that can't be read (markof.ts). */
+export const dateKey = (key: string): string => mineKey.upNot('date', markOf(dateId(key)));
+/** Whether I hid this date: "Hide this date". */
+export const dateOff = (mine: Mine, key: string): boolean => marked(mine, dateKey(key));
+/** What a tap keeps: only what kind of date it is and its day ("birthday 2027-03-09"). */
+export const setDateOff = (date: { key: string; kind: string; day: string | null; month: string | null }, off: boolean): [key: string, words: string | null] => [dateKey(date.key), off ? [date.kind, date.day ?? date.month].filter(Boolean).join(' ') : null];
+/** What I hid, as [what puts it back, what it is]. `texts`: how the page says those that are still in my data (coming.ts: hiddenDates). */
+export function datesOff(mine: Mine, texts: ReadonlyMap<string, string> = new Map()): [key: string, text: string][] {
+  return saidUnder(mine, 'up:not:date:').map(([id, words]) => {
+    const key = mineKey.upNot('date', id);
+    const [kind, day] = words.split(' ');
+    // a birthday is each year's
+    const on = day ? (kind === 'birthday' ? `, ${when(day).replace(/,? \d{4}$/u, '')}` : `, ${when(day)}`) : '';
+    return [key, texts.get(key) ?? `${kind === 'birthday' ? 'A birthday' : kind === 'calendar' ? 'A date from my calendar' : kind === 'plan' ? 'A plan of mine' : 'A date'}${on}`];
+  });
+}
+/** What I hid that came from the phone's calendar: with "Turn off and take it out" its marks go too. */
+export const fromCalendar = (mine: Mine): string[] => saidUnder(mine, 'up:not:date:').flatMap(([id, words]) => (words.startsWith('calendar') ? [mineKey.upNot('date', id)] : []));
 
 /** The marks here, for what is worked out again only when one of them changes (thisday.ts: marksOf). */
 export const upMarks = (mine: Mine): [key: string, words: string][] => saidUnder(mine, 'up:').map(([rest, words]) => [`up:${rest}`, words]);

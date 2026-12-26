@@ -1,7 +1,7 @@
 // Date unknown: the shows I watched and the books I read when nothing says which day or year. A tap on one opens a
 // small form right there to say when: a year is enough, a second year when I'm not sure, a month if I know it, and a
 // line of my own. Then it leaves this list, shows in that year in My story, and the next one opens in its place, so a
-// long list goes quickly. What I said is listed at the end, to change or take back. Opened from My story, under the
+// long list goes quickly. "I don't remember" puts it at the end of the page, and My story no longer counts it. What I said is listed at the end, to change or take back. Opened from My story, under the
 // years, from a year or a month that shows one, and from a line in Ask (/undated?find=<title>).
 
 import { useLocalSearchParams } from 'expo-router';
@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey } from '../../../core/mine.ts';
-import { findUndated, saidItems, undatedItems, type Undated } from '../../../core/undated.ts';
+import { dontKnow, findUndated, NOT_KNOWN, saidItems, undatedItems, type Undated } from '../../../core/undated.ts';
 import { keptWhen, saidWhen, whenForm, whenFormOf, whenFormText, whenSaid, type When, type WhenForm } from '../../../core/when.ts';
 import { Button, Card, Icon, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -36,7 +36,7 @@ export default function DateUnknown() {
     const titles = new Set(findUndated(said.map((one) => one.item), query));
     return said.filter((one) => titles.has(one.item));
   }, [said, query]);
-  const rows = (kind: Undated['kind']): Row[] => shown.filter((item) => item.kind === kind).map((item) => ({ item, when: null }));
+  const rows = (kind: Undated['kind']): Row[] => shown.filter((item) => item.kind === kind && !dontKnow(mine, item)).map((item) => ({ item, when: null }));
   const nothing = !shown.length && !found.length;
   return (
     <>
@@ -49,6 +49,7 @@ export default function DateUnknown() {
         {all.length + said.length > 10 || find ? <FindField value={query} onChange={setQuery} placeholder="Find a title" /> : null}
         <Titles title="Shows" rows={rows('show')} open={open} setOpen={setOpen} />
         <Titles title="Books" rows={rows('book')} open={open} setOpen={setOpen} />
+        <Titles title="I don’t remember when" rows={shown.filter((item) => dontKnow(mine, item)).map((item) => ({ item, when: null }))} open={open} setOpen={setOpen} />
         <Titles title="I said when" rows={found} open={open} setOpen={setOpen} />
         {nothing ? (
           <Card>
@@ -114,7 +115,7 @@ function Titles({ title, rows, open, setOpen }: { title: string; rows: Row[]; op
 
 /** When I watched or read one of them. `was` is what I said before. */
 function SayWhen({ item, was, onDone }: { item: Undated; was: When | null; onDone: (kept: boolean) => void }) {
-  const { setMine, source, today } = useLife();
+  const { mine, setMine, source, today } = useLife();
   const c = useColors();
   const key = keyOf(item);
   // what I type is kept if I leave before saving, and is there when I open this one again (ui/me/typing.ts)
@@ -163,6 +164,17 @@ function SayWhen({ item, was, onDone }: { item: Undated; was: When | null; onDon
       <Button title="Save" onPress={keep} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 }}>
         <Button title="Not now" kind="quiet" onPress={leave} />
+        {was || dontKnow(mine, item) ? null : (
+          <Button
+            title="I don’t remember"
+            kind="quiet"
+            onPress={() => {
+              typing.done();
+              setMine(key, NOT_KNOWN);
+              onDone(true);
+            }}
+          />
+        )}
         {was ? (
           <Button
             title="Take it back"

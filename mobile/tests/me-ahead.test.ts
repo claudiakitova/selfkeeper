@@ -61,11 +61,29 @@ test('a plan these pages wrote is asked about once when its day is over, and wha
   const asked = { [mineKey.part('planned', plan.id, 'asked')]: TODAY };
   assert.equal(ask(asked)?.title, plan.title, 'all that day');
   for (const [mine, today, notes] of [
-    [asked, addDays(TODAY, 1), [plan]], [{}, '2027-01-07', [plan]], [{}, '2027-02-20', [plan]], [{}, TODAY, [{ ...plan, id: 'mfabc123xyz' }]],
+    [asked, addDays(TODAY, 1), [plan]], [{}, '2027-02-20', [plan]], [{}, TODAY, [{ ...plan, id: 'mfabc123xyz' }]],
     [{ [mineKey.personGone('Mom')]: 'yes' }, TODAY, [plan]], [{ 'maybegone:Mom': 'died' }, TODAY, [plan]], [{ [mineKey.personQuiet('Mom')]: 'yes' }, TODAY, [plan]],
   ] as [Mine, string, typeof plan[]][]) assert.equal(ask(mine, today, notes)?.title, COAT.title, JSON.stringify([mine, today]));
   assert.equal(ask(care), null);
   assert.equal(ask({}, '2027-03-01', [{ ...plan, id: 'place-Tallinn', date: '2027-02', title: 'A trip to Tallinn' }])?.label, 'Planned for February');
+});
+
+test('what I planned for this very day is the card, before anything the app thinks of', () => {
+  const kept = Date.UTC(2026, 11, 20, 12).toString(36); // a note's id begins with the moment it was kept
+  const ferry = { id: `${kept}abc`, date: TODAY, title: 'Ferry to Helsinki with Sofia', note: 'Leaves at nine' };
+  const ask = (mine: Mine, notes: { id: string; date: string; title: string; note: string }[], skipped = 0) => {
+    const apart = apartIn({ life: null, files, mine, today: TODAY });
+    return meCard({ dreads: dreads(mine, TODAY, apart), moves: moves(mine, TODAY), chores: chores(mine, [COAT], TODAY, apart), things: [], notes, mine, today: TODAY }, skipped);
+  };
+  const card = ask({}, [ferry]);
+  assert.deepEqual([card?.label, card?.title, card?.detail, card?.to, card?.params, card?.more], ['My plan for today', ferry.title, 'Leaves at nine', '/note', { id: ferry.id }, true]);
+  assert.equal(ask({}, [ferry], 1)?.title, COAT.title, 'something else');
+  assert.equal(ask({}, [ferry, { ...ferry, id: `${kept}abd`, title: 'Call the vet' }], 1)?.title, 'Call the vet');
+  // written down today it is no plan, tomorrow's waits, and nobody I keep out comes up by it
+  const now = Date.UTC(2027, 0, 8, 12).toString(36);
+  for (const notes of [[{ ...ferry, id: `${now}abc` }], [{ ...ferry, date: '2027-01-09' }]]) assert.equal(ask({}, notes)?.title, COAT.title);
+  assert.equal(ask({ [mineKey.personQuiet('Sofia')]: 'yes' }, [ferry])?.title, COAT.title);
+  assert.equal(ask(care, [ferry]), null);
 });
 
 test('what I dreaded does not stand on Me in my words', () => {

@@ -1,6 +1,6 @@
 // What Me shows of what is ahead of me: one card at most, and the rows under it.
 //
-// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, a plan
+// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, my own plan for today, a plan
 // these pages wrote whose day is over, and else one small thing for today. In a month I handle with care only the clock is left: nothing is asked and nothing is offered.
 //
 // Phone-only.
@@ -15,7 +15,7 @@ import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
 import { todaysThing, type Hide, type OneThing } from './onething.ts';
-import { didItHappen, plannedFor } from './planned.ts';
+import { didItHappen, plannedFor, toCome } from './planned.ts';
 import { mayMention, namesGone } from './thisday.ts';
 import { wishesLine, WISHES_INVITE, type Wish } from './wishes.ts';
 
@@ -63,11 +63,18 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
   const all = [...things, ...choreThings(chores, today, things.length)];
-  const past = didItHappen(notes, mine, today, (words) => mayMention(mine, words) && !namesGone(mine, words));
-  if (past && skipped === 0) {
+  const may = (words: string) => mayMention(mine, words) && !namesGone(mine, words);
+  // what I planned for this very day comes before anything the app would think of
+  const due = notes.filter((note) => note.date === today && toCome(note, today) && may(`${note.title} ${note.note}`));
+  if (skipped < due.length) {
+    const plan = due[skipped];
+    return { label: 'My plan for today', title: plan.title, detail: plan.note.trim().split('\n')[0], button: 'Open it', to: '/note', params: { id: plan.id }, more: due.length + all.length > 1 };
+  }
+  const past = didItHappen(notes, mine, today, may);
+  if (past && skipped === due.length) {
     return { label: plannedFor(past, today), title: past.title, detail: 'Did it happen?', button: '', to: '', happened: past, asks: { kind: 'planned', id: past.id }, more: all.length > 0 };
   }
-  const thing = todaysThing(all, today, past ? skipped - 1 : skipped);
+  const thing = todaysThing(all, today, skipped - due.length - (past ? 1 : 0));
   return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1, hide: thing.hide } : null;
 }
 

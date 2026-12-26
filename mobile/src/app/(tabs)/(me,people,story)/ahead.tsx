@@ -10,8 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { bornYear, fileNotes } from '../../../core/about.ts';
-import { datesOff, setDateOff } from '../../../core/comesup.ts';
-import { allMonths, countdown, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
+import { dateKey, datesOff, setDateOff } from '../../../core/comesup.ts';
+import { allMonths, countdown, hiddenDates, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
 import { memories, timesBefore, type KnownThen } from '../../../core/lasttime.ts';
 import { parted, withoutParted } from '../../../core/lastwords.ts';
@@ -25,14 +25,14 @@ import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
-type Found = { years: [year: string, dates: Sure[]][] };
+type Found = { years: [year: string, dates: Sure[]][]; /** those I hid before, as the page says them */ hidden: Map<string, string> };
 const FAR = 200; // days: a date further away than this isn't counted down to
 /** What is left of this year and all of the next one. */
 function find(known: KnownThen, born: string | null): Found {
   const now = Number(known.today.slice(0, 4));
   const quiet = (name: string) => parted(known.files, name, known.today);
   const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), withoutParted(sureDates(known, `${year}-01-01`, `${year}-12-31`, born), known.life.people, quiet)]);
-  return { years };
+  return { years, hidden: hiddenDates(known, born) };
 }
 
 /** One year of it, with its lines: the first of the `wanted` that has any dates. A year with nothing left in it isn't offered:
@@ -67,13 +67,13 @@ export default function MyYear() {
     const wait = setTimeout(() => setFound(find(known, born)), 0);
     return () => clearTimeout(wait);
   }, [known, born]);
-  const isOff = useCallback((date: Sure) => Object.hasOwn(off, setDateOff(date.key, null)[0]), [off]);
+  const isOff = useCallback((date: Sure) => Object.hasOwn(off, dateKey(date.key)), [off]);
   const page = useMemo(() => (known && found ? pageOf(known, found, [chosen, asked], isOff) : null), [known, found, chosen, asked, isOff]);
-  const before = useMemo(() => datesOff(mine), [mine]);
+  const before = useMemo(() => datesOff(mine, found?.hidden), [mine, found]);
   const takeOff = (date: Sure, yes: boolean) => {
-    const [key, text] = setDateOff(date.key, yes ? date.text : null);
-    setOff(yes ? { ...off, [key]: date.text } : Object.fromEntries(Object.entries(off).filter(([each]) => each !== key)));
-    setMine(key, text);
+    const [key, words] = setDateOff(date, yes);
+    setOff(yes ? { ...off, [key]: 'yes' } : Object.fromEntries(Object.entries(off).filter(([each]) => each !== key)));
+    setMine(key, words);
   };
   const title = <Stack.Screen options={{ title: `My ${page?.year ?? yearComing(today)}` }} />;
   if (!known || !found || !page) return <>{title}<Loading /></>;
@@ -135,7 +135,7 @@ export default function MyYear() {
         <Button title="Add a birthday" icon="cake" kind="quiet" onPress={birthday} />
       </View>
       {before.length ? (
-        <Fold title="Dates I took off" detail={count(before.length, 'date')} icon="archive" tint="plain">
+        <Fold title="Dates I hid" detail={count(before.length, 'date')} icon="archive" tint="plain">
           <Group>
             {before.map(([key, text], i) => (
               <BackRow key={key} title={text} last={i === before.length - 1} onPress={() => setMine(key, null)} />

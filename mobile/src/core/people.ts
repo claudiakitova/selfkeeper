@@ -12,7 +12,7 @@ import type { Entry } from './ask.ts';
 import { telLink } from './call.ts';
 import { touchesCare, type Dated } from './care.ts';
 import { inCare } from './chapters.ts';
-import { when } from './dates.ts';
+import { addDays, when } from './dates.ts';
 import { realName } from './copies.ts';
 import { takesBack } from './gentle.ts';
 import { isEx } from './kin.ts';
@@ -143,15 +143,45 @@ export function alsoCalled(mine: Mine, name: string): string[] {
   return typed ? [...new Set(typed.split(/[,;\n]/).map((one) => one.trim()).filter(Boolean))] : [];
 }
 
-const firstsKept = new WeakMap<readonly Person[], Map<string, number>>();
+const firstsKept = new WeakMap<readonly Pick<Person, 'name' | 'group'>[], Map<string, number>>();
 
 /**
  * The other names my own lines may use for this person, for person.ts: mentions. The names I typed (alsoCalled); a name I
  * joined to this one, and its first word; and the short forms of their first name ("Anya" for Anna), both only when nobody
  * else in my chats has that first name in any form, so a line about one Anna never lands on another's page. None for a group chat.
  */
-export function calledNames(mine: Mine, person: Pick<Person, 'name' | 'group'>, people: readonly Person[]): string[] {
+export function calledNames(mine: Mine, person: Pick<Person, 'name' | 'group'>, people: readonly Pick<Person, 'name' | 'group'>[]): string[] {
   if (person.group) return [];
+  const firsts = firstsOf(people);
+  const out = new Set(alsoCalled(mine, person.name));
+  const first = firstName({ name: person.name, group: false });
+  if (firsts.get(plainFirst(wordsOf(first)[0] ?? '')) === 1) for (const form of shortForms(first)) out.add(form);
+  for (const old of oldNames(mine, person, people)) out.add(old);
+  out.delete(person.name);
+  return [...out];
+}
+
+/** The names my chats have for somebody whose name I changed, or whom I joined with another name: whole, and the first word when nobody else
+ * here is called so. "Anna Berg", "Anna" for whom I call Annie now. */
+export function oldNames(mine: Mine, person: Pick<Person, 'name' | 'group'>, people: readonly Pick<Person, 'name' | 'group'>[]): string[] {
+  if (person.group) return [];
+  const joined = joinedInto(mine, person.name);
+  if (!joined.length) return [];
+  const firsts = firstsOf(people);
+  const first = plainFirst(wordsOf(firstName({ name: person.name, group: false }))[0] ?? '');
+  const out = new Set<string>();
+  for (const name of joined) {
+    out.add(name);
+    const word = firstName({ name, group: false });
+    const plain = plainFirst(wordsOf(word)[0] ?? '');
+    if (word !== name && (firsts.get(plain) ?? 0) <= (plain === first ? 1 : 0)) out.add(word);
+  }
+  out.delete(person.name);
+  return [...out];
+}
+
+/** How many people here have each first name, in any of its forms. */
+function firstsOf(people: readonly Pick<Person, 'name' | 'group'>[]): Map<string, number> {
   let firsts = firstsKept.get(people);
   if (!firsts) {
     firsts = new Map();
@@ -161,17 +191,7 @@ export function calledNames(mine: Mine, person: Pick<Person, 'name' | 'group'>, 
     }
     firstsKept.set(people, firsts);
   }
-  const out = new Set(alsoCalled(mine, person.name));
-  const first = firstName({ name: person.name, group: false });
-  if (firsts.get(plainFirst(wordsOf(first)[0] ?? '')) === 1) for (const form of shortForms(first)) out.add(form);
-  for (const joined of joinedInto(mine, person.name)) {
-    out.add(joined);
-    const word = firstName({ name: joined, group: false });
-    const plain = plainFirst(wordsOf(word)[0] ?? '');
-    if (word !== joined && (firsts.get(plain) ?? 0) <= (plain === plainFirst(wordsOf(first)[0] ?? '') ? 1 : 0)) out.add(word);
-  }
-  out.delete(person.name);
-  return [...out];
+  return firsts;
 }
 
 /** My lines about a day ("One line about today") as lines of my life, for mentions: they are kept with my words, not with
@@ -213,15 +233,24 @@ export function goneLine(person: Named, whenSaid: string | null): string {
 
 /** What the page of someone asks after I wrote that they died, while I marked nothing: "On Nov 21, 2026 I wrote that Leo died.", or that my
  * husband did, when that is all the line says. */
-export function askGone(person: Named, wrote: { day: string; role: string | null }): { said: string; ask: string; yes: string; no: string } {
+export function askGone(person: Named, wrote: { day: string; role: string | null }): { said: string; ask: string; yes: string; no: string; later: string; laterDone: string } {
   const first = firstName(person);
   const on = wrote.day.length === 10 ? 'On' : 'In';
   return {
     said: `${on} ${when(wrote.day)} I wrote that ${wrote.role ? `my ${wrote.role}` : first} died.`,
     ask: wrote.role ? `Was that ${first}?` : `Keep ${first} with the people I remember?`,
     yes: `Yes, ${first} has passed away`,
-    no: `No, not ${first}`,
+    // "No" alone reads as "not now" too, and that must never bring back a button to write to them
+    no: wrote.role ? `No, not ${first}` : `${first} didn’t die`,
+    later: `Not now. ${first}’s page stays quiet`,
+    laterDone: `${first}’s page stays quiet.`,
   };
+}
+
+/** Whether their page asks today: not for a month after "Not now". */
+export function asksGone(mine: Mine, name: string, today: string): boolean {
+  const day = said(mine, mineKey.personAskLater(name));
+  return !day || addDays(day, 30) <= today;
 }
 
 /**
@@ -462,11 +491,16 @@ export function beforeCall(
   person: Named & Pick<Person, 'last'>,
   latest: Pick<Pair, 'day' | 'said' | 'reply' | 'wrote'> | null,
   met: { day: string; words: string } | null,
+  final: { day: string; mine: boolean; text: string } | null = null,
 ): BeforeCall {
   const first = firstName(person);
   const metLine = met ? `How we met, from my note of ${when(met.day)}: ${end(met.words)}` : null;
+  // the last words themselves, when they are on this phone and newer than my last answer
+  if (final && final.day >= person.last && (!latest || latest.day < final.day)) {
+    return { last: `Last time, ${when(final.day)}`, before: null, theirs: final.mine ? null : `${first} wrote: ${final.text}`, mine: final.mine ? `I wrote: ${final.text}` : null, met: metLine };
+  }
   if (!latest) return { last: `We last wrote on ${when(person.last)}.`, before: null, theirs: null, mine: null, met: metLine };
-  const same = latest.day === person.last;
+  const same = latest.day >= person.last;
   return {
     last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,
     before: same ? null : `From ${when(latest.day)}:`,

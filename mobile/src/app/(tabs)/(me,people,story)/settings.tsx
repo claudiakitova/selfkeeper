@@ -147,7 +147,7 @@ export default function Settings() {
 
       <Section>Something wrong, or an idea?</Section>
       <Group>
-        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, with only the version filled in" onPress={writeToClaudia} last />
+        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, and only the version and whether it is iPhone or Android are filled in" onPress={writeToClaudia} last />
       </Group>
 
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
@@ -173,11 +173,11 @@ export default function Settings() {
           onPress={startOver}
           style={({ pressed }) => [
             { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, paddingVertical: 12 },
-            { borderRadius: 999, backgroundColor: c.bad, opacity: pressed ? 0.75 : 1 },
+            { borderRadius: 999, backgroundColor: c.danger, opacity: pressed ? 0.75 : 1 },
           ]}
         >
-          <Icon name="trash" size={16} color={c.onAccent} />
-          <T kind="subheading" style={{ color: c.onAccent, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
+          <Icon name="trash" size={16} color={c.onDanger} />
+          <T kind="subheading" style={{ color: c.onDanger, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
         </Pressable>
       </View>
     </Screen>

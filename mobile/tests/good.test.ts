@@ -130,11 +130,24 @@ test("someone who died: their words only when I chose them, and never the ones t
 test('"Not this one" never comes back, until I take it back; nothing else changes its place', () => {
   const before = goodOrder(goods, {}, '2026-12-13', 2);
   const no = before[0];
-  const mine = withMine({}, notThisKey(no), goodName(no));
+  const mine = withMine({}, notThisKey(no), no.day);
   assert.deepEqual(goodOrder(goods, mine, '2026-12-13', 2).filter((g) => g.kind !== 'photo').map((g) => g.key).sort(), before.slice(1).filter((g) => g.kind !== 'photo').map((g) => g.key).sort());
   for (let turn = 0; turn < 20; turn++) assert.ok(!goodOrder(goods, mine, '2027-01-02', turn).some((g) => g.key === no.key));
-  assert.deepEqual(takenOut(mine), [[notThisKey(no), goodName(no)]]);
+  assert.deepEqual(takenOut(mine, goods), [[notThisKey(no), goodName(no)]]);
   assert.ok(goodOrder(goods, withMine(mine, takenOut(mine)[0][0], null), '2026-12-13', 2).some((g) => g.key === no.key));
+});
+
+test('what somebody wrote is not kept beside what I typed when I hide it; its name is read from the chat while it is there', () => {
+  for (const kind of ['words', 'mine', 'trip', 'photo'] as const) {
+    const no = goods.find((good) => good.kind === kind);
+    if (!no) continue;
+    const mine = withMine({}, notThisKey(no), no.day);
+    const text = no.kind === 'words' ? no.said : no.kind === 'mine' ? no.text : '';
+    if (text) for (const word of [text, text.toLowerCase(), 'person' in no ? no.person : text]) assert.ok(!JSON.stringify(mine).includes(word), kind);
+    assert.deepEqual(takenOut(mine, goods).map(([, name]) => name), [goodName(no)]);
+    assert.match(takenOut(mine)[0][1], /^(?:Kind words|My own words|A trip|A photo), \w{3} \d/u, 'the chat is gone');
+    assert.ok(!allowed(no, mine));
+  }
 });
 
 test('it begins with another card and another kind each time, and the first cards are of more than one kind', () => {

@@ -18,6 +18,10 @@ const NOTHING_SAID: Mine = {};
 /** When I said I watched or read this, or null. */
 export const whenOf = (mine: Mine, item: Pick<Undated, 'kind' | 'title'>): When | null => readWhen(said(mine, mineKey.when(item.kind, item.title)));
 
+/** What is kept when I said I don't remember: the title stays on its page, and My story no longer asks. */
+export const NOT_KNOWN = '?';
+export const dontKnow = (mine: Mine, item: Pick<Undated, 'kind' | 'title'>): boolean => said(mine, mineKey.when(item.kind, item.title)) === NOT_KNOWN;
+
 /** Every show, most episodes first, then every book by its title. With my words (`mine`), without the ones I said when
  * I watched or read: those have a date now (saidItems). */
 export function undatedItems(files: Files, mine: Mine = NOTHING_SAID): Undated[] {
@@ -41,13 +45,13 @@ export function saidItems(files: Files, mine: Mine): { item: Undated; when: When
   return out.sort((a, b) => (a.when.from < b.when.from ? -1 : a.when.from > b.when.from ? 1 : a.item.title.localeCompare(b.item.title)));
 }
 
-/** "12 shows and 30 books", or "" when everything has a date. With my words, without the ones I said when. */
+/** "12 shows and 30 books", or "" when everything has a date. With my words, without the ones I said when, and without those I don't remember. */
 export function undatedLine(files: Files, mine: Mine = NOTHING_SAID): string {
   let shows = files.undatedShows.size;
   let books = files.undatedBooks.length;
   if (mine !== NOTHING_SAID) {
-    for (const title of files.undatedShows.keys()) if (whenOf(mine, { kind: 'show', title })) shows--;
-    for (const [title] of files.undatedBooks) if (whenOf(mine, { kind: 'book', title })) books--;
+    for (const title of files.undatedShows.keys()) if (whenOf(mine, { kind: 'show', title }) || dontKnow(mine, { kind: 'show', title })) shows--;
+    for (const [title] of files.undatedBooks) if (whenOf(mine, { kind: 'book', title }) || dontKnow(mine, { kind: 'book', title })) books--;
   }
   return [shows ? count(shows, 'show') : '', books ? count(books, 'book') : ''].filter(Boolean).join(' and ');
 }

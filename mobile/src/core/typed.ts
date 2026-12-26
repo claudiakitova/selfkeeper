@@ -5,6 +5,7 @@
 import type { Entry } from './ask.ts';
 import { count, joined, when } from './dates.ts';
 import { noteKey, shownNotes, type Home, type Note } from './life.ts';
+import { withoutCopies } from './markof.ts';
 import { said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { OWN_KINDS, marksOf } from './mywords.ts';
 
@@ -104,6 +105,8 @@ ${START}${data}${END}
 `;
 }
 
+/** The marks the app puts there itself for whom my lines say I lost (over.ts: withDied). They are never kept, so none comes in. */
+const SILENT = /^(?:maybegone|hurtsme|wrotegone):/u;
 const isWords = (one: unknown): one is Record<string, unknown> => !!one && typeof one === 'object' && !Array.isArray(one);
 const words = (one: unknown): string => (typeof one === 'string' ? one : '');
 
@@ -120,7 +123,7 @@ export function typedFrom(text: string): Typed | null {
   }
   if (!isWords(data) || data.selfkeeper !== MARK) return null;
   const mine: Mine = {};
-  for (const [key, value] of Object.entries(isWords(data.mine) ? data.mine : {})) if (key.includes(':') && typeof value === 'string' && value.trim()) mine[key] = value;
+  for (const [key, value] of Object.entries(isWords(data.mine) ? data.mine : {})) if (key.includes(':') && !SILENT.test(key) && typeof value === 'string' && value.trim()) mine[key] = value;
   const notes = (Array.isArray(data.notes) ? data.notes : []).flatMap((one: unknown): Note[] => {
     if (!isWords(one) || !words(one.id) || !A_TIME.test(words(one.date))) return [];
     const note: Note = { id: words(one.id), date: words(one.date), title: words(one.title), note: words(one.note) };
@@ -133,7 +136,7 @@ export function typedFrom(text: string): Typed | null {
     if (!isWords(one) || !words(one.id) || !words(one.place) || !A_TIME.test(words(one.from))) return [];
     return [{ id: words(one.id), place: words(one.place), from: words(one.from), until: words(one.until) }];
   });
-  return { mine, notes, homes, name: words(data.name).trim() };
+  return { mine: withoutCopies(mine), notes, homes, name: words(data.name).trim() };
 }
 
 /**

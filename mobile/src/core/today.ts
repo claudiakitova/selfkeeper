@@ -14,6 +14,7 @@ import { dateOff } from './comesup.ts';
 import { whoIsMeant } from './kin.ts';
 import { type Mine } from './mine.ts';
 import { over } from './over.ts';
+import { namedHere } from './same.ts';
 import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -323,7 +324,9 @@ export function upcoming(
       if (seen.has(`${person}\n${item.day}`)) continue;
       seen.add(`${person}\n${item.day}`);
     }
-    items.push({ ...item, person, from: cared ? null : item.from, at: item.day });
+    // "Anna's birthday" in my calendar, and I changed the name to Anya here
+    const name = person && !item.person && item.birthday && item.who && namedHere(mine, person).some((was) => [was, firstName({ name: was, group: false })].some((one) => casefold(one) === casefold(item.who as string))) ? shortName({ name: person, group: false }, life.people) : null;
+    items.push({ ...item, ...(name ? { text: item.text.replace(item.who as string, name) } : {}), person, from: cared ? null : item.from, at: item.day });
   }
   for (const note of plans(life, today) as Note[]) {
     if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title) || namesGone(mine, note.title)) continue; // no plan with someone who has died

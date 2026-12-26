@@ -21,6 +21,10 @@ export const mineKey = {
   personOff: (name: string) => `person:${name}:off`,
   /** I call them my ex and still let the app bring them up: "yes" (core/people.ts withEx) */
   personMayComeUp: (name: string) => `person:${name}:may-come-up`,
+  /** a line of mine reads as if they had died, and I said it isn't so: "yes". It ends that and nothing else (core/over.ts) */
+  personNotDied: (name: string) => `person:${name}:not-died`,
+  /** their page asked whether they have died and I said "Not now": the day I did */
+  personAskLater: (name: string) => `person:${name}:ask-later`,
   /** the number I typed to call this person */
   personPhone: (name: string) => `person:${name}:phone`,
   /** one of my people, chosen by me: "yes" */

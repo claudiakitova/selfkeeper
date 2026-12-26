@@ -204,7 +204,7 @@ export function choreThings(all: Chore[], today: string, others = 0): OneThing[]
   return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
     ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
-    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'This won’t show on Me again.', detail: 'It stays on my list.', with: one.reminder ? kept(one) : undefined },
+    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'This won’t show on Me again.', detail: 'It stays on my list. In Settings I can bring it back.', with: one.reminder ? kept(one) : undefined },
   }));
 }
 
@@ -216,7 +216,7 @@ export function waitingLine(all: Chore[], today: string): string | null {
   const waits = openChores(all, today).filter(({ apart }) => !apart);
   const first = waits.find(({ hidden }) => !hidden) ?? waits[0];
   if (first?.plain && !first.hidden) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
-  if (first) return first.on === today ? 'Written down today' : `Waiting since ${dateIn(first.on, today)}`;
+  if (first) return first.on === today ? 'Written down today' : waits.length === 1 ? `One thing waits, since ${dateIn(first.on, today)}` : `${waits.length} things wait, the first since ${dateIn(first.on, today)}`;
   const [next] = laterChores(all, today);
   return next ? `Back on ${dayAhead(next.back as string, today)}` : null;
 }

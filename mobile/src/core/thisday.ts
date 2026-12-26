@@ -213,6 +213,14 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine, calm: (..
   return best && { rank: best.rank, moment: best.moment, line, photoIds, trip };
 }
 
+/** What the memory of a day says, the way it comes up: for the list of what I hid, where only the day is kept. Null when nothing of it is
+ * there any more. */
+export function memoryOf(life: Life, day: string, replies: Replied, mine: Mine): string | null {
+  if (inCare(mine, day)) return null;
+  const pick = pickOf(life, day, replies, mine, calm);
+  return pick ? (pick.moment?.text ?? (pick.line || pick.trip?.text) ?? null) || null : null;
+}
+
 /** How long ago, true to the date: this exact day of the year, a day near it, a day of this month, or any other. */
 function overOf(day: string, today: string, shift: number): string {
   const years = Number(today.slice(0, 4)) - Number(day.slice(0, 4));

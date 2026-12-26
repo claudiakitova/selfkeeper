@@ -8,7 +8,7 @@
 // Phone only, so there is no Python twin.
 
 import { inCare, townsOutOfCare, tripsOutOfCare } from './chapters.ts';
-import { MONTH_NAMES, noteDate } from './dates.ts';
+import { joined, MONTH_NAMES, noteDate } from './dates.ts';
 import { homeRuns, oneName, type Life } from './life.ts';
 import { mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { countriesBeen, sooner, type Country, type Run } from './story.ts';
@@ -132,6 +132,21 @@ const grouped = (towns: Town[], mine: Mine): MyTown[] => {
 export function townsOf(country: Country, places: Places, mine: Mine): MyTown[] {
   const all = new Map(grouped(townsIn(places, mine).filter((one) => !one.off && one.country === country.country), mine).map((one) => [one.town, one]));
   return country.towns.map((town) => all.get(town) ?? { town, country: country.country, ids: [town], also: [], apart: false });
+}
+
+/** The years I was in a town, by my trips, my photos there and my homes, so I can tell a wrong one: "2021 and 2022", "2009 to 2025". Never a
+ * year only a time I handle with care has. Empty when nothing says. */
+export function yearsThere({ ids }: Pick<MyTown, 'ids'>, life: BeenLife, mine: Mine): string {
+  const here = new Set(ids);
+  const years = new Set<string>();
+  const add = (month: string) => { if (!inCare(mine, month)) years.add(month.slice(0, 4)); };
+  for (const id of ids) for (const month of life.townMonths?.get(id) ?? []) add(month);
+  for (const trip of tripsOutOfCare(life.trips, mine)) if (trip.places.some((place) => here.has(place))) add(trip.start.slice(0, 7));
+  for (const [month, town] of life.homes) if (here.has(town)) add(month);
+  const marks = partsOf(mine, 'town');
+  for (const id of ids) { const on = marks.get(id)?.on; if (on) add(on); }
+  const all = [...years].sort();
+  return all.length > 3 ? `${all[0]} to ${all[all.length - 1]}` : joined(all);
 }
 
 /** What I took off, each row with what puts it back: a whole country with its towns, or a town. */
@@ -285,6 +300,27 @@ const timeSaid = (on: string, russian: boolean): string => {
   if (russian) return month ? ru.inMonth(Number(on.slice(0, 4)) * 12 + month - 1) : `в ${on.slice(0, 4)} году`;
   return month ? `in ${MONTH_NAMES[month - 1]} ${on.slice(0, 4)}` : `in ${on.slice(0, 4)}`;
 };
+
+/** A question with the name my data has, in place of the one I gave a place on my list: "When was I in Polska?" is about Poland. As typed when
+ * something else in my data goes by that name too. */
+export function asMyData(question: string, life: BeenLife, mine: Mine): string {
+  if (!listChanged(mine)) return question;
+  const known = new Set([...life.trips.flatMap(({ places, countries }) => [...places, ...countries]), ...life.towns, ...life.homes.values()].map(fold));
+  for (const town of [...known]) known.add(fold(life.countryOf(town) || town));
+  let out = question;
+  for (const { id, parts } of [...thingsOf(mine, 'land'), ...thingsOf(mine, 'town')]) {
+    if (!parts.as || !known.has(fold(id)) || known.has(fold(parts.as))) continue;
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${parts.as.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), () => id);
+  }
+  return out;
+}
+/** Every town on my list, those I lived in too. */
+export const myTowns = (life: BeenLife, mine: Mine): string[] => [...new Set(myCountries(placesOf(life, mine), mine).flatMap(({ towns, homes }) => [...homes.map(({ place }) => place), ...towns]))];
+/** The country I went to first, by my list, and when; not the one I lived in then. */
+export function firstOnList(life: BeenLife, mine: Mine): { country: string; first: string } | null {
+  const been = myCountries(placesOf(life, mine), mine).filter(({ country, first, homes }) => country && first && !homes.some(({ from }) => from.slice(0, first.length) <= first));
+  return been.sort((a, b) => (a.first < b.first ? -1 : 1))[0] ?? null;
+}
 
 /** Whether the question may be one for saidBeen, before anything is worked out. */
 export const asksBeen = (question: string): boolean => (ru.isCyrillic(question) ? WAS_I_RU : WAS_I).test(question);

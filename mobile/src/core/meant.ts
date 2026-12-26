@@ -6,7 +6,7 @@ import { inRussian, stem } from './ask.ts';
 import { kinOf, rolesAsked, whoIsMeant } from './kin.ts';
 import type { Person } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
-import { alsoCalled } from './people.ts';
+import { alsoCalled, oldNames } from './people.ts';
 import { firstOf, wordOf } from './names.ts';
 import { joins } from './same.ts';
 import { casefold } from './text.ts';
@@ -53,7 +53,10 @@ export function asMeant(question: string, people: readonly Someone[], mine: Mine
     if (here.length === 1) return inRussian(question) ? `Кто ${inLettersOf(true, here[0])}?` : `Who is ${inLettersOf(false, here[0])}?`;
   }
   const others = new Map<string, string>(); // another name → the name in my chats
-  for (const [other, name] of joins(mine)) others.set(other, name);
+  const joined = joins(mine);
+  for (const [other, name] of joined) others.set(other, name);
+  // "Anna", after I changed Anna Berg to Annie: my chats and I may still say it, and nobody else is called so
+  for (const name of new Set(joined.values())) for (const old of oldNames(mine, { name, group: false }, people)) if (!others.has(old) && !people.some((person) => person.name === old)) others.set(old, name);
   for (const [id] of saidUnder(mine, 'person:')) {
     if (!id.endsWith(':names')) continue;
     const name = id.slice(0, -':names'.length);

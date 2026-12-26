@@ -201,9 +201,9 @@ function Letter({ read, person }: { read: Read; person: Person }) {
       {off ? (
         <DoneLine title={hidden.title} detail={hidden.detail} onUndo={() => setMine(offKey, null)} also={comesUp(mine, 'people') ? { title: 'Don’t suggest writing to anyone', go: () => setMine(...setComesUp('people', false)) } : undefined} />
       ) : (
-        <QuietLink strong title={`Don’t ask me to write to ${first}`} onPress={() => setMine(offKey, today)} />
+        <QuietLink title={`Don’t ask me to write to ${first}`} onPress={() => setMine(offKey, today)} />
       )}
-      <QuietLink strong title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
+      <QuietLink title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
     </>
   );
 }

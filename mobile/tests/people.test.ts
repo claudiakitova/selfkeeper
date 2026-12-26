@@ -36,6 +36,7 @@ import {
   WHO_TYPING,
   whenWeTalked,
   askGone,
+  asksGone,
   whoWords,
   whoSuggestions,
   alsoCalled,
@@ -201,6 +202,11 @@ test('before I call: the last thing we said and when, in sentences; both dates w
   assert.equal(older.before, 'From Aug 21, 2025:');
   assert.equal(older.theirs, 'Anna wrote: Coffee on Saturday?');
   assert.equal(card.before, null);
+  // unless the last words are on this phone: then they stand there, by whoever wrote them
+  const any = { day: '2025-08-28', mine: false, text: 'Any time' };
+  assert.deepEqual([beforeCall(anna, last, null, any), beforeCall(anna, last, null, { ...any, mine: true })].map(({ last: top, before, theirs, mine }) => [top, before, theirs, mine]), [
+    ['Last time, Aug 28, 2025', null, 'Anna wrote: Any time', null], ['Last time, Aug 28, 2025', null, null, 'I wrote: Any time']]);
+  assert.equal(beforeCall(anna, last, null, { ...any, day: '2025-08-24' }).last, 'We last wrote on Aug 28, 2025.', 'and never an older one as the last');
   const none = beforeCall(anna, null, null);
   assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
   assert.equal(none.theirs, null);
@@ -246,8 +252,12 @@ test('the page of someone who has died says the years we wrote in words, and kee
 
 test('after I wrote that someone died, their page asks whether to keep them with the people I remember', () => {
   const leo = { name: 'Leo Hart', group: false, short: 'Leo' };
-  assert.deepEqual(askGone(leo, { day: '2026-11-21', role: null }), { said: 'On Nov 21, 2026 I wrote that Leo died.', ask: 'Keep Leo with the people I remember?', yes: 'Yes, Leo has passed away', no: 'No, not Leo' });
-  assert.deepEqual([askGone(leo, { day: '2026-11', role: 'husband' })].map(({ said, ask }) => [said, ask]), [['In Nov 2026 I wrote that my husband died.', 'Was that Leo?']]);
+  assert.deepEqual(askGone(leo, { day: '2026-11-21', role: null }), { said: 'On Nov 21, 2026 I wrote that Leo died.', ask: 'Keep Leo with the people I remember?', yes: 'Yes, Leo has passed away', no: 'Leo didn’t die', later: 'Not now. Leo’s page stays quiet', laterDone: 'Leo’s page stays quiet.' });
+  assert.deepEqual([askGone(leo, { day: '2026-11', role: 'husband' })].map(({ said, ask, no }) => [said, ask, no]), [['In Nov 2026 I wrote that my husband died.', 'Was that Leo?', 'No, not Leo']]);
+  // "Not now" is not an answer: it is asked again when I open the page a month later
+  assert.equal(asksGone({}, 'Leo Hart', '2027-01-05'), true);
+  const later = { [mineKey.personAskLater('Leo Hart')]: '2027-01-05' };
+  assert.deepEqual(['2027-01-05', '2027-02-03', '2027-02-04'].map((day) => asksGone(later, 'Leo Hart', day)), [false, false, true]);
 });
 
 test('who someone is to me is asked in the past tense once I said they have died, everywhere it is said', () => {

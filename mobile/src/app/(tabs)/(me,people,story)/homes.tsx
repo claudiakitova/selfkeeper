@@ -8,9 +8,9 @@ import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { newsAbout, wroteOf } from '../../../core/about.ts';
 import { monthTitle, when } from '../../../core/dates.ts';
-import { homeRuns } from '../../../core/life.ts';
+import { homeRuns, type Home } from '../../../core/life.ts';
 import { mineKey, saidUnder } from '../../../core/mine.ts';
-import { homeForm, homeFormText, homeSaid, type HomeForm } from '../../../core/story.ts';
+import { formOfHome, homeForm, homeFormText, homeSaid, type HomeForm } from '../../../core/story.ts';
 import { townAmong } from '../../../core/words.ts';
 import { BackRow } from '../../../ui/ahead/parts';
 import { Button, Card, Chip, Screen, T } from '../../../ui/kit';
@@ -32,6 +32,8 @@ export default function Homes() {
   const [open, setOpen] = useState(say === '1');
   const [closed, setClosed] = useState(false); // saved or cancelled since what I typed came back
   const adding = open || (typing.cameBack && !closed);
+  // the home of mine I'm changing; what I type then takes its place
+  const [changing, setChanging] = useState<Home | null>(null);
   const [wrong, setWrong] = useState<{ at: keyof HomeForm; problem: string } | null>(null);
   const change = (part: Partial<HomeForm>) => {
     setWrong(null); // what was wrong is being fixed
@@ -52,11 +54,18 @@ export default function Homes() {
     setOpen(false);
     setClosed(true);
     setWrong(null);
+    setChanging(null);
+  };
+  const changes = (home: Home) => {
+    typing.setWords(homeFormText(formOfHome(home)));
+    setChanging(home);
+    setWrong(null);
+    setOpen(true);
   };
   const add = () => {
     const said = homeSaid(form, today);
     if ('problem' in said) return setWrong(said);
-    saveHome({ id: newId(), ...said.home });
+    saveHome({ id: changing?.id ?? newId(), ...said.home });
     finish();
   };
   const problem = (at: keyof HomeForm) => <Problem words={wrong?.at === at ? wrong.problem : ''} />;
@@ -66,7 +75,7 @@ export default function Homes() {
       <Screen padTop={false}>
         {adding ? (
           <Card>
-            <T kind="subheading">Where did I live?</T>
+            <T kind="subheading">{changing ? `${changing.place}: what should it say?` : 'Where did I live?'}</T>
             <TextInput
               style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
               value={form.place}
@@ -121,6 +130,13 @@ export default function Homes() {
                   {home.place}
                   <T kind="small" soft>{`  ${period(home.from, home.until)}`}</T>
                 </T>
+                {changing?.id === home.id ? null : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Change ${home.place}`} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => changes(home)}>
+                    <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+                      Change
+                    </T>
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${home.place}`}
@@ -128,7 +144,7 @@ export default function Homes() {
                   onPress={() =>
                     Alert.alert(`Remove ${home.place}?`, 'Selfkeeper will guess this time from my photos again.', [
                       { text: 'Keep it', style: 'cancel' },
-                      { text: 'Remove', style: 'destructive', onPress: () => deleteHome(home.id) },
+                      { text: 'Remove', style: 'destructive', onPress: () => (deleteHome(home.id), changing?.id === home.id ? finish() : undefined) },
                     ])
                   }
                 >
@@ -148,7 +164,8 @@ export default function Homes() {
               <View key={`${run.place}${run.from}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, minHeight: 32 }}>
                 <T style={{ flexGrow: 1 }}>
                   {run.place}
-                  <T kind="small" soft>{`  ${period(run.from, run.until)}`}</T>
+                  {/* the last one goes on, as the home I typed says itself */}
+                  <T kind="small" soft>{`  ${period(run.from, run.until >= today.slice(0, 7) ? '' : run.until)}`}</T>
                 </T>
                 {guessed(run.place) ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`${run.place} is not my home`} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setMine(mineKey.notSo('home', run.place), run.place)}>
@@ -164,9 +181,11 @@ export default function Homes() {
               {never.length ? 'No other guess: my photos don’t keep coming back to another town.' : 'No guess yet: it needs photos with places from three months or more in one town.'}
             </T>
           )}
-          <T kind="tiny" soft>
-            The guess is the town my photos keep coming back to, month after month. What I say wins.
-          </T>
+          {runs.some((run) => guessed(run.place)) ? (
+            <T kind="tiny" soft>
+              The guess is the town my photos keep coming back to, month after month. What I say wins.
+            </T>
+          ) : null}
         </Card>
 
         {never.length ? (
@@ -180,12 +199,9 @@ export default function Homes() {
           </Card>
         ) : null}
         {unknown && !adding ? (
-          <>
-            <T kind="small" soft>
-              I don’t know where I lived then until I say it. My trips stay as they were.
-            </T>
-            <Button title="Say where I lived" kind="outline" onPress={() => setOpen(true)} />
-          </>
+          <T kind="small" soft>
+            I don’t know where I lived then until I say it, with the button at the top. My trips stay as they were.
+          </T>
         ) : null}
       </Screen>
     </>

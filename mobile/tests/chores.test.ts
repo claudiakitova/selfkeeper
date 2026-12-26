@@ -146,7 +146,7 @@ test('a reminder says where it comes from, and all of them can be left out of th
 test('the row on Me says what waits, when Me may name it', () => {
   const tax = { id: 't', title: 'Tax return', since: '2026-11-02' };
   assert.equal(waitingLine(read({}, [COAT, tax]), TODAY), `${COAT.title}, and 1 more`);
-  assert.equal(waitingLine(read({}, [{ ...COAT, title: 'Write my will' }, tax]), TODAY), 'Waiting since October 18', 'the first may not be named');
+  assert.equal(waitingLine(read({}, [{ ...COAT, title: 'Write my will' }, tax]), TODAY), '2 things wait, the first since October 18', 'the first may not be named');
   assert.equal(waitingLine(read(put({}, 'a', adding('Something for Leo', TODAY))), TODAY), 'Written down today');
 });
 
@@ -244,7 +244,7 @@ test('a chore I hid on Me stays on my list and is not offered there', () => {
   assert.deepEqual(choreThings(read(mine), TODAY), []);
   assert.equal(openChores(read(mine), TODAY).length, 1);
   // the row for the page doesn't name it either, and names the next one
-  assert.equal(waitingLine(read(mine), TODAY), 'Waiting since December 1');
+  assert.equal(waitingLine(read(mine), TODAY), 'One thing waits, since December 1');
   assert.equal(waitingLine(read(put(mine, 'b', adding('Water the plants', '2026-12-20'))), TODAY), 'Water the plants, and 1 more');
 });
 

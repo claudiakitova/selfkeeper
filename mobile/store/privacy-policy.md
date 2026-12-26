@@ -35,6 +35,7 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts. Reminders that are due or waiting are read again each time, and only the ones you do something with on your list are kept
 - the messages and notes a shortcut handed over, if you added one
 - what you write or mark: notes, homes, plans, what you dread, what you want, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence and whom you don't want to be asked to write to, countries and towns you add, rename or take off your list, the last questions you tapped, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
+- what you hide or turn off: a memory, a date, a question, a person, a good thing or a line, and a home, a trip or a change you said isn't so. For a memory, a date, a good thing or a line only a mark is kept, not the words from your chats or your calendar
 - words you began to type and didn't finish, so they are there when you come back
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
@@ -56,13 +57,13 @@ If you use Send to my phone in Selfkeeper on your computer, the app downloads th
 
 If you tap "Share or copy" under a drafted reply, or the button that opens your messages with words you wrote to someone, a day you offer them or a ready line for a hard day, your phone's own share sheet opens, and the words go only where you choose to send them.
 
-Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the WhatsApp or Google Maps app. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
+Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the service's own app, for example WhatsApp, Google Maps or Instagram. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
 
 A "Call" button opens your phone's own dialer with the number you typed or, if you turned on Contacts, the one saved there. Selfkeeper doesn't know whether you called.
 
 The button for the shortcut opens it in Apple's Shortcuts app, which gets it from iCloud. It is the same for everyone, and Selfkeeper sends nothing along.
 
-If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. On the pages where you write things down, the same help comes first, and your words are kept only if you choose to keep them. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
+If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. On the pages about what is ahead of you, the same help comes first, and your words are kept only if you choose to keep them. A line about a day, a note or an answer to a question is kept as you write it, and the help stands under it. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
 
 ## Deleting it
 

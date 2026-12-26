@@ -75,7 +75,7 @@ function index(life: Life): Index {
   return made;
 }
 
-/** Whether a day stays closed here: it is from a time in care, or I said "Not this one" (comesup.ts). */
+/** Whether a day stays closed here: it is from a time in care, or I hid it (comesup.ts). */
 const inCare = (mine: Known['mine'], day: string): boolean => caredFor(mine, day) || dayOff(mine, day);
 
 /** What I wrote on one day, my own line about it first. None from a time in care. */

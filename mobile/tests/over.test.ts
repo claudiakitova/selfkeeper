@@ -10,7 +10,8 @@ import { sureDates } from '../src/core/coming.ts';
 import { writeToday } from '../src/core/ahead-people.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
-import { lostBy, over, whoIn, withDied, wroteTheyDied } from '../src/core/over.ts';
+import { isQuiet, withEx } from '../src/core/people.ts';
+import { hurtsMe, lostBy, over, whoIn, withDied, wroteTheyDied } from '../src/core/over.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { maybeGone } from '../src/core/same.ts';
@@ -100,6 +101,21 @@ test('the day I wrote that they died is kept for their page to ask with, until I
   assert.equal(asked({}, note('2024-03-04', 'Broke up with Leo')), null);
   assert.equal(asked({ [mineKey.personMayComeUp('Leo Hart')]: 'yes' }, note('2024-03-04', 'Leo died')), null, 'I said no');
   assert.equal(asked({}), null);
+});
+
+test('"Leo didn’t die" ends that and nothing else: whoever hurt me, or left me, still doesn’t come up', () => {
+  const him = chat('Leo Hart', '2019-02-02', '2024-02-28');
+  const no = { [mineKey.personNotDied('Leo Hart')]: 'yes' };
+  const seen = (words: Mine, ...notes: Note[]) => { const { life, files } = made(notes, him); const mine = withDied(words, life, files); return [lostBy(mine, 'Leo Hart'), hurtsMe(mine, 'Leo Hart'), wroteTheyDied(mine, 'Leo Hart')]; };
+  const died = note('2024-03-04', 'Leo died');
+  assert.deepEqual(seen(no, died), [null, false, null]);
+  assert.deepEqual(seen(no, died, note('2024-02-01', 'Leo hit me again')), ['over', true, null]);
+  assert.deepEqual(seen(no, died, note('2024-02-01', 'Broke up with Leo')), ['over', false, null]);
+  assert.deepEqual(seen({ ...no, [mineKey.personIs('Leo Hart')]: 'my ex' }, died), [null, false, null]);
+  assert.equal(isQuiet(withEx({ ...no, [mineKey.personIs('Leo Hart')]: 'my ex' }), 'Leo Hart'), true, 'my ex stays out');
+  assert.deepEqual(seen({ ...no, [mineKey.personIs('Leo Hart')]: 'my husband' }, note('2024-03-04', 'My husband died')), [null, false, null]);
+  // the box "Don't bring Leo up", which I untick myself, ends all of it
+  assert.deepEqual(seen({ [mineKey.personMayComeUp('Leo Hart')]: 'yes' }, died, note('2024-02-01', 'Leo hit me again')), [null, false, null]);
 });
 
 test('"My husband died" is about the one I call that on their page, or whom I moved in with', () => {

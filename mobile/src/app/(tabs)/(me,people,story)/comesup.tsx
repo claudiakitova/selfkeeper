@@ -2,15 +2,17 @@
 // on or off, and under them everything I hid, with the way back in the same tap (core/comesup.ts, core/hidden.ts). What I bring back
 // keeps its place with Undo until I leave the page.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { fileNotes } from '../../../core/about.ts';
+import { bornYear, fileNotes } from '../../../core/about.ts';
 import { offNow } from '../../../core/ahead-people.ts';
-import { COMES_UP, COMES_UP_WORDS, comesUp, setComesUp } from '../../../core/comesup.ts';
+import { COMES_UP, COMES_UP_WORDS, comesUp, datesOff, setComesUp } from '../../../core/comesup.ts';
+import { hiddenDates } from '../../../core/coming.ts';
 import { count } from '../../../core/dates.ts';
 import { hiddenElsewhere, hiddenThings, type Hidden } from '../../../core/hidden.ts';
 import { askLife } from '../../../core/questions.ts';
+import { memoryOf } from '../../../core/thisday.ts';
 import { BackRow, RemovedRow } from '../../../ui/ahead/parts';
 import { usePeopleAhead } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
@@ -22,18 +24,28 @@ import { Tick } from '../../../ui/people/parts';
 const FIRST = 20;
 
 export default function WhatComesUp() {
-  const { life, notes, files, mine, setMine } = useLife();
+  const { life, notes, files, mine, setMine, today, ends, homes, source, phone } = useLife();
   const read = usePeopleAhead();
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const plans = useMemo(() => (read ? offNow(read) : []), [read]);
   // what I brought back just now, each with what was kept before, to put it away again: it stays in its place
   const [back, setBack] = useState<{ one: Hidden; was: Hidden['back'] }[]>([]);
   const [all, setAll] = useState(false);
+  // what the dates I hid say is read from my data, a moment after the page opens: here only their marks are kept
+  const [dates, setDates] = useState<Map<string, string> | undefined>(undefined);
+  const events = source === 'sample' ? undefined : phone.ahead;
+  const some = datesOff(mine).length > 0;
+  useEffect(() => {
+    if (!life || !some || dates) return undefined;
+    const wait = setTimeout(() => setDates(hiddenDates({ life, files, mine, today, ends, homes, events }, bornYear(mine, [...notes, ...fileNotes(files)]))), 0);
+    return () => clearTimeout(wait);
+  }, [life, files, mine, today, ends, homes, events, notes, some, dates]);
   const list = useMemo(() => {
     const before = Object.fromEntries(back.flatMap(({ was }) => was.filter((each): each is [string, string] => each[1] !== null)));
     const undone = back.flatMap(({ one }) => (one.key.startsWith('plan ') ? [{ id: one.key.slice('plan '.length), title: one.title }] : []));
-    return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))]);
-  }, [mine, asks, plans, back]);
+    const memory = (day: string) => (life ? memoryOf(life, day, files.replies, mine) : null);
+    return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))], { memory, dates });
+  }, [mine, asks, plans, back, life, files, dates]);
   const elsewhere = useMemo(() => hiddenElsewhere(mine), [mine]);
   const shown = all ? list : list.slice(0, FIRST);
   const keep = (writes: Hidden['back']) => writes.forEach(([key, words]) => setMine(key, words));

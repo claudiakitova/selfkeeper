@@ -63,6 +63,7 @@ import {
 import { myMessages } from '../../../../core/said.ts';
 import { lostBy, wroteTheyDied } from '../../../../core/over.ts';
 import { keptName } from '../../../../core/same.ts';
+import { whereWeStopped } from '../../../../core/silence.ts';
 import { endWith, personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { birthdayNote } from '../../../../core/writedown.ts';
@@ -135,6 +136,9 @@ export default function PersonPage() {
   const years = useMemo(() => (person ? byYear(files.talk, person.name) : []), [files, person]);
   const months = useMemo(() => (person ? busiestToShow(busiestMonths(files.talk, person.name)) : []), [files, person]);
   // from my notes in the months only (a few hundred), so it's there as the page opens
+  const final = useMemo(() => (person && !person.group ? (whereWeStopped({ files, mine }, person.name).at(-1) ?? null) : null), [files, mine, person]);
+  // our last words are newer than my last answer: the card on top has them, and the answer stands with the others
+  const newer = !!final && !!person && final.day >= person.last && (!replies[0] || replies[0].day < final.day);
   const met = useMemo(() => (life && person ? howWeMet(life, person, mine) : null), [life, person, mine]);
 
   const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
@@ -189,7 +193,7 @@ export default function PersonPage() {
   // nothing from a year or a month I handle with care
   // someone who has died: their warm words only, no question of theirs and no answer of mine
   // big on the page, all else of ours in the fold under it
-  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone ? replies.slice(1) : replies) : null;
+  const once = allWarm ? eachOnce(gone || newer ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone && !newer ? replies.slice(1) : replies) : null;
   // I wrote that they died, and marked nothing yet: the page asks, and offers nothing to write
   const wrote = !gone && lostBy(mine, person.name) !== null ? wroteTheyDied(mine, person.name) : null;
   const warm = once?.warm;
@@ -228,11 +232,11 @@ export default function PersonPage() {
         <WhoLine key={person.name} person={person} named={ready} />
         {wrote ? null : <PhoneLine key={`phone:${person.name}`} person={person} startOpen={!!numberFirst} />}
       </View>
-      {wrote ? <AskGone key={`gone:${person.name}`} person={person} wrote={wrote} /> : null}
+      {gone ? null : <AskGone key={`gone:${person.name}`} person={person} wrote={wrote} />}
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
-        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={wrote ? null : birthdayNote(person.name, life.people, mine)} />
+        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met, final)} birthday={birthday ? birthdayLine(birthday) : null} add={wrote ? null : birthdayNote(person.name, life.people, mine)} />
       )}
 
       {drafts && !gone && !wrote ? (
@@ -256,7 +260,7 @@ export default function PersonPage() {
 
       {gone ? (
         <Fold icon="message" tint="people" title="Our last words" detail="The last thing we wrote, and more of my replies">
-          <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} />
+          <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met, final)} birthday={birthday ? birthdayLine(birthday) : null} />
           {once?.replies.length ? (
             <>
               <SectionHeading title={repliesHeading(person, false)} />

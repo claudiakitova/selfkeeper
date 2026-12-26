@@ -34,3 +34,21 @@ test('a death with the name under the title', async () => {
   assert.match(say(await ask('When did Grandma Zoya die?')), /Feb 11, 2019/u);
   assert.doesNotMatch(say(await ask('When did Grandma Vera die?')), /2019/u);
 });
+
+test('after I changed Anna Berg to Annie, both names find her, and her birthday in my notes', async () => {
+  const anna: Made = {
+    talk: [['2024-05', 'Annie', 300], ['2026-11', 'Annie', 200], ['2026-12', 'Leo Hart', 90]],
+    replies: [['2026-11-18', 'Annie', 'Are you free tonight?', 'Yes!']],
+    notes: [['2021-03-13', 'Anna’s birthday'], ['2025-07-01', 'Swam in the river with Anna']],
+    mine: { 'same:Anna Berg': 'Annie', [mineKey.personIs('Annie')]: 'my oldest friend' },
+  };
+  const ask = small(anna);
+  const who = say(await ask('Who is Annie?'));
+  assert.match(who, /my oldest friend/u);
+  for (const one of ['Who is Anna?', 'Who is Anna Berg?']) assert.equal(say(await ask(one)), who, one);
+  assert.match(say(await ask('When is Annie’s birthday?')), /^Annie’?'?s birthday is on March 13/u);
+  assert.match(say(await ask('What did Anna write to me?')), /Annie/u);
+  // another Anna in my chats keeps her name
+  const two = small({ ...anna, talk: [...(anna.talk ?? []), ['2026-12', 'Anna Weiss', 400]], replies: [...(anna.replies ?? []), ['2026-12-02', 'Anna Weiss', 'The report is ready', 'Thanks!']] });
+  assert.match(say(await two('When did I last write to Anna?')), /Anna Weiss/u);
+});

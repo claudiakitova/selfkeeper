@@ -54,7 +54,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
           <Label>{say.people}</Label>
           <Group>
             {near.map((name, i) => (
-              <Row key={name} title={name} detail={say.open} icon="person" tint="people" last={i === near.length - 1} onPress={() => goTo({ pathname: '/person/[name]', params: { name } })} />
+              <Row key={name} title={name} detail={say.open} face={name} last={i === near.length - 1} onPress={() => goTo({ pathname: '/person/[name]', params: { name } })} />
             ))}
           </Group>
         </View>

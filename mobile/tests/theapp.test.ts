@@ -117,6 +117,14 @@ test('its languages, and what to do with a wrong answer', () => {
   for (const question of ['What languages do I speak?', 'Do I speak Russian?', 'Did Leo learn Russian?', 'When did I learn English?', 'Is Mom Russian?', 'На каких языках я говорю?', 'Was I wrong?', 'What is wrong?', 'Was Leo wrong?', 'What did I get wrong?', 'What went wrong in 2021?', "What's wrong with Mom?", 'Did I make a mistake?', 'Everything is wrong', 'Что не так?', 'Я была неправа?', 'Почему он врёт?', 'Is it true?']) assert.equal(aboutTheApp(question), null, question);
 });
 
+test('where my own words are, and how to change them', () => {
+  for (const question of ['Where are my notes?', 'Where do I find what I wrote?', 'Where is my diary?', 'How do I change what I wrote yesterday?', 'Can I edit a note?', 'How do I delete a note?', 'Where is what I typed?', 'Где мои заметки?', 'Как изменить то, что я написала вчера?']) {
+    const reply = aboutTheApp(question);
+    assert.ok(reply?.open === 'story' && /My story/.test(reply.say), question);
+  }
+  for (const question of ['Where are my notes about Lisbon?', 'my notes', 'What did I write yesterday?', 'Where did I write about Leo?', 'Remove my last note', 'Где мои ключи?', 'Что я написала вчера?']) assert.equal(aboutTheApp(question), null, question);
+});
+
 test('a question about my life never lands here', () => {
   for (const question of [
     'Who are you to me, Leo?', 'What can I give Leo?', 'What can I do?', 'What should I do now?', 'What did Leo ask me to do?', 'Is it safe to walk in Lisbon?', 'Who can swim?', 'Where is my phone?', 'Where are my photos from Lisbon?',

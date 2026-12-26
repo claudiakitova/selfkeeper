@@ -93,7 +93,7 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
                 )}
                 {life ? <Where date={date} life={life} /> : null}
                 {/* a plan of mine is changed or deleted instead */}
-                {date.plan ? null : <Button title="Don’t show this date" label={`Don’t show this date: ${date.text}`} icon="close" kind="quiet" onPress={() => (setOpen(null), onOff(date, true))} />}
+                {date.plan ? null : <Button title="Hide this date" label={`Hide this date: ${date.text}`} icon="close" kind="quiet" onPress={() => (setOpen(null), onOff(date, true))} />}
               </View>
             ) : null}
           </View>

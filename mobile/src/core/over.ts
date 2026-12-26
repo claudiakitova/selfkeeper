@@ -934,11 +934,15 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
     const [most] = called(name).sort((a, b) => b.person.messages - a.person.messages); // "Moved in with Leo", and I know four
     if (most) most.partner = true;
   }
-  const mark = ({ person }: Known, as: 'died' | 'over') => {
-    if (out.get(person.name) !== 'died' && !said(mine, mineKey.personMayComeUp(person.name))) out.set(person.name, as);
+  // "Leo didn't die" ends that alone: whoever hurt me, or whom I parted from, stays out. "My late husband" in my own words for them holds
+  const lives = ({ person, words }: Known) => said(mine, mineKey.personNotDied(person.name)) !== null && !(LATE.test(words) && !WHOSE.test(words));
+  const mark = (one: Known, as: 'died' | 'over') => {
+    const { name } = one.person;
+    if (out.get(name) !== 'died' && !said(mine, mineKey.personMayComeUp(name)) && !(as === 'died' && lives(one))) out.set(name, as);
   };
   /** The day I wrote a line that says they died, the first one, for their page to ask with; `role` when it called them only "my husband". */
   const wrote = ({ person }: Known, { day }: Death, role = '') => {
+    if (said(mine, mineKey.personNotDied(person.name))) return;
     const had = noted.get(person.name);
     if (!had || day < had.split('|')[0]) noted.set(person.name, `${day}|${role}`);
   };
@@ -973,7 +977,7 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
   for (const lines of all) for (const [role, { forms, some, as }] of roles) for (const death of deathsOf(lines, forms)?.sure ?? []) {
     if (death.post || A_THEIRS.test(death.near) || (role === 'best friend' && !/best friend|лучш/iu.test(death.near))) continue;
     for (const one of some) if (one.person.last <= addDays(endOf(death.day), SOON)) {
-      mark(one, as);
+      if (!said(mine, mineKey.personNotDied(one.person.name))) mark(one, as);
       wrote(one, death, role);
     }
   }
@@ -1086,7 +1090,7 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
 export function withDied(mine: Mine, life: Life, files: Pick<FileLife, 'replies' | 'said'> | null = null): Mine {
   const now = readBoth(life, files, mine);
   let of = now.sad;
-  for (const key in mine) if (key.startsWith('person:') && /:(?:is|names|may-come-up|gone)$/u.test(key)) of += `\n${key} ${mine[key]}`;
+  for (const key in mine) if (key.startsWith('person:') && /:(?:is|names|may-come-up|not-died|gone)$/u.test(key)) of += `\n${key} ${mine[key]}`;
   if (now.marks?.of !== of) {
     const out: Mine = {};
     if (now.own.deaths.length || now.own.parted.length || now.typed.deaths.length || now.typed.parted.length || now.own.hurts.length || now.typed.hurts.length || / (?:late|died|passed)|покойн|умер|не стало/iu.test(of)) {

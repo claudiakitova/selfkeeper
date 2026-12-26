@@ -2,15 +2,18 @@
 // with the sentence begun. What I write is kept as I type and is next year's left page. The left page opens its day.
 // On a day that belongs to someone I marked gone it holds only a calm line, and the way to their words (Today). With
 // large text or on a narrow phone the pages lie under each other.
+// Something heavy that I wrote has help under it while I'm here. When I come back to Me, or somebody else opens my phone, the line
+// itself is put away: it says only that it is kept, with the way to it and to someone to talk to.
 
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, AppState, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { MONTH_NAMES, when } from '../../core/dates.ts';
 import { mineKey, said } from '../../core/mine.ts';
 import { shorten } from '../../core/story.ts';
 import { keptLine, notebookTitle, type MemoryCard } from '../../core/thisday.ts';
-import { HelpAfter } from '../ask/HelpAfter';
+import { HelpAfter, useNeedsHelp } from '../ask/HelpAfter';
 import { goTo } from '../go';
 import { Icon, T, Thumb } from '../kit';
 import { useLife } from '../LifeContext';
@@ -26,7 +29,7 @@ const GAP = 10;
 const NARROW = 150;
 
 /** `cards` is null while they are being found; `quiet` is the calm line for a day that belongs to someone I marked gone. `alone`: I don't
- * want memories to come up, so there is only today's page. `notThis`: the day I just said "Not this one" to. */
+ * want memories to come up, so there is only today's page. `notThis`: the day I just hid. */
 export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis, onNotThis, onNext }: {
   cards: MemoryCard[] | null;
   quiet: string | null;
@@ -35,8 +38,8 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
   placeOf: (id: string) => string | null | undefined;
   alone: boolean;
   notThis: string | null;
-  /** the day that shouldn't come up again, with how the memory begins, or null to take that back */
-  onNotThis: (day: string | null, words?: string) => void;
+  /** the day that shouldn't come up again, or null to take that back */
+  onNotThis: (day: string | null) => void;
   onNext: () => void;
 }) {
   const c = useColors();
@@ -56,6 +59,11 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
   // nothing from other years, or I don't want them to come up: today has the whole width. One tree for both, so a line being
   // typed stays under my fingers when that changes
   const only = !quiet && (alone || (!notThis && cards?.length === 0));
+  const line = said(mine, mineKey.day(today)) ?? '';
+  const heavy = useNeedsHelp(line);
+  const [writing, setWriting] = useState(false);
+  useFocusEffect(useCallback(() => () => setWriting(false), []));
+  const away = heavy && !writing;
   return (
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
@@ -108,23 +116,40 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
             </Pressable>
             <View>
               {cards && cards.length > 1 ? <Link title="Show another" hint="Shows this time in another year" onPress={another} /> : null}
-              <Link title="Not this one" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day, card.kind === 'diary' ? card.body : card.title)} />
+              <Link title="Hide this" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day)} />
             </View>
           </>
         ) : null}
       </Page>}
-      <Today today={today} width={only ? across : page} />
+      <Today today={today} width={only ? across : page} away={away} onWriting={setWriting} />
       </View>
-      <HelpAfter words={said(mine, mineKey.day(today)) ?? ''} />
+      {away ? <Link title="Someone to talk to" hint="My people and the numbers to call" onPress={() => goTo('/help')} /> : <HelpAfter words={line} />}
     </View>
   );
 }
 
-function Today({ today, width }: { today: string; width: number }) {
+/** `away`: there is a line and it isn't told here. `onWriting`: true once I write, false when the phone was put down since. */
+function Today({ today, width, away, onWriting }: { today: string; width: number; away: boolean; onWriting: (here: boolean) => void }) {
   const c = useColors();
   const { text, writing, focused, change, keep, focus, blur } = useDayLine(today);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const has = !!text.trim();
+  // not in the middle of a sentence: a message that comes in then must not take my words away
+  useEffect(() => {
+    const down = AppState.addEventListener('change', (state) => (state === 'background' && !focused ? onWriting(false) : undefined));
+    return () => down.remove();
+  }, [focused, onWriting]);
+  const date = `${MONTH_NAMES[Number(today.slice(5, 7)) - 1]} ${Number(today.slice(8))}`;
+  if (away && has && !focused) {
+    return (
+      <Page color={c.note} width={width}>
+        <T kind="small" soft style={{ fontWeight: '600' }}>{date}</T>
+        <T style={{ flexGrow: 1 }}>What I wrote today is kept.</T>
+        <Link title="Open it" hint="Opens today's page in My story, with this line" onPress={() => goTo({ pathname: '/day/[day]', params: { day: today } })} />
+        <Link title="Write more" hint="Opens a longer note dated today" onPress={() => goTo({ pathname: '/note', params: { date: today } })} />
+      </Page>
+    );
+  }
   const done = () => {
     keep();
     Keyboard.dismiss();
@@ -132,7 +157,7 @@ function Today({ today, width }: { today: string; width: number }) {
   };
   return (
     <Page color={c.note} width={width}>
-      <T kind="small" soft style={{ fontWeight: '600' }}>{`${MONTH_NAMES[Number(today.slice(5, 7)) - 1]} ${Number(today.slice(8))}`}</T>
+      <T kind="small" soft style={{ fontWeight: '600' }}>{date}</T>
       {/* the whole empty page is the field: a tap anywhere on it begins to write */}
       <Pressable accessible={false} onPress={() => field.current?.focus()} style={{ flexGrow: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderBottomWidth: has ? 0 : 1.5, borderBottomColor: c.accent }}>
@@ -141,7 +166,7 @@ function Today({ today, width }: { today: string; width: number }) {
             style={[styles.input, { color: c.ink, minHeight: has ? 72 : 44 }]}
             value={text}
             onChangeText={change}
-            onFocus={focus}
+            onFocus={() => (focus(), onWriting(true))}
             onBlur={blur}
             placeholder="Today I"
             placeholderTextColor={c.soft}

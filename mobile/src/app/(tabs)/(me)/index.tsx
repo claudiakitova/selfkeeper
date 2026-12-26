@@ -166,14 +166,14 @@ export default function Me() {
   );
 }
 
-/** The memory I said "Not this one" to just now: its place has the way back until I leave Me. */
+/** The memory I hid just now: its place has the way back until I leave Me. */
 function useNotThis() {
   const { setMine } = useLife();
   const [notThis, setNotThis] = useState<string | null>(null);
   useFocusEffect(useCallback(() => () => setNotThis(null), []));
-  const drop = (day: string | null, words = '') => {
+  const drop = (day: string | null) => {
     const at = day ?? notThis;
-    if (at) setMine(...setDayOff(at, day !== null, words));
+    if (at) setMine(...setDayOff(at, day !== null));
     setNotThis(day);
   };
   return { notThis, drop, next: () => setNotThis(null) };
