@@ -69,7 +69,7 @@ function Page({ life, name }: { life: Life; name: string }) {
 
       {done ? <DoneLine title={done.title} onUndo={undo} /> : null}
 
-      {name && !one ? <T soft>{`${title} isn’t on my list.`}</T> : null}
+      {name && !one && !done ? <T soft>{`${title} isn’t on my list.`}</T> : null}
 
       {towns.length ? (
         <Card style={{ padding: 0, gap: 0 }}>
@@ -136,8 +136,10 @@ function Page({ life, name }: { life: Life; name: string }) {
       ) : null}
 
       {offHere.towns.length || offHere.lands.length ? (
-        <Card style={{ gap: 0 }}>
-          <T kind="subheading">What I took off</T>
+        <Card style={{ padding: 0, gap: 0 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+            <T kind="subheading">What I took off</T>
+          </View>
           {[
             ...offHere.lands.map((country) => ({ key: `land ${country}`, title: country, detail: '', writes: takeLandOff(country, false) })),
             ...offHere.towns.map((each) => ({ key: `town ${each.town}`, title: each.town, detail: name ? '' : each.country, writes: takeTownOff([each.town], false) })),
