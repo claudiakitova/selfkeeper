@@ -329,12 +329,12 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (kind === 'since' && who !== null && stems.every((stem) => sameName(who, stem))) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   const all = mine.filter(({ text }) => has(text));
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
-  if (whole) {
-    // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
-    const sure = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/:\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
-    return GETS.test(about) ? line(first(sure)) : null;
-  }
-  if (began.length) return line(first(began));
+  // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
+  const got = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/[:.!]\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
+  const sure = BUYS.test(about) ? got.filter(({ text }) => !RENTED.test(text)) : got;
+  if (!sure.length && got.length) return null;
+  if (whole) return GETS.test(about) ? line(first(sure)) : null;
+  if (began.length || (asked.until && sure.length)) return line(first([...sure, ...began]));
   // "How long since the marathon?" needs no beginning: the last line that names it, or the first one
   if (kind !== 'since') return null;
   // between two things a line stands for one of them only when no other line has its words
@@ -343,7 +343,10 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
 }
 
-const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|наконец) )*(?:started|began|adopted|got|bought|brought|joined|took up|signed up|picked up|завел\p{L}*|завёл|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}* на)(?!\p{L})/iu;
+const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|наконец) )*(?:started|began|adopted|got|bought|rented|brought|joined|took up|signed up|picked up|завел\p{L}*|завёл|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}* на)(?!\p{L})/iu;
+/** What I rented I got, but that doesn't say that I bought it, or began to play it. */
+const RENTED = /(?<!\p{L})rented(?!\p{L})/iu;
+const BUYS = /(?<!\p{L})(?:bought|buy|buying|purchased|own|owned|started|start|began|took up|learning|playing|купил\p{L}*|покупал\p{L}*|начал\p{L}*|играю)(?!\p{L})/u;
 const GETS = /(?<!\p{L})(?:got|get|getting|adopted|bought|started|began|joined|took up|signed up|picked up|brought|завел\p{L}*|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}*|появил\p{L}*)(?!\p{L})/u;
 const FIRST_TIME = /(?<!\p{L})(?:first|перв\p{L}*|впервые)(?!\p{L})/u;
 /** What goes on: "i had pixel", "i been doing pottery", «у меня Pixel», «я учу испанский». */

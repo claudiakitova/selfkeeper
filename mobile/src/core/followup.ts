@@ -49,10 +49,42 @@ function wordsFor(person: string, question: string, about: (text: string) => Nam
   return question.slice(at, end).split(/[^\p{L}\p{N}]+/u).length === typed.length ? { at, end } : null;
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS_RU = ['воскресень', 'понедельник', 'вторник', 'сред', 'четверг', 'пятниц', 'суббот'];
+const ON_RU = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу'];
+/** Only a weekday is typed: "what about Saturday?", "and on Saturday", «а в субботу?». */
+const ONLY_WEEKDAY = [
+  new RegExp(`^\\s*(?:(?:and|but|ok|okay|so|then)[ ,]+)*(?:(?:what|how) about[ ,]+)?(?:(?:on|for|this) )*(${WEEKDAYS.join('|')})[\\s?!.…]*$`, 'iu'),
+  new RegExp(`^\\s*(?:(?:а|и|ну)[ ,]+)*(?:(?:что )?насч[её]т )?(?:(?:во?|на) )?(?:эт\\p{L}{1,3} )?(${WEEKDAYS_RU.join('|')})\\p{L}{0,2}[\\s?!.…]*$`, 'iu'),
+];
+/** The one day a question is about. */
+const ITS_DAY = [
+  new RegExp(`${START}(?:(on|for) )?(?:(?:last|this|this past|next) )?(?:${WEEKDAYS.join('|')}|yesterday|today|tonight|last night|tomorrow)(?![\\p{L}'’-])`, 'giu'),
+  new RegExp(`${START}(?:(во?|на) )?(?:(?:прошл|эт|следующ)\\p{L}{1,3} )?(?:(?:${WEEKDAYS_RU.join('|')})\\p{L}{0,2}|вчера|сегодня|завтра)${END}`, 'giu'),
+];
+/** "What did I do on Friday?", then "what about Saturday?": the same question about that day, so it looks back or ahead as the one before did. */
+function onThatDay(question: string, before: string, russian: boolean): string | null {
+  const typed = ONLY_WEEKDAY[+russian].exec(question)?.[1].toLowerCase();
+  if (!typed) return null;
+  const whole = before.replace(/[\s?!.…]+$/u, '');
+  const days = [...whole.matchAll(ITS_DAY[+russian])];
+  const [first, last] = [days[0], days[days.length - 1]];
+  const start = whole.slice(0, first?.index);
+  // "on Friday and Saturday" is one stretch of it
+  if (!days.length || days.length > 2 || (days.length === 2 && !/^ (?:and|or|и|или) $/iu.test(whole.slice(first.index + first[0].length, last.index))) || ONE_END.test(start) || OF_TWO.test(start)) return null;
+  const n = russian ? WEEKDAYS_RU.indexOf(typed) : WEEKDAYS.findIndex((day) => day.toLowerCase() === typed);
+  const by = first[1]?.toLowerCase();
+  const said = russian ? `${by === 'на' ? 'на' : n === 2 ? 'во' : 'в'} ${ON_RU[n]}` : `${by === 'for' ? 'for' : 'on'} ${WEEKDAYS[n]}`;
+  return `${start}${said}${whole.slice(last.index + last[0].length)}?`.replace(/ on on /u, ' on ');
+}
+
 /** The question before with what this one names put in, or null when it names more, or nothing of its kind is there. */
 export function goesOnFrom(question: string, before: string, today: string, about: (text: string) => Named): string | null {
   const russian = ru.isCyrillic(question);
-  if (question.length > 60 || before.length > 160 || ru.isCyrillic(before) !== russian || !ASKS[+russian].test(before) || HARD.test(before) || HARD.test(question)) return null;
+  if (question.length > 60 || before.length > 160 || ru.isCyrillic(before) !== russian || HARD.test(before) || HARD.test(question)) return null;
+  const day = onThatDay(question, before, russian);
+  if (day) return day;
+  if (!ASKS[+russian].test(before)) return null;
   let rest = AND[+russian].exec(question)?.groups?.rest;
   if (!rest) return null;
   let whole = before.replace(/[\s?!.…]+$/u, '');

@@ -44,6 +44,7 @@ test('how old I was when something happened: from the day it happened, and never
     ['how old was i when i met nina', '? Nothing here says when I met Nina. Our first message here is from April 7, 2019.'],
     ['How old was I when I got Pixel?', /^I turned 27 in 2024\. .*Adopted Pixel the cat/u],
     ['how old was i when i got the cat', /^I turned 27 in 2024\. .*Adopted Pixel the cat/u],
+    ['How old was I when I got the cello?', /^I turned 27 in 2024\. .*I rented a cello/u],
     ['How old was I when I adopted Pixel?', /^I turned 27 in 2024\. .*Adopted Pixel the cat/u],
     ['How old was I when I moved in with Leo?', /^I turned 25 in 2022\. /u],
     ['How old was I when I went to Japan?', /^I turned 28 in 2025\. /u],
@@ -57,7 +58,7 @@ test('how old I was when something happened: from the day it happened, and never
     ['Сколько мне было лет, когда я ездила в Японию?', /^В 2025 году мне исполнилось 28 лет\. /u],
   ]);
   // nothing here says it: no age
-  await none(born, ['How old was I when I got the cello?', 'How old was I when I started the cello?', 'how old was i when i got a dog', 'How old was I when I moved to Berlin?', 'How old was I when I bought the flat?', 'how old was i when i got married', 'How old was I when I ran a marathon?', 'Сколько мне было, когда я купила виолончель?', 'Сколько мне было лет, когда я вышла замуж?'], /I turned|исполнилось/u);
+  await none(born, ['How old was I when I bought the cello?', 'How old was I when I started the cello?', 'how old was i when i got a dog', 'How old was I when I moved to Berlin?', 'How old was I when I bought the flat?', 'how old was i when i got married', 'How old was I when I ran a marathon?', 'Сколько мне было, когда я купила виолончель?', 'Сколько мне было лет, когда я вышла замуж?'], /I turned|исполнилось/u);
 });
 
 test('my plans for today are named on their day, also when the note was kept today', async () => {

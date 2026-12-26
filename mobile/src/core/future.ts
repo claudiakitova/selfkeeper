@@ -15,6 +15,7 @@ import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './as
 import { saidDates, type Sure } from './coming.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, thousands, when } from './dates.ts';
 import { joinedRu, myBirthYear, NOT_YET as NOT_YET_SAID } from './known.ts';
+import { hurts } from './gentle.ts';
 import { isEx } from './kin.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import type { Person } from './life.ts';
@@ -302,20 +303,26 @@ export function yearMeant(q: string, today: string): number | null {
   return year !== null && !named && Number(today.slice(5, 7)) <= 2 ? year - 1 : year;
 }
 
+/** Whether a line is a plan, and not a note kept today that may tell what happened. */
+export const surely = (e: Entry, today: string): boolean => !!e.plan || e.day !== today || e.kind !== 'my note';
 /** What I wrote down for later, the soonest first: never a time I handle with care, nor a line that names someone who has died. */
 export const planned = (life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] => ahead(life, year, soon).slice(0, 3);
 /** All of it. */
 export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
+  // today belongs to this week, this month and this year
+  const [now, only] = [soon ? soon.from <= life.today && life.today <= soon.until : year === Number(life.today.slice(0, 4)), soon?.from === life.today && soon.until === life.today];
   const all = life.found
-    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
+    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (now && e.day === life.today)) && within(e.day))
     .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text));
-  // a note kept today for today may be a plan or what happened: it is told only when today is all that is asked for and nothing is surely
-  // a plan. "I haven't written anything down for today" would be wrong
-  const sure = all.filter((e) => e.plan || e.day !== life.today || e.kind !== 'my note');
-  return (sure.length || soon?.from !== life.today || soon.until !== life.today ? sure : all)
+  // a note kept today for today may be a plan or what happened. Asked for today alone it is told when nothing is surely a plan: "I haven't
+  // written anything down for today" would be wrong. This week and this month have it too, unless it hurts
+  const sure = all.filter((e) => surely(e, life.today));
+  return (only ? (sure.length ? sure : all) : now ? all.filter((e) => surely(e, life.today) || !hurts(e.text)) : sure)
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
+
+const tripsAhead = (life: LeadLife, year: number | null, soon: Soon | null): Entry[] => ahead(life, year, soon).filter((e) => surely(e, life.today) && A_TRIP.test(e.text.toLowerCase())).slice(0, 3);
 
 const best = (guesses: Guess[]): Guess | undefined => [...guesses].sort((a, b) => b.score.right / b.score.of - a.score.right / a.score.of)[0];
 
@@ -517,7 +524,10 @@ function tripsBefore(life: LeadLife, russian: boolean): string {
   const last = trips[trips.length - 1];
   if (!last) return '';
   const years = new Set(trips.map(({ start }) => start.slice(0, 4))).size;
-  const of = Number(life.today.slice(0, 4)) - Number(trips[0].start.slice(0, 4)) + 1;
+  // a year that has just begun is none without a trip
+  const now = Number(life.today.slice(0, 4));
+  const begun = Number(life.today.slice(5, 7)) <= 3 && !last.start.startsWith(String(now)) && Number(trips[0].start.slice(0, 4)) < now;
+  const of = now - Number(trips[0].start.slice(0, 4)) + (begun ? 0 : 1);
   const [place, month] = [last.places[0], last.start.slice(0, 7)];
   if (russian) return `${of > 1 ? `Из последних ${of} лет поездки были в ${years}, последняя` : 'Последняя поездка'}: ${ru.placeRu(place)}, ${ru.date(when(month))}.`;
   return `${of > 1 ? `I took a trip in ${years === of ? `every one of the last ${of} years` : `${years} of the last ${of} years`}, the latest` : 'The latest was'} to ${place} in ${monthTitle(month)}.`;
@@ -944,7 +954,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
 
   // where I'll go: what I wrote down, or how often I went before. Trips were never guessed better than by chance (tried Dec 23, 2026)
   if (TRAVEL.test(q)) {
-    const lines = planned(life, year, soon).filter(({ text }) => A_TRIP.test(text.toLowerCase()));
+    const lines = tripsAhead(life, year, soon);
     if (lines.length) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
     const time = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
     const none = russian ? `Поездка${time} пока не записана.` : `No trip is written down${time} yet.`;
