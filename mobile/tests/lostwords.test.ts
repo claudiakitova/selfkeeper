@@ -19,6 +19,7 @@ const DIED: Record<string, string[]> = {
     "Mom didn't wake up", 'Mom didn’t wake up.', "Mom's heart stopped", 'We lost Mom', 'Mom never woke up after the surgery', "They couldn't save Mom",
     'Cancer took Mom', 'Mom is in a better place', 'Mom left us last night', 'Mom went peacefully', 'Mom was killed in a crash',
     "Mom didn't survive the accident", 'Mom took her last breath at six',
+    'We buried Mom today', 'We buried my mom today', 'We buried Mom on Friday', "Mom's burial was today",
     'We are left without Mom', 'I have no mom anymore', "We don't have Mom anymore",
   ],
   'Мама': [
@@ -53,6 +54,7 @@ const PARTED: Record<string, string[]> = {
     'I finally asked Leo to leave.', 'Leo and I are no more', "Leo and I, that's it.", 'It is the end of Leo and me', 'Leo and I are a thing of the past',
     'Leo is with someone else now', 'Leo moved in with another woman', 'Leo ran off with someone else', 'Leo packed his bags and walked out on me',
     'Leo slammed the door and walked out on me', 'Leo took the dog and left me', 'Leo packed up and broke up with me',
+    'Leo and I are getting divorced', 'Leo and I got divorced', 'Leo and I are getting a divorce', 'Leo and I separated last week',
     'I ran away from Leo', 'I filed for divorce from Leo', 'Leo packed while I was at work. He is not coming back.', 'I escaped from Leo with one bag',
   ],
   'Лео': [
@@ -92,6 +94,7 @@ const NONE = [
   'В фильме мама не проснулась', 'Лео собрал вещи в отпуск', 'Лео встретил другую команду', 'Мама разбила чашку', 'Мой бывший начальник Том звонил',
   'Лео не любит меня будить', 'Мама чуть не умерла со смеху', 'Телефон умер', 'Команда проиграла', 'Мама не выжила бы без кофе', 'Лео съехал с горки',
   'Папа ушёл тихо, чтобы не разбудить', 'Мама потеряла очки', 'Мама убила паука',
+  'Mom said we buried the cat', 'Mom buried the tulip bulbs', 'Leo is buried in work', 'Leo and I buried the hatchet', 'Dad buried the treasure in the sand', 'Tom and Kate are getting divorced',
   'We are done with the dishes', 'Leo took his things to the laundry', 'Leo and I painted the fence. We are done.', 'Leo took his things out of the car',
   'Leo came for his things and stayed for tea', 'Tom took his bag. We are done packing.', 'Лео забрал вещи из химчистки', 'Лео забрал свои вещи с дачи',
   'Лео собрал вещи в поездку', 'I asked Leo to leave the window open', 'I asked Leo to leave me a key', 'I told Leo to move out of the way',

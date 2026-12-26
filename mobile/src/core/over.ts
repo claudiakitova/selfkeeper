@@ -117,7 +117,7 @@ const HURTS: Sign[] = [
 const IN_CHATS: Sign[] = [
   ['gone|dead', 's', null, /^(?:[.,!…\n]|$| forever| from us)/], ['ashes|coffin|eulogy|obituary', 's'],
   ['lost', 'd', /(?:i|we|just|have|.ve) $/],
-  ['died|funeral|умер|сконча|погиб|похорон', 'd'], ['passed', 'd', null, /^ away/], ['не стало', 'd'], ['broke|break|split', 'p', null, /up/], ['divorc|separat|расста|разош|расход|развод|развож|развел|развёл', 'p'],
+  ['died|funeral|buried|burial|умер|сконча|погиб|похорон', 'd'], ['passed', 'd', null, /^ away/], ['не стало', 'd'], ['broke|break|split', 'p', null, /up/], ['divorc|separat|расста|разош|расход|развод|развож|развел|развёл', 'p'],
   ['left|dumped', 'p', null, /^ me/], ['бросил', 'p', null, /^[аи]? меня/], ['ушел|ушёл|ушла', 'p', null, /^ от меня/],
 ];
 const ALL = 'dfhncposwv';
@@ -307,7 +307,7 @@ const A_PAIR = new RegExp(`(?<!\\p{L})(?:(?!(?:i|me|my) )\\p{L}+ and (?!(?:i|me|
 /** "Broke up the old shelf". */
 const A_THING = /(?<!\p{L})(?:broke|break|breaking|split|splitting) up (?:the|a|an|some|those|these)(?!\p{L})/u;
 /** In a chat only in so many words. */
-const TOLD = /(?<!\p{L})(?:(?:we|i)(?:'re| are| aren't| have| just| really| finally)* (?:not |no longer )?(?:together any ?more|called it quits)|мы (?:\p{L}+ )?(?:не вместе|больше не (?:вместе|пара))|(?:we|i|he|she)(?:'ve|'re|'m|'s| have| has| are| just| finally| officially| both| had| got)* (?:broke|broken|split|breaking) up(?! (?:the|a|an|some|those|these|into)(?!\p{L}))|and i (?:just |finally |have |are )*(?:broke|broken|split|breaking) up(?! (?:the|a|an|some|those|these|into)(?!\p{L}))|i'?m (?:getting )?divorced|(?:i'm|we're|i am|we are) getting a divorce|we(?:'re| are) (?:getting )?(?:divorced|divorcing|separated)|(?:my|our) (?:divorce|break-?up|separation)|left me(?! (?:a|an|the|some|two|three|\d+|with|on|in|at|to|alone)(?!\p{L}))|dumped me|я (?:\p{L}+ )?(?:развожусь|разв[её]л\p{L}+|рассталась|расстался)|(?:мой|наш) развод|бросил[аи]? меня|уш(?:[её]л|ла) от меня)(?!\p{L})/u;
+const TOLD = /(?<!\p{L})(?:(?:we|i)(?:'re| are| aren't| have| just| really| finally)* (?:not |no longer )?(?:together any ?more|called it quits)|мы (?:\p{L}+ )?(?:не вместе|больше не (?:вместе|пара))|(?:we|i|he|she)(?:'ve|'re|'m|'s| have| has| are| just| finally| officially| both| had| got)* (?:broke|broken|split|breaking) up(?! (?:the|a|an|some|those|these|into)(?!\p{L}))|and i (?:just |finally |have |are )*(?:broke|broken|split|breaking) up(?! (?:the|a|an|some|those|these|into)(?!\p{L}))|and i (?:(?:are|have|just|finally|now|got|getting|both) )*(?:a )?(?:divorced?|divorcing|separated|separating)|i'?m (?:getting )?divorced|(?:i'm|we're|i am|we are) getting a divorce|we(?:'re| are) (?:getting )?(?:divorced|divorcing|separated)|(?:my|our) (?:divorce|break-?up|separation)|left me(?! (?:a|an|the|some|two|three|\d+|with|on|in|at|to|alone)(?!\p{L}))|dumped me|я (?:\p{L}+ )?(?:развожусь|разв[её]л\p{L}+|рассталась|расстался)|(?:мой|наш) развод|бросил[аи]? меня|уш(?:[её]л|ла) от меня)(?!\p{L})/u;
 /** «Чуть не расстались», "we almost broke up", «развелись бы». */
 const NOT_QUITE = /(?<!\p{L})(?:(?:чуть|едва|почти)(?: было)? не|не (?:расстались|развелись|разошлись)|(?:расстались|развелись|разошлись) бы|бы (?:\p{L}+ )?(?:расстались|развелись|разошлись)|(?:almost|nearly) (?:broke|split|divorced|separated|got divorced)|(?:didn't|did not) (?:break|split))(?!\p{L})/u;
 /** «Мы с Лео вчера расстались». */
