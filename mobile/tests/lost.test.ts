@@ -321,3 +321,18 @@ test('a birthday of someone who has no chat here stays away when their death sta
     assert.match(said, /Ray/);
   }
 });
+
+test('whoever went to the funeral with me is alive, and whom I only miss there is not', () => {
+  const says = (line: string) => lost(made([note('2026-05-12', line)], { Mom: '2026-05-11' }));
+  for (const line of ['Mom and I went to the funeral', 'At the funeral with Mom', 'Funeral. Mom cried all day', 'Mom drove us to the funeral', "The funeral of Mom's friend", 'Mom sang at the funeral', 'Mom called about the funeral', 'Mom and Leo came to the funeral', 'Мама была на похоронах', 'Мы с мамой были на похоронах', 'Похороны. Мама плакала'])
+    assert.deepEqual(says(line), [], line);
+  for (const line of ["Mom's funeral", 'Funeral for Mom', 'Mom: funeral at 11', 'The funeral. Mom said no flowers', 'Funeral today. Mom is at peace', 'Funeral. Mom and I were so close', 'The funeral. Mom and I went everywhere together', 'Funeral. Mom was there for me every day', 'Funeral. Mom cried when I was born', 'Funeral. Dad cried', 'Похороны. Мы с мамой были так близки', 'Мамины похороны'])
+    assert.deepEqual(says(line), ['Mom died'], line);
+});
+
+test('"gone" is away only when it is said of them, and what stands beside a name takes no death from it', () => {
+  const says = (line: string) => lost(made([note('2026-05-12', line)], { Mom: '2026-05-11', 'Leo Hart': '2026-05-11' }));
+  for (const line of ['Mom is gone, back on Sunday', 'Mom is gone. She left for Rome until Friday', 'Mom is gone to Lisbon for two weeks', "Mom is gone, she'll be back in two weeks", 'Mom died a little inside', 'Leo, our dog, died']) assert.deepEqual(says(line), [], line);
+  for (const line of ["Mom is gone. I'm back on Sunday.", 'Mom is gone. We left for the coast, back in two weeks.', 'Mom is gone. We went to the hospital for the last time.', 'Mom died a little after five', "Mom, my dad's first love, died"]) assert.deepEqual(says(line), ['Mom died'], line);
+  for (const line of ['Leo, my love, died today', 'Лео, мой муж, умер сегодня']) assert.deepEqual(says(line), ['Leo Hart died'], line);
+});

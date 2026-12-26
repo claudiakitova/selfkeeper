@@ -17,7 +17,7 @@
 // Phone-only.
 
 import { addDays, pad } from './dates.ts';
-import { closeOne, kinOf, relationOf } from './kin.ts';
+import { closeOne, kinOf, kinWords, relationOf } from './kin.ts';
 import type { Life, Note, Person } from './life.ts';
 import { diedSo, partedSo, WAS_FOUND } from './lostwords.ts';
 import { mineKey, said, type Mine } from './mine.ts';
@@ -267,8 +267,10 @@ function inParts(text: string): [parts: string[], folded: string[]] {
 /** "Mom is gone, back on Sunday", "He is gone. He left for Rome till Friday": away, and nothing worse. */
 const A_DAY_OR_SO = '(?:\\d|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight|noon|evening|next|the \\p{L}+|(?:two|three|four|five|six|a|an) (?:hours?|days?|weeks?|months?))';
 const AWAY = new RegExp(`(?<!\\p{L})(?:back (?:(?:on|in|at|by) )?${A_DAY_OR_SO}|back (?:soon|later|home)|(?:left|leaves|off|flew|flying|went|gone) (?:for|to) [^.!?\\n]{1,40}(?:till|until|back|for (?:the|a|two|three) ))(?!\\p{L})`, 'iu');
-const NO_AWAY = /(?<!\p{L})(?:died|dead|funeral|buried|burial|ashes|grave|coffin|heaven|passed)(?!\p{L})/iu;
-const awayNow = (text: string): string => (/gone/i.test(text) && AWAY.test(text) && !NO_AWAY.test(text) ? text.replace(/(?<!\p{L})gone(?!\p{L})/giu, 'away') : text);
+const NO_AWAY = /(?<!\p{L})(?:died|dead|funeral|buried|burial|ashes|grave|coffin|heaven|passed|hospital|hospice|never|forever|for good|last time)(?!\p{L})/iu;
+/** What I do myself says nothing of them: "Mom is gone. I'm back on Sunday". */
+const I_DO = /(?<!\p{L})(?:i|we)(?:['’]\p{L}+)?\s[^.!?\n]*/giu;
+const awayNow = (text: string): string => (/gone/i.test(text) && AWAY.test(text.replace(I_DO, ' ')) && !NO_AWAY.test(text) ? text.replace(/(?<!\p{L})gone(?!\p{L})/giu, 'away') : text);
 /** «Мамино», «папиной»: what is theirs. */
 const OWNED = /^(\p{L}{2,})ин(?:о|а|ы|у|ой|ого|ым|ых|е)?$/u;
 /** The same for what is said without the word for it (lostwords.ts): "@" for their name there, "%" for «мамин». */
@@ -508,7 +510,8 @@ function readOne(line: Line, knows: Knows, near = line.text, may = ALL): One {
   const hurt = by && { ...line, ...by };
   const told = /[pow]/.test(may) && (!chat || toldIn(text.toLowerCase()));
   if (!told && !may.includes('w')) return { death, parting: null, hurt };
-  return { death, hurt, parting: partingIn(line, text, !told ? [] : chat ? [text] : text.split(/(?<=[.!?;])\s+|\n+/u).filter(ofUs), may) };
+  const here = awayNow(text);
+  return { death, hurt, parting: partingIn(line, here, !told ? [] : chat ? [here] : here.split(/(?<=[.!?;])\s+|\n+/u).filter(ofUs), may) };
 }
 /** «У Кати не стало мамы», «У Лео умер дед»: Катя and Лео are alive. */
 const AT_THEIRS = /(?<!\p{L})([Уу]) (?!меня|нас)\p{L}+(?= (?:\p{L}+ )?(?:не стало|умер|погиб|сконча))/gu;
@@ -829,6 +832,27 @@ function notThem(line: string, kin: string | null): boolean {
   return she !== he && (she ? HE : SHE).has(kin);
 }
 
+/** "Mom and I went to the funeral", "Funeral. Mom cried all day", "The funeral of Mom's friend": alive on that day, and nothing of it is hers.
+ * Only what one can't do any more: "Mom said no flowers" and "Mom is at peace" tell nothing of the kind. */
+const FUNERAL = '(?:funeral|burial|memorial|wake|cemetery|похорон\\p{L}*|поминк\\p{L}*|кладбищ\\p{L}*)';
+const present = new Map<string, RegExp>();
+function wasThere(text: string, kin: string | null): boolean {
+  if (!kin) return false;
+  let is = present.get(kin);
+  if (!is) {
+    const forms = kinWords(kin).join('|');
+    const one = `(?:my |мо\\p{L}+ )?(?:${forms})(?![\\p{L}'’-])`;
+    const to = `(?:to|at|for) (?:the |a |his |her )?${FUNERAL}`;
+    const we = `(?:\\p{L}+ )?(?:(?:went|drove|flew|came|go|are going|walked)(?: \\p{L}+){0,2} ${to}|(?:were|are) (?:${to}|there(?! for)|late|in tears|(?:both )?crying)|cried(?! (?:over|about|when|every))|sat (?:in|at|next|together)|stood (?:in|at|by|next|together))`;
+    present.set(kin, (is = new RegExp(`(?<!\\p{L})(?:${[
+      `${FUNERAL}(?: service)?(?: today| yesterday)? (?:with|с|со) ${one}`, `${one} and (?:i|\\p{L}+) ${we}`, `(?:i|we|\\p{L}+) and ${one} ${we}`,
+      `${one} (?:\\p{L}+ )?(?:cried(?! (?:over|about|when|every))|cries|(?:is|was) (?:crying|in tears|there(?! for)|${to})|drove (?:us|me|\\p{L}+) (?:there|home|${to})|called (?:about|from|after) (?:the |his |her )?${FUNERAL}|(?:sang|spoke|read|played|fainted|came|went)(?: \\p{L}+){0,3} ${to})`,
+      `${FUNERAL} (?:of|for) (?:my )?(?:${forms})['’]s (?!body)\\p{L}`, `(?:мы )?с ${one} (?:\\p{L}+ )?(?:плакали|стояли|(?:был[аи]?|ездил\\p{L}*|ходил\\p{L}*|поехал\\p{L}*|приехал\\p{L}*) (?:на|с) ${FUNERAL})`, `${one} (?:\\p{L}+ )?(?:плакала?|плачет|рыдала?|(?:был[а]?|приехала?|пришла|пришел|поехала?) (?:на|с) ${FUNERAL})`,
+    ].join('|')})`, 'iu')));
+  }
+  return is.test(text.replace(/ё/gu, 'е'));
+}
+
 /** How many messages we wrote in a month, by name; each month put together when it is first asked about. */
 const talks = new WeakMap<Life, Map<string, Map<string, number>>>();
 function talkIn(life: Life, month: string, name: string): number {
@@ -1097,7 +1121,7 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
     if ((!mine.length && !fit.length) || !death.nobody() || hasName(lines, death)) continue;
     const another = told(death.day);
     const near = silentAround(death, OTHERS_BEFORE, AFTER, quiet);
-    const ours = mine.filter((one) => !notThem(death.near, one.kin));
+    const ours = mine.filter((one) => !notThem(death.near, one.kin) && !wasThere(death.text, one.kin));
     for (const one of ours) if (!another || near(one)) mark(one, 'died', death.day);
     if (!another && !ours.some(near) && fit.length <= FIT) for (const one of fit) guess(one, death.day);
   }
