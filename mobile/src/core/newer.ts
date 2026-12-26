@@ -8,14 +8,14 @@ import { realName } from './copies.ts';
 import { comesByItself } from './itself.ts';
 import { kindWords } from './me.ts';
 import { goesOn, messengerEnd, type FileLife, type Reply } from './readers.ts';
-import { SOURCES, type SourceState } from './sources.ts';
+import { ALL_SOURCES, type SourceState } from './sources.ts';
 import { exchange } from './theirday.ts';
 
 /** A file I added, as much of it as is needed here: its name, as FileLife.gave has it, and the day I added it. */
 export type AddedFile = { label: string; added: string };
 
 /** The kinds that are messages with people. */
-export const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages']);
+export const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'text messages']);
 
 /** What is read from other places than the services in core/sources.ts, and what I call it. */
 const OTHERS: [id: string, name: string, reads: string[]][] = [
@@ -29,7 +29,7 @@ const OTHERS: [id: string, name: string, reads: string[]][] = [
 
 type Service = { id: string; name: string; reads: string[] };
 const SERVICES: Service[] = [
-  ...SOURCES.map(({ id, name, reads }) => ({ id, name, reads: id === 'instagram' || id === 'facebook' ? [...reads, `${name} comments`] : reads })),
+  ...ALL_SOURCES.map(({ id, name, reads }) => ({ id, name, reads: id === 'instagram' || id === 'facebook' ? [...reads, `${name} comments`] : reads })),
   ...OTHERS.map(([id, name, reads]) => ({ id, name, reads })),
 ];
 
@@ -179,7 +179,7 @@ export function chatStarts({ held }: Pick<FileLife, 'held'>, known: { name: stri
  */
 export function chatEnds(files: FileLife, added: AddedFile[], today = '', marks: Record<string, SourceState> = {}): Map<string, string> & { goOn: ReadonlySet<string>; again: boolean } {
   const dayAdded = new Map(added.map((file) => [file.label, file.added]));
-  const left = new Set(SOURCES.filter(({ id }) => marks[id]?.status === 'skip').flatMap(({ reads }) => reads));
+  const left = new Set(ALL_SOURCES.filter(({ id }) => marks[id]?.status === 'skip').flatMap(({ reads }) => reads));
   const moved = left.has('Messenger chats') ? new Set<string>() : goesOn(files);
   const goOn = new Set<string>();
   const places = new Map<string, { day: string; n: number; end: string }[]>();

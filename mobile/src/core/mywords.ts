@@ -5,8 +5,8 @@
 // about a death comes from people.ts, which ask.ts can't import (people.ts reaches ask.ts through person.ts and twin.ts).
 
 import { sameChats, type Entry, type Marks } from './ask.ts';
-import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
-import { goneLine, goneWhen } from './people.ts';
+import { marked, mineKey, saidUnder, thingsOf, type Mine } from './mine.ts';
+import { goneLine, goneWhen, remembered } from './people.ts';
 import type { FileLife } from './readers.ts';
 import { MAYBE_GONE } from './same.ts';
 import { askKey, questionById, type AskLife } from './questions.ts';
@@ -65,6 +65,43 @@ export const ASKED_RU = new Map<string, string>([
 ]);
 let last: { key: string; out: Entry[] } = { key: '', out: [] };
 
+const TIME = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/;
+const ended = (words: string) => (/[.!?…]$/u.test(words) ? words : `${words}.`);
+/**
+ * What I wrote on the pages about what is ahead of me and for myself: a big wish and its first step, what is on my list or was,
+ * how something I dreaded went, a chapter's name and lines, a story we tell, my notes for a hard day. What has a day of its own is dated by it,
+ * the rest is timeless. Left out: what I let go or kept apart, a dread that is still closed or not answered, and what my phone's reminders already say.
+ */
+function onMyPages(mine: Mine, today: string): Entry[] {
+  const out: Entry[] = [];
+  const put = (text: string, on?: string) => out.push(on && TIME.test(on) ? { day: on, kind: OWN_KINDS.who, text } : { day: today, kind: OWN_KINDS.who, text, timeless: true });
+  for (const { parts } of thingsOf(mine, 'wish')) {
+    if (!parts.text || parts.gone || parts.apart) continue;
+    if (parts.done) put(`A wish of mine that came true: ${parts.text}`, parts.done);
+    else put(`A wish of mine: ${parts.step ? `${ended(parts.text)} My first step: ${parts.step}` : parts.text}`);
+  }
+  for (const { parts } of thingsOf(mine, 'chore')) {
+    if (!parts.text || parts.gone || parts.apart || parts.from === 'reminders') continue;
+    if (parts.done) put(`Done from my list: ${parts.text}`, parts.done);
+    else put(`On my list: ${parts.text}`);
+  }
+  for (const { parts } of thingsOf(mine, 'dread')) {
+    if (parts.text && parts.how && !parts.apart) put(`I was dreading this: ${ended(parts.text)} How it was: ${parts.how}${parts.line ? `. ${parts.line}` : ''}`, parts.day);
+  }
+  for (const { parts } of thingsOf(mine, 'story')) if (parts.name && !parts.apart) put(`A story we tell: ${parts.name}`);
+  const chapters = new Map<string, { name?: string; text?: string }>();
+  for (const [rest, words] of saidUnder(mine, 'chapter:')) {
+    const [from, part] = [rest.slice(0, rest.lastIndexOf(':')), rest.slice(rest.lastIndexOf(':') + 1)];
+    if (part === 'name' || part === 'text') chapters.set(from, { ...chapters.get(from), [part]: words });
+  }
+  for (const [from, { name, text }] of chapters) put([name ? `My chapter “${name}”` : 'About this chapter of mine', text].filter(Boolean).join(': '), from);
+  for (const [, words] of saidUnder(mine, 'self:')) put(`My note for a hard day: ${words}`);
+  return out;
+}
+
+/** Whether Ask has a word of mine to answer from, with no photo, chat or note in: a line about a day, an answer, a wish. */
+export const wroteAnything = (mine: Mine, today: string): boolean => ['day:', 'about:', 'answer:'].some((start) => saidUnder(mine, start).length > 0) || onMyPages(mine, today).length > 0;
+
 /**
  * My own words as lines Ask reads, each kept exactly as I typed it:
  * - a line about a day (`day:<day>`), of the kind "my line", dated that day;
@@ -88,7 +125,9 @@ export function ownRecords(
   files?: Pick<FileLife, 'undatedShows' | 'undatedBooks'>,
 ): Entry[] {
   const out: Entry[] = [];
-  for (const [, words] of saidUnder(mine, 'about:')) out.push({ day: today, kind: OWN_KINDS.who, text: words });
+  for (const [, words] of saidUnder(mine, 'about:')) out.push({ day: today, kind: OWN_KINDS.who, text: words, timeless: true });
+  out.push(...onMyPages(mine, today));
+  for (const name of remembered(mine)) if (!firstDay(name)) out.push({ day: today, kind: OWN_KINDS.who, text: goneLine({ name, group: true }, goneWhen(mine, name)), timeless: true });
   for (const { item, when } of files ? saidItems(files, mine) : []) {
     const title = item.kind === 'show' ? `Watched ${item.title}` : item.detail ? `${item.title} by ${item.detail}` : item.title;
     const about = [when.until ? `, ${whenSaid(when)}` : '', when.line ? `: ${when.line}` : ''].join('');
@@ -103,15 +142,20 @@ export function ownRecords(
     // fixed question's when I gave its year ("Brno, 1990" is the note "Born in Brno" in 1990)
     if (question.kind === 'year' || question.kind === 'trip' || (question.noteAs && /, \d{4}$/.test(words))) continue;
     const answered = mine[askKey.on(id)]?.trim();
-    const day = question.year ?? question.trip?.start ?? question.from ?? (answered && DAY.test(answered) ? answered : today);
+    const day = question.year ?? question.trip?.start ?? question.from ?? (answered && DAY.test(answered) ? answered : null);
     const ru = isCyrillic(words) ? ASKED_RU.get(id) : undefined;
-    out.push({ day, kind: OWN_KINDS.answer, text: `${ru ?? question.words} ${words}` });
+    out.push({ day: day ?? today, kind: OWN_KINDS.answer, text: `${ru ?? question.words} ${words}`, ...(day ? {} : { timeless: true }) });
   }
   for (const [rest, words] of saidUnder(mine, 'person:')) {
+    if (rest.endsWith(':phone') && !marked(mine, mineKey.personGone(rest.slice(0, -':phone'.length)))) {
+      out.push({ day: today, kind: OWN_KINDS.who, text: `The phone number of ${rest.slice(0, -':phone'.length)}: ${words}`, timeless: true });
+      continue;
+    }
     if (!rest.endsWith(':is')) continue;
     const name = rest.slice(0, -':is'.length);
     const was = marked(mine, mineKey.personGone(name)) ? 'was' : 'is';
-    out.push({ day: firstDay(name) ?? today, kind: OWN_KINDS.who, text: `Who ${name} ${was} to me: ${words}` });
+    const first = firstDay(name);
+    out.push({ day: first ?? today, kind: OWN_KINDS.who, text: `Who ${name} ${was} to me: ${words}`, ...(first ? {} : { timeless: true }) });
   }
   out.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
   const key = JSON.stringify(out);

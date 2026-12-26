@@ -9,6 +9,7 @@ import { View } from 'react-native';
 
 import { fileNotes } from '../../../core/about.ts';
 import { lastNight, nextPlans } from '../../../core/phone.ts';
+import { comesUp } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
@@ -56,16 +57,17 @@ export default function Today() {
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
   const ending = useMemo(() => (life ? yearEnd(life, files, marks, today, (id) => photos.get(id)) : null), [life, files, marks, today, photos]);
-  const years = useMemo(() => (life && ready ? yearLines(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
-  const week = useMemo(() => (life && ready ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
+  const remembers = comesUp(marks, 'memories');
+  const years = useMemo(() => (life && ready && remembers ? yearLines(life, today, placeOf, files.replies, words) : []), [life, ready, remembers, today, placeOf, files, words]);
+  const week = useMemo(() => (life && ready && remembers ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, remembers, today, placeOf, files, words]);
 
-  const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, myMessages(files), files.me, nearDates(life, today, files), marks) : []), [life, today, files, ready, marks]);
+  const soon = useMemo(() => (life && ready && comesUp(marks, 'dates') ? upcoming(life, today, 2, myMessages(files), files.me, nearDates(life, today, files), marks) : []), [life, today, files, ready, marks]);
   // the one People names today, by the same careful rule (core/silence.ts)
   const lost = useWaitingThings()?.find(({ key }) => key === 'write') ?? null;
   const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, chats) : []), [life, today, marks, files, ready, chats]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const begun = useBegun();
-  const card = useMemo(() => cardToday(asks, mine, today, opens, begun), [asks, mine, today, opens, begun]);
+  const card = useMemo(() => (comesUp(mine, 'questions') ? cardToday(asks, mine, today, opens, begun) : null), [asks, mine, today, opens, begun]);
   // with someone marked gone, the page waits for the birthdays, so a quiet day never shows the ordinary page first
   const waiting = !ready && anyoneGone(marks);
   const next = useMemo(() => (sample ? { plans: [], more: 0 } : nextPlans(phone.next, time, marks, clock)), [sample, phone, time, marks]);

@@ -56,7 +56,7 @@ export default function WantedPage() {
   };
   const card = (one: WantedPlace) =>
     out.includes(one.name) ? (
-      <DoneLine title={`${one.name} is off this list.`} detail="Later it waits under “What I left out”." onUndo={() => undo(one.name)} />
+      <DoneLine title={`${one.name} is off this list`} detail="Later it waits under “What I left out”" onUndo={() => undo(one.name)} />
     ) : one.name === now ? (
       <PlaceCard
         one={one}
@@ -92,7 +92,7 @@ export default function WantedPage() {
           <Group>
             {left.map((name, i) =>
               name in back ? (
-                <RemovedRow key={name} title={`I put ${name} back.`} last={i === left.length - 1} onUndo={() => notBack(name)} />
+                <RemovedRow key={name} title={`I put ${name} back`} last={i === left.length - 1} onUndo={() => notBack(name)} />
               ) : (
                 <BackRow key={name} title={name} last={i === left.length - 1} onPress={() => putsBack(name)} />
               ),
@@ -153,12 +153,12 @@ function PlaceCard({ one, been, said, onPlan, onDream, onOut, onUndo }: { one: W
       </Card>
       {said?.kind === 'plan' ? (
         <>
-          <DoneLine title={`${one.name} in ${inMonth(said.month, today)} is a plan now.`} detail="It is a note of mine now, where I can add the day." onUndo={onUndo} />
+          <DoneLine title={`${one.name} in ${inMonth(said.month, today)} is a plan now`} detail="It is a note of mine now, where I can add the day" onUndo={onUndo} />
           <Button title="Open the note" kind="plain" onPress={() => goTo({ pathname: '/note', params: { id: planId(one.name) } })} />
           {said.month.slice(0, 4) === yearComing(today) ? <Button title={`See it in My ${yearComing(today)}`} kind="plain" onPress={() => goTo('/ahead')} /> : null}
         </>
       ) : said?.kind === 'dream' ? (
-        <DoneLine title="It stays a daydream." detail="It keeps its place in my list, without a question." onUndo={onUndo} />
+        <DoneLine title="It stays a daydream" detail="It keeps its place on this page, without a question" onUndo={onUndo} />
       ) : null}
     </>
   );

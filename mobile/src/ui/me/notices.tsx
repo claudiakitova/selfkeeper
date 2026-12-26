@@ -10,7 +10,8 @@ import { Button, Card, Icon, Pill, T } from '../kit';
 import { useColors } from '../theme';
 import { Link } from '../today/Memory';
 
-export function LimitedPhotos({ onPicked }: { onPicked: () => void }) {
+/** `onEnough`: I picked some on purpose, and don't want to be told about it. */
+export function LimitedPhotos({ onPicked, onEnough }: { onPicked: () => void; onEnough: () => void }) {
   return (
     <Card tint="note">
       <T kind="small">
@@ -20,6 +21,7 @@ export function LimitedPhotos({ onPicked }: { onPicked: () => void }) {
       <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
         <Button title="Open Settings" kind="plain" onPress={() => Linking.openSettings()} />
         <Button title="Pick photos" kind="plain" onPress={() => choosePhotos().then(onPicked)} />
+        <Button title="That’s how I want it" kind="quiet" onPress={onEnough} />
       </View>
     </Card>
   );
@@ -36,7 +38,7 @@ export function Importing({ label, done, total }: { label: string; done: number;
   );
 }
 
-export function AddPhotos({ onAdd }: { onAdd: () => void }) {
+export function AddPhotos({ onAdd, onNo }: { onAdd: () => void; onNo: () => void }) {
   return (
     <Card>
       <T kind="subheading">Add my photos</T>
@@ -44,6 +46,7 @@ export function AddPhotos({ onAdd }: { onAdd: () => void }) {
         Photos show where I was each month, my trips and my homes. Selfkeeper reads only their day and place.
       </T>
       <Button title="Use my photos" icon="camera" kind="plain" onPress={onAdd} />
+      <Button title="Not my photos" kind="quiet" onPress={onNo} />
     </Card>
   );
 }

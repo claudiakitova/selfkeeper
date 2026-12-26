@@ -35,6 +35,7 @@ import {
   yearLine,
   homeForm,
   homeFormText,
+  formOfHome,
   homeSaid,
   monthNews,
 } from '../src/core/story.ts';
@@ -150,7 +151,7 @@ test('a mood is said in plain words, and "mostly" only for more than half the da
   assert.equal(moodSaid([...days('rad', 5), ...days('meh', 5), ...days('good', 4)]), 'Mood as often very good as okay (14 days marked)');
   assert.equal(moodSaid([...days('good', 6), ...days('meh', 4), ...days('rad', 4)]), 'Mood most often good (14 days marked)');
   assert.equal(moodSaid([...days('good', 7), ...days('meh', 7)]), 'Mood as often good as okay (14 days marked)', 'half is not most');
-  assert.equal(moodSaid([...days('good', 2), ...days('meh', 2), ...days('bad', 2)]), 'Mood good, okay and bad, the same number of days each (6 days marked)');
+  assert.equal(moodSaid([...days('good', 2), ...days('meh', 2), ...days('bad', 2)]), 'Mood good, okay and bad, 2 days each (6 days marked)');
   assert.equal(moodSaid([['2021-03-01', '4'], ['2021-03-02', '3,5']]), 'Mood 3.8 on average (2 days marked)');
   assert.equal(moodSaid([]), '');
   assert.equal(moodSaid((life.months.get('2025-04') as MonthView).moods), 'Mood as often very good as okay (14 days marked)');
@@ -181,6 +182,8 @@ test('a job that started and a post that is only big news are said on their mont
 
 test('a home is where I have lived: never one that starts or ends after today, or before 1900', () => {
   const form = (part: object) => homeSaid({ ...homeForm(''), place: 'Tokyo', ...part }, '2026-12-22');
+  // a home I said before goes back into the form, and comes out the same
+  for (const home of [{ place: 'Hamburg', from: '2024-06', until: '' }, { place: 'Kraków', from: '2015', until: '2021-03' }]) assert.deepEqual(homeSaid(formOfHome(home), '2026-12-22'), { home });
   assert.deepEqual(form({ fromYear: '2030' }), { at: 'fromYear', problem: 'That time hasn’t come yet. I can add a home once I live there.' });
   assert.deepEqual(form({ fromYear: '2026', fromMonth: '12' }), { home: { place: 'Tokyo', from: '2026-12', until: '' } });
   assert.ok('problem' in form({ fromYear: '1026' }));

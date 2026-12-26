@@ -28,6 +28,7 @@ export default function Layout() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
+              <Stack.Screen name="+not-found" options={{ headerShown: false }} />
               <Stack.Screen name="photo/[id]" options={{ title: '' }} />
               <Stack.Screen name="twin" options={{ title: 'Ask' }} />
               <Stack.Screen name="add" options={{ title: 'From my computer' }} />

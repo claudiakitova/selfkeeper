@@ -23,7 +23,7 @@ const has = (read: Counter, source: Source) => source.reads.some((what) => (read
 
 /**
  * `read` is what Selfkeeper has read so far (life.read), `photos` whether my photos are in, `marks` what I ticked
- * under "Add to my digital self". A copy I asked for is the next step once it is worth looking for it; until then the next
+ * under "Add to my digital self" (also "Not my photos"). A copy I asked for is the next step once it is worth looking for it; until then the next
  * step is something I can do meanwhile.
  */
 export function building(
@@ -33,7 +33,7 @@ export function building(
   sources: Source[] = SOURCES,
   today = localDay(Date.now()),
 ): Building {
-  const parts: Part[] = [{ id: 'photos', name: 'Photos', state: photos ? 'in' : 'todo' }];
+  const parts: Part[] = [{ id: 'photos', name: 'Photos', state: photos ? 'in' : marks.photos?.status === 'skip' ? 'skip' : 'todo' }];
   for (const source of sources) {
     const mark = marks[source.id]?.status;
     parts.push({ id: source.id, name: source.name, state: has(read, source) || mark === 'have' ? 'in' : mark === 'asked' ? 'asked' : mark === 'skip' ? 'skip' : 'todo' });
@@ -45,7 +45,7 @@ export function building(
   const pick = (source: Source | undefined, why: Next['why']): Next | null => (source ? { id: source.id, name: source.name, why } : null);
   const next: Next | null = asked
     ? { id: asked.id, name: asked.name, why: 'waiting' }
-    : !photos
+    : parts[0].state === 'todo'
       ? { id: 'photos', name: 'Photos', why: 'photos' }
       : (pick(todo((source) => !!source.now), 'quick') ?? pick(todo((source) => !source.computer), 'ask') ?? pick(todo(() => true), 'computer') ?? pick(sources.find((source) => source.id === waiting[0]?.id), 'waiting'));
   return { parts, done: counted.filter((part) => part.state === 'in').length, total: counted.length, next };
@@ -60,20 +60,30 @@ export function inWords(b: Building): string {
   const services = b.parts.filter((part) => part.id !== 'photos' && part.state !== 'skip');
   const names = services.filter((part) => part.state === 'in').map((part) => part.name);
   const photos = b.parts.some((part) => part.id === 'photos' && part.state === 'in');
+  const yet = b.parts.some((part) => part.id === 'photos' && part.state === 'skip') ? '' : ', my photos not yet';
   if (names.length >= 3) {
     const of = `${names.length} of ${services.length} services`;
-    return photos ? `My photos and ${of} are in` : `${of} are in, my photos not yet`;
+    return photos ? `My photos and ${of} are in` : `${of} are in${yet}`;
   }
   if (!names.length) return photos ? 'My photos are in' : 'My digital self starts here';
   const list = names.length === 1 ? names[0] : `${names[0]} and ${names[1]}`;
-  return photos ? `My photos and ${list} are in` : `${list} ${names.length === 1 ? 'is' : 'are'} in, my photos not yet`;
+  return photos ? `My photos and ${list} are in` : `${list} ${names.length === 1 ? 'is' : 'are'} in${yet}`;
 }
 
 /** Whether to show how many of how many as a bar: only once three services are in, as inWords says it. */
 export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'photos' && part.state === 'in').length >= 3;
 
-/** What is read from other apps than the twelve services, in words, in this order. */
+/** What is read from elsewhere than the twelve services, in words, in this order. */
 const OTHER_APPS: [string, string][] = [
+  ['Journal entries', 'Apple Journal'],
+  ['Day One entries', 'Day One'],
+  ['Journey entries', 'Journey'],
+  ['Snapchat chats', 'Snapchat'],
+  ['TikTok chats', 'TikTok'],
+  ['searches on TikTok', 'TikTok'],
+  ['chats with Claude', 'Claude'],
+  ['films in my Letterboxd diary', 'Letterboxd'],
+  ['books read (StoryGraph)', 'StoryGraph'],
   ['text messages', 'my text messages'],
   [CALLS, 'my calls'],
   ['emails I sent', 'emails I sent'],

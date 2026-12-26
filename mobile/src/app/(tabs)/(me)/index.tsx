@@ -7,13 +7,14 @@
 // calm line (core/me.ts: meToday). The memory and that check are worked out a moment after Me shows, and their page is
 // there from the start, so nothing moves under my thumb.
 
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
-import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
+import { calledMe, meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
+import { comesUp, setDayOff } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
-import { firstOf } from '../../../core/names.ts';
+import { wroteAnything } from '../../../core/mywords.ts';
 import { nextPlans } from '../../../core/phone.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
 import { myMessages } from '../../../core/said.ts';
@@ -23,13 +24,13 @@ import { undatedLine } from '../../../core/undated.ts';
 import { yearEnd } from '../../../core/yearend.ts';
 import { AheadOfMe } from '../../../ui/ahead/me';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Icon, MadeUp, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { EmptyLine, MyLines } from '../../../ui/me/about';
 import { useNewer } from '../../../ui/me/newer';
 import { Notebook } from '../../../ui/me/notebook';
 import { useLargeText } from '../../../ui/me/parts';
-import { useQuestions } from '../../../ui/me/questions';
+import { useReadyQuestion } from '../../../ui/me/questions';
 import { useTyping } from '../../../ui/me/typing';
 import { useColors } from '../../../ui/theme';
 import { datesOf, nearDates } from '../../../ui/today/dates';
@@ -37,13 +38,18 @@ import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, checklist, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const large = useLargeText();
   // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
+  // Ask has something to answer from once there is a word of mine; the way to add my photos stays until they or my chats are in,
+  // also after my first note, unless I said not my photos
+  const hasWords = hasData || !!life?.months.size || wroteAnything(mine, today);
+  const bare = !!life && !life.photos && !life.messages && !(hasWords && checklist.photos?.status === 'skip');
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
+  const called = calledMe(sample ? '' : myNameTyped, name ?? '', files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // who is gone or quiet, the times in care and my lines about other days, as one string: typing my line about today
   // sets nothing off again
@@ -56,7 +62,7 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const cards = memories(life, today, placeOf, files.replies, words).cards;
+      const cards = comesUp(words, 'memories') ? memories(life, today, placeOf, files.replies, words).cards : [];
       const quiet = gone ? quietDays(life, today, words, [], datesOf(life, today, files), ends).map((day) => day.name) : [];
       setTold({ key, cards, quiet });
     }, 0);
@@ -69,19 +75,19 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const soon = upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null;
+      const soon = comesUp(words, 'dates') ? (upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null) : null;
       setNear({ key, soon, ending: yearEnd(life, files, words, today, (id) => photos.get(id))?.year ?? null });
     }, 50);
     return () => clearTimeout(wait);
   }, [life, today, files, photos, words, key]);
   const time = useNow();
   const plan = useMemo(() => (sample ? null : nextPlans(phone.next, time, words, clock).plans[0] ?? null), [sample, phone, time, words]);
-  const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length });
-  // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
-  const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
-  const question = useQuestions()[0];
+  const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length, question: comesUp(mine, 'questions') });
+  const { notThis, drop, next } = useNotThis();
+  const [naming, setNaming] = useState(false);
+  const { question, tapped } = useReadyQuestion();
   const { copy, old } = useNewer();
-  const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited');
+  const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited' && checklist.photos?.status !== 'skip');
 
   return (
     <Screen tab>
@@ -114,51 +120,67 @@ export default function Me() {
         </View>
       </View>
       <View style={{ gap: 2 }}>
-        <T kind="title" header>
-          {name ? `I'm ${firstOf(name)}.` : 'This is me'}
-        </T>
+        {name && !naming ? (
+          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${called}`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
+            <T kind="title">{`I'm ${called}`}</T>
+          </Pressable>
+        ) : naming ? (
+          <NameLine sample={sample} start={called} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined, setNaming(false))} />
+        ) : (
+          <T kind="title" header>
+            This is me
+          </T>
+        )}
         <T kind="small" soft>
-          {sinceWords(life?.years[0]?.year ?? null, born)}
+          It&apos;s my digital self
         </T>
         {sample ? (
-          <T kind="small" soft>
-            {SAMPLE_WORDS}
-          </T>
+          <View style={{ marginTop: 8 }}>
+            <MadeUp kind="tiny">{SAMPLE_WORDS}</MadeUp>
+          </View>
         ) : null}
       </View>
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
-      <MyLines naming={name ? null : <NameLine sample={sample} onKeep={(typed) => changePrefs({ name: typed })} />} />
+      <MyLines naming={name || naming ? null : <NameLine sample={sample} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined)} />} />
 
-      {hasData ? (
-        <>
-          <AskMyself question={shows.question ? question : undefined} />
-          <HardDay />
-        </>
-      ) : (
-        <>
-          <Card tint="accent">
-            <T kind="subheading">No photos or chats yet</T>
-            <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-            <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
-          </Card>
-          <HardDay />
-        </>
-      )}
-      {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
-      <AheadOfMe quiet={hasData && !shows.question}>
-        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} /> : null}
+      {hasWords ? <AskMyself question={shows.question && hasData ? question : undefined} onTapped={tapped} /> : null}
+      {bare ? (
+        <Card tint="accent">
+          <T kind="subheading">No photos or chats yet</T>
+          <T kind="small">My digital self is made from what I already have: photos, chats, posts and music. One at a time is enough.</T>
+          <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
+        </Card>
+      ) : null}
+      <HardDay />
+      {/* a line about today, a question for me and what is ahead need nothing of mine to be in: on the first evening they are what I
+          can already do */}
+      <AheadOfMe quiet={!shows.question}>
+        <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} alone={!comesUp(mine, 'memories')} notThis={notThis} onNotThis={drop} onNext={next} />
       </AheadOfMe>
       <Group>
-        {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
+        {shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />
-        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} last />
+        <Row icon="heart" tint="mood" title="What made me well" detail={files.moods.size ? 'My best and lowest months' : 'From a mood diary, once I add one'} onPress={() => goTo('/well')} last />
       </Group>
     </Screen>
   );
 }
 
+/** The memory I hid just now: its place has the way back until I leave Me. */
+function useNotThis() {
+  const { setMine } = useLife();
+  const [notThis, setNotThis] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => () => setNotThis(null), []));
+  const drop = (day: string | null) => {
+    const at = day ?? notThis;
+    if (at) setMine(...setDayOff(at, day !== null));
+    setNotThis(day);
+  };
+  return { notThis, drop, next: () => setNotThis(null) };
+}
+
 /** The one place for asking on this page: a button that opens Ask, and under it one question that is ready to tap. */
-function AskMyself({ question }: { question: string | undefined }) {
+function AskMyself({ question, onTapped }: { question: string | undefined; /** another one stands there when I come back */ onTapped: (question: string) => void }) {
   const c = useColors();
   return (
     <View style={[styles.ask, { backgroundColor: c.accent }]}>
@@ -171,7 +193,7 @@ function AskMyself({ question }: { question: string | undefined }) {
         </View>
       </Pressable>
       {question ? (
-        <Pressable accessibilityRole="button" onPress={() => goTo({ pathname: '/ask', params: { q: question } })} style={({ pressed }) => [styles.askRow, styles.ready, { borderTopColor: c.onAccent, opacity: pressed ? 0.75 : 1 }]}>
+        <Pressable accessibilityRole="button" onPress={() => (goTo({ pathname: '/ask', params: { q: question } }), onTapped(question))} style={({ pressed }) => [styles.askRow, styles.ready, { borderTopColor: c.onAccent, opacity: pressed ? 0.75 : 1 }]}>
           <T style={{ flex: 1, color: c.onAccent }}>{question}</T>
           <Icon name="chevron" size={14} color={c.onAccent} />
         </Pressable>
@@ -197,13 +219,14 @@ function HardDay() {
 }
 
 /** My name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Done. */
-function NameLine({ sample, onKeep }: { sample: boolean; onKeep: (name: string) => void }) {
+/** My name to type: an empty line until I tap it, or, with `start`, the name as it is, open to change. "" keeps what was there. */
+function NameLine({ sample, start, onKeep }: { sample: boolean; start?: string; onKeep: (name: string) => void }) {
   const c = useColors();
-  const [open, setOpen] = useState(false);
-  const { words, setWords, cameBack, done } = useTyping('me-typing', 'name', '', sample);
+  const [open, setOpen] = useState(start !== undefined);
+  const { words, setWords, cameBack, done } = useTyping('me-typing', 'name', start ?? '', sample);
   if (!open && !cameBack) return <EmptyLine words="My name is" onPress={() => setOpen(true)} />;
   const keep = () => {
-    if (words.trim()) onKeep(words.trim());
+    onKeep(words.trim());
     done();
     setOpen(false);
   };

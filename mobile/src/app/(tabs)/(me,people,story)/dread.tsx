@@ -63,8 +63,8 @@ export default function DreadPage() {
       one,
       away.includes(one.id) ? (
         <DoneLine
-          title="I put it away."
-          detail={one.apart ? 'Later it waits under “Kept apart”.' : 'Later it waits with the ones before.'}
+          title="I put it away"
+          detail={one.apart ? 'Later it waits under “Kept apart”' : 'Later it waits with the ones before'}
           onUndo={() => {
             put(one.id, [['asked', null]]);
             setAway(away.filter((other) => other !== one.id));
@@ -178,7 +178,7 @@ function Closed({ one, first, onOut }: { one: Dread; first: boolean; onOut: () =
     <Card>
       <View style={styles.closed}>
         <Icon name="lock" size={16} />
-        <T kind="subheading" style={{ flex: 1 }}>{`${closedWords(one, today)}.`}</T>
+        <T kind="subheading" style={{ flex: 1 }}>{closedWords(one, today)}</T>
       </View>
       {open ? (
         <>

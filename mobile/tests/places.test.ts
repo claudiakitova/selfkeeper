@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { buildLife, type PhotoRecord } from '../src/core/life.ts';
 import { fixed1, homes, trips, Towns, visits, type DaysByPlace } from '../src/core/places.ts';
+import { FileLife, lifeFromJson, lifeToJson, locationHistory } from '../src/core/readers.ts';
 
 const here = new URL('.', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, here));
@@ -49,6 +51,18 @@ test('visits, homes and trips come out as in the toolkit', () => {
   }
 });
 
+test('an airport on the way names no trip', () => {
+  // as in test_page.py
+  const berlin = new Map(Array.from({ length: 12 }, (_, m) => ['03', '17'].map((day) => [`2021-${String(m + 1).padStart(2, '0')}-${day}`, 1] as [string, number])).flat());
+  const stay = new Map(Array.from({ length: 7 }, (_, n) => [`2021-04-${String(n + 6).padStart(2, '0')}`, 4] as [string, number]));
+  const there = (away: Record<string, Map<string, number>>) => trips(new Map([['Berlin', berlin], ...Object.entries(away)]), towns).map((trip) => trip.places);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 2]]), Phuket: stay }), [['Phuket', 'Doha']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 1], ['2021-04-13', 2]]), Phuket: stay }), [['Phuket', 'Doha']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 9]]), Phuket: stay }), [['Doha', 'Phuket']]);
+  assert.deepEqual(there({ Lisbon: new Map([['2021-04-05', 1]]), Porto: stay }), [['Lisbon', 'Porto']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 1]]), Vienna: new Map([['2021-04-06', 2]]) }), [['Doha', 'Vienna']]);
+});
+
 test('a home I said counts for every month of its time, with photos or without', () => {
   // a childhood home has no photos with a place, and is home all the same
   const photos: DaysByPlace = new Map([['Berlin', new Map([['2021-05-02', 3]])]]);
@@ -70,4 +84,37 @@ test('home is worked out month by month', () => {
   assert.deepEqual(trips(byPlace, towns), []); // three months is a home, not a trip
   byPlace.set('Oslo', new Map([['2022-01-10', 1], ['2022-02-10', 1], ['2022-02-20', 1]]));
   assert.equal(homes(byPlace).get('2022-01'), 'Oslo'); // two months at the end of the photos: you moved
+});
+
+test('a town is the one I was in, not the biggest one of its name', () => {
+  // the biggest Valencia is in Venezuela, and the biggest Cambridge in England
+  const photos: PhotoRecord[] = [];
+  const at = (day: string, lat: number, lon: number) => photos.push({ id: `p${photos.length}`, day, lat, lon });
+  for (let m = 1; m <= 12; m++) {
+    const month = `2025-${String(m).padStart(2, '0')}`;
+    for (const day of ['03', '10', '17']) at(`${month}-${day}`, 42.3736, -71.1097); // home: Cambridge, Massachusetts
+    at(`${month}-24`, 42.3601, -71.0589); // Boston, 5 km away
+  }
+  for (const day of ['12', '13', '14']) at(`2025-06-${day}`, 39.4699, -0.3763);
+  photos.sort((a, b) => (a.day < b.day ? -1 : 1));
+  const life = buildLife(photos, [], [], towns);
+  assert.deepEqual(['Cambridge', 'Valencia', 'Boston'].map(life.countryOf), ['United States', 'Spain', 'United States']);
+  assert.deepEqual(['Cambridge', 'Valencia'].map((town) => towns.countryOf(town)), ['United Kingdom', 'Venezuela'], 'by the name alone');
+  assert.deepEqual(life.trips.map((trip) => [trip.places, trip.countries]), [[['Valencia'], ['Spain']]], 'Boston is no trip');
+  assert.equal(Math.round(life.whereIs('Cambridge')?.[0] ?? 0), 42);
+});
+
+test('the same from the location history, after it was kept and read again, and from a computer that named the country', () => {
+  const files = new FileLife();
+  const visit = (day: string, latLng: string) => ({ startTime: `${day}T10:00:00Z`, visit: { topCandidate: { placeLocation: { latLng } } } });
+  locationHistory(files, { semanticSegments: [visit('2024-06-12', '39.4699°, -0.3763°'), visit('2024-06-13', '39.4699°, -0.3763°')] }, towns);
+  const again = lifeFromJson(JSON.parse(JSON.stringify(lifeToJson(files))));
+  for (const one of [files, again]) assert.equal(buildLife([], [], [], towns, one).countryOf('Valencia'), 'Spain');
+  const snapshot = new FileLife();
+  snapshot.locate('2024-06-12', 'Valencia');
+  snapshot.countries.set('Valencia', 'Spain');
+  const life = buildLife([], [], [], towns, snapshot);
+  assert.equal(life.countryOf('Valencia'), 'Spain');
+  assert.equal(Math.round(life.whereIs('Valencia')?.[0] ?? 0), 39, 'the Valencia in that country');
+  assert.equal(life.whereIs('No such town'), null);
 });

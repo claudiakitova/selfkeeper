@@ -12,10 +12,12 @@
 
 import { birthdayIn, maybeBirthday } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
+import { dateKey, dateOff, datesOff } from './comesup.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
 import { firstDay } from './jobday.ts';
+import { jobNews, type Wrote } from './newnews.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { plans } from './moments.ts';
@@ -281,6 +283,12 @@ function linesAround({ life, files }: Known, month: string): { day: string; text
   });
 }
 
+/** What I wrote until today, for `jobNews`. */
+function wroteSoFar({ life, files, today }: Known): Wrote[] {
+  return [...[...life.months.values()].flatMap(({ notes }) => notes.map(({ date, title, note }) => ({ day: date, text: note ? `${title}\n${note}` : title }))), ...[...files.diary.values()].flat().map(([day, text]) => ({ day, text }))]
+    .filter(({ day }) => day && day <= today.slice(0, day.length));
+}
+
 /** Jobs: "Three years since I started at Lumen Studio", on the day a line of mine tells, as Ask says it (jobday.ts), or by the
  * month LinkedIn has. One I left counts only in round numbers. */
 function fromWork(known: Known, from: string, until: string, notes: Item[]): Item[] {
@@ -288,11 +296,15 @@ function fromWork(known: Known, from: string, until: string, notes: Item[]): Ite
   // what a note of mine says of that very month: its key begins with "since 2024-06"
   const noted = new Set(notes.flatMap(({ kind, key, why }) => (kind === 'since' && /(?<!\p{L})(?:started|began|joined|first day|job|work)(?!\p{L})/iu.test(why) ? [key.slice(6, 13)] : [])));
   const left = new Set([...files.work.values()].flat().flatMap(([, text]) => /^Left (.+)$/.exec(text)?.[1] ?? []));
+  // a line of mine says I left the job my data still thinks I have ("Lost my job at Lumen"), after the month it began
+  let wrote: Wrote[] | null = null;
+  const lost = (company: string, month: string) => !left.has(company) && jobNews((wrote ??= wroteSoFar(known)), company, month)?.at === null;
   return [...files.work.values()].flat().flatMap(([month, text]): Item[] => {
     const at = /^Started as (.+) at (.+)$|^Started at (.+)$/.exec(text);
     const company = at?.[2] ?? at?.[3];
     if (!company || month.length < 7 || inCare(mine, month) || !fine(mine, company)) return [];
     const first = firstDay(month.slice(0, 7), company, linesAround(known, month.slice(0, 7)).filter(({ day }) => day.length === 10 && !inCare(mine, day)))?.day;
+    if (lost(company, month.slice(0, 7))) return []; // no day to be reminded of, after I wrote that I lost it
     return each(first ?? month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
       ...blank, key: `work ${company} ${day.slice(0, 7)}`, kind: 'work', day: first ? day : null, month: day.slice(0, 7), from: first ?? null, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
       why: `${files.read.has('LinkedIn positions') ? 'LinkedIn says' : 'My list of jobs says'} I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,
@@ -334,10 +346,10 @@ function myBirthday(life: Life): string | null {
 
 /**
  * Every date between two days still to come that I already know, in their order; the ones known only by their month come
- * first in it. `born` is the year I was born, for my own birthday.
+ * first in it. `born` is the year I was born, for my own birthday. `hidden`: also those I took off.
  */
-export function sureDates(known: Known, from: string, until: string, born: string | null = null): Sure[] {
-  const { life, mine, today, events = [] } = known;
+export function sureDates(known: Known, from: string, until: string, born: string | null = null, hidden = false): Sure[] {
+  const { life, files, mine, today } = known;
   const start = from > today ? from : today;
   if (start > until) return [];
   const again = yearlyOf(known).flatMap((item): Coming[] => {
@@ -372,12 +384,25 @@ export function sureDates(known: Known, from: string, until: string, born: strin
       text: note.title, ru: note.title, why: note.note.trim(), weight: 100,
     }));
   const told = new Set([...birthdays, ...later].map(({ day, text }) => `${day} ${text.toLowerCase()}`));
+  // the phone's own calendar, and what a calendar file I added has ahead (Google Calendar's copy); the same event in both is there once
+  const fromFile = [...files.calendar.values()].flat().filter(([day]) => day.length === 10 && day > today);
+  const events = [...new Map([...fromFile.map(([day, title]): [string, string, string] => [day, title, 'From my calendar.']), ...(known.events ?? []).map(([day, title]): [string, string, string] => [day, title, 'From the calendar on this phone.'])]
+    .map((one) => [`${one[0]} ${one[1].toLowerCase()}`, one])).values()];
   const calendar = events.filter(([day, title]) => day >= start && day <= until && !told.has(`${day} ${title.toLowerCase()}`) && !yearly(title) && mayMention(mine, title) && !namesGone(mine, title) && !inCare(mine, day))
-    .map(([day, title]): Item => ({ ...blank, key: `calendar ${day} ${title}`, kind: 'calendar', day, month: day.slice(0, 7), text: title, ru: title, why: 'From the calendar on this phone.', weight: 80 }));
+    .map(([day, title, why]): Item => ({ ...blank, key: `calendar ${day} ${title}`, kind: 'calendar', day, month: day.slice(0, 7), text: title, ru: title, why, weight: 80 }));
   const whole = ({ day, month }: Item) => day !== null || month === null || until >= addDays(addMonths(`${month}-01`, 1), -1);
   const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar];
   const at = (one: Item) => one.day ?? one.month ?? '';
-  return all.filter(whole).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
+  return all.filter((one) => whole(one) && (hidden || !dateOff(mine, one.key))).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
+}
+
+/** How the page says the dates I hid that are still in my data, by what puts each back (comesup.ts: datesOff). */
+export function hiddenDates(known: Known, born: string | null = null): Map<string, string> {
+  const year = Number(known.today.slice(0, 4));
+  const out = new Map<string, string>();
+  if (!datesOff(known.mine).length) return out;
+  for (const date of sureDates(known, `${year}-01-01`, `${year + 1}-12-31`, born, true)) if (dateOff(known.mine, date.key) && !out.has(dateKey(date.key))) out.set(dateKey(date.key), date.text);
+  return out;
 }
 
 // ---------- the page and its words ----------

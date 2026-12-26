@@ -4,7 +4,7 @@
 
 import { daysOf } from './care.ts';
 import { careOf } from './chapters.ts';
-import { count, dayNumber, span } from './dates.ts';
+import { count, dayNumber, span, thousands } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import type { Trip } from './places.ts';
 import { saidUnder, type Mine } from './mine.ts';
@@ -149,6 +149,26 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
     replies,
     empty: !photoIds.length && !places.length && !trip && !wrote.length && !calendar.length && !did.length && !also.length && !replies.length,
   };
+}
+
+/** What my phone and my mood diary counted on a day: my steps, the sleep of the night before, my mood. They alone make no day with
+ * something in it, but a page that leaves them out can't say that there is nothing. */
+export function dayNumbers(files: Pick<FileLife, 'steps' | 'sleep' | 'moods'>, day: string): { key: 'steps' | 'sleep' | 'mood'; text: string }[] {
+  const month = day.slice(0, 7);
+  const steps = files.steps.get(month)?.get(day);
+  const slept = files.sleep.get(month)?.get(day);
+  const moods = [...new Set((files.moods.get(month) ?? []).filter(([at]) => at === day).map(([, mood]) => mood))];
+  return [
+    ...(steps ? [{ key: 'steps' as const, text: `${thousands(Math.round(steps))} steps` }] : []),
+    ...(slept ? [{ key: 'sleep' as const, text: `Slept ${Math.floor(slept / 60)} h ${Math.round(slept % 60)} min the night before` }] : []),
+    ...(moods.length ? [{ key: 'mood' as const, text: `Mood: ${moods.join(', ')}` }] : []),
+  ];
+}
+
+/** Whom I wrote to on a day without answering anything: my first words to them, which stand on no other line of the page. */
+export function wroteFirstTo(files: Pick<FileLife, 'said' | 'replies'>, day: string): string[] {
+  const answered = new Set(files.replies.filter(([at, , , , wrote]) => at === day || wrote === day).map(([, name]) => name));
+  return [...new Set(files.said.filter(([at, chat]) => at === day && !answered.has(chat)).map(([, chat]) => chat))];
 }
 
 /** Every day up to today that has something to show on its own screen, my line about it included, oldest first. */

@@ -8,7 +8,7 @@ import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { count, localDay, thousands } from '../../core/dates.ts';
 import type { Part } from '../../core/progress.ts';
-import { asksForIt, SOURCES, waitingLine, type Opener, type Source } from '../../core/sources.ts';
+import { ALL_SOURCES, asksForIt, waitingLine, type Opener, type Source } from '../../core/sources.ts';
 import { android } from '../device';
 import { Button, Card, Chip, Icon, IconTile, T, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -145,7 +145,7 @@ export function PhotosCard({ part, photos, onRead }: { part: Part; photos: numbe
         <View style={{ flex: 1, gap: 3 }}>
           <T kind="subheading">Photos</T>
           <T kind="small">Where and when I was, from the day and place of each photo</T>
-          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : 'Ready right away, on this phone'}</Status>
+          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : part.state === 'skip' ? 'I said no to my photos' : 'Ready right away, on this phone'}</Status>
         </View>
       </View>
       {!isIn && onRead ? <Button title="Read my photos" icon="camera" onPress={onRead} /> : null}
@@ -179,6 +179,14 @@ export const LOOK: Record<string, [IconName, Hue]> = {
   chatgpt: ['ai', 'time'],
   goodreads: ['book', 'trip'],
   telegram: ['message', 'post'],
+  journal: ['diary', 'note'],
+  dayone: ['diary', 'post'],
+  journey: ['diary', 'book'],
+  claude: ['ai', 'trip'],
+  snapchat: ['message', 'time'],
+  tiktok: ['message', 'plain'],
+  letterboxd: ['watch', 'book'],
+  storygraph: ['book', 'work'],
 };
 
 /** Where the steps start: the app or settings screen the button names, if the phone has it, else the page. */
@@ -332,7 +340,7 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
   const c = useColors();
   const { checklist, ends, mark, today, source: whose } = useLife();
   const [open, setOpen] = useState(false);
-  const source = SOURCES.find((s) => s.id === part.id);
+  const source = ALL_SOURCES.find((s) => s.id === part.id);
   const going = part.id === 'facebook' && ends?.goOn?.size ? `${count(ends.goOn.size, 'chat')} may go on in a second file` : null;
   const stopped = checklist[part.id]?.status === 'skip';
   const [icon, tint] = source ? (LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue])) : (['photo', 'photo'] as [IconName, Hue]);
@@ -350,7 +358,7 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
         <View style={[styles.inBody, { borderBottomWidth: last && !open ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
           <View style={{ flex: 1, gap: 1 }}>
             <T>{part.name}</T>
-            <T kind="tiny" soft={!going} lines={1} style={going ? { color: c.accent } : undefined}>
+            <T kind="tiny" soft={!going} lines={2} style={going ? { color: c.accent } : undefined}>
               {going ?? detail}
             </T>
           </View>

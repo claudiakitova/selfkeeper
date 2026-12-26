@@ -170,10 +170,11 @@ def demo_snapshot():
 
 
 def formats():
-    """Every case the toolkit's own format tests check (tests/test_page.py, and the small ones of tests/test_newer.py): the
+    """Every case the toolkit's own format tests check (tests/test_page.py and tests/test_more_sources.py, and the small ones of tests/test_newer.py): the
     files each test writes, and what the toolkit read from them. The tests are run with selfkeeper.build watched, so new tests are picked up by themselves."""
     import unittest
     sys.path.insert(0, str(ROOT / "tests"))
+    import test_more_sources
     import test_newer
     import test_page
     cases, current, real_build = [], [None], selfkeeper.build
@@ -187,7 +188,7 @@ def formats():
 
     selfkeeper.build = watched
     try:
-        for test in (test for tests in (test_page.Formats, test_newer.Small) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
+        for test in (test for tests in (test_page.Formats, test_newer.Small, test_more_sources.Sources) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
             current[0] = test.id().rsplit(".", 1)[-1]
             result = unittest.TestResult()
             test.run(result)

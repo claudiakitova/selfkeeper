@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
-import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { buildLife, shownNotes, withoutChanged, type Home, type Life, type NotSo, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
@@ -41,8 +41,9 @@ import {
   type Download,
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
-import { withMine, type Mine } from '../core/mine.ts';
+import { mineKey, saidUnder, withMine, type Mine } from '../core/mine.ts';
 import { withDied } from '../core/over.ts';
+import { withoutCopies } from '../core/markof.ts';
 import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
@@ -83,7 +84,7 @@ type Settings = { source: Source | null; photos: boolean; me: string[]; library?
  * adding newer data, and until when (core/renew.ts). `opened` is the service whose page I went to from here to ask for a
  * copy, until I'm asked whether I did: kept, since the phone may close the app while I'm in the browser. `opens` counts
  * the times I opened the app or came back to it, so Today has someone else and another question each time. */
-type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number };
+type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number; tapped: string[] };
 /** Away for less than this, I didn't really leave: Today stays as it was. */
 const AWAY = 60_000;
 /** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
@@ -135,12 +136,14 @@ type Value = {
   changePrefs: (change: Partial<Prefs>) => void;
   /** how many times I opened the app or came back to it: Today's two rows change with it */
   opens: number;
+  /** the ready questions on Me I tapped, the last one at the end (core/offer.ts) */
+  tapped: string[];
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
   startWithSample: () => Promise<void>;
   /** whether something of my own is here already, also while I look at the made-up life */
   ownLife: boolean;
-  /** from the made-up life to mine: back to what is here, or to a new one that begins with my photos */
+  /** from the made-up life to mine: back to what is here, or to Where to start */
   startMyOwn: () => Promise<void>;
   readAgain: () => Promise<void>;
   /** null when nothing was picked */
@@ -220,7 +223,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
-  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0 }); // oldest first, like Claudia's timeline
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
   const { phone, from: fromPhone, shortcuts, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
 
@@ -387,6 +390,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         later: looks.later && typeof looks.later === 'object' ? Object.fromEntries(Object.entries(looks.later).filter(([, until]) => typeof until === 'string')) : {},
         opened: typeof looks.opened === 'string' ? looks.opened : null,
         opens: typeof looks.opens === 'number' ? looks.opens + 1 : 0,
+        tapped: Array.isArray(looks.tapped) ? looks.tapped.map(String) : [],
       };
       prefsNow.current = chosen;
       setPrefs(chosen);
@@ -404,7 +408,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             };
       setSettings(now);
       setMyNotes(notes);
-      wordsNow.current = words && typeof words === 'object' ? words : {};
+      // older versions kept some words of my chats beside my own: only their marks stay (core/markof.ts)
+      wordsNow.current = words && typeof words === 'object' ? withoutCopies(words) : {};
+      if (wordsNow.current !== words) void save('mine', wordsNow.current);
       setMyWords(wordsNow.current);
       setMyHomes(homes);
       setChecklist(marks);
@@ -700,11 +706,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   // photos, a file, what came from the phone itself, or anything I typed
   const ownLife = settings.photos || !!downloads.length || !!mineFiles.read.size || !!mineFiles.people.size || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
   const startMyOwn = useCallback(async () => {
-    // a no to my photos still leads to my own life, which opens empty with the other ways to begin: nothing happening
-    // at all would leave me in somebody else's
-    if (!ownLife && canReadPhotos && ['all', 'limited'].includes(await askForPhotos())) await startWithPhotos();
-    else await startWithDownloads();
-  }, [ownLife, startWithDownloads, startWithPhotos]);
+    if (ownLife) await startWithDownloads();
+    else setMode('welcome');
+  }, [ownLife, startWithDownloads]);
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
   const words = sample ? sampleWords : myWords;
@@ -721,9 +725,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
   }, [myWords, myNotes, myHomes]);
 
+  // the towns I said were never my home and the trips that were none, as one text, so that other words of mine don't build my life again
+  const notSo = useMemo(() => JSON.stringify({ homes: saidUnder(words, mineKey.notSo('home', '')).map(([town]) => town), trips: saidUnder(words, mineKey.notSo('trip', '')).map(([day]) => day) }), [words]);
   const life = useMemo(
-    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife) : null),
-    [towns, settings.source, photos, livedNotes, homes, fileLife],
+    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife, JSON.parse(notSo) as NotSo) : null),
+    [towns, settings.source, photos, livedNotes, homes, fileLife, notSo],
   );
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);
@@ -822,7 +828,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     clearShared();
     forgetPhone();
     // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
-    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0 };
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] };
     setPrefs(prefsNow.current);
     await save('prefs', prefsNow.current);
     setSettings({ source: null, photos: false, me: [] });
@@ -879,6 +885,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     takeOpened,
     changePrefs,
     opens: prefs.opens,
+    tapped: prefs.tapped,
     startWithPhotos,
     startWithDownloads,
     startWithSample,

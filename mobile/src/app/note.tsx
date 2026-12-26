@@ -13,10 +13,12 @@ import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { savedByMe } from '../core/planned.ts';
+import { SAMPLE_PERSON } from '../core/sample.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
+import { HelpAfter, useNeedsHelp } from '../ui/ask/HelpAfter';
 import { goTo } from '../ui/go';
-import { Button, Icon, Screen, T } from '../ui/kit';
+import { Button, Icon, MadeUp, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
 import { Problem } from '../ui/story/when';
@@ -28,7 +30,7 @@ const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
-  const { life, notes, saveNote, deleteNote, today } = useLife();
+  const { life, notes, saveNote, deleteNote, today, source } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
   const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
@@ -129,13 +131,17 @@ export default function NoteEditor() {
     else router.replace('/(story)/story');
   };
 
-  // "Saved" stays a moment, then the screen closes by itself
+  // "Saved" stays a moment, then the screen closes by itself, unless the ways to reach a person now stand on it: only about these days,
+  // a memory from years ago is a memory
+  const says = `${title}\n${text}`;
+  const heavy = useNeedsHelp(says) && (noteDate(year, month, day) ?? '') >= today.slice(0, (noteDate(year, month, day) ?? '').length <= 4 ? 4 : 7);
   useEffect(() => {
     if (!saved) return;
+    if (heavy) return AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     const later = setTimeout(close, SAVED_FOR);
     return () => clearTimeout(later);
-  }, [saved]);
+  }, [saved, heavy]);
 
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
@@ -186,7 +192,7 @@ export default function NoteEditor() {
         <Done words="Saved" />
         <T kind="subheading">{`This note is now in ${name}`}</T>
         <T kind="small" soft>
-          I changed its date, so it moved from where I opened it.
+          I changed its date, so it moved from where I opened it
         </T>
         <Button title={`Open ${name}`} onPress={open} />
         <Button title="Done" kind="plain" onPress={close} />
@@ -200,6 +206,7 @@ export default function NoteEditor() {
         <Stack.Screen options={{ title: 'Saved' }} />
         <Done words="Saved" />
         <T soft>{say.saved(saved)}</T>
+        {heavy ? <HelpAfter words={says} /> : null}
         <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
@@ -212,6 +219,8 @@ export default function NoteEditor() {
         <T kind="small" soft>
           {say.about}
         </T>
+        {/* on the first evening I may write something true here, and look for it later */}
+        {source === 'sample' ? <MadeUp>{`This is the life of ${SAMPLE_PERSON}, who is made up. What you write here goes away when the app closes.`}</MadeUp> : null}
         {kept ? (
           <View style={[styles.kept, { backgroundColor: c.note }]}>
             <T kind="small" style={{ flex: 1, minWidth: 160 }}>
@@ -279,7 +288,7 @@ export default function NoteEditor() {
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
-          I can leave and come back. My words will still be here.
+          {source === 'sample' ? 'I can leave and come back while the app is open.' : 'I can leave and come back. My words will still be here.'}
         </T>
         {existing ? (
           // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting

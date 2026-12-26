@@ -3,6 +3,7 @@
 // here and not on Me. It opens from "My life so far" on Me. A first or most that my marks keep out (someone who has
 // died or that I keep quiet, a time I keep with care) is left out, not replaced (core/me.ts: soFarShown).
 
+import type { Href } from 'expo-router';
 import { useMemo } from 'react';
 
 import { count, span, when } from '../../../core/dates.ts';
@@ -17,21 +18,22 @@ import { Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import type { Hue } from '../../../ui/theme';
 
-const LOOK: Record<string, [IconName, Hue]> = {
+/** How a number looks, and the page that has what it counts, when there is one. */
+const LOOK: Record<string, [IconName, Hue, Href?]> = {
   photo: ['photo', 'photo'],
-  person: ['people', 'people'],
-  people: ['people', 'people'],
+  person: ['people', 'people', '/(people)/people'],
+  people: ['people', 'people', '/(people)/people'],
   message: ['message', 'people'],
-  trip: ['trip', 'trip'],
-  countr: ['globe', 'place'],
-  home: ['home', 'home'],
+  trip: ['trip', 'trip', '/(story)/story?view=trips'],
+  countr: ['globe', 'place', '/(story)/story?view=places'],
+  home: ['home', 'home', '/homes'],
   post: ['post', 'post'],
   note: ['note', 'note'],
 };
 
 export default function SoFar() {
   const { life, files, photos, today, mine } = useLife();
-  const all = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const all = useMemo(() => (life ? lifeSoFar(life, photos, {}, mine) : null), [life, photos, mine]);
   const sofar = useMemo(() => (all ? { ...all, ...soFarShown(all, mine) } : null), [all, mine]);
   const ends = useMemo(() => {
     if (!life) return null;
@@ -45,7 +47,7 @@ export default function SoFar() {
         <Card>
           <T kind="subheading">Nothing with a date yet</T>
           <T kind="small" soft>
-            The numbers show here once Selfkeeper has read my photos or a download.
+            The numbers show here once Selfkeeper has read my photos or a download
           </T>
           <Button title="Add to my digital self" onPress={() => goTo('/more')} />
         </Card>
@@ -57,7 +59,7 @@ export default function SoFar() {
     const cut = fact.indexOf(' ');
     const what = fact.slice(cut + 1).replace(/ of your own$/, ' of my own');
     const key = Object.keys(LOOK).find((k) => what.startsWith(k)) ?? 'note';
-    return { n: fact.slice(0, cut), what, icon: LOOK[key][0], tint: LOOK[key][1] };
+    return { n: fact.slice(0, cut), what, icon: LOOK[key][0], tint: LOOK[key][1], open: LOOK[key][2] };
   });
   const firsts: { icon: IconName; tint: Hue; label: string; text: string; open?: string }[] = [];
   if (sofar.firstPhoto) {
@@ -78,9 +80,9 @@ export default function SoFar() {
     firsts.push({
       icon: 'message',
       tint: 'people',
-      label: 'Wrote most to',
+      label: 'Wrote most with',
       text: `${sofar.closest.name}, ${count(sofar.closest.messages, 'message')} since ${when(sofar.closest.since)}`,
-      open: '/(people)/people',
+      open: `/person/${encodeURIComponent(sofar.closest.name)}`,
     });
   }
   if (sofar.favouriteArtist) firsts.push({ icon: 'music', tint: 'music', label: 'Listened to most', text: sofar.favouriteArtist.name });
@@ -116,7 +118,7 @@ export default function SoFar() {
       <Section>In numbers</Section>
       <Group>
         {numbers.map((item, i) => (
-          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} last={i === numbers.length - 1} />
+          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} onPress={item.open ? () => goTo(item.open as Href) : undefined} last={i === numbers.length - 1} />
         ))}
       </Group>
     </Screen>

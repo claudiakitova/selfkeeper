@@ -5,7 +5,9 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 
 import { fileNotes } from '../../../core/about.ts';
+import { comesUp, setComesUp } from '../../../core/comesup.ts';
 import { askLife, toldSoFar } from '../../../core/questions.ts';
+import { DoneLine } from '../../../ui/ahead/parts';
 import { Button, Card, Group, Heading, Screen, T } from '../../../ui/kit';
 import { goTo } from '../../../ui/go';
 import { useLife } from '../../../ui/LifeContext';
@@ -16,7 +18,8 @@ const FIRST = 20;
 
 export default function QuestionPage() {
   const { told: only } = useLocalSearchParams<{ told?: string }>();
-  const { life, mine, notes, files } = useLife();
+  const { life, mine, setMine, notes, files } = useLife();
+  const asked = comesUp(mine, 'questions');
   const a = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const told = useMemo(() => toldSoFar(a, mine), [a, mine]);
   const [onCard, setOnCard] = useState<string | null>(null); // the answer the card above shows
@@ -30,6 +33,11 @@ export default function QuestionPage() {
       <Stack.Screen options={{ title: only ? 'What I told it' : 'A question for me' }} />
       <Screen padTop={false}>
         {only ? null : <QuestionCard a={a} onShown={setOnCard} />}
+        {only ? null : asked ? (
+          <Button title="Don’t ask me questions" kind="quiet" onPress={() => setMine(...setComesUp('questions', false))} />
+        ) : (
+          <DoneLine title="Today won’t ask me questions" detail="In Settings, under What comes up by itself, I can turn them on again. Here I can still answer one." onUndo={() => setMine(...setComesUp('questions', true))} />
+        )}
         {before.length && !only ? <Heading title="What I told it before" /> : null}
         {said ? <T kind="small">{said}</T> : null}
         {shown.length ? (

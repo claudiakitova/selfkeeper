@@ -233,19 +233,37 @@ const firstSentence = (line: string) => line.split(/\. (?=(?:A trip to|Trips to|
  * first sentence of the year's line ("At home in Berlin"). Parts that don't fit in about two lines are left out, never cut.
  * A wish not to live is never what a year was: such a note stays on its year's page.
  */
-export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): string {
-  return fit(yearParts(year, runs, hidden), LINE, (part) => !isDark(part));
+export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false, often: ReadonlySet<string> = NONE): string {
+  return fit(yearParts(year, runs, hidden, often), LINE, (part) => !isDark(part));
 }
 
-function yearParts(year: YearView, runs: Run[], hidden: (month: string) => boolean): string[] {
+const NONE: ReadonlySet<string> = new Set();
+const titled = (title: string) => title.trim().toLowerCase();
+/** Titles I gave three notes or more ("Rent and bills", «Сон»): they say what I note down, and nothing of one year. */
+export function oftenTitled(years: readonly Pick<YearView, 'yearNotes' | 'months'>[]): Set<string> {
+  const times = new Map<string, number>();
+  for (const year of years) for (const note of [...year.yearNotes, ...year.months.flatMap((month) => month.notes)]) times.set(titled(note.title), (times.get(titled(note.title)) ?? 0) + 1);
+  return new Set([...times].filter(([, n]) => n > 2).map(([title]) => title));
+}
+/** What a year is remembered by, in the title of a note: a wedding, a birth, a home, a new job, a diploma. */
+const BIG =
+  /(?<!\p{L})(?:married|wedding|engaged|proposed|(?:was|is|were) born|gave birth|moved (?:in|to|into|out)|graduat\p{L}+|new job|got the job|first day at|adopted|diploma|bought (?:a|the|our|my) (?:house|flat|apartment|home)|new (?:home|flat|apartment|house)|поженились|замуж|женил(?:ся|ись)|свадьб\p{L}*|помолвк\p{L}*|родил(?:ся|ась|ись|а)|переехал\p{L}*|переезд|закончил\p{L}*|защитил\p{L}*|диплом\p{L}*|новая работа|первый день|купил\p{L}* (?:дом|квартиру)|новая квартира)(?!\p{L})/iu;
+/** With more notes than this in a year, the first one is any day's: then what is big comes first. */
+const FEW_NOTES = 12;
+
+function yearParts(year: YearView, runs: Run[], hidden: (month: string) => boolean, often: ReadonlySet<string> = NONE): string[] {
   const parts: string[] = [];
-  for (const note of year.yearNotes) parts.push(note.title);
-  for (const month of year.months) for (const note of month.notes) parts.push(note.title);
+  const last: string[] = []; // a change the app counted and I kept, and titles I use again and again: only when there is nothing else
+  const notes = [...year.yearNotes, ...year.months.flatMap((month) => month.notes)];
+  const many = notes.length > FEW_NOTES;
+  for (const note of many ? [...year.yearNotes, ...notes.filter(({ title }) => BIG.test(title))] : year.yearNotes) if (!note.id.startsWith('shifted:') && !often.has(titled(note.title)) && !parts.includes(note.title)) parts.push(note.title);
+  for (const { id, title } of notes) if (!parts.includes(title)) (id.startsWith('shifted:') || often.has(titled(title)) ? last : parts).push(title);
   for (const run of movesIn(year.year, runs, hidden)) parts.push(`Moved to ${run.place}`);
   for (const month of year.months) parts.push(...monthNews(month));
   const trips = year.months.flatMap((month) => month.trips).sort(longest);
   for (const trip of trips) parts.push(tripName(trip));
   if (!parts.length) for (const own of [...year.months.flatMap((month) => month.own ?? []), ...(year.own ?? [])].slice(0, 5)) parts.push(ownSaid(own));
+  parts.push(...new Set(last));
   if (!parts.length && year.line) parts.push(firstSentence(year.line));
   return parts;
 }
@@ -255,8 +273,8 @@ export const mayStand = (text: string): boolean => !hurts(text) && !isDark(text)
 
 /** A year in one short line: the first part of yearLine that isn't about something hard, else where I lived. Its page tells
  * all of it. A move is never left out: when it isn't that first part, it is `moved`. */
-export function yearSaid(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false): { say: string; moved: string | null } {
-  const say = shorten(yearParts(year, runs, hidden).find((part) => part.trim() && mayStand(part))?.trim() ?? (year.line ? firstSentence(year.line) : ''), LINE);
+export function yearSaid(year: YearView, runs: Run[] = [], hidden: (month: string) => boolean = () => false, often: ReadonlySet<string> = NONE): { say: string; moved: string | null } {
+  const say = shorten(yearParts(year, runs, hidden, often).find((part) => part.trim() && mayStand(part))?.trim() ?? (year.line ? firstSentence(year.line) : ''), LINE);
   const place = movesIn(year.year, runs, hidden).at(-1)?.place;
   return { say, moved: place && !say.startsWith('Moved to ') ? `Moved to ${place}` : null };
 }
@@ -512,6 +530,9 @@ export type Country = {
   homes: Run[];
 };
 
+/** The earlier of two times, each a month, a year or "". In one year the month is kept: it says more. */
+export const sooner = (a: string, b: string): string => (!a || !b ? a || b : a.startsWith(b) ? a : b.startsWith(a) ? b : a < b ? a : b);
+
 /**
  * The countries and towns I've been to, in the order I first went (a history, so oldest first). A town's first month
  * comes from my homes and my trips; towns seen only in the location history come last in their country.
@@ -520,14 +541,14 @@ export function countriesBeen(
   life: { trips: Pick<Trip, 'start' | 'places'>[]; towns: string[] },
   runs: Run[],
   countryOf: (place: string) => string,
+  /** what I said on that list (been.ts): when I was first in a town, the countries I added, and since when I know a country */
+  told: { towns: Map<string, string>; lands: Set<string>; since: Map<string, string> } = { towns: new Map(), lands: new Set(), since: new Map() },
 ): Country[] {
   const first = new Map<string, string>();
-  const note = (town: string, month: string) => {
-    const was = first.get(town);
-    if (!was || month < was) first.set(town, month);
-  };
+  const note = (town: string, month: string) => first.set(town, sooner(first.get(town) ?? '', month));
   for (const run of runs) note(run.place, run.from);
   for (const trip of life.trips) for (const place of trip.places) note(place, trip.start.slice(0, 7));
+  for (const [town, on] of told.towns) if (on) note(town, on);
   const towns = [...new Set([...first.keys(), ...life.towns])];
   const byCountry = new Map<string, Country>();
   for (const town of towns) {
@@ -535,8 +556,12 @@ export function countriesBeen(
     let entry = byCountry.get(country);
     if (!entry) byCountry.set(country, (entry = { country, towns: [], first: '', trips: 0, homes: [] }));
     entry.towns.push(town);
-    const month = first.get(town) ?? '';
-    if (month && (!entry.first || month < entry.first)) entry.first = month;
+    entry.first = sooner(entry.first, first.get(town) ?? '');
+  }
+  for (const country of told.lands) if (!byCountry.has(country)) byCountry.set(country, { country, towns: [], first: '', trips: 0, homes: [] });
+  for (const [country, on] of told.since) {
+    const entry = byCountry.get(country);
+    if (entry) entry.first = on; // my own word stands before the photos'
   }
   const later = (a: string, b: string) => (a || '9999') < (b || '9999') ? -1 : (a || '9999') > (b || '9999') ? 1 : 0;
   for (const entry of byCountry.values()) {
@@ -646,6 +671,11 @@ export function homeForm(text: string): HomeForm {
   } catch {
     return EMPTY_HOME;
   }
+}
+
+/** A home I said before, back in the form to change it. */
+export function formOfHome({ place, from, until }: { place: string; from: string; until: string }): HomeForm {
+  return { place, fromYear: from.slice(0, 4), fromMonth: from.slice(5, 7), untilYear: until.slice(0, 4), untilMonth: until.slice(5, 7) };
 }
 
 /** What's wrong with the home I'm saying, in one sentence, and which field it's about; or the home, ready to keep. A home

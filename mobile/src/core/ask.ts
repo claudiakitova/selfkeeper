@@ -39,6 +39,8 @@ export type Entry = {
   by?: string;
   /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
   plan?: true;
+  /** something of mine that is of no day ("I design signs"), dated today only to stand somewhere (mywords.ts) */
+  timeless?: true;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -299,6 +301,9 @@ for (const [group, kinds] of [
 ] as [string, string[]][]) {
   for (const word of group.split(' ')) HINTS.set(stem(word), kinds);
 }
+/** Such a word that my own lines say too: «Уволили из "Лазури"» answers «Когда меня уволили?» better than a list of jobs. */
+const SAID_TOO = new Set([stem('уволили')]);
+const isHint = (stemmed: string) => HINTS.has(stemmed) && !SAID_TOO.has(stemmed);
 // Left out on purpose, though they often say how someone felt: "down", "low", "well", "fine", "okay" and "doing" are too
 // common in other senses ("wrote down", "did the trip go well", "okay, when did I...", "what was I doing in 2021"),
 // "rested" becomes "rest" ("the rest of the year"), and "cycle" becomes "cycl", which "cycling" shares.
@@ -1247,27 +1252,43 @@ function messagesOf(found: Entry[]): Map<string, number> {
   return out;
 }
 
-/** Ten times the messages of anyone else with the same name: the one a first name means. */
+/** An old chat called just "Leo" gives way to the Leo I wrote ten times as much with. */
 const FAR_MORE = 10;
+/** Three times the messages of anyone else with the same name: the one a first name means. */
+const MORE = 3;
 
 /**
  * Of the people each word of a question could name, those it means (ask.py: who_is_named). "Tom" is the Tom whose chat is
- * called just that, not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is.
- * Else, when several are left, the one I wrote with far more than with each of the others. With neither, all of them stay.
+ * called just that, not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is;
+ * unless there is a Tom I wrote far more with (never for a family word: "Mom" isn't "Mom of Anna"). Else, when several are
+ * left, the one I wrote with much more than with each of the others. With neither, all of them stay.
  */
-function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<string>[] {
+function whoIsNamed(names: Set<string>[], messages: Map<string, number>, typed: string[]): Set<string>[] {
   if (!names.some((each) => each.size > 1)) return names;
   const times = new Map<string, number>(); // how many of the question's words name each person
   for (const each of names) for (const name of each) times.set(name, (times.get(name) ?? 0) + 1);
   const size = (name: string) => (called(name).match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
-  return names.map((each) => {
+  const first = (name: string) => casefold((called(name).match(WORD) ?? [''])[0]);
+  return names.map((each, n) => {
     if (each.size < 2) return each;
     const whole = [...each].filter((name) => size(name) <= (times.get(name) as number));
     const longest = Math.max(0, ...whole.map(size));
-    const left = whole.length ? whole.filter((name) => size(name) === longest) : [...each];
+    let left = whole.length ? whole.filter((name) => size(name) === longest) : [...each];
+    if (longest === 1) {
+      const had = Math.max(1, ...left.map((name) => messages.get(name) ?? 0));
+      const words_ = new Set(left.map(first));
+      const far = [...each].filter((name) => !left.includes(name) && words_.has(first(name)) && !ru.isFamily(first(name)) && (messages.get(name) ?? 0) >= FAR_MORE * had);
+      if (far.length) left = far;
+    }
+    // "Anna" is an Anna before she is an Аня
+    const written = left.filter((name) => first(name) === typed[n]);
+    if (written.length && written.length < left.length) {
+      const had = Math.max(1, ...written.map((name) => messages.get(name) ?? 0));
+      left = left.filter((name) => written.includes(name) || (messages.get(name) ?? 0) >= FAR_MORE * had);
+    }
     if (left.length > 1) {
       const [most, next] = left.map((name) => messages.get(name) ?? 0).sort((a, b) => b - a);
-      if (most >= FAR_MORE * Math.max(1, next)) return new Set(left.filter((name) => messages.get(name) === most));
+      if (most >= MORE * Math.max(1, next)) return new Set(left.filter((name) => messages.get(name) === most));
     }
     return new Set(left);
   });
@@ -1420,6 +1441,8 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
     if (short && (capital[n] || !short.capital)) for (const name of short.names) alts[n].add(stem(name));
     if (capital[n]) alts[n].add(otherAlphabet(said));
     for (const english of ru.meanings(said)) alts[n].add(stem(english)); // «познакомилась» also finds "Met"
+    const family = ru.FAMILY_RU.get(said); // "mom" also finds «Мама» of my contacts, as «мама» finds "Mom"
+    if (family) alts[n].add(stem(family[0]));
   });
   return { alts, fulls, places };
 }
@@ -1484,7 +1507,7 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
     names.push(found);
     alts.push(more);
   });
-  return { names: whoIsNamed(names, ready.messages), alts };
+  return { names: whoIsNamed(names, ready.messages, reading.typed), alts };
 }
 
 /** What an apostrophe leaves of a short form is no word (ask.py: NOT_WORDS): "Why don't I" is not about Don. */
@@ -1537,7 +1560,7 @@ function read(question: string, today?: string): Reading {
     word = ONE_WORD.get(word) ?? word;
     const stemmed = stem(word);
     if (SAD.has(stemmed) || HAPPY.has(stemmed)) feelings.add(stemmed);
-    if (!MONTH_WORDS.has(stemmed) && !HINTS.has(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
+    if (!MONTH_WORDS.has(stemmed) && !isHint(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
       if (AFTER_IN.test(left.slice(0, match.index))) afterIn.add(own.length);
       own.push(stemmed);
       typed.push(word);
@@ -1547,7 +1570,7 @@ function read(question: string, today?: string): Reading {
     let word = casefold(found);
     if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
     word = ONE_WORD.get(word) ?? word;
-    if (!MONTH_WORDS.has(stem(word)) && !HINTS.has(stem(word))) {
+    if (!MONTH_WORDS.has(stem(word)) && !isHint(stem(word))) {
       own.push(stem(word));
       typed.push(word);
     }
@@ -1710,6 +1733,15 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   CORRECTED.set(found, { question, today, out });
   return out;
 }
+/** The word stands where somebody's name does: "Marta's birthday", "when did I meet Marta", «день рождения Марты». A name nobody here
+ * has is then a name I haven't written yet, not Malta misspelled. */
+function standsForSomeone(question: string, typed: string): boolean {
+  const word = typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(?<!${W})(?:meet|met|marry|married|date|dated|dating|know|call|called|hug|hugged|kiss|kissed|invite|invited|with|who(?:['’]?s| is| was)|(?:write|wrote|writing|written|talk|talked|talking|speak|spoke|spoken|said|say) (?:to|with)`
+    + `|встретила?|познакомил\\p{L}*(?: со?)?|знаком\\p{L}* со?|зна[юел]\\p{L}*|писал\\p{L}*|(?:по)?звонил\\p{L}*|кто(?: так(?:ая|ой))?|д(?:ень|ня) рождения(?: у)?|др(?: у)?|со?|у) ${word}(?!${W})`
+    + `|(?<!${W})${word}(?:['’]s(?!${W})|s? (?:birthday|bday)| (?:день рождения|др)(?!${W}))`, 'iu').test(question);
+}
 const CORRECTED = new WeakMap<Entry[], { question: string; today: string | undefined; out: { question: string; meant: [string, string][] } }>();
 
 function correct(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
@@ -1762,7 +1794,9 @@ function correct(found: Entry[], question: string, today?: string): { question: 
         for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && other[0] === word[0] && oneEdit(letters, [...other])) extra.add(other); // "rain" is not Main
       }
     } else return;
-    const all = new Set([...near, ...extra]);
+    const placeOf = (other: string) => TYPO_TARGETS.get([...other].length)?.get(other);
+    const someone = [...near, ...extra].some(placeOf) && standsForSomeone(question, typed);
+    const all = new Set([...near, ...extra].filter((other) => !(someone && placeOf(other))));
     const meaning = new Set([...all].map((other) => TYPO_TARGETS.get([...other].length)?.get(other) || other)); // the forms of a place are one
     if (meaning.size === 1) {
       const target = [...all].sort((a, b) => Number(!near.has(a)) - Number(!near.has(b)) || [...a].length - [...b].length || (a < b ? -1 : a > b ? 1 : 0))[0];
@@ -2059,6 +2093,8 @@ function matches(found: Entry[], given: string, today?: string): Matches {
   const lines = () => {
     if (scored) return scored;
     let main = ranked(rest, question, false, today, matched);
+    // "What did I do today?" is not answered with what I said about myself a month ago
+    if (rest.some(({ timeless }) => timeless) && timesIn(question, today).times.length) main = main.filter(({ entry }) => !entry.timeless);
     if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
     const side: Scored[] = [];
     const seen = new Set<string>();
@@ -2098,7 +2134,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
   const people = marks.gone.size || marks.maybe?.size
-    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
+    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });

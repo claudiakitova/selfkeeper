@@ -78,6 +78,8 @@ const UNTIL_RU = [re('(?:сколько|как долго)(?: (?:еще|оста
 /** "When am I moving?", "When is my trip?", «Когда у меня переезд?»: only when I wrote a day down for it that is still to come. */
 const WHEN = re("when(?:(?: am i| are we| do (?:i|we))| is| are|'s) (?<what>.+)");
 const WHEN_RU = re('когда (?:(?:у меня|у нас|мой|моя|мое|мои|наш|наша|наше|мне|я|мы|будет|следующ\\p{L}+) )+(?<what>.+)');
+/** «Когда я была у зубного», «когда у нас был отпуск»: a time gone by, and no plan answers that. */
+const WAS_RU = /^когда (?:\p{L}+ )*?(?:(?:я|мы) (?:(?:последний раз|в последний раз|впервые|уже|там) )*(?!отдел|стол|футбол|школ)\p{L}+л(?:а|и|ся|ась|ись)?|был[аои]?|проходил[аои]?|прош(?:е|ё)?л[аои]?)(?!\p{L})/u;
 /** Never told by a date: what is felt, a life, a body. */
 const NOT_A_DATE = /(?<!\p{L})(?:di(?:e|es|ed)|break up|breaks up|split up|divorc\p{L}*|leaves? me|fired|lose|loses|broke|rich|pregnan\p{L}*|menopause|расста\p{L}+|развод\p{L}*|уволят|брос\p{L}+|dead|death|gone|over|happy|happier|better|okay|ok|fine|well|feel|heal|sleep|love|loved|period|baby|due|sober|clean|end|cry|kill|quit|give up|умр\p{L}+|умер\p{L}*|смерт\p{L}*|конц\p{L}+|счаст\p{L}+|станет|легче|лучше|месячн\p{L}+|род\p{L}+)(?!\p{L})/u;
 const SMALL = new Set(words('the a an my our your i we me go going to be am is are will it that this next get start begin have do on in at for with again мой моя мое моего моей наш нашего нашей следующий следующего следующей я мы'));
@@ -113,7 +115,7 @@ export function untilThat(question: string, life: LeadLife): Reply | null {
   if (q.length > 120) return null;
   const what = (russian ? UNTIL_RU : [UNTIL]).map((one) => one.exec(q)?.groups?.what).find(Boolean);
   const only = what ? undefined : (russian ? WHEN_RU : WHEN).exec(q)?.groups?.what;
-  if (only && !NOT_A_DATE.test(only)) {
+  if (only && !NOT_A_DATE.test(only) && !(russian && WAS_RU.test(q))) {
     const line = written(only, life);
     if (!line) return null;
     const left = dayNumber(line.day) - dayNumber(life.today);

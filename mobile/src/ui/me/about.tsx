@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { aboutLines, BEGINS, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, shortLine, type AboutLine, type Drafts, type OwnWord, type Slot } from '../../core/about.ts';
+import { aboutLines, BEGINS, canAdd, draftAbout, firstEmpty, hiddenSlots, isGuess, ownWordsShown, readOwnWords, shortLine, wroteOf, type AboutLine, type Drafts, type OwnWord, type Slot } from '../../core/about.ts';
 import { marked } from '../../core/mine.ts';
 import { notThisQuoteKey } from '../../core/think.ts';
 import { goTo } from '../go';
@@ -25,8 +25,9 @@ export function useOwnWords(): { all: OwnWord[]; shown: OwnWord[] } {
 
 /** The drafts and the lines for the life that's open, worked out once per change. */
 export function useAbout(): { drafts: Drafts; lines: AboutLine[] } {
-  const { life, files, mine, today } = useLife();
-  const drafts = useMemo(() => draftAbout({ life, work: files.work, read: files.read, mine, today }), [life, files, mine, today]);
+  const { life, files, notes, mine, today } = useLife();
+  const wrote = useMemo(() => wroteOf(notes, files), [notes, files]);
+  const drafts = useMemo(() => draftAbout({ life, work: files.work, read: files.read, wrote, mine, today }), [life, files, wrote, mine, today]);
   const lines = useMemo(() => aboutLines(drafts, mine), [drafts, mine]);
   return { drafts, lines };
 }
@@ -43,8 +44,9 @@ export function MyLines({ naming }: { naming: ReactNode }) {
   const { mine } = useLife();
   const { drafts, lines } = useAbout();
   const [all, setAll] = useState(false);
-  const folds = lines.length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
+  const folds = lines.length + hiddenSlots(mine).length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
   const empty = firstEmpty(drafts, mine);
+  const onlyAdd = lines.length <= FIRST; // nothing more is known: the tap adds a line, and unfolds nothing
   return (
     <View accessibilityLabel="About me">
       {naming}
@@ -76,14 +78,14 @@ export function MyLines({ naming }: { naming: ReactNode }) {
       {folds && (lines.length > FIRST || canAdd(lines)) ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: all }}
-          onPress={() => setAll(!all)}
+          accessibilityState={onlyAdd ? undefined : { expanded: all }}
+          onPress={() => (onlyAdd ? openLine(undefined) : setAll(!all))}
           style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
         >
           <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            {all ? 'Less' : 'More about me'}
+            {onlyAdd ? 'Add something about me' : all ? 'Less' : 'More about me'}
           </T>
-          <View style={{ transform: [{ rotate: all ? '-90deg' : '90deg' }] }}>
+          <View style={{ transform: [{ rotate: onlyAdd ? '0deg' : all ? '-90deg' : '90deg' }] }}>
             <Icon name="chevron" size={12} color={c.accent} />
           </View>
         </Pressable>

@@ -10,6 +10,7 @@ const LAST_BOOK = 'The last book here is The Housekeeper and the Professor by Yo
 const LAST_BOOK_RU = 'Последняя книга здесь: «The Housekeeper and the Professor», Yoko Ogawa, 9 августа 2026. Без даты ещё 3.';
 
 test('the last book is the last one in every word order', async () => {
+  await each(irene(), [['When did I last write in my diary?', /^The last diary entry here is from Jun 3, 2024/u], ['When was the last time I wrote in my journal?', /Jun 3, 2024/u], ['When did I last post?', /^The last post here is from Nov 27, 2026/u], ['When did I last read a book?', LAST_BOOK], ['Когда я последний раз писала в дневник?', /3 июня 2024/u]]);
   await each(irene(), ['what book did i read last', 'last book i read', "What's the last book I read?", 'my last book', 'latest book', 'most recent book I read', 'What did I read last?', 'which book did I finish last', 'when was my last book'].map((q) => [q, LAST_BOOK]));
   await each(irene(), ['какую книгу я читала последней', 'какую последнюю книгу я прочитала', 'какая последняя книга', 'Моя последняя прочитанная книга', 'что я читал последним', 'последняя книга, которую я прочитала'].map((q) => [q, LAST_BOOK_RU]));
 });

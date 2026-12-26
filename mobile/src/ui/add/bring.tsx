@@ -201,7 +201,7 @@ function Pieces({ road, going }: { road: Road; going: () => void }) {
         <T kind="heading" header>
           {coming || road.started ? 'Bringing them in, piece by piece' : 'Some are still missing'}
         </T>
-        {from < to ? <T kind="small">{`In so far: ${when(from)} to ${when(to)}${then ? `, and from ${when(then)} on` : ''}.`}</T> : null}
+        {from < to ? <T kind="small">{`In so far: ${when(from)} to ${when(to)}${then ? `, and from ${when(then)} on` : ''}`}</T> : null}
       </View>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}>
         <Bar done={part} total={1} track={c.card} />

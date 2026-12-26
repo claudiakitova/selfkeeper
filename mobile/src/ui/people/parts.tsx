@@ -8,9 +8,11 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
 import type { Entry } from '../../core/ask.ts';
+import { when as when_ } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
-import { firstName } from '../../core/person.ts';
+import { lostBy, wroteTheyDied } from '../../core/over.ts';
+import { firstName, stacked as isStacked, wordsFit } from '../../core/person.ts';
 import { chatName, personRowLine } from '../../core/me.ts';
 import { closeWords, goneProblem, guessAsks, ofMineLine, type OfMine } from '../../core/mypeople.ts';
 import {
@@ -19,6 +21,8 @@ import {
   PHONE_TYPING,
   WHO_TYPING,
   alsoCalled,
+  askGone,
+  asksGone,
   diedWords,
   goneWhen,
   isClose,
@@ -38,10 +42,11 @@ import {
   type BeforeCall,
   type Warm,
 } from '../../core/people.ts';
-import { namesKey } from '../../core/same.ts';
-import { keepOutLine } from '../../core/today.ts';
+import { maybeGone, namesKey } from '../../core/same.ts';
+import { hideWriting, notSuggested } from '../../core/silence.ts';
+import { addMonths, keepOutLine, STALE } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
-import { DoneLine } from '../ahead/parts';
+import { DoneLine, useSaid } from '../ahead/parts';
 import { CallButton } from '../Call';
 import { firstTap, goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
@@ -94,7 +99,7 @@ export function useFieldTyping(store: string, key: string, saved: string, startO
 }
 
 /** A field that takes my words right where I am, with Save and Cancel under it (`action` when the button should say more:
- * "Keep them here"). No popup, no other screen. When my typing came back from last time, a line says so, with
+ * "Yes, they have passed away"). No popup, no other screen. When my typing came back from last time, a line says so, with
  * Clear. `problem` is a kind sentence about what I typed: with one, Save keeps nothing and the sentence shows. */
 export function WordsField({
   label,
@@ -108,6 +113,7 @@ export function WordsField({
   action = 'Save',
   problem,
   number,
+  long,
 }: {
   label: string;
   value: string;
@@ -121,6 +127,8 @@ export function WordsField({
   problem?: (words: string) => string | null;
   /** the phone's keys for a number */
   number?: boolean;
+  /** room for a few lines, for words that may be a whole sentence or two */
+  long?: boolean;
 }) {
   const c = useColors();
   const [wrong, setWrong] = useState<string | null>(null);
@@ -154,8 +162,10 @@ export function WordsField({
         // never my own number, offered by the phone
         autoComplete={number ? 'off' : undefined}
         textContentType={number ? 'none' : undefined}
+        multiline={long}
+        submitBehavior={long ? 'blurAndSubmit' : undefined}
         onSubmitEditing={keep}
-        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }]}
+        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }, long && { minHeight: 96, textAlignVertical: 'top' }]}
       />
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {wrong ? <T kind="small">{wrong}</T> : null}
@@ -203,7 +213,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
           onChange={field.setWords}
           returned={field.returned}
           onClear={field.clear}
-          placeholder={person.group ? 'For example, friends from school' : 'For example, my friend from school'}
+          placeholder={person.group ? 'Like friends from school' : 'Like my friend from school'}
           onKeep={keep}
           onCancel={() => field.finish(who ?? '')}
         />
@@ -261,7 +271,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
       onPress={field.start}
       style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
     >
-      <T kind="small" style={{ color: c.accent }}>
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
         {wording.ask}
       </T>
     </Pressable>
@@ -336,14 +346,24 @@ export function PhoneLine({ person, startOpen }: { person: Person; /** from the 
 }
 
 /** A quiet line in the accent color, a fingertip tall, that opens a field in its place. */
-export function QuietLink({ title, label, onPress, strong }: { title: string; label?: string; onPress: () => void; strong?: boolean }) {
+export function QuietLink({ title, label, onPress }: { title: string; label?: string; onPress: () => void }) {
   const c = useColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? title} onPress={onPress} style={styles.link}>
-      <T kind="small" style={{ color: c.accent, fontWeight: strong ? '600' : undefined }}>
+      <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
         {title}
       </T>
     </Pressable>
+  );
+}
+
+/** A small line about what I did just now, said aloud too. */
+export function Told({ words }: { words: string }) {
+  useSaid(words);
+  return (
+    <T kind="small" soft style={{ flexShrink: 1 }}>
+      {words}
+    </T>
   );
 }
 
@@ -378,9 +398,9 @@ export function OtherNames({ person }: { person: Person }) {
     );
   }
   return names ? (
-    <QuietLink strong title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
+    <QuietLink title={`I also say ${names}   Change`} label={`I also say ${names}. Change the other names I call ${first}`} onPress={field.start} />
   ) : (
-    <QuietLink strong title={ask} onPress={field.start} />
+    <QuietLink title={ask} onPress={field.start} />
   );
 }
 
@@ -394,11 +414,18 @@ function useMyPeople() {
   };
 }
 
-/** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
- * is under the name, or "Grandpa" has no room and breaks. */
-export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
+/** Whether the two buttons go under the names: with large text, on a narrow phone or with a long last name there is no
+ * room beside them, and "Grandpa" breaks. It is one answer for all the rows, so the card looks even. */
+export function buttonsUnder(people: readonly OfMine[], width: number, fontScale: number): boolean {
+  const room = width - 220 - 85 * fontScale; // what the picture, the edges and the two buttons leave
+  return isStacked(width, fontScale) || !wordsFit(people.filter((one) => !one.chosen).map((one) => chatName(one.person)), room, 17 * fontScale);
+}
+
+/** One of my people on People: name and line open their page; beside a guess, or under it (buttonsUnder), Yes makes them
+ * my choice. */
+export function MyPersonRow({ one, last, stacked, under, onAdded, onNo }: { one: OfMine; last: boolean; stacked: boolean; under: boolean; onAdded: (name: string) => void; onNo: (person: Person) => void }) {
   const { mine } = useLife();
-  const { add } = useMyPeople();
+  const { add, takeOff } = useMyPeople();
   const c = useColors();
   const { person, chosen } = one;
   const name = chatName(person);
@@ -407,7 +434,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
     <View
       style={[
         { marginLeft: 16, paddingRight: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line },
-        stacked ? { alignItems: 'flex-start', paddingBottom: chosen ? 0 : 14 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        under ? { alignItems: 'flex-start', paddingBottom: chosen ? 0 : 14 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
       ]}
     >
       <Pressable
@@ -415,7 +442,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
         accessibilityLabel={`${name}, ${line}`}
         accessibilityHint="Opens a page about them"
         onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
-        style={({ pressed }) => [stacked ? { alignSelf: 'stretch' } : { flex: 1 }, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 }]}
+        style={({ pressed }) => [under ? { alignSelf: 'stretch' } : { flex: 1 }, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 }]}
       >
         {stacked ? null : <Avatar name={name} size={40} />}
         <View style={{ flex: 1, gap: 2 }}>
@@ -427,20 +454,36 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
         {chosen ? <Icon name="chevron" size={14} color={c.faint} /> : null}
       </Pressable>
       {chosen ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Keep ${name} among my people`}
-          onPress={() => {
-            if (!firstTap()) return; // the list sorts itself anew under my finger
-            add(person.name);
-            onAdded(person.name);
-          }}
-          style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
-        >
-          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Yes, mine
-          </T>
-        </Pressable>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: under && !stacked ? 52 : 0 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Keep ${name} among my people`}
+            onPress={() => {
+              if (!firstTap()) return; // the list sorts itself anew under my finger
+              add(person.name);
+              onAdded(person.name);
+            }}
+            style={({ pressed }) => [styles.add, { borderColor: c.soft, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <T kind="small" style={{ fontWeight: '600' }}>
+              Yes, mine
+            </T>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`No, ${name} isn’t one of my people`}
+            onPress={() => {
+              if (!firstTap()) return;
+              takeOff(person.name);
+              onNo(person);
+            }}
+            style={({ pressed }) => [styles.add, { borderColor: c.soft, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <T kind="small" style={{ fontWeight: '600' }}>
+              No
+            </T>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -475,8 +518,40 @@ export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birt
           </Text>
         ) : null}
       </View>
-      {birthday ? <T kind="small">{birthday}</T> : add ? <QuietLink title={`Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
+      {birthday ? <T kind="small">{birthday}</T> : null}
+      {add ? <QuietLink title={birthday ? 'Change the birthday' : `Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
       {card.met ? <T kind="small">{card.met}</T> : null}
+    </Card>
+  );
+}
+
+/** On top of someone's page after I wrote that they died, until I say yes or no. */
+export function AskGone({ person, wrote }: { person: Person; wrote: { day: string; role: string | null } | null }) {
+  const { mine, setMine, today } = useLife();
+  // what I answered just now, with the way back until I leave the page
+  const [done, setDone] = useState<{ key: string; title: string; detail: string } | null>(null);
+  const answer = (key: string, words: string, title: string, detail: string) => {
+    setMine(key, words);
+    setDone({ key, title, detail });
+  };
+  if (done && !isGone(mine, person.name)) return <DoneLine title={done.title} detail={done.detail} onUndo={() => (setMine(done.key, null), setDone(null))} />;
+  if (!wrote || !asksGone(mine, person.name, today)) return null;
+  const words = askGone(person, wrote);
+  const first = firstName(person);
+  return (
+    <Card style={{ gap: 12 }}>
+      <View style={{ gap: 4 }}>
+        <T>{words.said}</T>
+        <T>{words.ask}</T>
+        <T kind="small" soft>
+          Everything we wrote stays here.
+        </T>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Button title="Yes" label={words.yes} kind="outline" onPress={() => setMine(mineKey.personGone(person.name), 'yes')} />
+        <Button title="Not now" label={words.later} kind="outline" onPress={() => answer(mineKey.personAskLater(person.name), today, words.laterDone, `${first} doesn’t come up by itself, and nothing here offers me to write.`)} />
+        <Button title={words.no} kind="outline" onPress={() => answer(mineKey.personNotDied(person.name), today, `${words.no}.`, 'I won’t be asked that again.')} />
+      </View>
     </Card>
   );
 }
@@ -506,7 +581,7 @@ export function TheirWords({ words }: { words: Warm[] }) {
 }
 
 /** A row I can tick on and off, said as a checkbox: a box with a check mark when on, never told by color alone. */
-function Tick({ title, on, label, onPress, detail }: { title: string; on: boolean; label: string; onPress: () => void; detail?: string }) {
+export function Tick({ title, on, label, onPress, detail }: { title: string; on: boolean; label: string; onPress: () => void; detail?: string }) {
   const c = useColors();
   return (
     <Pressable
@@ -538,15 +613,20 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
  * and on People, says when the app guessed), keep them out of what the app brings up, and take them off People.
  */
 export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, today } = useLife();
   const { add, takeOff } = useMyPeople();
   const first = firstName(person);
   const guessed = ofMine.some((one) => one.person.name === person.name && !one.chosen);
   const asks = guessAsks(first);
-  const close = isClose(mine, person.name);
+  const close = isClose(mine, person.name) || (isGone(mine, person.name) && ofMine.some((one) => one.person.name === person.name));
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
+  // whom my own lines say I lost doesn't come up already: the box says so, and taking the tick off lets them come up again
+  const kept = quiet || maybeGone(mine, person.name);
+  // I wrote that they died: only an answer to that brings them up again, never this box
+  const wrote = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null;
   const off = offWords(first);
+  const [asked, setAsked] = useState<string | null>(null); // what the line about writing to them did just now
   const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
   if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
   return (
@@ -574,17 +654,25 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
             onPress={() => (close ? takeOff(person.name) : add(person.name))}
           />
         )}
-        {gone ? null : (
+        {gone || wrote ? null : (
           <Tick
             title={`Don’t bring ${first} up`}
-            on={quiet}
+            on={kept}
             label={`Don’t bring ${first} up`}
             detail={keepOutLine(first)}
-            onPress={() => say(quietKept(mine, person.name, !quiet))}
+            onPress={() => say(quietKept(mine, person.name, !kept, today))}
           />
         )}
       </Group>
-      <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />
+      {/* the smaller choice, for someone I haven't written to in a while: nobody else is suggested in the first place */}
+      {gone || quiet || maybeGone(mine, person.name) ? null : notSuggested(mine, person.name) ? (
+        <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), null), setAsked(`Writing to ${first} may be suggested again.`))} />
+      ) : !person.group && person.last < addMonths(today, -STALE) ? (
+        <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), today), setAsked(hideWriting(person.name, first, today).title))} />
+      ) : null}
+      {asked && !gone && !quiet ? <Told key={asked} words={asked} /> : null}
+      {/* for someone who has died it stands last on the page (Died): it isn't the first thing to offer then */}
+      {gone ? null : <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />}
     </View>
   );
 }
@@ -598,7 +686,8 @@ export function Died({ person }: { person: Person }) {
   const words = diedWords();
   const key = mineKey.personGone(person.name);
   const when = goneWhen(mine, person.name);
-  const field = useFieldTyping(GONE_TYPING, key, when ?? '');
+  const noted = wroteTheyDied(mine, person.name)?.day; // the day I wrote it is offered, never taken for the day itself
+  const field = useFieldTyping(GONE_TYPING, key, when ?? (noted ? when_(noted) : ''));
   if (person.group || !isGone(mine, person.name)) return null;
 
   if (field.open) {
@@ -629,7 +718,8 @@ export function Died({ person }: { person: Person }) {
   return (
     <Group style={{ marginTop: 28 }}>
       <Row title={when ? 'Change when' : 'Say when'} onPress={field.start} />
-      <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last />
+      <Row title="I marked this by mistake" onPress={() => setMine(key, null)} last={isOff(mine, person.name)} />
+      {isOff(mine, person.name) ? null : <Row title={offWords(firstName(person)).take} onPress={() => offPeople(mine, person.name, true).forEach(([each, said]) => setMine(each, said))} last />}
     </Group>
   );
 }
@@ -639,7 +729,7 @@ const styles = StyleSheet.create({
   offer: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, minHeight: 44 },
   warm: { marginHorizontal: 16, paddingVertical: 12, gap: 3 },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  add: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  add: { borderWidth: 1.5, minHeight: 44, minWidth: 64, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tick: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 16, paddingVertical: 10 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -2,7 +2,7 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   Platform,
@@ -10,11 +10,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,6 +65,15 @@ export function T({
   );
 }
 
+/** What says that somebody here is made up: in italics, so that it isn't read as a line of my own. */
+export function MadeUp({ kind = 'small', children }: { kind?: Kind; children: ReactNode }) {
+  return (
+    <T kind={kind} soft style={{ fontStyle: 'italic' }}>
+      {children}
+    </T>
+  );
+}
+
 /**
  * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
  * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's
@@ -101,7 +112,8 @@ function useKeyboardCover() {
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
-export function Screen({ children, padTop = true, tab = false }: { children: ReactNode; padTop?: boolean; tab?: boolean }) {
+/** `scroller`: for a page that takes me to a place on it. */
+export function Screen({ children, padTop = true, tab = false, scroller }: { children: ReactNode; padTop?: boolean; tab?: boolean; scroller?: Ref<ScrollViewInstance> }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
@@ -114,6 +126,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const { area, cover, measure } = useKeyboardCover();
   const scroll = (
     <ScrollView
+      ref={scroller}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
@@ -134,6 +147,9 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
     </View>
   );
 }
+
+/** A sentence that Ask says too, as a header or as the one line under it: without its period (tests/headers.test.ts). */
+export const asHeader = (sentence: string): string => sentence.replace(/(?<!\.)\.$/u, '');
 
 /** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
@@ -180,6 +196,9 @@ export function Label({ children, color }: { children: string; color?: string })
     </T>
   );
 }
+
+/** How wide a short field is, like the one for a year: wider when the phone's text is large, or its digits are cut off. */
+export const useFieldWidth = (width: number) => ({ width: width * Math.max(1, useWindowDimensions().fontScale), maxWidth: '100%' as const });
 
 /** The terracotta button with rounded ends, for the one thing a screen asks you to do. */
 export function Pill({ title, onPress, label, icon }: { title: string; onPress: () => void; label?: string; icon?: IconName }) {
@@ -325,6 +344,7 @@ export function Row({
   title,
   detail,
   icon,
+  face,
   tint,
   onPress,
   last,
@@ -334,6 +354,8 @@ export function Row({
 }: {
   title: string;
   detail?: string;
+  /** a person: their own circle instead of a sign */
+  face?: string;
   icon?: IconName;
   tint?: Hue;
   onPress?: () => void;
@@ -346,7 +368,7 @@ export function Row({
   const c = useColors();
   const body = (
     <View style={styles.row}>
-      {icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
+      {face ? <Avatar name={face} size={30} /> : icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
       <View
         style={{
           flex: 1,
@@ -461,6 +483,8 @@ const ICONS = {
   lock: { ios: 'lock.fill', android: 'lock' },
   map: { ios: 'map.fill', android: 'map' },
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  trash: { ios: 'trash.fill', android: 'delete' },
   download: { ios: 'tray.and.arrow.down.fill', android: 'download' },
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   mail: { ios: 'envelope.fill', android: 'mail' },

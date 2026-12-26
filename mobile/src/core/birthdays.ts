@@ -46,12 +46,22 @@ export function family(word: string): string | null {
 const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear', 'my', 'love', 'darling', 'friend', 'friends', 'мне', 'тебя', 'всех', 'дорогой', 'дорогая']);
 
 /** The words without which no line tells a birthday: a plain substring test before any pattern runs. */
-const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'родил', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
+const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'родил', 'рожден', 'юбиле', 'др', 'д.р', 'д. р', 'д/р', 'днюх', 'исполн', '🎂'];
 
 /** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", at the start of a line. */
 const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
 /** «День рождения Маши», «др мамы», anywhere in a line. */
-const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(\p{L}[\p{L}-]*)/u;
+const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(?:у\s+)?(\p{L}[\p{L}-]*)(?:\s+(\p{Lu}[\p{L}-]*))?/u;
+/** As a calendar titles it, with the name beside it: "Birthday: Leo Hart", «День рождения — Саша», "Leo Hart (birthday)", «Саша: др». */
+const WHOLE = "(?:[od]['’])?[\\p{L}][\\p{L}-]*\\.?(?:\\s+(?:[od]['’])?[\\p{L}][\\p{L}-]*\\.?){0,2}";
+const TITLE = '(?:birthday|b-?day|день\\s+рождения|др)';
+const TITLED = [new RegExp(`^[^\\p{L}]*${TITLE}\\s*[:—–-]\\s*(${WHOLE})\\s*(?:$|[(,])`, 'iu'), new RegExp(`^[^\\p{L}]*(${WHOLE})\\s*(?:[:—–,]|\\s-|\\()\\s*${TITLE}\\)?[^\\p{L}]*$`, 'iu')];
+/** The other ways a calendar writes it: «Д.р. Насти», «д/р», «Днюха Насти». «Юбилей Насти» counts for someone I know, not for a theater. */
+const SHORT_FOR = /(?<!\p{L})(?:д\.\s?р\.?|д\/р\.?|днюх[аи])(?!\p{L})/giu;
+const JUBILEE = /^[^\p{L}]*юбилей\s+(?:у\s+)?(\p{L}[\p{L}-]*)(?:\s+(\p{Lu}[\p{L}-]*))?[^\p{L}]*$/iu;
+/** The name first, with nothing between: «Настя ДР», «у Насти день рождения», «Настин день рождения», "Leo Hart birthday"; or a cake and a name. */
+const NAME_FIRST = new RegExp(`^[^\\p{L}]*(?:у\\s+)?(${WHOLE})\\s+${TITLE}[^\\p{L}]*$`, 'iu');
+const CAKE = new RegExp(`^\\s*(?:🎂\\s*(${WHOLE})|(${WHOLE})\\s*🎂)\\s*$`, 'iu');
 /** Men's names as «день рождения Антона» has them. A name that is also a woman's there («Александра», «Валерия») stays as written. */
 const OF_MEN = new Set(
   `антона ивана романа степана артёма артема максима олега виктора владимира михаила дениса руслана тимура егора марка глеба бориса кирилла даниила
@@ -73,6 +83,21 @@ export function nominative(name: string): string {
   if (low.length < 3) return name;
   if (low.endsWith('ы') || /[кгхшжчщ]и$/u.test(low)) return `${name.slice(0, -1)}а`;
   return low.endsWith('и') ? `${name.slice(0, -1)}я` : name;
+}
+
+/** What a last name in «День рождения Саши Заречнова» may be by itself: Заречнов, Заречнова, as it is written. */
+const lastNames = (written: string) => [written, written.replace(/а$/u, ''), written.replace(/ой$/u, 'а'), written.replace(/ой$/u, 'ая'), written.replace(/ого$/u, 'ий'), written.replace(/я$/u, 'ь'), nominative(written)];
+
+/** Who a name in a title is, when I know them: «Настя», «Насти», «Насти Лисицыной», «Настин». */
+function titleName(said: string, known: (name: string) => boolean): string | null {
+  const [first, ...rest] = said.split(/\s+/);
+  const relation = family(said) ?? (rest.length ? null : family(first));
+  if (relation) return relation;
+  if (!capitalized(said)) return null;
+  if (known(said)) return said;
+  const own = /^(\p{L}{2,})ин$/u.exec(first)?.[1]; // «Настин» is Настя's, «Машин» is Маша's
+  const firsts = own && !rest.length ? [`${own}я`, `${own}а`] : [nominative(first)];
+  return firsts.flatMap((one) => (rest.length ? lastNames(rest.join(' ')).map((last) => `${one} ${last}`) : [one])).find(known) ?? null;
 }
 
 /** "Grandpa turned 90", "Anna Berg turned 30", at the start of a line; «Дедушке исполнилось 90». */
@@ -197,7 +222,8 @@ const KINDS = new Set(['contact', 'calendar', 'my note', 'Keep note', 'diary', '
  */
 export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean): { who: string | null; how: How } | null {
   if (!KINDS.has(line.kind) || line.day.length !== 10 || !maybeBirthday(line.text)) return null;
-  const { text } = line;
+  const titled = trust(line.kind) === 0;
+  const text = titled ? line.text.replace(SHORT_FOR, 'ДР') : line.text;
   if (line.kind === 'contact') return text.endsWith(CONTACT) ? { who: text.slice(0, -CONTACT.length), how: 'named' } : null;
   if (line.kind === 'chat') return wished(text, line.person, known); // only my own words
   const mine = MINE.exec(text);
@@ -211,12 +237,31 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
     if (relation) return { who: relation, how: 'named' };
     if (capitalized(name)) return { who: name, how: 'named' };
   }
+  for (const pattern of titled ? TITLED : []) {
+    const name = pattern.exec(text)?.[1].split(/\s+/).join(' ');
+    if (!name) continue;
+    const relation = family(name);
+    if (relation) return { who: relation, how: 'named' };
+    if (capitalized(name) && known(name)) return { who: name, how: 'named' };
+  }
+  if (titled) {
+    const cake = CAKE.exec(text);
+    const jubilee = JUBILEE.exec(text);
+    const said = NAME_FIRST.exec(text)?.[1] ?? cake?.[1] ?? cake?.[2] ?? (jubilee ? [jubilee[1], jubilee[2]].filter(Boolean).join(' ') : null);
+    const who = said ? titleName(said, known) : null;
+    if (who) return { who, how: 'named' };
+  }
   if (/^\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?![\p{L}\p{N}_])/iu.test(text)) return { who: 'me', how: 'turned' };
   const ru = NAMED_RU.exec(text);
   if (ru) {
     const relation = family(ru[1]);
     if (relation) return { who: relation, how: 'named' };
-    if (capitalized(ru[1])) return { who: nominative(ru[1]), how: 'named' };
+    if (capitalized(ru[1])) {
+      const first = nominative(ru[1]);
+      // «День рождения Саши Заречнова»: of several Sashas, the one with that last name
+      const whole = ru[2] ? lastNames(ru[2]).map((last) => `${first} ${last}`).find(known) : undefined;
+      return { who: whole ?? first, how: 'named' };
+    }
   }
   const to = greeted(text);
   if (to?.name) return { who: to.name, how: 'wished' };

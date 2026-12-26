@@ -6,52 +6,58 @@
 // Worked out a moment after the page opens, so it opens at once.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { bornYear, fileNotes } from '../../../core/about.ts';
-import { allMonths, countdown, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
+import { dateKey, datesOff, setDateOff } from '../../../core/comesup.ts';
+import { allMonths, countdown, hiddenDates, onDay, sureDates, untilWords, yearComing, type Sure } from '../../../core/coming.ts';
 import { count, MONTH_NAMES } from '../../../core/dates.ts';
 import { memories, timesBefore, type KnownThen } from '../../../core/lasttime.ts';
 import { parted, withoutParted } from '../../../core/lastwords.ts';
+import type { Mine } from '../../../core/mine.ts';
+import { BackRow } from '../../../ui/ahead/parts';
 import { goTo } from '../../../ui/go';
-import { Avatar, Button, Card, IconTile, Screen, T } from '../../../ui/kit';
+import { Avatar, Button, Card, Group, IconTile, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Dates, Once } from '../../../ui/me/dates';
-import { Choice, Choices, Section } from '../../../ui/me/parts';
+import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import { useColors } from '../../../ui/theme';
 
-type Found = { years: [year: string, dates: Sure[]][] };
+type Found = { years: [year: string, dates: Sure[]][]; /** those I hid before, as the page says them */ hidden: Map<string, string> };
 const FAR = 200; // days: a date further away than this isn't counted down to
 /** What is left of this year and all of the next one. */
 function find(known: KnownThen, born: string | null): Found {
   const now = Number(known.today.slice(0, 4));
   const quiet = (name: string) => parted(known.files, name, known.today);
   const years = [now, now + 1].map((year): [string, Sure[]] => [String(year), withoutParted(sureDates(known, `${year}-01-01`, `${year}-12-31`, born), known.life.people, quiet)]);
-  return { years };
+  return { years, hidden: hiddenDates(known, born) };
 }
 
 /** One year of it, with its lines: the first of the `wanted` that has any dates. A year with nothing left in it isn't offered:
  * in December that is this one, most of the time. */
-function pageOf(known: KnownThen, { years: all }: Found, wanted: (string | null | undefined)[]) {
+function pageOf(known: KnownThen, { years: all }: Found, wanted: (string | null | undefined)[], isOff: (date: Sure) => boolean) {
   const years = all.filter(([, dates]) => dates.length).map(([year]) => year);
   const coming = yearComing(known.today);
   const year = [...wanted, coming].find((each) => !!each && years.includes(each)) ?? years[0] ?? coming;
   const dates = all.find(([each]) => each === year)?.[1] ?? [];
   const months = allMonths(dates, year, known.today);
   // the nearest date of the year on the page: over 2028 it can't be a day of 2027
-  const first = countdown(dates, known.today, true);
+  const first = countdown(dates.filter((date) => !isOff(date)), known.today, true);
   const near = first && first.days <= FAR ? first : null;
   const empty = months.flatMap(({ month, dates: some }) => (month && !some.length ? [month] : []));
   return { years, year, months, near, told: memories(known, dates, near?.date ?? null, empty) };
 }
 
 export default function MyYear() {
-  const { life, files, ends, mine, notes, homes, source, today, phone, photos } = useLife();
+  const { life, files, ends, mine: allMine, setMine, notes, homes, source, today, phone, photos } = useLife();
   const c = useColors();
   const asked = useLocalSearchParams<{ year?: string }>().year;
   const [chosen, setChosen] = useState<string | null>(null);
+  // what I took off just now keeps its row, with Undo, until I leave: the page is worked out as if I hadn't
+  const [off, setOff] = useState<Mine>({});
+  const mine = useMemo(() => Object.fromEntries(Object.entries(allMine).filter(([key]) => !Object.hasOwn(off, key))), [allMine, off]);
   const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
   const [found, setFound] = useState<Found | null>(null);
   const events = source === 'sample' ? undefined : phone.ahead;
@@ -61,7 +67,14 @@ export default function MyYear() {
     const wait = setTimeout(() => setFound(find(known, born)), 0);
     return () => clearTimeout(wait);
   }, [known, born]);
-  const page = useMemo(() => (known && found ? pageOf(known, found, [chosen, asked]) : null), [known, found, chosen, asked]);
+  const isOff = useCallback((date: Sure) => Object.hasOwn(off, dateKey(date.key)), [off]);
+  const page = useMemo(() => (known && found ? pageOf(known, found, [chosen, asked], isOff) : null), [known, found, chosen, asked, isOff]);
+  const before = useMemo(() => datesOff(mine, found?.hidden), [mine, found]);
+  const takeOff = (date: Sure, yes: boolean) => {
+    const [key, words] = setDateOff(date, yes);
+    setOff(yes ? { ...off, [key]: 'yes' } : Object.fromEntries(Object.entries(off).filter(([each]) => each !== key)));
+    setMine(key, words);
+  };
   const title = <Stack.Screen options={{ title: `My ${page?.year ?? yearComing(today)}` }} />;
   if (!known || !found || !page) return <>{title}<Loading /></>;
   const { years, year, months, told, near } = page;
@@ -81,7 +94,7 @@ export default function MyYear() {
         </Choices>
       ) : null}
       <T kind="display">Dates I already know</T>
-      <T soft>From my own photos, chats, notes and calendar.</T>
+      <T soft>From my own photos, chats, notes and calendar</T>
       <Button title="Write down a plan" icon="note" kind="outline" onPress={plan} />
       {near && soon && what ? (
         <Card tint="accent">
@@ -92,7 +105,7 @@ export default function MyYear() {
                 <T kind="subheading">{what}</T>
                 <T kind="small" soft>{onDay(near.date, year)}</T>
               </View>
-              {near.date.birthday && near.date.person ? <Avatar name={near.date.person} size={64} /> : <IconTile name={near.date.birthday ? 'cake' : near.date.kind === 'trip' ? 'trip' : 'heart'} tint={near.date.kind === 'trip' ? 'trip' : 'people'} size={64} />}
+              {near.date.birthday && near.date.person ? <Avatar name={near.date.person} size={64} /> : <IconTile name={near.date.birthday ? 'cake' : near.date.kind === 'trip' ? 'trip' : ['plan', 'calendar'].includes(near.date.kind) ? 'calendar' : 'heart'} tint={near.date.kind === 'trip' ? 'trip' : ['plan', 'calendar'].includes(near.date.kind) ? 'place' : 'people'} size={64} />}
             </View>
             {told.top ? <T kind="small">{told.top.short}</T> : null}
           </View>
@@ -114,13 +127,22 @@ export default function MyYear() {
         return (
           <View key={`${year} ${month ?? ''}`} style={{ gap: 10 }}>
             <Section>{month ? name : `Some time in ${year}`}</Section>
-            {once ? <Once line={once} /> : <Dates dates={dates} year={year} name={name} memories={told.rows} before={(date) => timesBefore(known, date)} />}
+            {once ? <Once line={once} /> : <Dates dates={dates} year={year} name={name} memories={told.rows} before={(date) => timesBefore(known, date)} isOff={isOff} onOff={takeOff} />}
           </View>
         );
       })}
       <View style={{ marginTop: 14, gap: 12 }}>
         <Button title="Add a birthday" icon="cake" kind="quiet" onPress={birthday} />
       </View>
+      {before.length ? (
+        <Fold title="Dates I hid" detail={count(before.length, 'date')} icon="archive" tint="plain">
+          <Group>
+            {before.map(([key, text], i) => (
+              <BackRow key={key} title={text} last={i === before.length - 1} onPress={() => setMine(key, null)} />
+            ))}
+          </Group>
+        </Fold>
+      ) : null}
     </Screen>
   );
 }

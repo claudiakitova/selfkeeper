@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { sameOff, setSameOff } from '../src/core/comesup.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
-import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { mineKey, withMine, type Mine, wayBack } from '../src/core/mine.ts';
 import { alsoCalled, isClose, isGone, isOff, isQuiet, offPeople, phoneOf, whoIs } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
   alreadyNamed,
+  betterName,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -23,6 +25,7 @@ import {
   laterKey,
   skipKey,
   likelyPairs,
+  sounds,
   maybeGone,
   nameWords,
   namedHere,
@@ -31,6 +34,7 @@ import {
   notSameKey,
   otherNames,
   parting,
+  questionsIn,
   renaming,
   saidAbout,
   sameKey,
@@ -178,6 +182,9 @@ test('one person with several names is one question, and one answer settles it',
   mine = apply(mine, joiningAll(mine, question!.join, question!.keep));
   assert.deepEqual([...joins(mine).values()], ['Leo', 'Leo', 'Leo']);
   assert.equal(mine[mineKey.personIs('Leo')], 'my partner');
+  // Undo puts every key back as it was
+  const before = withMine({}, mineKey.personIs('LinkedIn · Leo Hart'), 'my partner');
+  assert.deepEqual(apply(mine, wayBack(before, joiningAll(before, question!.join, question!.keep))), before);
   // two bare first names are never put together with a third
   assert.deepEqual(oneQuestion(likelyPairs([person('Anna Berg', 9), person('Anna', 3)])), { keep: 'Anna Berg', join: ['Anna'] });
   assert.equal(oneQuestion([]), null);
@@ -429,4 +436,47 @@ test('a name as I type it: one line, a group stays a group, nothing for nothing'
   assert.deepEqual(renaming({}, 'Leo H.', ''), []);
   assert.deepEqual(renaming({}, 'Climbing (group)', 'Climbers'), []);
   assert.deepEqual([...joins(write({}, renaming({}, 'Climbing (group)', 'Climbers (group)')))], [['Climbing (group)', 'Climbers (group)']]);
+});
+
+test('one first name on a service is the same first name, also among many of them', () => {
+  assert.deepEqual(likelyPairs([person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+  const crowd = ['Oliver Hart', 'Oliver Berg', 'Oliver Lind', 'Oliver Ross', 'Oliver Kim'].map((name) => person(name));
+  assert.deepEqual(likelyPairs([...crowd, person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+});
+
+test('Skip hides one pair and the next one is asked about, and what is left is counted', () => {
+  const two = [{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }];
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  assert.deepEqual(oneQuestion(sameSuggestions(two, {}, '2026-12-26')), { keep: 'Leo Hart', join: ['Leo H.'] });
+  assert.deepEqual(oneQuestion(sameSuggestions(two, skipped, '2026-12-26')), { keep: 'Anna Berg', join: ['anna.berg.design'] });
+  assert.equal(sameOff(skipped), false, 'the section stays');
+  assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
+  assert.equal(questionsIn([]), 0);
+});
+
+test('joined by hand, the name I know them by is offered first, from whichever page I started', () => {
+  const [leo, insta, cut] = [person('Leo Hart', 90), person('Instagram · Leo Hart', 400), person('Leo H.', 500)];
+  for (const [here, other] of [[leo, insta], [insta, leo], [leo, cut], [cut, leo]]) assert.equal(betterName(here, other), 'Leo Hart');
+  assert.equal(betterName(person('Book club (group)'), leo), 'Book club (group)');
+});
+
+test('hiding the section keeps what I answered, and it comes back as it was', () => {
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  const hidden = withMine(skipped, ...setSameOff(true));
+  assert.deepEqual([sameOff({}), sameOff(hidden)], [false, true]);
+  assert.deepEqual(withMine(hidden, ...setSameOff(false)), skipped);
+});
+
+test('one name in two alphabets, the last name first, and Mom in two languages are asked about', () => {
+  const asked = (people: string[]) => names(people).map(({ keep, join }) => [keep, join].sort().join(' = ')).sort();
+  assert.deepEqual(asked(['Аня Верескова', 'Anya Vereskova', 'Marta Lind']), ['Anya Vereskova = Аня Верескова']);
+  assert.deepEqual(asked(['Alexey Khokhlov', 'Алексей Хохлов']), ['Alexey Khokhlov = Алексей Хохлов']);
+  assert.deepEqual(asked(['Anna Berg', 'Berg Anna']), ['Anna Berg = Berg Anna']);
+  assert.deepEqual(asked(['Mom', 'Мама']), ['Mom = Мама']);
+  assert.deepEqual(asked(['Игорь', 'Igor']), ['Igor = Игорь']);
+  // two people, or anybody's name
+  assert.deepEqual(asked(['Мария Иванова', 'Marina Ivanova']), []);
+  assert.deepEqual(asked(['Игорь', 'Igor', 'Igor Lind', 'Игорь Котов']).filter((pair) => pair === 'Igor = Игорь'), []);
+  assert.deepEqual(asked(['Мама Лео', 'Mom']), []);
+  assert.equal(sounds('дмитрий'), sounds('dmitry'));
 });

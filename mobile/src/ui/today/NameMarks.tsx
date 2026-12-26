@@ -13,7 +13,7 @@ import { useLife } from '../LifeContext';
 import { Link } from './Memory';
 
 export function NameMarks({ who }: { who: string }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, today } = useLife();
   const name = calledIn(who);
   const gone = marked(mine, mineKey.personGone(who));
   const quiet = marked(mine, mineKey.personQuiet(who));
@@ -27,7 +27,7 @@ export function NameMarks({ who }: { who: string }) {
           hint={gone ? `Takes back that ${name} has passed away` : `Lets Selfkeeper bring ${name} up again`}
           onPress={() => {
             setMine(mineKey.personGone(who), null);
-            for (const [key, words] of quietKept(mine, who, false)) setMine(key, words);
+            for (const [key, words] of quietKept(mine, who, false, today)) setMine(key, words);
           }}
         />
       </View>

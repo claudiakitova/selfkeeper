@@ -8,6 +8,7 @@ import { Alert, Linking, View } from 'react-native';
 
 import { KINDS, rowOf } from '../../core/bring.ts';
 import { count, when } from '../../core/dates.ts';
+import { fromCalendar } from '../../core/comesup.ts';
 import { fromReminders } from '../../core/mine.ts';
 import { useLife } from '../LifeContext';
 import { goTo } from '../go';
@@ -229,6 +230,7 @@ function FromPhone({ what, title, lines, about, asks, children }: { what: What; 
   const takeOut = () => {
     phone.turnOff(what, false);
     if (what === 'reminders') for (const key of fromReminders(mine)) setMine(key, null); // those I did something with on my list
+    if (what === 'calendar') for (const key of fromCalendar(mine)) setMine(key, null); // those I took off My 2027
   };
   const turnOff = () =>
     Alert.alert(`Turn off ${name}?`, 'No new days come in. What came in so far can stay in my life, or go.', [
@@ -240,7 +242,7 @@ function FromPhone({ what, title, lines, about, asks, children }: { what: What; 
     return (
       <Screen padTop={false}>
         <Card>
-          <T kind="small">{source === 'sample' ? `In the made-up life there is no ${name} to read. In my own life I turn it on here.` : `This phone can't bring ${name} by itself.`}</T>
+          <T kind="small">{source === 'sample' ? `The made-up life comes without ${name}. In my own life I turn this on here.` : `This phone can't bring ${name} by itself.`}</T>
         </Card>
       </Screen>
     );

@@ -5,6 +5,7 @@
 import type { Entry } from './ask.ts';
 import { count, joined, when } from './dates.ts';
 import { noteKey, shownNotes, type Home, type Note } from './life.ts';
+import { withoutCopies } from './markof.ts';
 import { said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { OWN_KINDS, marksOf } from './mywords.ts';
 
@@ -62,12 +63,16 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
     part('A line about a day', of(OWN_KINDS.day).map((entry) => line(when(entry.day), entry.text))),
     part('What I was asked, and answered', of(OWN_KINDS.answer).map((entry) => line('', entry.text))),
     part('People', [
-      ...of(OWN_KINDS.who).filter((entry) => !about.includes(entry.text)).map((entry) => line('', entry.text)),
+      ...of(OWN_KINDS.who).filter((entry) => entry.text.startsWith('Who ')).map((entry) => line('', entry.text)),
       ...[...marksOf(mine).gone.values()].map((words) => line('', words)),
       ...person(':phone').map(([one, words]) => line(`${one}, phone`, words)),
     ]),
     part('Notes to myself', saidUnder(mine, 'self:').map(([, words]) => line('', words))),
     part('Where I lived', homes.map((home) => line(home.until ? `${when(home.from)} to ${when(home.until)}` : `since ${when(home.from)}`, home.place))),
+    part('Countries and towns I added', [
+      ...thingsOf(mine, 'land').flatMap(({ id, parts: one }) => (one.add ? [line(one.on ? when(one.on) : '', one.as ?? id)] : [])),
+      ...thingsOf(mine, 'town').flatMap(({ id, parts: one }) => (one.add && !one.off ? [line(one.on ? when(one.on) : '', [one.as ?? id, one.in].filter(Boolean).join(', '))] : [])),
+    ]),
     part('Times of my life', [
       ...saidUnder(mine, 'chapter:').map(([rest, words]) => line(when(rest.split(':')[0]), words)),
       ...saidUnder(mine, 'care:').filter(([, words]) => words !== 'yes').map(([time, words]) => line(when(time), words)),
@@ -100,6 +105,8 @@ ${START}${data}${END}
 `;
 }
 
+/** The marks the app puts there itself for whom my lines say I lost (over.ts: withDied). They are never kept, so none comes in. */
+const SILENT = /^(?:maybegone|hurtsme|wrotegone):/u;
 const isWords = (one: unknown): one is Record<string, unknown> => !!one && typeof one === 'object' && !Array.isArray(one);
 const words = (one: unknown): string => (typeof one === 'string' ? one : '');
 
@@ -116,7 +123,7 @@ export function typedFrom(text: string): Typed | null {
   }
   if (!isWords(data) || data.selfkeeper !== MARK) return null;
   const mine: Mine = {};
-  for (const [key, value] of Object.entries(isWords(data.mine) ? data.mine : {})) if (key.includes(':') && typeof value === 'string' && value.trim()) mine[key] = value;
+  for (const [key, value] of Object.entries(isWords(data.mine) ? data.mine : {})) if (key.includes(':') && !SILENT.test(key) && typeof value === 'string' && value.trim()) mine[key] = value;
   const notes = (Array.isArray(data.notes) ? data.notes : []).flatMap((one: unknown): Note[] => {
     if (!isWords(one) || !words(one.id) || !A_TIME.test(words(one.date))) return [];
     const note: Note = { id: words(one.id), date: words(one.date), title: words(one.title), note: words(one.note) };
@@ -129,7 +136,7 @@ export function typedFrom(text: string): Typed | null {
     if (!isWords(one) || !words(one.id) || !words(one.place) || !A_TIME.test(words(one.from))) return [];
     return [{ id: words(one.id), place: words(one.place), from: words(one.from), until: words(one.until) }];
   });
-  return { mine, notes, homes, name: words(data.name).trim() };
+  return { mine: withoutCopies(mine), notes, homes, name: words(data.name).trim() };
 }
 
 /**

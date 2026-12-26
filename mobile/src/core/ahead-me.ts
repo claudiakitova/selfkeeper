@@ -16,7 +16,7 @@ import { danger, hurtBy, plainly } from './danger.ts';
 import { dayNumber, MONTH_NAMES, when } from './dates.ts';
 import { isDark } from './gentle.ts';
 import type { Life } from './life.ts';
-import { mineKey, type KindOfMine, type Mine } from './mine.ts';
+import { mineKey, saidUnder, type KindOfMine, type Mine } from './mine.ts';
 import type { Often } from './often.ts';
 import { diedLately, ofParting } from './over.ts';
 import { MAYBE_GONE } from './same.ts';
@@ -303,6 +303,10 @@ export function inDanger(text: string, field: Field = 'other', mine: Mine = {}):
   return sentencesOf(said).some((one) => LIVING.test(one)) || (field === 'wish' && linesOf(said).some((one) => danger(`I want ${one}`) || danger(`I want to ${one}`) || danger(`я хочу ${one}`)));
 }
 
+/** My notes to myself for a hard day, the oldest first, without one that may mean I'm in danger: "I don't want to live anymore" is nothing to
+ * read back to me then. */
+export const notesForMe = (mine: Mine): [id: string, words: string][] => saidUnder(mine, 'self:').filter(([, words]) => !inDanger(words, 'other', mine));
+
 // ---------- what is kept apart ----------
 
 /** What the rules read of a life: my words with their marks, and the lines that say who has died since. Null before my life is read. */
@@ -406,7 +410,7 @@ export function nextDay(month: string, day: string, today: string): string | nul
 
 const SHARES: [number, string, string][] = [
   [1 / 4, 'a quarter', 'one time in four'], [1 / 3, 'a third', 'one time in three'], [2 / 5, 'two in five', 'two times in five'], [1 / 2, 'half', 'half the time'],
-  [3 / 5, 'three in five', 'three times in five'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'],
+  [3 / 5, 'three in five', 'three times in five'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'], [4 / 5, 'four in five', 'four times in five'],
 ];
 const nearest = (r: number) => SHARES.reduce((best, one) => (Math.abs(one[0] - r) < Math.abs(best[0] - r) ? one : best));
 

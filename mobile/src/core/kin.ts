@@ -19,8 +19,8 @@ const MORE = new Map<string, string>(
     [
       ['Mom', 'mama mamma momma mummy маму мамой мамочку мамочки мамочке мамули мамуле'],
       ['Dad', 'papa pops папу папой папочку папочки папочке папули отец отца отцу отцом'],
-      ['Grandma', 'nana gran grannie babushka oma бабушку бабушкой бабули бабуле бабулю бабуся'],
-      ['Grandpa', 'granddad grandad gramps grandpapa dedushka opa дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
+      ['Grandma', 'nana gran gramma grannie babushka oma бабушку бабушкой бабули бабуле бабулю бабуся'],
+      ['Grandpa', 'granddad grandad gramps grandpapa grampa grampy dedushka opa дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
       ['Sister', 'сестру сестрой сестрёнки сестрёнке сестрёнку сестричка'],
       ['Brother', 'братом братишка братик'],
     ] as [string, string][]
@@ -101,6 +101,23 @@ export function rolesAsked(question: string, mine: Mine): { role: string; at: nu
     const found = asked.exec(text);
     return found ? [{ role, at: found.index, end: found.index + found[0].length, names: told.filter(([, words]) => is.test(fold(words.split(/[,.;:(!?\n]/)[0].trim()))).map(([id]) => id.slice(0, -3)) }] : [];
   });
+}
+
+/** The ones a line of mine about a loss may call by what they are to me and not by a name ("My husband died"), each with the forms it has
+ * there. Not a boss or a doctor: I may have had many. */
+const CLOSE_ONES: Record<string, string> = {
+  husband: 'husband hubby муж мужа мужу мужем', wife: 'wife жена жены жене жену женой', boyfriend: 'boyfriend bf', girlfriend: 'girlfriend gf', partner: 'partner партнер партнера',
+  fiancé: 'fiance fiancé жених жениха женихом невеста невесты невесту невестой', son: 'son сын сына сыну сыном сынок', daughter: 'daughter дочь дочери дочерью дочка дочки дочку',
+  cousin: 'cousin', nephew: 'nephew племянник племянника', niece: 'niece племянница племянницу', 'best friend': 'friend друг друга подруга подругу подруги',
+};
+/** Whether a word is one of those: "husband", «мужа». */
+const CLOSE_WORDS = new Set(Object.values(CLOSE_ONES).join(' ').split(' '));
+export const isCloseWord = (word: string): boolean => CLOSE_WORDS.has(word);
+/** What my words about someone say they are ("my husband, since 2019"), with the forms of the word; null for anyone else, and for an ex. */
+export function closeOne(words: string): { role: string; forms: string[] } | null {
+  const told = fold(words.split(/[,.;:(!?\n]/)[0].trim());
+  const found = roles.find(({ role, is }) => CLOSE_ONES[role] && is.test(told));
+  return found && !isEx(words) ? { role: found.role, forms: CLOSE_ONES[found.role].split(' ') } : null;
 }
 
 /** Whether my words about someone say they are an ex: "my ex-husband", «бывшая». */

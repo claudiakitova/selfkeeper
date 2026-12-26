@@ -93,13 +93,15 @@ test('a line I took out is gone from there, also as a reason, and comes back whe
   const mind = thinking(await irene());
   const choice = mind.choices.find((one) => one.why.length > 0)!;
   const reason = choice.why[0];
-  let mine = withMine({}, notThisQuoteKey(reason), reason.text);
+  let mine = withMine({}, notThisQuoteKey(reason), 'yes');
   const left = withoutOut(mind, mine).choices.find((one) => one.text === choice.text)!;
   assert.deepEqual(left.why, choice.why.slice(1));
   assert.ok(!withoutOut(mind, mine).values.some((one) => one.day === reason.day && one.text === reason.text));
-  mine = withMine(mine, notThisQuoteKey(choice), choice.text);
+  mine = withMine(mine, notThisQuoteKey(choice), 'yes');
   assert.equal(withoutOut(mind, mine).choices.length, mind.choices.length - 1);
-  assert.deepEqual(quotesOut(mine).map(([, line]) => line), [choice.text, reason.text]);
+  assert.deepEqual(quotesOut(mine, mind).map(([, line]) => line), [choice.text, reason.text]);
+  assert.ok(!JSON.stringify(mine).includes(reason.text), 'the line stays only where I wrote it');
+  assert.match(quotesOut(mine)[0][1], /^A line of \w{3} /u, 'the note is gone');
   for (const [key] of quotesOut(mine)) mine = withMine(mine, key, null);
   assert.equal(withoutOut(mind, mine), mind);
 });
@@ -109,6 +111,19 @@ test('a line is found by any of its words, in capitals, in Russian and at both e
   const mind = thinking([line('2024-01-01', 'I WANT a garden.'), line('2024-02-01', 'Rain. Rain again.'), line('2024-02-02', 'Я решила уйти. Потому что устала.'), line('2024-02-03', 'Мне важно быть дома.')]);
   assert.deepEqual(mind.values.map((one) => one.text), ['I WANT a garden.', 'Мне важно быть дома.']);
   assert.deepEqual(mind.choices.map((one) => one.day), ['2024-02-02']);
+});
+
+test('a step is a step in Russian too, as a noun or with "we" before it (test_think.py has the same)', () => {
+  const titles = (text: string) => thinking([{ day: '2024-02-02', kind: 'my note', text }]).choices.map((one) => one.text);
+  for (const line of ['Переезд в Тбилиси', 'Мы переехали в Белград', 'Взяли кошку Варежку: Серая', 'Завели собаку', 'Я уволилась', 'Поженились']) assert.deepEqual(titles(line), [line]);
+  for (const line of ['Переезд: список коробок', 'Взяла такси', 'Завела будильник', 'Аня переехала в Берлин']) assert.deepEqual(titles(line), [], line);
+});
+
+test('a small thing is no big choice, whatever its first word is (test_think.py has the same)', () => {
+  const chosen = (texts: string[]) => thinking(texts.map((text, i) => ({ day: `2020-01-${String(i + 10)}`, kind: 'my note', text }))).choices.length;
+  assert.equal(chosen(['Moved a shelf: The flat looks bigger now.', 'Bought a kettle', 'Left my keys at home', 'Started reading War and Peace', 'Signed for the parcel', 'Купила новый чайник']), 0);
+  const big = ['Moved in with Leo', 'Moved to Berlin', 'Moved the whole family to a new country', 'Bought a flat', 'Bought our first couch', 'Left the studio', 'Started at the bookshop', 'Купили квартиру'];
+  assert.equal(chosen(big), big.length);
 });
 
 test('a job that was taken away is no choice of mine (test_think.py has the same)', () => {

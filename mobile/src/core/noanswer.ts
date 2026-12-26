@@ -19,7 +19,7 @@ const OF_IT = "(?:(?:the|my|our|all|any|every|some|a|an|that|those|these|last|fi
 /** A word that makes a sentence of it: "Friends I had are gone". */
 const SAYS = /(?<!\p{L})(?:is|are|isn't|aren't|feels?|hurts?|makes?|made me|reminds?|gone|haunts?|kills?|breaks?|broke|won't|doesn't|don't|can't|never|without)(?!\p{L})|(?<=^(?:the |my )?doctors? )(?:said|says?|found|told)/u;
 const SEARCH = any([
-  '^(?:(?:please|so|and|ok|hey|can you|could you) )*(?:show|find|open|search|look (?:up|for)|give me|tell me|remind me|list|play|predict|guess|describe|sum(?:marize| up)|compare|explain|write|pick|choose|surprise|translate|name)(?!\\p{L})',
+  '^(?:(?:please|so|and|ok|hey|can you|could you) )*(?:show|find|open|search|look (?:up|for)|read (?:me|us|out|to me|aloud)|give me|tell me|remind me|list|play|predict|guess|describe|sum(?:marize| up)|compare|explain|write|pick|choose|surprise|translate|name)(?!\\p{L})',
 `^(?:(?:so|and|well) )*(?:i |i'm |im |i'd |id )(?:(?:just|really|only|still|also) )*(?:(?:want|need|like|love|try|trying|wanted|would like) )?(?:to )?(?:see|find|look(?:ing)? (?:for|at|up)|know|read|reread|remember|check|search(?:ing)?(?: for)?|count) (?:(?:when|where|who|which|how many|how often|how long|what)(?!\\p{L})|${OF_IT}(?:\\S+ )?${THING}(?!\\p{L}))`,
   "^(?:i |i've )(?:(?:don't|do not|can't|cannot|can not|never) (?:remember|recall|know)|forgot|forget|wonder|am wondering) (?:when|where|which|how many|how often|what (?:day|year|month|book|film|movie|song)|who (?:(?:i|we) (?!am|are|was|were)|came|was|gave|wrote)|the (?:name|date|year|title|address))",
   '^(?:everything|anything|all|whatever) (?:that )?(?:i|we) (?:wrote|said|know|have|read|noted|saved|posted|made) (?:about|on|with|in|from|to)(?!\\p{L})', `^i (?:need|want) ${OF_IT}(?:\\S+ )?(?:address|photos?|pictures?|number|tickets?|name|dates?|recipe|receipt|passport|code|password|messages?|notes?|documents?)(?!\\p{L})`,
@@ -32,7 +32,7 @@ const THING_RU = '(?:фот\\p{L}+|снимк\\p{L}+|видео|сообщени
 const OF_IT_RU = '(?:(?:мо\\p{L}+|наш\\p{L}*|все|вс[юе]|та|тот|те|ту|эт\\p{L}+|сам\\p{L}+|последн\\p{L}+|перв\\p{L}+|стар\\p{L}+|нов\\p{L}+|любим\\p{L}+|лучш\\p{L}+|худш\\p{L}+|прошл\\p{L}+) )*';
 const SAYS_RU = /(?<!\p{L})(?:больно|тяжело|плачу|реву|не могу|невыносимо|страшно|пуст\p{L}*|убива\p{L}+|ранит|ранят|режет|разбил\p{L}*|напомина\p{L}+|перечитываю|пересматриваю|без него|без нее|без них|нет сил|никому|никто|не нужн\p{L}+)(?!\p{L})|^врачи? (?:сказал|наш|говор)/u;
 const SEARCH_RU = any([
-  '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
+  '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|прочитай|прочти|почитай|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
   '^(?:(?:я|мне|просто|очень|бы) )*(?:хочу|хотела бы|хотел бы|хочется|надо|нужно) (?:(?:бы|я|мне) )*(?:увидеть|посмотреть|найти|вспомнить|узнать|почитать|прочитать|знать|посчитать|проверить)(?!\\p{L})',
   '^(?:все|что|все то|то) (?:что )?(?:я |мы )?(?:писал|говорил|зна|чита|отмеча|сохран|записыва)\\p{L}* (?:про|о|об|обо|с|в|за)(?!\\p{L})', '^(?!(?:пью|лью|шью|бью|вью) )\\p{L}{3,}ью (?:про|о|об|с|из|в|на) ',
   '^(?:я )?(?:ищу|пытаюсь (?:найти|вспомнить))(?!\\p{L})',
@@ -117,6 +117,26 @@ const OF_WORTH_RU = any([
   '^(?:буду|смогу) ли я (?:(?:когда нибудь|снова|еще|опять) )*(?:счастлив|люб|нужн|прост|забы|пережи|жить|радова)\\p{L}*', '^(?:есть ли|какой|в чем) (?:(?:еще|тогда|вообще) )*(?:смысл|надежда)(?!\\p{L})',
   '^как (?:(?:мне|же|теперь|дальше|вообще|с этим|без него|без нее|жить) )*(?:жить|простить себя|пережить|смириться|отпустить|справиться|забыть (?:его|ее|их)|перестать (?:плакать|скучать|винить|любить))(?!\\p{L})',
 ]);
+
+/** "I lost my keys", "i want pizza", «хочу в Лиссабон»: told, answered by nothing, and no hard day either. Only what is plainly an everyday
+ * thing is listed: anything else I tell keeps the people I could write to and the way to help. */
+const EVERYDAY_THING =
+  'keys?|car keys|wallet|phone|charger|laptop|passwords?|pin|umbrella|glasses|sunglasses|bag|tickets?|passport|receipts?|headphones|earbuds|airpods|gloves|hat|scarf|socks|photos|pictures|files|notes|shoes|sneakers|boots|coat|jacket|dress|jeans|bike|car|computer|sofa|couch|desk|lamp|plants?|groceries|milk|eggs|bread|cheese|fruit|pizza|coffee|tea|sushi|pasta|burgers?|ice cream|chocolate|cakes?|cookies|soup|salad|sandwich|fries|tacos|ramen|snacks?|lunch|dinner|breakfast|haircut|manicure|vacation|holiday|cats|dogs|animals|music|books|movies|films|summer|winter|spring|autumn|fall|rain|snow|the sea|the beach|the mountains|hiking|swimming|cooking|baking|reading|running|dancing|painting|football|tennis|chess|yoga';
+const EVERYDAY_PLACE = 'the beach|the sea|the mountains|the movies|the cinema|the gym|the park|the pool|the zoo|the store|the shop|the market|a museum|the museum|a concert|the concert|the library';
+const EVERYDAY = any([
+  `^(?:(?:and|so|ok|hey|oh|ugh|today) )*(?:i|i've|i'm) (?:(?:really|just|also|still|always|already) )*(?:want|need|like|love|hate|lost|forgot|found|bought|got|ordered|ate|had|can't find|cannot find|left|broke) (?:(?:my|a|an|the|some|more|new|old|another|good|nice|big|small|home) )*(?:${EVERYDAY_THING})(?: (?:again|today|tonight|now|at home|please|so much|a lot))*$`,
+  `^i (?:(?:really|just|also|still) )*(?:want|need|have|would like|'d like) to go to (?:${EVERYDAY_PLACE})(?: (?:today|tonight|tomorrow|this weekend|soon|again))*$`,
+]);
+const EVERYDAY_RU = any([
+  '^(?:(?:а|и|ну|ой|блин|опять|снова|сегодня) )*(?:(?:я|мне|у меня|очень|так|просто|тоже|уже|опять|всегда) )*(?:хочу|хочется|нуж(?:ен|на|но|ны)|надо|люблю|обожаю|нрав(?:ится|ятся)|потерял[а-я]*|забыл[а-я]*|нашл?[аё]?л?|купил[а-я]*|заказал[а-я]*|не могу найти|съел[а-я]*) (?:(?:я|мне|мо[йеяюи]|свои|свой|свою|нов\\p{L}{2}|стар\\p{L}{2}|вкусн\\p{L}{2}|дома) )*(?:ключи|кошел[её]к|телефон|зарядк[ау]|ноутбук|парол[ьи]|зонт|зонтик|очки|сумк[ау]|билеты?|паспорт|карт[ау]|чеки?|наушники|перчатки|шапк[ау]|шарф|носки|фото|фотографии|туфли|кроссовки|сапоги|пальто|куртк[ау]|платье|джинсы|велосипед|машин[ау]|диван|ламп[ау]|цветы|продукты|молоко|яйца|хлеб|сыр|фрукты|пицц[ау]|кофе|чай|суши|паст[ау]|бургер|мороженое|мороженого|шоколад|шоколадку|шоколада|торт|суп|салат|стрижк[ау]|маникюр|отпуск|кот(?:ов|ики)|кош(?:ек|ки)|собак[аи]?|животных|музык[ау]|книги|кино|фильмы|лето|зим[ау]|весн[ау]|осень|дождь|снег|море|на море|в горы|в кино|в музей|на концерт|в бассейн|в отпуск)(?: (?:сегодня|завтра|опять|снова|уже|очень|сильно))*$',
+]);
+/** Told, and plainly an everyday thing; `place`: whether some words are only a town or a country. */
+export function everydayTold(question: string, place: (words: string) => boolean): boolean {
+  const said = plain(question);
+  if ((ru.isCyrillic(question) ? EVERYDAY_RU : EVERYDAY).test(said)) return true;
+  const to = /^i (?:(?:really|just|also|still) )*(?:want|would like|need|have) to (?:go to|visit|see|move to|fly to) (\p{L}+(?: \p{L}+)?)$/u.exec(said) ?? /^(?:(?:я|мне|очень|так) )*(?:хочу|хочется) (?:(?:поехать|съездить|слетать|полететь) )?(?:в|на) (\p{L}+(?: \p{L}+)?)$/u.exec(said);
+  return !!to && place(to[1]);
+}
 
 /** "Nothing here says so", that it hasn't happened yet, or who "she" is. "Dad's messages aren't here yet" says more, and stays. */
 const SAYS_LITTLE = /^(?:Nothing here says so|Здесь об этом ничего не сказано|That hasn’t happened yet|Этого ещё не было|That one is mine to decide|Это решать мне|Nothing here says who “|I haven’t said who my|Здесь не видно, кто|Здесь не сказано, кто)/u;

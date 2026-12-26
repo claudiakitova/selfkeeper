@@ -98,12 +98,12 @@ test('where it runs, by the device I ask about', () => {
 });
 
 test('a service it doesn’t read is said to be that, and one it reads has its steps', () => {
-  for (const [question, name] of [['How do I add Snapchat?', 'Snapchat'], ['can i import my tiktok', 'TikTok'], ['Can you read my Snapchat?', 'Snapchat'], ['Do you support Signal?', 'Signal'], ['What about Discord?', 'Discord'], ['Does it work with VK?', 'VK'], ['How do I connect Strava?', 'Strava'], ['Как добавить ВКонтакте?', 'VK'], ['как подключить тикток', 'TikTok'], ['Ты читаешь вайбер?', 'Viber']]) {
+  for (const [question, name] of [['How do I add Slack?', 'Slack'], ['can i import my reddit', 'Reddit'], ['Can you read my Discord?', 'Discord'], ['Do you support Signal?', 'Signal'], ['What about Discord?', 'Discord'], ['Does it work with Notion?', 'Notion'], ['How do I connect Strava?', 'Strava'], ['Как добавить одноклассники?', 'Odnoklassniki'], ['Does it work with VK?', 'VK'], ['Как добавить ВКонтакте?', 'VK'], ['как подключить дискорд', 'Discord'], ['Ты читаешь вайбер?', 'Viber']]) {
     const reply = aboutTheApp(question);
     assert.ok(reply?.open === 'more' && (reply.say.startsWith(`Selfkeeper doesn't read ${name}. `) || reply.say.startsWith(`${name} Selfkeeper не читает. `)), `${question} ${reply?.say}`);
   }
-  for (const question of ['How do I add WhatsApp?', 'Как добавить телеграм?', 'How do I add Google Maps Timeline?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:On the page Add to my digital self\.|На странице «Добавить мои данные»\.)/, question);
-  for (const question of ['Does it work with Telegram?', 'Can you read my WhatsApp messages?', 'Do you support Spotify?']) assert.match(aboutTheApp(question)?.say ?? '', /^Yes, from a copy that I add\./, question);
+  for (const question of ['How do I add WhatsApp?', 'Как добавить телеграм?', 'How do I add Google Maps Timeline?', 'How do I add Snapchat?', 'can i import my tiktok', 'как подключить тикток', 'How do I add my Day One journal?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:On the page Add to my digital self\.|На странице «Добавить мои данные»\.)/, question);
+  for (const question of ['Does it work with Telegram?', 'Can you read my WhatsApp messages?', 'Do you support Spotify?', 'Can you read my Snapchat?', 'Do you read Apple Journal?', 'What about TikTok?', 'Can you read my chats with Claude?', 'Ты читаешь снапчат?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Yes, from a copy that I add\.|Да, из копии, которую я добавлю\.)/, question);
   for (const question of ['How do I add my emails?', 'Can you read my Gmail?', 'Как добавить почту?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:The phone app doesn't read email\.|Почту приложение на телефоне не читает\.)/, question);
   for (const question of ['Did I use TikTok?', 'What did I post on Snapchat?', 'When did I join VK?', 'Who sent me a snap?', 'What about Leo?', 'What was the signal?', 'Did Leo add me on Snapchat?', 'How do I add Leo?', 'Can Leo read my Telegram?', 'Когда я зарегистрировалась во ВКонтакте?', 'Что Лео писал в телеграм?']) assert.equal(aboutTheApp(question), null, question);
 });
@@ -115,6 +115,14 @@ test('its languages, and what to do with a wrong answer', () => {
     assert.ok(reply?.open === 'settings' && /^(?:I can correct it in my own words, and they come first|Исправить можно своими словами)/.test(reply.say), question);
   }
   for (const question of ['What languages do I speak?', 'Do I speak Russian?', 'Did Leo learn Russian?', 'When did I learn English?', 'Is Mom Russian?', 'На каких языках я говорю?', 'Was I wrong?', 'What is wrong?', 'Was Leo wrong?', 'What did I get wrong?', 'What went wrong in 2021?', "What's wrong with Mom?", 'Did I make a mistake?', 'Everything is wrong', 'Что не так?', 'Я была неправа?', 'Почему он врёт?', 'Is it true?']) assert.equal(aboutTheApp(question), null, question);
+});
+
+test('where my own words are, and how to change them', () => {
+  for (const question of ['Where are my notes?', 'Where do I find what I wrote?', 'Where is my diary?', 'How do I change what I wrote yesterday?', 'Can I edit a note?', 'How do I delete a note?', 'Where is what I typed?', 'Где мои заметки?', 'Как изменить то, что я написала вчера?']) {
+    const reply = aboutTheApp(question);
+    assert.ok(reply?.open === 'story' && /My story/.test(reply.say), question);
+  }
+  for (const question of ['Where are my notes about Lisbon?', 'my notes', 'What did I write yesterday?', 'Where did I write about Leo?', 'Remove my last note', 'Где мои ключи?', 'Что я написала вчера?']) assert.equal(aboutTheApp(question), null, question);
 });
 
 test('a question about my life never lands here', () => {

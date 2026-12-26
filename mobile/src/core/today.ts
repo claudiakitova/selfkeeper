@@ -5,14 +5,16 @@
 import { addDays, count, dayNumber, MONTH_NAMES, when } from './dates.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
-import { chatsEnd, firstName } from './person.ts';
+import { chatsEnd, firstName, shortName } from './person.ts';
 import type { Next } from './progress.ts';
 import { ageTold, birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
+import { dateOff } from './comesup.ts';
 import { whoIsMeant } from './kin.ts';
 import { type Mine } from './mine.ts';
 import { over } from './over.ts';
+import { namedHere } from './same.ts';
 import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -214,7 +216,7 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
     const day = nextTime(date.slice(5), today);
     const russian = told.line.kind !== 'chat' && /\p{Script=Cyrillic}/u.test(told.who) ? yearlyText(told.line.text) : null;
     const said = person
-      ? `${firstName({ name: person, group: false })}'s birthday`
+      ? `${shortName({ name: person, group: false }, life.people)}'s birthday`
       : russian?.name
         ? russian.text
         : told.who === 'Sister' || told.who === 'Brother'
@@ -309,7 +311,7 @@ export function upcoming(
   const { died, ended } = over(life, null, mine); // what other lines of mine say, also when I marked nothing
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
-    if (!item.day || item.day > limit) continue;
+    if (!item.day || item.day > limit || dateOff(mine, item.key)) continue;
     const told = item.person ? { names: [item.person], person: item.person } : item.who ? meant(item.who) : null;
     if (told?.names.some((name) => !speaksToday(mine, name))) continue;
     if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text) || (item.who && died([item.who], item.alive)))) continue;
@@ -322,7 +324,9 @@ export function upcoming(
       if (seen.has(`${person}\n${item.day}`)) continue;
       seen.add(`${person}\n${item.day}`);
     }
-    items.push({ ...item, person, from: cared ? null : item.from, at: item.day });
+    // "Anna's birthday" in my calendar, and I changed the name to Anya here
+    const name = person && !item.person && item.birthday && item.who && namedHere(mine, person).some((was) => [was, firstName({ name: was, group: false })].some((one) => casefold(one) === casefold(item.who as string))) ? shortName({ name: person, group: false }, life.people) : null;
+    items.push({ ...item, ...(name ? { text: item.text.replace(item.who as string, name) } : {}), person, from: cared ? null : item.from, at: item.day });
   }
   for (const note of plans(life, today) as Note[]) {
     if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title) || namesGone(mine, note.title)) continue; // no plan with someone who has died

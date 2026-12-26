@@ -7,8 +7,8 @@ import { View } from 'react-native';
 
 import { dateIn, RISKY, type Part } from '../../../core/ahead-me.ts';
 import { cameTrue, cameTrueNote, cameTrueWords, happened, happenedLine, keptAway, letGo, now, stepping, whenHappened, wishes, wishing, wishLine, type Wish } from '../../../core/wishes.ts';
-import { DoneLine, HowOften, RemovedRow, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
-import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useAway, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
+import { DoneLine, HowOften, RemovedRow, removedWords, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
+import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, Rewrite, ShowAll, Small, upTo, useApart, useAway, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { Button, Card, Group, Heading, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Fold } from '../../../ui/me/parts';
@@ -16,7 +16,7 @@ import { MonthRow, Problem, YearField } from '../../../ui/story/when';
 
 /** This many of what I want show at first, and this many of the ones that happened when no count stands over them. */
 const FIRST = 5;
-const AGAIN = 'It’s with what I want again.';
+const AGAIN = 'It’s with what I want again';
 
 export default function WishesPage() {
   const { today } = useLife();
@@ -75,7 +75,7 @@ export default function WishesPage() {
   /** The whole of one: what I just did with it, only my words, or the wish itself. */
   const card = (one: Wish) =>
     did[one.id] === 'gone' ? (
-      <DoneLine title={`I let it go: ${one.text}`} detail="It stays here as something I once wanted." onUndo={() => undoes(one, [['gone', null]])} />
+      <DoneLine title={`I let it go: ${one.text}`} detail="It stays here as something I once wanted" onUndo={() => undoes(one, [['gone', null]])} />
     ) : did[one.id] === 'happened' ? (
       <Happened one={one} onDone={(done) => put(one.id, [['done', done]])} onUndo={() => undoes(one, [['done', null]])} />
     ) : one.risky ? (
@@ -86,7 +86,7 @@ export default function WishesPage() {
   /** One that ended, in a row that opens, or in its place that I removed it or want it again. */
   const row = (one: Wish, last: boolean, line: string, button: string): ReactNode =>
     gone.is(one) ? (
-      <RemovedRow key={one.id} last={last} onUndo={() => gone.undo(one)} />
+      <RemovedRow key={one.id} title={removedWords(one.text, one.risky)} last={last} onUndo={() => gone.undo(one)} />
     ) : one.id in again ? (
       <RemovedRow key={one.id} title={AGAIN} last={last} onUndo={() => notAgain(one)} />
     ) : (
@@ -100,11 +100,12 @@ export default function WishesPage() {
 
   return (
     <Screen padTop={false}>
-      <InPlace some={some} title={(one) => one.text} line={(one) => wishLine(one, today)} card={(one) => (stays(one) ? card(one) : null)} gone={gone} onOpen={(one) => setOpen(one.id)} />
-      <ShowAll all={list.length} shown={some.length} every={every} onChange={setEvery} />
+      <InPlace some={some} title={(one) => one.text} line={(one) => wishLine(one, today)} card={(one) => (stays(one) ? card(one) : null)} gone={gone} onOpen={(one) => setOpen(one.id)} removed={(one) => removedWords(one.text, one.risky)} />
+      <ShowAll all={list.filter((one) => !(one.id in did) && !gone.is(one)).length} shown={some.filter((one) => !(one.id in did) && !gone.is(one)).length} every={every} onChange={setEvery} />
 
       {writes || !list.length ? (
         <Card>
+          {list.length ? null : <T soft>Something big I hope for, in my words. It stays here with one small first step, until it happens or I let it go.</T>}
           <Write
             typing="wish:new"
             field="wish"
@@ -163,8 +164,17 @@ function WishCard({ one, onHappened, onGone, onAgain, onRisky, onOut }: { one: W
   const { today } = useLife();
   const { put } = useParts('wish');
   const [writes, setWrites] = useState(false);
+  const [rewrites, setRewrites] = useState(false);
   const over = one.done !== null || one.gone !== null;
   const asks = writes || (!one.step && !one.apart && !over);
+  // while I put the words right, nothing else in the card asks to be pressed
+  if (rewrites)
+    return (
+      <Card>
+        <T kind="small" soft>{`I wrote it on ${dateIn(one.on, today)}`}</T>
+        <Rewrite typing={`wish:${one.id}:text`} field="wish" label="A big thing I want" words={one.text} onClose={() => setRewrites(false)} onKeep={(words, risky) => (put(one.id, [['text', words], ...(risky ? [RISKY] : [])]), risky ? onRisky() : undefined)} />
+      </Card>
+    );
   return (
     <Card>
       <T kind="small" soft>{`I wrote it on ${dateIn(one.on, today)}`}</T>
@@ -210,6 +220,7 @@ function WishCard({ one, onHappened, onGone, onAgain, onRisky, onOut }: { one: W
         {over || !one.away ? null : <Button title="It happened" label={`It happened: ${one.text}`} kind="quiet" onPress={onHappened} />}
         {over || one.away ? null : <Button title="I’m letting it go" kind="quiet" onPress={onGone} />}
         {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} label={`${one.done ? 'It hasn’t happened' : 'I want it again'}: ${one.text}`} kind="quiet" onPress={onAgain} /> : null}
+        <Button title="Change the words" label={`Change the words: ${one.text}`} kind="quiet" onPress={() => setRewrites(true)} />
         <RemoveIt what={one.text} onPress={onOut} />
       </Small>
     </Card>
@@ -234,7 +245,7 @@ function Happened({ one, onDone, onUndo }: { one: Wish; onDone: (done: string) =
   return (
     <Card>
       <T kind="subheading">{`It happened: ${one.text}`}</T>
-      <T kind="small" soft>{`${happenedLine(one)}.`}</T>
+      <T kind="small" soft>{happenedLine(one)}</T>
       {earlier ? (
         <>
           <MonthRow month={month} label="When it happened" onChange={(value) => (setMonth(value), setProblem(''))}>

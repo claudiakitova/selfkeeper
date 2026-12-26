@@ -11,10 +11,13 @@ import { useWindowDimensions, View } from 'react-native';
 
 import { namesOf, rowsOf, type RowKey } from '../../core/ahead-me.ts';
 import { inCare } from '../../core/chapters.ts';
+import { setComesUp } from '../../core/comesup.ts';
 import { dreads } from '../../core/dread.ts';
 import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
+import { mineKey } from '../../core/mine.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
+import type { Hide } from '../../core/onething.ts';
 import { noDayId } from '../../core/planned.ts';
 import { wantedLine } from '../../core/wanted.ts';
 import { wishes } from '../../core/wishes.ts';
@@ -41,7 +44,7 @@ export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: Reac
 }
 
 function Ahead({ children }: { children: ReactNode }) {
-  const { mine, notes, everyNote, today, life, saveNote, deleteNote } = useLife();
+  const { mine, setMine, notes, everyNote, today, life, saveNote, deleteNote } = useLife();
   const [apart, away] = [useApart(), useAway()];
   const half = useHalfWritten();
   const chores = useChores();
@@ -51,7 +54,9 @@ function Ahead({ children }: { children: ReactNode }) {
   const { put: putMove } = useParts('move');
   const { put: putPlanned } = useParts('planned');
   const { put: putNoDay } = useParts('noday');
-  const [told, setTold] = useState<{ title: string; undo: () => void } | null>(null); // what I said about a plan just now
+  const { put: putLetter } = useParts('letter');
+  const { put: putChore } = useParts('chore');
+  const [told, setTold] = useState<{ title: string; detail?: string; undo: () => void; /** a bigger step in the same direction */ also?: { title: string; go: () => void } } | null>(null); // what I said about a plan just now, or hid
   // the way back stays until I leave Me
   useFocusEffect(useCallback(() => () => setTold(null), []));
   const [skipped, setSkipped] = useState(0);
@@ -76,7 +81,7 @@ function Ahead({ children }: { children: ReactNode }) {
     const said = noDayId(plan);
     if (said && !yes) putNoDay(said, [['day', null]]);
     setTold({
-      title: yes ? 'It’s in my story now.' : 'I took it out of my plans.',
+      title: yes ? 'It’s in my story now' : 'I took it out of my plans',
       undo: () => {
         saveNote(plan);
         if (yes) deleteNote(id);
@@ -86,9 +91,21 @@ function Ahead({ children }: { children: ReactNode }) {
     });
   };
 
+  /** Not offered again. The card stays away until I come back to Me; then it has something else. */
+  const hides = ({ kind, id, part, value = 'yes', title, detail, with: also = [] }: Hide) => {
+    const put = kind === 'letter' ? putLetter : kind === 'chore' ? putChore : putNoDay;
+    const was = also.map(([one]): [string, string | null] => [one, mine[mineKey.part(kind, id, one)] ?? null]);
+    put(id, [...also, [part, value]]);
+    const nobody = () => {
+      setMine(...setComesUp('people', false));
+      setTold({ title: 'I won’t be asked to write to anyone', detail: 'In Settings, under What comes up by itself, I can turn it on again.', undo: () => (setMine(...setComesUp('people', true)), setTold(null)) });
+    };
+    setTold({ title, detail, undo: () => (put(id, [...was, [part, null]]), setTold(null)), ...(kind === 'letter' ? { also: { title: 'Don’t suggest writing to anyone', go: nobody } } : {}) });
+  };
+
   return (
     <>
-      {told ? <DoneLine title={told.title} onUndo={told.undo} /> : null}
+      {told ? <DoneLine title={told.title} detail={told.detail} onUndo={told.undo} also={told.also} /> : null}
       {card && !told ? (
         <Seen onSeen={card.asks ? () => asked(card) : undefined}>
           <Card>
@@ -107,7 +124,12 @@ function Ahead({ children }: { children: ReactNode }) {
             ) : (
               <Button title={card.button} kind="plain" onPress={() => goTo({ pathname: card.to, params: card.params } as Parameters<typeof goTo>[0])} />
             )}
-            {card.more ? <Button title="Show me something else" kind="quiet" onPress={() => setSkipped(skipped + 1)} /> : null}
+            {card.more || card.hide ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+                {card.more ? <Button title="Show me something else" kind="quiet" onPress={() => setSkipped(skipped + 1)} /> : null}
+                {card.hide ? <Button title="Hide this" label={`Hide this: ${card.title}`} kind="quiet" onPress={() => hides(card.hide as Hide)} /> : null}
+              </View>
+            ) : null}
           </Card>
         </Seen>
       ) : null}

@@ -3,7 +3,7 @@
 // where you were, who you talked to, what you listened to, watched and read, and what you wrote.
 
 import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
-import { fixed1, homes, isTown, trips, type DaysByPlace, type ToldHome, type Towns, type Trip } from './places.ts';
+import { fixed1, homes, isTown, saidTowns, trips, type DaysByPlace, type ToldHome, type Towns, type Trip } from './places.ts';
 import { FileLife, type Counter } from './readers.ts';
 
 /** A photo as the phone's library gives it: when it was taken and, if the phone knew, where. */
@@ -125,6 +125,8 @@ export type Life = {
   trips: Trip[];
   /** month → home town */
   homes: Map<string, string>;
+  /** the last month of the newest home here, when I said that I left it then: where I live now isn't known */
+  homeLeft?: string;
   people: Person[];
   photos: number;
   notes: number;
@@ -140,6 +142,10 @@ export type Life = {
   photosByDay: Map<string, string[]>;
   /** the country of a town, for trips and the countries you've been to */
   countryOf: (place: string) => string;
+  /** where a town of my life is: of two towns of one name, the one I was in */
+  whereIs: (place: string) => [number, number] | null;
+  /** every country there is, for the one I type */
+  lands: () => readonly string[];
   /** what was read from the downloads, and what wasn't */
   read: Counter;
   skipped: Counter;
@@ -175,12 +181,17 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
   return photo.place !== undefined ? photo.place : towns.placeName(photo.lat, photo.lon);
 }
 
-const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
+export const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
 
-export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife()): Life {
+/** What I said isn't so (mine.ts: notSo): towns that were never my home, and trips that were none, by a day of theirs. */
+export type NotSo = { homes?: readonly string[]; trips?: readonly string[] };
+
+export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife(), notSo: NotSo = {}): Life {
   // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot
   // from a computer counts photos too; in months this phone has photos for, the phone's photos count and the snapshot's don't.
   const phoneMonths = new Set(photos.map((photo) => photo.day.slice(0, 7)));
+  // Valencia is the one in Spain when that is where my days there were, though the biggest Valencia is in Venezuela
+  const spots = new Map([...files.spots].map(([town, days]) => [town, new Map(days)]));
   const located: DaysByPlace = new Map(
     [...files.located].map(([town, days]) => [town, new Map([...days].map(([day, n]) => [day, phoneMonths.has(day.slice(0, 7)) ? 0 : n]))]),
   );
@@ -201,6 +212,12 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     if (isTown(place)) {
       let days = located.get(place);
       if (!days) located.set(place, (days = new Map()));
+      const spot = days.has(photo.day) ? '' : towns.spotOf(place, photo.lat, photo.lon);
+      if (spot) {
+        const seen = spots.get(place);
+        if (seen) bump(seen, spot);
+        else spots.set(place, new Map([[spot, 1]]));
+      }
       bump(days, photo.day);
     }
   }
@@ -208,8 +225,13 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     if (!photoMonths.has(month)) photoMonths.set(month, { photos: counted.photos, ids: [], places: new Map(counted.places) });
   }
   const photoTotal = [...photoMonths.values()].reduce((sum, entry) => sum + entry.photos, 0);
-  /** The country of a town: from the town list, or from a snapshot for towns the list doesn't know. */
-  const countryOf = (place: string) => oneName(files.countries.get(place)) || towns.countryOf(place);
+  const mine = new Map([...spots].flatMap(([place, seen]) => towns.atSpot(place, mostCommon(seen, 1)[0]?.[0] ?? '') ?? []).map((town) => [town.name, town]));
+  /** The country of a town: from where I was in it, or from a snapshot, or by its name from the town list. */
+  const countryOf = (place: string) => mine.get(place)?.country || oneName(files.countries.get(place)) || towns.countryOf(place);
+  const whereIs = (place: string): [number, number] | null => {
+    const town = mine.get(place);
+    return town ? [town.lat, town.lon] : towns.where(place, oneName(files.countries.get(place)));
+  };
 
   const fileNotes: Note[] = [];
   for (const [, items] of files.notes) {
@@ -217,14 +239,17 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   }
   const notes = [...myNotes, ...fileNotes];
   const noteDays = notes.map((n) => [n.date, n.title] as [string, string]).sort(compareTuples);
-  const told: ToldHome[] = [
-    ...files.toldHomes.map(([place, from, until]) => ({ place, from, until })),
-    ...myHomes.map(({ place, from, until }) => ({ place, from, until })),
-  ];
-  const journeys = located.size ? trips(located, { countryOf, where: (place) => towns.where(place) }, told, noteDays, files.toldTrips) : [];
+  const told: ToldHome[] = saidTowns(
+    [...files.toldHomes.map(([place, from, until]) => ({ place, from, until })), ...myHomes.map(({ place, from, until }) => ({ place, from, until }))],
+    located,
+  );
+  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips, notSo.homes).filter((trip) => !notSo.trips?.some((day) => trip.start <= day && day <= trip.end)) : [];
   // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
   const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
-  const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths));
+  const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths), notSo.homes);
+  const lastHome = lastOf(homeByMonth);
+  const toldLast = told.filter(({ place }) => place === homeByMonth.get(lastHome));
+  const homeLeft = toldLast.some(({ until }) => (until.length === 4 ? `${until}-12` : until.slice(0, 7)) === lastHome) && toldLast.every(({ until }) => until) ? lastHome : undefined;
 
   const monthNotes = new Map<string, Note[]>();
   const yearNotes = new Map<string, Note[]>();
@@ -239,7 +264,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
 
   const keys = new Set<string>([...photoMonths.keys(), ...monthNotes.keys()]);
   for (const map of [files.visits, files.sent, files.talk, files.posts, files.work, files.music, files.watched, files.books,
-    files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.stories, files.comments, files.periods,
+    files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.diary, files.stories, files.comments, files.periods,
     files.sleep, files.steps, files.did]) {
     for (const key of (map as Map<string, unknown>).keys()) keys.add(key);
   }
@@ -351,9 +376,12 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     months,
     trips: journeys,
     homes: homeByMonth,
+    ...(homeLeft ? { homeLeft } : {}),
     people,
     photos: photoTotal,
     countryOf,
+    whereIs,
+    lands: () => towns.allLands(),
     notes: notes.length,
     messages,
     posts: postsTotal,
@@ -406,14 +434,18 @@ export function tripPlaces(trip: Trip): string {
   return trip.places.slice(0, 5).join(', ') + (trip.places.length > 5 ? ' and more' : '');
 }
 
-const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'text messages', 'calls', 'emails I sent',
-  'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
-  'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'books read', 'books read without a date', 'shows watched without a date', 'Keep notes',
-  'searches', 'AI chats', 'time tracker entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'workouts', 'periods (Flo)', 'periods from Health', 'reminders done', 'birthdays from my contacts', 'LinkedIn positions', 'notes of my own'];
+const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'text messages', 'calls', 'emails I sent',
+  'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'TikTok posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
+  'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'films in my Letterboxd diary', 'books read', 'books read (StoryGraph)', 'books read without a date', 'shows watched without a date', 'Keep notes',
+  'searches', 'searches on TikTok', 'AI chats', 'chats with Claude', 'chats with Gemini', 'time tracker entries', 'Journal entries', 'Day One entries', 'Journey entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'workouts', 'periods (Flo)', 'periods from Health', 'reminders done', 'birthdays from my contacts', 'LinkedIn positions', 'notes of my own'];
 
 /** Kinds the page says in other words: one, many (selfkeeper.py: SAID). Each line of Netflix's file is one viewing, not one show. */
 const SAID: Record<string, [string, string]> = {
   'Netflix titles watched': ['episode or film watched on Netflix', 'episodes and films watched on Netflix'],
+  'searches on TikTok': ['search on TikTok', 'searches on TikTok'],
+  'Journal entries': ['Journal entry', 'Journal entries'],
+  'Day One entries': ['Day One entry', 'Day One entries'],
+  'Journey entries': ['Journey entry', 'Journey entries'],
   'birthdays from my contacts': ['birthday from my contacts', 'birthdays from my contacts'],
   'events from the calendar on this phone': ['event from the calendar on this phone', 'events from the calendar on this phone'],
 };
@@ -465,7 +497,7 @@ const MOOD_PLAIN = new Map([['rad', 'very good'], ['meh', 'okay']]);
 /**
  * A month's mood, said only as far as the days go, in plain words (selfkeeper.py: mood_words): "mostly good" when more
  * than half the days were; "most often good" when it leads with less; "as often very good as okay" when two are the same;
- * "very good, good and okay, the same number of days each" when more are; "3.8 on average" for moods kept as numbers.
+ * "very good, good and okay, 4 days each" when more are; "3.8 on average" for moods kept as numbers.
  */
 export function moodWords(days: Dated2[]): string {
   if (/on average/.test(moodLine(days))) return moodLine(days).replace(/ \([^)]*\)$/, '');
@@ -474,5 +506,5 @@ export function moodWords(days: Dated2[]): string {
   const ranked = mostCommon(times);
   const top = ranked.filter(([, n]) => n === ranked[0][1]).map(([mood]) => mood);
   if (top.length === 1) return `${ranked[0][1] * 2 > days.length ? 'mostly' : 'most often'} ${top[0]}`;
-  return top.length === 2 ? `as often ${top[0]} as ${top[1]}` : `${joined(top)}, the same number of days each`;
+  return top.length === 2 ? `as often ${top[0]} as ${top[1]}` : `${joined(top)}, ${count(ranked[0][1], 'day')} each`;
 }

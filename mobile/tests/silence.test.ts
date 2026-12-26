@@ -10,7 +10,7 @@ import { Towns } from '../src/core/places.ts';
 import { quietKept, withEx } from '../src/core/people.ts';
 import { FileLife, SAID_KEPT } from '../src/core/readers.ts';
 import { withMaybeGone } from '../src/core/same.ts';
-import { business, kept, lastWrote, longSilences, longSilent, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Know, type Time } from '../src/core/silence.ts';
+import { business, hideWriting, kept, lastWrote, longSilences, longSilent, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Know, type Time } from '../src/core/silence.ts';
 
 const towns = new Towns('');
 type Row = [day: string, by: 'me' | 'them', text: string];
@@ -50,7 +50,7 @@ test('nobody who has died, whom I keep out, an ex, or whose last words are in a 
   assert.deepEqual(on({ [mineKey.care('2024-05')]: 'yes' }), [], 'the last words are from May');
   assert.deepEqual(on({ [mineKey.care('2024-03')]: 'yes' }), ['Daniel']);
   // "Don't bring Daniel up", and taking it back
-  const set = (one: boolean) => Object.fromEntries(quietKept({}, 'Daniel', one).filter(([, words]) => words)) as Mine;
+  const set = (one: boolean) => Object.fromEntries(quietKept({}, 'Daniel', one, '2027-01-05').filter(([, words]) => words)) as Mine;
   assert.deepEqual(on(set(true)), []);
   assert.deepEqual(on(set(false)), ['Daniel']);
 });
@@ -291,4 +291,12 @@ test('a big life is read in a moment', () => {
   longSilences(one);
   const took = performance.now() - start;
   assert.ok(took < 1500, `${Math.round(took)} ms for ${kept(one.files).turns.size} chats`);
+});
+
+test('someone I hid is not suggested again, until I turn it on', () => {
+  const one = hideWriting('Daniel', 'Daniel', '2027-01-04');
+  const key = mineKey.part(one.kind, one.id, one.part);
+  assert.deepEqual(names(know({ Daniel: OLD, Nora: OLD }, { [key]: 'yes' })), ['Nora']);
+  assert.equal(silentToday(know({ Daniel: OLD }, { [key]: 'yes' }), '2027-01-05'), null);
+  assert.deepEqual(names(know({ Daniel: OLD })), ['Daniel']);
 });

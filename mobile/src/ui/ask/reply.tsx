@@ -13,7 +13,7 @@ import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts
 import { date } from '../../core/words.ts';
 import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Lines } from './lines';
@@ -23,7 +23,7 @@ import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'] };
+const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'], comesup: ['/comesup', 'gear'], silence: ['/silence', 'message'] };
 const pageOf = (open: Page, id?: string): Href => (open === 'told' && id ? { pathname: '/told/[story]', params: { story: id } } : PAGES[open][0]);
 
 export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
@@ -157,6 +157,7 @@ function Kept({ lang, again }: { lang: Lang; again: () => void }) {
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
 function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
+  const wide = useFieldWidth(160);
   const say = replyWords(lang);
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
@@ -184,7 +185,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
       />
       {tell.askYear ? (
         <TextInput
-          style={[field, { width: 160 }]}
+          style={[field, wide]}
           value={year}
           onChangeText={(v) => {
             setYear(v.replace(/\D/g, '').slice(0, 4));
@@ -223,6 +224,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>

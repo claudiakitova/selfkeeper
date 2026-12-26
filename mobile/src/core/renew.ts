@@ -7,7 +7,7 @@ import { kindWords } from './me.ts';
 import type { Mine } from './mine.ts';
 import { CHATS, type Amount, type Holding, type Newer } from './newer.ts';
 import type { FileLife } from './readers.ts';
-import { askedOn, copyStands, SOURCES, WAITS, type Source, type SourceState } from './sources.ts';
+import { ALL_SOURCES, askedOn, copyStands, WAITS, type Source, type SourceState } from './sources.ts';
 import { speaksToday } from './thisday.ts';
 import { addMonths } from './today.ts';
 
@@ -48,6 +48,13 @@ const SAYS: Record<string, number> = {
   'LinkedIn positions': 0,
   'location history files': 5,
   'books read': 5,
+  'books read (StoryGraph)': 5,
+  'films in my Letterboxd diary': 5,
+  'Journal entries': 5,
+  'Day One entries': 5,
+  'Journey entries': 5,
+  'chats with Claude': 2,
+  'chats with Gemini': 2,
   'Keep notes': 3,
   'calendar events': 2,
   'AI chats': 2,
@@ -80,7 +87,7 @@ function whatItHas({ id, people, ends, lastYear }: Holding, mine: Mine): string 
   if (id === 'telegram') return people.length ? count(people.length, 'chat') : 'My chats';
   if (id === 'google') {
     const kinds = new Set((lastYear.length ? lastYear : ends).map(({ what }) => what));
-    const names = [['calendar events', 'Calendar'], ['YouTube videos watched', 'YouTube'], ['searches', 'searches'], ['Keep notes', 'Keep notes']].filter(([what]) => kinds.has(what)).map(([, name]) => name);
+    const names = [['calendar events', 'Calendar'], ['YouTube videos watched', 'YouTube'], ['searches', 'searches'], ['Keep notes', 'Keep notes'], ['chats with Gemini', 'Gemini']].filter(([what]) => kinds.has(what)).map(([, name]) => name);
     const words = joined(names);
     return words ? words[0].toUpperCase() + words.slice(1) : 'What Google has of me';
   }
@@ -96,6 +103,14 @@ const HAS: Record<string, string> = {
   chatgpt: 'What I asked about',
   linkedin: 'My jobs',
   goodreads: 'Books I read',
+  journal: 'My diary',
+  dayone: 'My diary',
+  journey: 'My diary',
+  claude: 'What I asked about',
+  snapchat: 'My chats',
+  tiktok: 'My chats and searches',
+  letterboxd: 'Films I saw',
+  storygraph: 'Books I read',
 };
 
 /** "Takes up to a month", "I can save it right away", "Needs a computer". */
@@ -116,7 +131,7 @@ export function round(all: Holding[], later: PutOff, today: string, mine: Mine =
   const brings = new Map<string, number>();
   const stale = addMonths(today, -FRESH);
   for (const holding of all) {
-    const source = SOURCES.find((one) => one.id === holding.id);
+    const source = ALL_SOURCES.find((one) => one.id === holding.id);
     if (!source) continue;
     const { id, last, latest, added } = holding;
     const row: Row = { source, holding, to: last ? `to ${shortMonth(last)}` : '', detail: `${whatItHas(holding, mine)}. ${waitWords(source)}` };
@@ -193,7 +208,7 @@ const TOPICS: { name: string; many: boolean; is: (what: string) => boolean }[] =
   { name: 'posts', many: true, is: (what) => POSTS.has(what) },
   { name: 'shows and videos', many: true, is: (what) => what === 'Netflix titles watched' || what === 'YouTube videos watched' },
   { name: 'searches', many: true, is: (what) => what === 'searches' },
-  { name: 'books', many: true, is: (what) => what === 'books read' },
+  { name: 'books', many: true, is: (what) => what.startsWith('books read') },
 ];
 
 /** What ends and when, in a sentence, and the last day of it. */
@@ -272,7 +287,7 @@ export function worthLook(asked: { source: Source; on: string }[], later: PutOff
 
 /** Every copy I asked for that isn't in: the marks of services that aren't in yet, and of newer copies. */
 export function waitingFor(marks: Record<string, SourceState>, isIn: (source: Source) => boolean, now: Round): { source: Source; on: string }[] {
-  return SOURCES.flatMap((source) => {
+  return ALL_SOURCES.flatMap((source) => {
     const again = now.asked.find((row) => row.source.id === source.id)?.holding.askedAgain;
     const mark = Object.hasOwn(marks, source.id) ? marks[source.id] : undefined;
     const on = again ?? (mark?.status === 'asked' && !isIn(source) ? mark.on : null);

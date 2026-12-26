@@ -15,7 +15,7 @@ import { parted } from '../../core/lastwords.ts';
 import { help } from '../../core/lead.ts';
 import { marksOf } from '../../core/mywords.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T } from '../kit';
+import { asHeader, Button, Card, Group, Label, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { Reach } from './Reach';
 import type { Lang } from './say.ts';
@@ -37,7 +37,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
       {calm ? (
         <Card>
           <T kind="heading" header>
-            {now ? say.urgent : worried ? say.worried : came ? say.alone : say.calm}
+            {asHeader(now ? say.urgent : worried ? say.worried : came ? say.alone : say.calm)}
           </T>
         </Card>
       ) : null}
@@ -54,7 +54,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
           <Label>{say.people}</Label>
           <Group>
             {near.map((name, i) => (
-              <Row key={name} title={name} detail={say.open} icon="person" tint="people" last={i === near.length - 1} onPress={() => goTo({ pathname: '/person/[name]', params: { name } })} />
+              <Row key={name} title={name} detail={say.open} face={name} last={i === near.length - 1} onPress={() => goTo({ pathname: '/person/[name]', params: { name } })} />
             ))}
           </Group>
         </View>

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { careOf, chapterAt, chapterPage, inCare, openYear, yearsToAsk, type PageYear } from '../../../../core/chapters.ts';
 import { homeRuns } from '../../../../core/life.ts';
-import { yearCover, yearLine } from '../../../../core/story.ts';
+import { oftenTitled, yearCover, yearLine } from '../../../../core/story.ts';
 import { goTo } from '../../../../ui/go';
 import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -37,6 +37,7 @@ export default function ChapterScreen() {
     [chapter, book, today, mine],
   );
   const runs = useMemo(() => (life ? homeRuns(life.homes) : []), [life]);
+  const often = useMemo(() => oftenTitled(life?.years ?? []), [life]);
 
   if (!life || !book || !chapter) {
     return (
@@ -90,7 +91,7 @@ export default function ChapterScreen() {
                       bare={closed}
                       cover={closed ? null : yearCover(shown, life.months, photoOf)}
                       title={row.year}
-                      line={care ? care.line : yearLine(shown, runs, (month) => inCare(mine, month))}
+                      line={care ? care.line : yearLine(shown, runs, (month) => inCare(mine, month), often)}
                       hint={closed ? 'Opens the year. It asks me first.' : 'Opens the year'}
                       onPress={() => goTo(`/year/${row.year}`)}
                     />

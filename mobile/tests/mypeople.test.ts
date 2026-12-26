@@ -81,6 +81,9 @@ test('People finds someone by any name I call them, by who they are to me, and b
   for (const [key, words] of joining(mine, 'pixel_and_me', 'Sofia Lind')) mine = withMine(mine, key, words);
   assert.deepEqual(found('pixel', mine), ['Sofia Lind']);
   assert.deepEqual(found('leo', mine), ['Leo Hart']);
+  // by another word for the same one of my family
+  for (const word of ['granddad', 'Grampa', 'дедушка']) assert.deepEqual(found(word, {}), ['Grandpa'], word);
+  assert.deepEqual(found('boss', {}), []);
   // in the order the list is in, each once
   assert.deepEqual(searchPeople(life.people, 'an', 'name', mine).people, [...searchPeople(life.people, 'an', 'name', mine).people].sort((a, b) => a.name.localeCompare(b.name)));
 });
@@ -118,7 +121,7 @@ test('a name that is only dashes comes last, and its page says "this person"', (
   assert.deepEqual(mentions([line], { ...dashes, short: 'this person' }), []);
   assert.deepEqual(offWords('this person'), {
     take: 'Take this person off People',
-    title: 'This person is off People.',
+    title: 'This person is off People',
     detail: 'Nothing is deleted. I can still find this person there by typing the name, and the app won’t bring this person up by itself.',
   });
 });

@@ -9,9 +9,9 @@ import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { dayInWords, firstName } from '../../../core/about.ts';
+import { dayInWords } from '../../../core/about.ts';
 import { hardDay } from '../../../core/hardday.ts';
-import { myName } from '../../../core/me.ts';
+import { calledMe, myName } from '../../../core/me.ts';
 import { saidUnder } from '../../../core/mine.ts';
 import { keepTheirWords, outOfCare } from '../../../core/people.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
@@ -19,7 +19,7 @@ import { pairs } from '../../../core/twin.ts';
 import { CallButton } from '../../../ui/Call';
 import { Reach } from '../../../ui/ask/Reach';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Label, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useAbout } from '../../../ui/me/about';
 import { BIG, FirstPerson, OtherPeople } from '../../../ui/me/hard';
@@ -47,9 +47,9 @@ export default function HardDay() {
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'A hard day' }} />
       <View style={{ gap: 4 }}>
-        {name ? <T kind="title" header>{`I'm ${firstName(name)}.`}</T> : null}
-        <T style={BIG}>{`Today is ${dayInWords(today)}.`}</T>
-        {day.home ? <T style={BIG}>{day.home}</T> : null}
+        {name ? <T kind="title" header>{`I'm ${calledMe(source === 'sample' ? '' : myNameTyped, name, files.me)}`}</T> : null}
+        <T style={BIG}>{`Today is ${dayInWords(today)}`}</T>
+        {day.home ? <T style={BIG}>{asHeader(day.home)}</T> : null}
       </View>
 
       {day.note ? (

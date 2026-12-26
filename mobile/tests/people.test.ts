@@ -35,6 +35,8 @@ import {
   theirWordsKept,
   WHO_TYPING,
   whenWeTalked,
+  askGone,
+  asksGone,
   whoWords,
   whoSuggestions,
   alsoCalled,
@@ -200,6 +202,11 @@ test('before I call: the last thing we said and when, in sentences; both dates w
   assert.equal(older.before, 'From Aug 21, 2025:');
   assert.equal(older.theirs, 'Anna wrote: Coffee on Saturday?');
   assert.equal(card.before, null);
+  // unless the last words are on this phone: then they stand there, by whoever wrote them
+  const any = { day: '2025-08-28', mine: false, text: 'Any time' };
+  assert.deepEqual([beforeCall(anna, last, null, any), beforeCall(anna, last, null, { ...any, mine: true })].map(({ last: top, before, theirs, mine }) => [top, before, theirs, mine]), [
+    ['Last time, Aug 28, 2025', null, 'Anna wrote: Any time', null], ['Last time, Aug 28, 2025', null, null, 'I wrote: Any time']]);
+  assert.equal(beforeCall(anna, last, null, { ...any, day: '2025-08-24' }).last, 'We last wrote on Aug 28, 2025.', 'and never an older one as the last');
   const none = beforeCall(anna, null, null);
   assert.equal(none.last, 'We last wrote on Aug 28, 2025.');
   assert.equal(none.theirs, null);
@@ -230,7 +237,7 @@ test('the numbers go into When we talked; for someone who has died, only when we
   assert.equal(talkedLine({ first: '2021-03-14', last: '2021-09-01', messages: 40 }, true), 'We wrote in 2021.');
 });
 
-test('the page of someone who has died shows the years we wrote in words: no fold, no bars, no counts', () => {
+test('the page of someone who has died says the years we wrote in words, and keeps the years and months in the fold', () => {
   const years = byYear(files.talk, 'Grandpa');
   const months = busiestMonths(files.talk, 'Grandpa');
   assert.ok(years.length && months.length, 'Irene writes with Grandpa in more than one month');
@@ -238,9 +245,19 @@ test('the page of someone who has died shows the years we wrote in words: no fol
   assert.equal(living.fold, true);
   assert.ok(living.years.length && living.months.length);
   const gone = whenWeTalked(grandpa, years, months, withMine({}, mineKey.personGone('Grandpa'), 'March 2026'));
-  assert.deepEqual({ fold: gone.fold, years: gone.years, months: gone.months, detail: gone.detail }, { fold: false, years: [], months: [], detail: '' });
+  assert.deepEqual([gone.fold, gone.years, gone.months], [true, living.years, living.months]);
   assert.equal(gone.line, `We wrote from ${grandpa.first.slice(0, 4)} to ${grandpa.last.slice(0, 4)}.`);
   assert.doesNotMatch(gone.line, /\d{5}|message|,/);
+});
+
+test('after I wrote that someone died, their page asks whether to keep them with the people I remember', () => {
+  const leo = { name: 'Leo Hart', group: false, short: 'Leo' };
+  assert.deepEqual(askGone(leo, { day: '2026-11-21', role: null }), { said: 'On Nov 21, 2026 I wrote that Leo died.', ask: 'Keep Leo with the people I remember?', yes: 'Yes, Leo has passed away', no: 'Leo didn’t die', later: 'Not now. Leo’s page stays quiet', laterDone: 'Leo’s page stays quiet.' });
+  assert.deepEqual([askGone(leo, { day: '2026-11', role: 'husband' })].map(({ said, ask, no }) => [said, ask, no]), [['In Nov 2026 I wrote that my husband died.', 'Was that Leo?', 'No, not Leo']]);
+  // "Not now" is not an answer: it is asked again when I open the page a month later
+  assert.equal(asksGone({}, 'Leo Hart', '2027-01-05'), true);
+  const later = { [mineKey.personAskLater('Leo Hart')]: '2027-01-05' };
+  assert.deepEqual(['2027-01-05', '2027-02-03', '2027-02-04'].map((day) => asksGone(later, 'Leo Hart', day)), [false, false, true]);
 });
 
 test('who someone is to me is asked in the past tense once I said they have died, everywhere it is said', () => {
@@ -320,7 +337,7 @@ test('the marks hold: no one gone or quiet, and nothing from a year or a month i
     assert.doesNotMatch([card.before, card.theirs, card.mine, card.met].join(' '), /2021|Sep \d+, 2024/);
     const talked = whenWeTalked(person, byYear(files.talk, person.name), busiestMonths(files.talk, person.name), mine);
     assert.ok(!talked.years.some((y) => cared(y.year)) && !talked.months.some((m) => cared(m.month)), person.name);
-    if (person.name === 'Grandpa') assert.deepEqual([talked.fold, talked.years.length, talked.months.length, /\d{5}|,|message/.test(talked.line)], [false, 0, 0, false]);
+    if (person.name === 'Grandpa') assert.deepEqual([talked.fold, /\d{5}|,|message/.test(talked.line)], [true, false]);
   }
   // the ones the care marks hide are really there without them
   assert.ok(lastReplies(found, who('Leo Hart'), {}, 1000).some((p) => cared(p.day)));
@@ -341,7 +358,7 @@ test('saying that someone has passed away: the words of its own page, and who is
     ask: 'When it was, in my words, if I want to say.',
     field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: 'Keep them here',
+    save: 'Yes, they have passed away',
     change: 'Save when it was',
   });
   assert.deepEqual(remembered({ 'person:Will:gone': 'yes', 'person:Grandpa:gone': 'March 2026', 'person:Leo Hart:quiet': 'yes' }), ['Grandpa', 'Will']);

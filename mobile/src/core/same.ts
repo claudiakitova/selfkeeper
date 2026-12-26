@@ -21,7 +21,10 @@ import { realName } from './copies.ts';
 import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
+import { SERVICE } from './names.ts';
+import { family } from './birthdays.ts';
 import { casefold, squash } from './text.ts';
+import { latin } from './words.ts';
 import type { FileLife, Reply } from './readers.ts';
 
 /** Other names I call someone, in one line ("Ivan Petrovich, Gramps"). A key of People's own, not one of mine.ts's (the lead
@@ -100,6 +103,7 @@ function wroteAbout(mine: Mine, no = false): Set<string> {
     if (!mine[key].trim()) continue;
     if (key.startsWith('person:')) names.add(key.slice(7, key.lastIndexOf(':')));
     else if (key.startsWith(NEVER_ASK)) names.add(key.slice(NEVER_ASK.length));
+    else if (key.startsWith('letter:')) names.add(key.slice(7, key.lastIndexOf(':')));
     else if (key.startsWith(SAME)) for (const name of [key.slice(SAME.length), mine[key].trim()]) names.add(name);
     else if (no && key.startsWith(NOT_SAME)) for (const name of key.slice(NOT_SAME.length).split('\n')) names.add(name);
   }
@@ -297,7 +301,7 @@ export function hideJoined(mine: Mine, text: string): Mine {
 }
 
 /** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
-const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personOff, mineKey.personMayComeUp, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`];
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personOff, mineKey.personMayComeUp, mineKey.personNotDied, mineKey.personAskLater, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`, (name: string) => mineKey.part('letter', name, 'off')];
 
 /**
  * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
@@ -488,8 +492,6 @@ export type Maybe = { keep: string; join: string };
 type Named = Pick<Person, 'name' | 'group' | 'messages'>;
 type Seen = { person: Named; words: string[]; first: string; handle: boolean; service: boolean; letters: string };
 
-/** The service a computer's file puts before a name ("Instagram · Leo Hart"): not a part of the name. */
-const SERVICE = /^(?:Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · /u;
 /** What such a file calls a chat that is not one person with a name: several names, a listing, a closed account. */
 const NOT_ONE = /, | · |^(?:unknown|deleted account|Instagram User|Facebook User|LinkedIn Member)/iu;
 
@@ -543,6 +545,30 @@ function keepFirst(a: Seen, b: Seen): Maybe {
   return a.person.name <= b.person.name ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
 }
 
+/** Which of the two names to offer first when I join them by hand: the same rule, whichever page I started from. The first one when nothing tells. */
+export function betterName(here: Person, other: Person): string {
+  const [a, b] = [seenAs(here), seenAs(other)];
+  return a && b ? keepFirst(a, b).keep : here.name;
+}
+
+/** A word as it sounds, in one alphabet: «Верескова» and "Vereskova", «Юля» and "Julia" (not "Yulia" alone), «Дмитрий» and "Dmitry". */
+export function sounds(word: string): string {
+  return latin(word)
+    .replace(/['’ʹ]/gu, '')
+    .replace(/shch|sch/gu, 'sh')
+    .replace(/kh/gu, 'h')
+    .replace(/x/gu, 'ks')
+    .replace(/ts|tz/gu, 'c')
+    .replace(/ph/gu, 'f')
+    .replace(/w/gu, 'v')
+    .replace(/yo|jo/gu, 'e')
+    .replace(/[yj](?=[aeou])/gu, 'i')
+    .replace(/(?:iy|ij|yi|ii|yy|y|j)$/u, 'i')
+    .replace(/[yj]/gu, 'i')
+    .replace(/ie/gu, 'e')
+    .replace(/(\p{L})\1+/gu, '$1');
+}
+
 /**
  * Every pair of people who may be one person, from the names alone, most messages first. Worked out once per life
  * (likelyPairs keeps it); what I said (a no, someone who died) is applied after, by sameSuggestions.
@@ -552,8 +578,10 @@ function keepFirst(a: Seen, b: Seen): Maybe {
  *   name ("Leo", "Leo Hart"), the last words are the same, or one is the other's initial ("Leo H."). A bare first name
  *   is suggested only when it fits at most three people, or it would be anyone's;
  * - or one is a handle that holds the other's last name (four letters or more) and either their first name or, at its
- *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg).
- * A service before the name is not read as a part of it ("Instagram · Leo Hart" is Leo Hart).
+ *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg);
+ * - or it is one name in two alphabets or with the last name first («Аня Верескова» and "Anya Vereskova", "Berg Anna"), or one family
+ *   word in two languages ("Mom" and «Мама»).
+ * A service before the name is not read as a part of it ("Instagram · Leo Hart" is Leo Hart), so "Leo" and "Instagram · Leo" are suggested too.
  * Never a group chat, never a name the readers didn't know ("an unknown ...").
  */
 export function likelyPairs(people: Person[]): Maybe[] {
@@ -581,7 +609,11 @@ export function likelyPairs(people: Person[]): Maybe[] {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i];
         const b = list[j];
-        if (vague(a) && vague(b) && a.words.length === b.words.length) continue; // "Leo" and "leo" are one chat already
+        if (vague(a) && vague(b) && a.words.length === b.words.length) {
+          // "Leo" and "leo" are one chat already; "Leo" and "Instagram · Leo" are two, and most likely one person
+          if (a.letters === b.letters && (a.service || b.service)) add(a, b);
+          continue;
+        }
         if (!restAgrees(a.words, b.words)) continue;
         for (const [x, y] of [[a, b], [b, a]]) if (vague(x)) fits.set(x, [...(fits.get(x) ?? []), y]);
         if (!vague(a) && !vague(b)) add(a, b);
@@ -590,6 +622,22 @@ export function likelyPairs(people: Person[]): Maybe[] {
     // one name on two services is one name that it fits
     for (const [x, others] of fits) if (new Set(others.map((y) => y.letters)).size <= BARE_AT_MOST) for (const y of others) add(x, y);
   }
+
+  // one name in two alphabets, or with the last name first; a first name alone only when nobody else has it; "Mom" and «Мама»
+  const bySound = new Map<string, Seen[]>();
+  for (const s of seen) {
+    if (s.handle || s.words.some((word) => word.length < 2)) continue;
+    const kin = s.words.length === 1 ? family(s.words[0]) : null;
+    const key = kin ? `kin ${kin}` : s.words.map(sounds).sort().join(' ');
+    const list = bySound.get(key);
+    if (list) list.push(s);
+    else bySound.set(key, [s]);
+  }
+  const firsts = new Map<string, number>();
+  for (const { words } of seen) firsts.set(sounds(words[0]), (firsts.get(sounds(words[0])) ?? 0) + 1);
+  for (const list of bySound.values())
+    for (let i = 0; i < list.length; i++)
+      for (let j = i + 1; j < list.length; j++) if (list[i].letters !== list[j].letters && (list[i].words.length > 1 || family(list[i].words[0]) || firsts.get(sounds(list[i].words[0])) === 2)) add(list[i], list[j]);
 
   // a handle that holds someone's last name
   const handles = seen.filter((s) => s.handle);
@@ -631,6 +679,17 @@ const SKIPPED = 'sameskip:';
 /** "Skip" to a pair: I'm not sure, or don't want to see it. Never asked again, and nothing is said about whether they are one person. */
 export const skipKey = (a: string, b: string): string => `${SKIPPED}${notSameKey(a, b).slice(NOT_SAME.length)}`;
 
+/** The marks of the pairs I skipped, without those I have joined by hand since: Settings has them in one row, to be asked again. */
+export function skippedPairs(mine: Mine): string[] {
+  const to = joins(mine);
+  const kept = (name: string) => to.get(name) ?? name;
+  return Object.keys(mine).filter((key) => {
+    if (!key.startsWith(SKIPPED) || !marked(mine, key)) return false;
+    const [a, b] = key.slice(SKIPPED.length).split('\n');
+    return kept(a) !== kept(b);
+  });
+}
+
 const LATER_DAYS = 30;
 /** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
 export const laterKey = (a: string, b: string): string => `samelater:${notSameKey(a, b).slice(NOT_SAME.length)}`;
@@ -652,6 +711,9 @@ function cardOf({ keep, join }: Maybe): string {
   const words = nameWords(join.replace(SERVICE, ''));
   return `${keep}\n${words.length < 2 ? join : words.join(' ')}`;
 }
+
+/** How many questions the pairs make: names spelled the same are asked about once. */
+export const questionsIn = (ask: Maybe[]): number => new Set(ask.map(cardOf)).size;
 
 /** So many messages a name has before People asks whether it is somebody else too. */
 const ENOUGH = 3;
@@ -696,7 +758,7 @@ const mayBeThem = new WeakMap<Life, { gone: string; found: [name: string, gone: 
  * "Same person?" compares them: with "Leo Work" marked, "Leo" from the file from my computer is kept out of Today and of
  * Lately on People without a word. It is a guess, so nothing else changes and nothing of it is kept. Not when I said
  * they are two people. The one who died may have no chat here any more, and a first name alone counts for as many as
- * "Same person?" asks about. `mine` is what hideJoined gives. The same object when there is no one.
+ * "Same person?" asks about, or for the same first name on a service. `mine` is what hideJoined gives. The same object when there is no one.
  */
 export function withMaybeGone(mine: Mine, life: Life): Mine {
   const gone = Object.keys(mine).filter((key) => key.startsWith('person:') && key.endsWith(':gone') && mine[key].trim()).map((key) => key.slice(7, -5));
@@ -709,7 +771,9 @@ export function withMaybeGone(mine: Mine, life: Life): Mine {
     const found = gone.flatMap((name): [string, string][] => {
       const them = byName.get(name) ?? seenAs({ name, group: isGroup(name), messages: 0 });
       const like = them ? people.filter((one) => one.person.name !== name && (firstAgrees(them, one) || handleOf(them, one) || handleOf(one, them))) : [];
-      return them && vague(them) && like.length > BARE_AT_MOST ? [] : like.map((one) => [one.person.name, name]);
+      // with a dozen Leos only "Instagram · Leo" is most likely the Leo who died
+      const few = !them || !vague(them) || like.length <= BARE_AT_MOST;
+      return like.filter((one) => few || one.letters === them?.letters).map((one) => [one.person.name, name]);
     });
     mayBeThem.set(life, (was = { gone: text, found }));
   }

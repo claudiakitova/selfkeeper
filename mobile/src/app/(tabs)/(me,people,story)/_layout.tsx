@@ -85,6 +85,7 @@ function Body() {
       <Stack.Screen name="think" options={{ title: 'How I think' }} />
       <Stack.Screen name="well" options={{ title: 'What made me well' }} />
       <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
+      <Stack.Screen name="countries" options={{ title: 'Countries and towns' }} />
       <Stack.Screen name="more" options={{ title: 'Add to my digital self' }} />
       <Stack.Screen name="health" options={{ title: 'Health' }} />
       <Stack.Screen name="calendar" options={{ title: 'Calendar' }} />
@@ -96,6 +97,7 @@ function Body() {
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
       <Stack.Screen name="remembered" options={{ title: 'People I remember' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="comesup" options={{ title: 'What comes up by itself' }} />
       <Stack.Screen name="wanted" options={{ title: 'Places that keep coming up' }} />
       <Stack.Screen name="move" options={{ title: 'Do I expect to move?' }} />
       <Stack.Screen name="dread" options={{ title: 'What am I dreading?' }} />

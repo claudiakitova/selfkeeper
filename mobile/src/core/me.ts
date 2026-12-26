@@ -10,7 +10,7 @@ import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, 
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
-import { nameless } from './names.ts';
+import { firstOf, nameless } from './names.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
 import { SECOND_FILE, type Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -31,6 +31,13 @@ export function myName(typed: string[], known: Iterable<string> = []): string | 
   const found = [...known].map((name) => name.trim()).filter(Boolean);
   const best = found.find((name) => name.includes(' ')) ?? found[0];
   return best ? capitalized(best) : null;
+}
+
+/** What the top of Me and A hard day call me: a name I typed stands as I typed it ("Mary Ann"), unless it is the full name my chats
+ * have, which is said by its first word, like the ones Selfkeeper works out ("Irene Brooks" → "Irene"). */
+export function calledMe(typed: string, name: string, known: Iterable<string> = []): string {
+  const mine = typed.trim();
+  return mine && ![...known].some((one) => one.trim().toLowerCase() === mine.toLowerCase()) ? mine : firstOf(name);
 }
 
 /** "Irene Brooks" → "IB", "Leo" → "L". */
@@ -87,7 +94,7 @@ export type Stage = 'asked' | 'now' | 'computer' | 'in' | 'skip';
 /** Where each part stands, in the order the Add screen shows them: what I can act on first, then what's in. */
 export const STAGES: { stage: Stage; title: string; detail: string }[] = [
   { stage: 'asked', title: 'Waiting for a copy I asked for', detail: 'Add the file when it comes.' },
-  { stage: 'now', title: 'Ready to do now', detail: 'The quick ones first.' },
+  { stage: 'now', title: 'Ready to do now', detail: 'The quick ones first. Some take days to arrive.' },
   { stage: 'computer', title: 'Needs a computer', detail: 'These services make the file only on a computer.' },
   { stage: 'in', title: 'In my digital self', detail: '' },
   { stage: 'skip', title: 'Not for me', detail: '' },
@@ -120,8 +127,9 @@ export type Order = 'most' | 'name';
 export function findPeople(people: Person[], query = '', order: Order = 'most'): { people: Person[]; groups: Person[] } {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean).map(typedName);
   const found = people.filter((p) => words.every((word) => nameHasTyped(p.name, word)));
-  // a name that is only dashes or dots comes after Z, not first
-  const sorted = order === 'name' ? [...found].sort((a, b) => Number(nameless(a.name)) - Number(nameless(b.name)) || a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
+  // a phone number, or a name that is only dashes or dots, comes after Z, not first
+  const last = (name: string) => (nameless(name) ? 2 : /^[\s+(#*]*\d/u.test(name) ? 1 : 0);
+  const sorted = order === 'name' ? [...found].sort((a, b) => last(a.name) - last(b.name) || a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
   return { people: sorted.filter((p) => !p.group), groups: sorted.filter((p) => p.group) };
 }
 
@@ -174,10 +182,10 @@ export function driftLine(then: number, now: number): string {
  * Where my life is, in two short sentences, the same words in the introduction, on the first pages and in What's kept:
  * that nothing is sent, and that the phone's own backup makes a copy, said together so neither is found out later.
  */
-export const staysWords = (android: boolean): string =>
+export const staysWords = (android: boolean, whose: 'my' | 'your' = 'my'): string =>
   android
-    ? "Selfkeeper sends nothing. If my phone's Google backup is on, Google keeps a copy of what's here."
-    : "Selfkeeper sends nothing. If my phone's iCloud backup is on, Apple keeps a copy of what's here.";
+    ? `Selfkeeper sends nothing. If ${whose} phone's Google backup is on, Google keeps a copy of what's here.`
+    : `Selfkeeper sends nothing. If ${whose} phone's iCloud backup is on, Apple keeps a copy of what's here.`;
 
 /** What starting over takes with it, said the same on Settings and in the question it asks first. */
 export const START_OVER =
@@ -195,6 +203,8 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'WhatsApp chats': { one: 'WhatsApp chat', many: 'WhatsApp chats', from: 'WhatsApp' },
   'Messenger chats': { one: 'Messenger chat', many: 'Messenger chats', from: 'Facebook' },
   'Instagram chats': { one: 'Instagram chat', many: 'Instagram chats', from: 'Instagram' },
+  'Snapchat chats': { one: 'Snapchat chat', many: 'Snapchat chats', from: 'Snapchat' },
+  'TikTok chats': { one: 'TikTok chat', many: 'TikTok chats', from: 'TikTok' },
   'text messages': { one: 'text message', many: 'text messages', from: "my phone's messages", app: 'messages' },
   [CALLS]: { one: 'call', many: 'calls', from: 'a backup of my iPhone, read on a computer', app: 'phone', has: (m) => m.did.some((one) => one[1] === 'call') },
   'emails I sent': { one: 'email I sent', many: 'emails I sent', from: 'my email', app: 'email' },
@@ -202,19 +212,28 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'Facebook posts': { one: 'Facebook post', many: 'Facebook posts', from: 'Facebook', has: (m) => m.posts.some((p) => p[1] === 'Facebook') },
   'Instagram posts': { one: 'Instagram post', many: 'Instagram posts', from: 'Instagram', has: (m) => m.posts.some((p) => p[1] === 'Instagram') },
   'X posts': { one: 'post on X', many: 'posts on X', from: 'X (Twitter)', has: (m) => m.posts.some((p) => p[1] === 'X') },
+  'TikTok posts': { one: 'video with words of mine', many: 'videos with words of mine', from: 'TikTok', has: (m) => m.posts.some((p) => p[1] === 'TikTok') },
   'Instagram stories': { one: 'Instagram story', many: 'Instagram stories', from: 'Instagram', has: (m) => m.stories.length > 0 },
-  'comments I wrote': { one: 'comment I wrote', many: 'comments I wrote', from: 'Facebook and Instagram', has: (m) => m.comments.length > 0 },
+  'comments I wrote': { one: 'comment I wrote', many: 'comments I wrote', from: 'Facebook, Instagram and wherever else I write', has: (m) => m.comments.length > 0 },
   'calendar events': { one: 'calendar event', many: 'calendar events', from: 'Google Calendar, in my Google copy', has: (m) => m.calendar.length > 0 },
   [PHONE_EVENTS]: { one: 'event from my calendar', many: 'events from my calendar', from: 'the calendar on this phone', app: 'calendar', has: (m) => m.calendar.length > 0 },
   'songs played (Spotify)': { one: 'song played', many: 'songs played', from: 'Spotify', has: (m) => m.music.length > 0 },
   'YouTube videos watched': { one: 'YouTube video watched', many: 'YouTube videos watched', from: 'YouTube, in my Google copy' },
   'Netflix titles watched': { one: 'episode or film watched on Netflix', many: 'episodes and films watched on Netflix', from: 'Netflix' },
+  'films in my Letterboxd diary': { one: 'film in my Letterboxd diary', many: 'films in my Letterboxd diary', from: 'Letterboxd' },
   'books read': { one: 'book read', many: 'books read', from: 'Goodreads', has: (m) => m.books.length > 0 },
-  'books read without a date': { one: 'book read, date unknown', many: 'books read, date unknown', from: 'Goodreads' },
+  'books read (StoryGraph)': { one: 'book read', many: 'books read', from: 'StoryGraph', has: (m) => m.books.length > 0 },
+  'books read without a date': { one: 'book read, date unknown', many: 'books read, date unknown', from: 'my list of books' },
   'shows watched without a date': { one: 'show watched, date unknown', many: 'shows watched, date unknown', from: 'Selfkeeper on a computer' },
   'Keep notes': { one: 'Google Keep note', many: 'Google Keep notes', from: 'Google Keep, in my Google copy', has: (m) => m.kept.length > 0 },
   searches: { one: 'Google search', many: 'Google searches', from: 'my Google copy', has: (m) => m.searches.length > 0 },
+  'searches on TikTok': { one: 'search on TikTok', many: 'searches on TikTok', from: 'TikTok', has: (m) => m.searches.length > 0 },
   'AI chats': { one: 'chat with ChatGPT', many: 'chats with ChatGPT', from: 'ChatGPT', has: (m) => m.asked.length > 0 },
+  'chats with Claude': { one: 'chat with Claude', many: 'chats with Claude', from: 'Claude', has: (m) => m.asked.length > 0 },
+  'chats with Gemini': { one: 'chat with Gemini', many: 'chats with Gemini', from: 'my Google copy', has: (m) => m.asked.length > 0 },
+  'Journal entries': { one: 'entry in Apple Journal', many: 'entries in Apple Journal', from: 'Apple Journal', has: (m) => m.diary.length > 0 },
+  'Day One entries': { one: 'entry in Day One', many: 'entries in Day One', from: 'Day One', has: (m) => m.diary.length > 0 },
+  'Journey entries': { one: 'entry in Journey', many: 'entries in Journey', from: 'Journey', has: (m) => m.diary.length > 0 },
   'time tracker entries': { one: 'entry from my time tracker', many: 'entries from my time tracker', from: 'my time tracker app', app: 'time tracker', has: (m) => m.hours.length > 0 },
   'mood diary days': { one: 'day in my mood diary', many: 'days in my mood diary', from: 'my mood diary app', app: 'mood diary', has: (m) => m.moods.length > 0 },
   [PHONE_MOODS]: { one: 'day with a mood', many: 'days with a mood', from: 'Apple Health', app: 'health', has: (m) => m.moods.length > 0 },
@@ -232,6 +251,9 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
 
 /** The kinds of a copy that this phone can bring too, under a name of their own. */
 const OVERLAPS = ['calendar events', 'mood diary days', 'periods (Flo)'];
+
+/** The kinds that fill one list of my months together: how far each goes is known from its own copies. */
+const TOGETHER = ['searches', 'searches on TikTok', 'AI chats', 'chats with Claude', 'chats with Gemini', 'books read', 'books read (StoryGraph)', 'Journal entries', 'Day One entries', 'Journey entries'];
 
 /** The kinds that run day after day: where they stop matters, since an answer about a later month can't use them. */
 const RUNNING = ['nights of sleep', 'days of steps', 'mood diary days', 'time tracker entries', 'location history files', 'songs played (Spotify)'];
@@ -278,7 +300,7 @@ export function keptKinds(life: Life): KeptKind[] {
   // my months hold what the phone brought and what my copies have together: here each says how far it goes itself
   const own = (what: string): [string, string] | undefined => {
     const phone = life.itself?.get(what);
-    const held = life.itself?.size && OVERLAPS.includes(what) ? life.held.get(what) : undefined;
+    const held = TOGETHER.includes(what) || (life.itself?.size && OVERLAPS.includes(what)) ? life.held.get(what) : undefined;
     const files = phone && life.held.get(what);
     const [first, last] = phone ?? (held ? [held.first, held.last] : []);
     if (!first || !last) return undefined;
@@ -415,14 +437,14 @@ export function meToday<M>(
 
 /** What the row "Today" on Me says is behind it, at most two things: what is next in my calendar, the nearest birthday or plan, the
  * year that is ending. With none of them, what is there on any day. */
-export function todayRow(has: { plan: { title: string; when: string } | null; soon: { text: string; when: string } | null; ending: string | null; years: boolean }): string {
+export function todayRow(has: { plan: { title: string; when: string } | null; soon: { text: string; when: string } | null; ending: string | null; years: boolean; /** whether Today asks me something */ question?: boolean }): string {
   const small = (words: string) => words[0].toLowerCase() + words.slice(1);
   const parts: string[] = [];
   if (has.plan) parts.push(`${has.plan.title}, ${small(has.plan.when)}`);
   // the same dentist in my calendar and in a note of mine is said once
   if (has.soon && has.soon.text.toLowerCase() !== has.plan?.title.toLowerCase()) parts.push(`${has.soon.text}, ${has.soon.when.replace(/^plan · /, '')}`);
   if (has.ending) parts.push(`My ${has.ending} in a few lines`);
-  return parts.length ? parts.slice(0, 2).join(' · ') : has.years ? 'This day in my other years' : 'A question for me';
+  return parts.length ? parts.slice(0, 2).join(' · ') : has.years ? 'This day in my other years' : has.question === false ? 'My photos, messages and notes of today' : 'A question for me';
 }
 
 /** The calm line on Me on a quiet day: "Today I remember Grandpa." Names as I'd say them. */

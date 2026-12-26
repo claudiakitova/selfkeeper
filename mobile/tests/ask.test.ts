@@ -309,6 +309,13 @@ test('a first name means the chat called just that, else the one I wrote with fa
   assert.deepEqual(named('What did Mark Hall and Tom write?'), ['Mark Hall', 'Tom']);
   assert.deepEqual(named('Who is Mark?'), ['Mark Cole', 'Mark Hall']);
   assert.equal(summary(found, 'How many messages did I write with Tom?', '2026-12-23')?.text.startsWith('Tom and I wrote 4,000 messages'), true);
+  // an old chat called just "Leo" gives way to the Leo I write ten times as much with, and "Mom" is Mom beside "Mom of Kim"
+  const more = [person('Leo', '900'), person('Leo Hart', '45,000'), person('Leo Winter', '30'), person('Mom', '40'), person('Mom of Kim', '9,000'), person('Anna Berg', '3,100'), person('Anna Cole', '1,300'), person('Аня Верес', '23,000')];
+  const meant = (question: string) => [...new Set(asking(more, question).names.flat())].sort();
+  assert.deepEqual(meant('When did I last write to Leo?'), ['Leo Hart']);
+  assert.deepEqual(meant('What did Mom write?'), ['Mom']);
+  assert.deepEqual(meant('When did I last talk to Anna?'), ['Anna Berg', 'Anna Cole'], 'an Anna before an Аня');
+  assert.deepEqual(meant('Когда я писала Ане?'), ['Аня Верес']);
 });
 
 // "whose birthday is coming up" had no answer: "coming" was 23 addresses at .com, and "last time" was about Tim (Dec 24, 2026)

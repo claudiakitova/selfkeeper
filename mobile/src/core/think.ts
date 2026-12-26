@@ -3,6 +3,8 @@
 // guessed. The words come from my notes, diary, posts, comments and Keep notes, the way Ask reads them.
 
 import { monthNumber, sentences, type Entry } from './ask.ts';
+import { when } from './dates.ts';
+import { quoteMark } from './markof.ts';
 import { marked, saidUnder, type Mine } from './mine.ts';
 
 /** Where I speak in my own voice (AI chats are left out: their titles are made by the AI). */
@@ -14,8 +16,17 @@ const end = `(?!${W})`;
 
 /** A note that starts with a step I took: "Started at the bookshop", "Moved in with Leo". */
 const STEP = new RegExp(
-  `^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
-    `переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)${end}`,
+  `^(?:(?:я|мы)\\s+)?(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
+    `переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|(?:взял[аи]?|зав[её]л|завел[аи]) (?:${W}+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)${W}*)${end}`,
+  'iu',
+);
+
+/** "Moved a shelf", "Bought a kettle", "Left the keys at home", "Started reading": a step in words, and no big choice. */
+const SMALL = new RegExp(
+  `^(?:(?:я|мы)\\s+)?(?:moved\\s+(?:a|an|the|my|our|some|two|three|all|around|furniture|things)${end}(?!.*${start}(?:life|office|abroad|city|country|town)${end})|` +
+    `bought${end}(?!.*${start}(?:first|house|flat|apartment|home|land|plot|car|van|boat|farm|studio|cottage|cabin|garden|business|shop|piano|cello|violin|guitar|ring|tickets?|dog|cat|puppy|kitten|horse|camera|bike|motorbike|motorcycle)${end})|` +
+    `left\\s+(?:the|my|a|an|our)\\s+(?:keys?|umbrella|phone|wallet|bag|hat|scarf|gloves|glasses|coat|charger|lights?|door|window|oven|package|parcel|note|message|tip)${end}|started\\s+(?:reading|watching|cleaning|cooking|raining|snowing|the (?:car|engine|washing|washing machine|dishwasher|oven))${end}|signed\\s+(?:for|the\\s+(?:card|parcel))${end}|` +
+    `купил[аи]?${end}(?!.*${start}(?:перв|дом|квартир|комнат|машин|участ|дач|студи|земл|лодк|пианино|виолончел|скрипк|гитар|кольц|билет|собак|щен|кошк|кот|камер|велосипед|мотоцикл)))`,
   'iu',
 );
 
@@ -133,7 +144,7 @@ export function thinking(found: Entry[]): Mind {
   const taken = new Set(voiced.filter((entry, i) => losing[i] && entry.day.length >= 7 && TAKEN.test(entry.text)).flatMap((entry) => [-1, 0, 1].map((off) => monthNumber(entry.day) + off)));
   for (const entry of found) {
     const step =
-      (entry.kind === 'my note' && STEP.test(entry.text)) ||
+      (entry.kind === 'my note' && STEP.test(entry.text) && !SMALL.test(entry.text.split('\n')[0])) ||
       (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !(entry.day.length >= 7 && taken.has(monthNumber(entry.day)))) ||
       (mayChoose.has(entry) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;
@@ -202,11 +213,18 @@ export function outsideCare(mind: Mind, held: (day: string) => boolean): Mind & 
 // ---------- my word on what shows ----------
 
 const NOT_THIS = 'think-not:';
-/** "Take it out": this line never shows here again. What I wrote stays where I wrote it. The words kept are the line. */
-export const notThisQuoteKey = (quote: Pick<Quote, 'day' | 'text'>) => `${NOT_THIS}${keyOf(quote)}`;
+/** "Take it out": this line never shows here again. What I wrote stays where I wrote it, and only there: the mark can't be read
+ * (markof.ts). */
+export const notThisQuoteKey = (quote: Pick<Quote, 'day' | 'text'>) => `${NOT_THIS}${quoteMark(quote.day, quote.text)}`;
 
-/** The lines I took out, as [the key to clear, the line], the last one first. */
-export const quotesOut = (marks: Mine): [key: string, line: string][] => saidUnder(marks, NOT_THIS).map(([key, line]): [string, string] => [`${NOT_THIS}${key}`, line]).reverse();
+/** The lines I took out, as [the key to clear, the line], the last one first. The line is read from `mind`; when it isn't there any more
+ * only its day is said. */
+export function quotesOut(marks: Mine, mind: Mind | null = null): [key: string, line: string][] {
+  const out = saidUnder(marks, NOT_THIS);
+  if (!out.length) return [];
+  const lines = new Map((mind ? [...mind.values, ...mind.choices.flatMap((choice) => [choice, ...choice.why])] : []).map((quote) => [quoteMark(quote.day, quote.text), quote.text] as const));
+  return out.map(([id]): [string, string] => [`${NOT_THIS}${id}`, lines.get(id) ?? `A line of ${when(id.split('#')[0])}`]).reverse();
+}
 
 /** The same reading without the lines I took out. A choice I took out goes with its reasons; a reason alone goes alone. */
 export function withoutOut<M extends Mind>(mind: M, marks: Mine): M {

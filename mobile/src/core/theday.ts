@@ -519,7 +519,7 @@ type Holds = { day: string; view: DayView; people: string[]; entries: Entry[] };
 function holding(life: LeadLife, days: string[], hidden: ((entry: Entry) => boolean) | null, out: ((name: string) => boolean) | null = null): Map<string, Holds> {
   const wanted = new Map(days.map((day) => [day, { entries: [] as Entry[], people: new Map<string, number>() }]));
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || entry.kind === 'person' || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
+    if (entry.day.length !== 10 || entry.kind === 'person' || entry.timeless || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
     const at_ = wanted.get(entry.day) ?? (entry.wrote ? wanted.get(entry.wrote) : undefined);
     if (at_ && !hidden?.(entry) && !(out && entry.kind === 'chat' && out(chatOf(entry) ?? ''))) at_.entries.push(entry);
   }
@@ -760,7 +760,7 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
   const byMonth = (reply: Reply): Reply => (counts && reply.kind === 'answer' ? countedByMonth(reply, (held[held.length - 1]?.day ?? days[0]).slice(0, 7), null, life, russian) : reply);
   if (!one && closed()) return { kind: 'answer', say: russian ? `Этот день ${inCareToo(true)}` : `${when(days[0])} ${inCareToo(false)}`, from: 'data', lines: [], rest: [], sure: true, day: days[0] };
   if (asked.loose && !held.length) return null;
-  if (asked.week) return byMonth(weekTold(held, asked.week, asks, days, life, russian, asked.loose === 'month' ? days[0].slice(0, 7) : null));
+  if (asked.week) return byMonth(weekTold(held, asked.week, asks, days, life, russian, asked.loose === 'month' ? days[0].slice(0, 7) : null, hidden));
   if (!one) return nothingFrom(days[0], life, russian, spanOf(asked));
   // a weekend is told day by day, each that has what is asked
   const having = held.filter((each) => has(each, asks));
@@ -1115,7 +1115,7 @@ function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): R
 
 /** A week, a month or some days as one time: where I was, whom I wrote with on the most days, how many photos, and my own words that say the
  * most. A whole month has its page, and my home when no photo says where I was. */
-function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null): Reply {
+function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null, hidden: ((entry: Entry) => boolean) | null = null): Reply {
   if (!held.length) return nothingFrom(days[days.length - 1], life, russian, from);
   const whole = asOne(held);
   const people = whole.people.length ? peopleSaid(life, whole.people, russian) : '';
@@ -1125,10 +1125,13 @@ function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, ask
   const none = what || post ? null : noneOf(asks, from, life.homes?.get(days[days.length - 1].slice(0, 7)), russian);
   // where I was: what else the week had is no answer to that
   const all = post || (none && asks === 'where') ? '' : what || heldSaid(whole, life, russian, month ? life.homes?.get(month) : undefined);
-  const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? tells(whole) ?? (all ? null : whole.entries[0]) : null);
+  // a note of mine that is dated only by the month says more of it than a post from one of its days
+  const best = tells(whole);
+  const ofMonth = month && !/^my /u.test(best?.kind ?? '') ? life.found.find((entry) => entry.kind === 'my note' && entry.day === month && !hidden?.(entry)) : undefined;
+  const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? ofMonth ?? best ?? (all ? null : whole.entries[0]) : null);
   // the dates aren't said twice
   const then = !none ? start : /^\p{Lu}/u.test(from.en) ? { en: 'In those days', ru: 'В те дни' } : null;
-  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(phrase(line, russian))].filter(Boolean).join(' ');
+  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(upper(phrase(line, russian)))].filter(Boolean).join(' ');
   const lines = linesOf(whole, line ?? null);
   return { kind: 'answer', say: say || (russian ? `За ${from.ru} здесь есть только страницы дней.` : `The days of ${from.en} have their own pages here.`), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(month ? { see: month } : say ? {} : { day: whole.day }) };
 }
@@ -1242,7 +1245,7 @@ function withPerson(who: string, question: string, { groups, every, name, weeken
   const by = new Map<string, Entry[]>();
   const around: Entry[] = [];
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || hidden?.(entry)) continue;
+    if (entry.day.length !== 10 || entry.timeless || hidden?.(entry)) continue;
     const day = wanted.has(entry.day) ? entry.day : entry.wrote && wanted.has(entry.wrote) ? entry.wrote : null;
     if (day) by.set(day, [...(by.get(day) ?? []), entry]);
     else if (near && Math.abs(dayNumber(entry.day) - dayNumber(near)) <= NEAR) around.push(entry);

@@ -9,6 +9,7 @@
 import { mostCommon } from './life.ts';
 import { casefold } from './text.ts';
 import { moodMonths, ranked } from './well.ts';
+import * as ru from './words.ts';
 
 /** Mood words with their numbers, as What made me well has them (well.ts: WORDS). */
 const WORDS = new Map([['rad', 5], ['great', 5], ['good', 4], ['meh', 3], ['okay', 3], ['ok', 3], ['bad', 2], ['awful', 1], ['terrible', 1]]);
@@ -109,7 +110,7 @@ export function moodSaid(moods: Moods, russian = false): string {
   const top = moods.times.filter(([, n]) => n === most).map(([mood]) => (russian ? `«${moodRu(mood)}»` : mood));
   if (top.length === 1) return `${most * 2 > moods.days ? (russian ? 'в основном' : 'mostly') : russian ? 'чаще всего' : 'most often'} ${top[0]}`;
   if (top.length === 2) return russian ? `одинаково часто ${top[0]} и ${top[1]}` : `as often ${top[0]} as ${top[1]}`;
-  return russian ? `поровну дней: ${list(top, 'и')}` : `${list(top, 'and')}, the same number of days each`;
+  return russian ? `по ${most} ${ru.plural(most, 'дню', 'дня', 'дней')}: ${list(top, 'и')}` : `${list(top, 'and')}, ${most} day${most === 1 ? '' : 's'} each`;
 }
 
 /** "98 were very good, 190 good and 8 awful": the days by mood, the best first. */

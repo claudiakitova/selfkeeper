@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
 import { dotsOf, type Often } from '../../core/often.ts';
+import { shorten } from '../../core/story.ts';
 import { Button, Card, T } from '../kit';
 import { useLargeText } from '../me/parts';
 import { useColors } from '../theme';
@@ -49,7 +50,7 @@ export function Said({ children }: { children: string }) {
 }
 
 /** Says it aloud too, for who doesn't see it come. */
-function useSaid(words: string) {
+export function useSaid(words: string) {
   useEffect(() => AccessibilityInfo.announceForAccessibility(words), [words]);
 }
 
@@ -65,7 +66,7 @@ export function DidISend({ onYes, onNo }: { onYes: () => void; onNo: () => void 
 }
 
 /** What I just did, with the way back. */
-export function DoneLine({ title, detail, onUndo }: { title: string; detail?: string; onUndo: () => void }) {
+export function DoneLine({ title, detail, onUndo, also }: { title: string; detail?: string; onUndo: () => void; also?: { title: string; go: () => void } }) {
   useSaid(title);
   return (
     <Card>
@@ -75,7 +76,10 @@ export function DoneLine({ title, detail, onUndo }: { title: string; detail?: st
           {detail}
         </T>
       ) : null}
-      <Button title="Undo" kind="quiet" onPress={onUndo} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+        <Button title="Undo" kind="quiet" onPress={onUndo} />
+        {also ? <Button title={also.title} kind="quiet" onPress={also.go} /> : null}
+      </View>
     </Card>
   );
 }
@@ -110,12 +114,14 @@ export function BackRow({ title, detail, back = 'Put it back', last, onPress }: 
 }
 
 /** What a row in a list becomes when I removed it: it stays in its place, where I tapped, with the way back, until I leave the page. */
-export function RemovedRow({ title = 'I removed it.', detail = UNDO_UNTIL, last, onUndo }: { title?: string; detail?: string; last?: boolean; onUndo: () => void }) {
+export function RemovedRow({ title = removedWords(), detail = UNDO_UNTIL, last, onUndo }: { title?: string; detail?: string; last?: boolean; onUndo: () => void }) {
   useSaid(title);
   return <BackRow title={title} detail={detail} back="Undo" last={last} onPress={onUndo} />;
 }
+/** "I removed: A garden of my own". `heavy`: words that aren't said again. */
+export const removedWords = (what = '', heavy = false): string => (what.trim() && !heavy ? `I removed: ${shorten(what.trim(), 70)}` : 'I removed it');
 /** Under what I removed for good. */
-export const UNDO_UNTIL = 'I can undo this until I leave this page.';
+export const UNDO_UNTIL = 'I can undo this until I leave this page';
 
 const styles = StyleSheet.create({
   row: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },

@@ -18,7 +18,7 @@ import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
 import { goTo } from '../go';
-import { Button, Card, Group, Icon, Label, Row, T } from '../kit';
+import { Button, Card, Group, Icon, Label, Row, T, useFieldWidth } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useLeftTyped, useTyping } from '../me/typing';
@@ -87,7 +87,7 @@ export type Removed = ReturnType<typeof useRemoved>;
 
 /** In place of a card I removed, outside a list. */
 export function RemovedCard({ one, gone }: { one: { id: string }; gone: Removed }) {
-  return <DoneLine title="I removed it." detail={UNDO_UNTIL} onUndo={() => gone.undo(one)} />;
+  return <DoneLine title="I removed it" detail={UNDO_UNTIL} onUndo={() => gone.undo(one)} />;
 }
 
 /** Says aloud what came in place of what I tapped, for who doesn't see it come. */
@@ -208,6 +208,7 @@ export function KeptLine({ words }: { words: string | null }) {
 export function DayPick({ value, onChange, none }: { value: string | null; onChange: (day: string | null) => void; none?: { on: boolean; onPress: () => void } }) {
   const { today } = useLife();
   const c = useColors();
+  const wide = useFieldWidth(90);
   const [other, setOther] = useState(false);
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
@@ -235,7 +236,7 @@ export function DayPick({ value, onChange, none }: { value: string | null; onCha
       {other ? (
         <View style={{ gap: 10 }}>
           <TextInput
-            style={[styles.field, { width: 90, backgroundColor: c.field, borderColor: c.soft, color: c.ink }]}
+            style={[styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }, wide]}
             value={day}
             onChangeText={(text) => type(month, text.replace(/\D/g, '').slice(0, 2))}
             keyboardType="number-pad"
@@ -267,7 +268,7 @@ export function Down({ open }: { open?: boolean }) {
 
 /** A list in which one opens in its place: rows, the card of the open one, rows. `card` is what stands there instead of a row, or null.
  * `line` is the small line of a row. */
-export function InPlace<One extends { id: string }>({ some, title, line, card, gone, onOpen }: { some: One[]; title: (one: One) => string; line: (one: One) => string; card: (one: One) => ReactNode; gone?: Removed; onOpen: (one: One) => void }) {
+export function InPlace<One extends { id: string }>({ some, title, line, card, gone, onOpen, removed }: { /** what stands there once I removed one */ removed?: (one: One) => string; some: One[]; title: (one: One) => string; line: (one: One) => string; card: (one: One) => ReactNode; gone?: Removed; onOpen: (one: One) => void }) {
   const parts: ReactNode[] = [];
   let rows: One[] = [];
   const close = () => {
@@ -286,7 +287,7 @@ export function InPlace<One extends { id: string }>({ some, title, line, card, g
     // what I removed has a group of its own, so it stays the same while others open and close around it
     const own = gone?.is(one) ? (
       <Group>
-        <RemovedRow last onUndo={() => (gone.undo(one), onOpen(one))} />
+        <RemovedRow title={removed?.(one)} last onUndo={() => (gone.undo(one), onOpen(one))} />
       </Group>
     ) : (
       card(one)
@@ -316,6 +317,11 @@ export function usePlanNote(): { write: (plan: Note) => void; takeBack: (id: str
     if (mine) saveNote(mine);
   };
   return { write: (plan) => (keep(plan.id), saveNote(plan)), takeBack: (id) => (keep(id), deleteNote(id)) };
+}
+
+/** Puts right words I typed, where they stand: a slip of the finger, or what I mean now. */
+export function Rewrite({ typing, field, label, words, onKeep, onClose }: { typing: string; field: Field; label: string; words: string; onKeep: (words: string, risky: boolean) => void; onClose: () => void }) {
+  return <Write typing={typing} field={field} label={label} placeholder={words} saved={words} button="Keep it" anyway="Keep it all the same" once close="Leave it as it was" onClose={onClose} onKeep={(now, risky) => (onKeep(now.trim(), risky), onClose())} />;
 }
 
 /** Removes my own words. A page can have many such buttons, so a screen reader hears which one this is. */

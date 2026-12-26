@@ -171,16 +171,18 @@ const HELLO = whole(
 
 /** Services whose copy this app doesn't read, as people type them, and what each is called. The ones it reads are in sources.ts. */
 const UNREAD: [typed: string, name: string][] = [
-  ['snapchat|snap|снапчат|снэпчат', 'Snapchat'], ['tiktok|tik tok|тикток|тик ток', 'TikTok'], ['vk|vkontakte|вк|вконтакте', 'VK'], ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
+  ['vk|vkontakte|вк|вконтакте', 'VK'], ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
   ['skype|скайп', 'Skype'], ['wechat', 'WeChat'], ['kakaotalk|kakao', 'KakaoTalk'], ['microsoft teams|teams', 'Teams'], ['reddit|реддит', 'Reddit'], ['pinterest|пинтерест', 'Pinterest'], ['tumblr', 'Tumblr'], ['threads', 'Threads'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon'], ['twitch', 'Twitch'], ['tinder|тиндер', 'Tinder'], ['hinge', 'Hinge'], ['bumble', 'Bumble'],
-  ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['day one', 'Day One'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
-  ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['letterboxd', 'Letterboxd'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
-  ['claude', 'Claude'], ['gemini', 'Gemini'], ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
+  ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
+  ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
+  ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
 ];
+/** The ones it reads beside the twelve (sources.ts: MORE_SOURCES), as people type them. */
+const READ_TOO = ['snapchat', 'snap', 'снапчат', 'снэпчат', 'tiktok', 'tik tok', 'тикток', 'тик ток', 'apple journal', 'journal', 'day one', 'journey', 'claude', 'gemini', 'letterboxd', 'storygraph'];
 const UNREAD_NAMES = UNREAD.map(([typed]) => typed).join('|');
 const UNREAD_WORDS = UNREAD.flatMap(([typed]) => typed.split('|'));
 
-const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk', ...UNREAD_WORDS];
+const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk', ...READ_TOO, ...UNREAD_WORDS];
 const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|смс|фото|фотографи[а-я]*|заметк[а-я]*|переписк[а-я]*|чат[а-я]*|данны[а-я]*|файл[а-я]*|архив[а-я]*|календар[а-я]*|контакт[а-я]*|шаг[а-я]*|здоровь[а-я]*|дневник[а-я]*|пост[а-я]*|музык[а-я]*|книг[а-я]*|вотсап|ватсап|телеграм|телеграмм|инстаграм|фейсбук|вк|вконтакте|почт[ауы]|письма|снапчат|тикток|вайбер|дискорд|одноклассники|пинтерест|реддит|скайп';
 const FILL = "my|all|the|more|old|new|other|in|into|here|to|from|on|off|and|of|or|it|this|you|app|selfkeeper|iphone|phone|computer|mac|pc|another|service|services|apps|accounts?|please|too|again|google's|apple's|own|life|past";
 const FILL_RU = 'мои|мой|мою|все|всю|весь|сюда|в|из|с|со|и|еще|новые|старые|другие|приложение|selfkeeper|айфона|телефона|компьютера|свои|себя|тебе|к|на|другой|сервис';
@@ -189,12 +191,12 @@ const ADD = whole(
   `(?:how|where) (?:do|can|should) i (?:add|import|connect|upload|sync)`,
   `(?:как|куда|где|можно|можно ли|хочу) (?:мне )?(?:добавить|подключить|загрузить|импортировать|перенести|залить|закинуть|привязать)(?: (?:${FILL_RU}|${SERVICE_NAMES_RU}|${SERVICE_NAMES.join('|')}))*`,
 );
-const READ_NAMES = SOURCES.flatMap(({ name }) => { const said = name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ''); return [said, ...said.split(' ').filter((word) => word !== 'maps' && word !== 'timeline')]; }).join('|');
+const READ_NAMES = SOURCES.flatMap(({ name }) => { const said = name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ''); return [said, ...said.split(' ').filter((word) => word !== 'maps' && word !== 'timeline')]; }).concat(READ_TOO).join('|');
 const WHAT_OF = "(?:'?s)?(?: (?:messages|chats|chat|data|posts|stories|snaps|videos|photos|history|account|messenger|dms|export|download|files|calls|likes|comments))*";
 /** "Can you read my Snapchat?", "Does it work with Telegram?" */
 const READS = whole(
-  `(?:can|could|do|does|will|would|is) ${IT} (?:also |able to )*(?:read|support|import|use|take|open|include|see|have|show|work with|connect to|connect with|sync with|compatible with|understand)(?: (?:my|from|data from|messages from|the|chats from))* (?:${UNREAD_NAMES}|${READ_NAMES}|gmail|e ?mails?)${WHAT_OF}(?: too| as well| also)?`,
-  `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES})${WHAT_OF}`,
+  `(?:can|could|do|does|will|would|is) ${IT} (?:also |able to )*(?:read|support|import|use|take|open|include|see|have|show|work with|connect to|connect with|sync with|compatible with|understand)(?: (?:my|from|data from|messages from|the|chats from|chats with))* (?:${UNREAD_NAMES}|${READ_NAMES}|gmail|e ?mails?)${WHAT_OF}(?: too| as well| also)?`,
+  `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES}|${READ_TOO.filter((name) => !/^(?:snap|journal|journey|claude)$/.test(name)).join('|')})${WHAT_OF}`,
   `(?:а )?(?:ты |оно |приложение |selfkeeper )?(?:читаешь|читает|поддерживаешь|поддерживает|умеешь читать|понимает|видит|берет)(?: ли)?(?: (?:ты|оно|приложение|selfkeeper|мой|мои|переписку|сообщения|из|в|данные))* (?:${UNREAD_NAMES}|${READ_NAMES}|телеграм|вотсап|ватсап|инстаграм|фейсбук)`,
 );
 const unreadIn = (q: string) => UNREAD.find(([typed]) => new RegExp(`(?<![\\p{L}])(?:${typed})(?:'?s)?(?![\\p{L}])`, 'u').test(q))?.[1] ?? null;
@@ -215,6 +217,26 @@ const REMINDS = whole(
   '(?:(?:ты|можешь|можешь ли|умеешь|будешь|selfkeeper|приложение) )+(?:мне )?(?:(?:напоминать|напомнить|напоминаешь|напоминает)(?: (?:мне )?(?:о|об|про) (?:дн(?:е|ях|и|ень) рождени[яй]|дат\\p{L}*|годовщин\\p{L}*|праздник\\p{L}*))?|присылать уведомления|присылаешь уведомления)', '(?:есть|есть ли) (?:(?:тут|здесь) )?(?:напоминания|уведомления)',
 );
 
+/** "Stop asking me questions", "Don't show me memories", "What did I hide?": the page in Settings where that is chosen. */
+const STOP_IT = "(?:(?:please|can you|could you|will you|would you|can i|how do i|how can i|how to|i want (?:you )?to|let me) )*(?:stop|don't|dont|do not|never|no more|turn off|switch off|disable|hide|get rid of|(?:i )?(?:don't|dont|do not) (?:want|like|need)(?: (?:to (?:see|get|have)|you to|any more|any))?)";
+const DOING_IT = '(?: (?:ask|asking|show|showing|bring|bringing|suggest|suggesting|remind|reminding|send|sending|give|giving))?(?: me)?(?: (?:up|about|of|with|any|any more|all|all the|all these|the|my|these|those|so many|more|daily|old|your))*';
+const COMING_UP = '(?:questions?|memories|birthdays?|dates|suggestions|(?:people|someone|anyone|friends) to (?:write to|text|call)|one thing for today)';
+const FOR_GOOD = '(?: (?:up|anymore|any more|every day|all the time|again|please|at all|by itself|on me|on today|here))*';
+const STOP_UP = whole(
+  `${STOP_IT}${DOING_IT} ${COMING_UP}${FOR_GOOD}`,
+  `(?:please )?(?:stop|don't|dont|do not) (?:ask|asking) me(?: (?:anything|stuff|things|so much|so many things))?${FOR_GOOD}`,
+  // not "I don't want to call anyone": that is about me, not about the app
+  `(?:please )?(?:stop|don't|dont|do not) (?:suggest|suggesting|ask|asking|tell|telling|remind|reminding)(?: me)?(?: to)? (?:write|writing|text|texting|call|calling|message|messaging)(?: to)? (?:people|anyone|anybody|someone|friends|old friends)${FOR_GOOD}`,
+  '(?:пожалуйста )?(?:больше )?(?:не|хватит|перестань|прекрати)(?: (?:мне|меня))?(?: (?:надо|нужно|хочу))?(?: (?:задавай|задавать|спрашивай|спрашивать|показывай|показывать|видеть|предлагай|предлагать|напоминай|напоминать))+(?: (?:мне|меня|больше|мои|свои|эти))*(?: (?:вопросы|вопросов|воспоминания|даты|дни рождения|кому написать|писать (?:людям|друзьям|кому то)|ни о чем))?(?: больше)?',
+  '(?:как |можно )?(?:отключить|выключить|убрать|отключи|выключи|убери) (?:вопросы|воспоминания|даты|предложения(?: написать)?|подсказки)',
+);
+const HID = whole(
+  "(?:what|which (?:things|people|dates|memories|questions)|who|whom) (?:did i|have i|i|i've|ive) (?:hide|hidden|hid|take out|taken out|put away|turn off|turned off|switch off|switched off|mute|muted|remove|removed)(?: (?:here|so far|before|from (?:me|today|people)))?", '(?:show me |where (?:is|are) )?(?:everything|the things|things|what|all) (?:that )?(?:i|i\'ve|ive) (?:hid|hidden|took out|put away)',
+  "(?:where|how) (?:can|do) i (?:find|see|bring back|get back|unhide|restore) (?:what|the things|things|everything) (?:that )?i (?:hid|have hidden|took out)", 'что (?:я )?(?:скрыла?|спрятала?|убрала?|отключила?)(?: здесь)?', '(?:где|как вернуть) то что я (?:скрыла?|спрятала?|убрала?)', 'как вернуть (?:скрытое|спрятанное)',
+  // the question about two names, which I can hide on People
+  "(?:(?:how|where) (?:can|do) i |i want to )?(?:bring back|get back|unhide|restore) (?:the )?(?:(?:question|box|section|card|part) )?(?:(?:about|with|on|for) )?(?:the )?(?:same person|two names|names that may be one person)(?: (?:question|box|section|card|part))?",
+);
+
 const DELETE = whole(
   `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
   '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
@@ -225,17 +247,33 @@ const DELETE = whole(
 
 /** Whose copy each kind came from, and what a Russian answer calls it. WhatsApp's chats and Apple's Health aren't here:
  * they come from my own phone, and those companies say they can't read them. */
+/** "Where are my notes?", "How do I change what I wrote yesterday?": where my own words are, and what I can do with them there. */
+const WHAT_I_WROTE = '(?:(?:my |the |a |an |all my |old |own )*(?:notes?|diary|journal|lines?|entry|entries|answers?|words)|(?:everything |all |the (?:things|lines?|notes?) )?(?:that )?(?:what )?i(?:\'ve|ve| have)? (?:wrote|written|typed|write|type|said)(?: down)?)(?: (?:about (?:today|a day|the day)|here|in here|in this app|in the app|today|yesterday|before|earlier|last (?:week|month|year)|down))*';
+/** Light or dark. */
+const DARK_MODE = whole(
+  '(?:(?:how (?:do|can|to)(?: i)?|can i|where (?:is|can i find)|is there(?: a| any)?|turn on|turn off|switch(?: to| on| off)?|change to|use|set|have|the|a) )*(?:dark|light|night) (?:mode|theme|look)(?: (?:on|off))?',
+  '(?:(?:как|где|можно|есть ли|включить|выключить|сделать|мне|поставить) )*(?:темн|светл|ночн)\\p{L}+ (?:тем[ау]|режим|оформление)(?: (?:включить|выключить|включается))?',
+);
+const MY_WRITING = whole(
+  `where(?:'s| is| are| did| do| does| can| will)? (?:i (?:find|see|read|open|get) )?${WHAT_I_WROTE}(?: (?:go|gone|kept|saved|stay|end up|live))?`,
+  `(?:(?:how|where) (?:do|can|could|to|should)(?: i)? |can i |i want to |let me )(?:find|see|read|open|change|edit|fix|correct|rewrite|update|delete|remove|erase|take back|undo) ${WHAT_I_WROTE}`,
+  '(?:а )?где (?:(?:все )?мо[йяи] (?:заметк[аи]|записи|дневник|слова|ответы)|(?:все )?то что я (?:писала?|написала?|записала?)|(?:найти|посмотреть) (?:мои (?:заметки|записи)|то что я (?:писала?|написала?|записала?)))(?: (?:вчера|сегодня|раньше|здесь))*',
+  '(?:как|где|можно(?: ли)?) (?:мне )?(?:изменить|исправить|поправить|удалить|найти|переписать) (?:(?:мою|свою|мои|свои|эту) )?(?:заметк[уи]|запис[ьи]|строчк[уи]|то что я (?:писала?|написала?|записала?))(?: (?:вчера|сегодня|раньше|здесь))*',
+);
 const HAD: Record<string, [company: string, russian: string]> = {
   searches: ['Google', 'поиск'], 'location history files': ['Google', 'мои места'], 'YouTube videos watched': ['Google', 'просмотры на YouTube'], 'calendar events': ['Google', 'календарь'], 'Keep notes': ['Google', 'заметки'],
   'Facebook posts': ['Facebook', 'посты'], 'Messenger chats': ['Facebook', 'переписки'],
   'Instagram posts': ['Instagram', 'посты'], 'Instagram stories': ['Instagram', 'сторис'], 'Instagram chats': ['Instagram', 'переписки'],
   'X posts': ['X', 'посты'], 'Telegram chats': ['Telegram', 'переписки'], 'songs played (Spotify)': ['Spotify', 'музыка'], 'Netflix titles watched': ['Netflix', 'просмотры'],
-  'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
+  'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'chats with Claude': ['Claude', 'разговоры'], 'chats with Gemini': ['Google', 'разговоры с Gemini'],
+  'Snapchat chats': ['Snapchat', 'переписки'], 'TikTok chats': ['TikTok', 'переписки'], 'searches on TikTok': ['TikTok', 'поиск'], 'TikTok posts': ['TikTok', 'видео'],
+  'films in my Letterboxd diary': ['Letterboxd', 'фильмы'], 'books read (StoryGraph)': ['StoryGraph', 'книги'], 'Day One entries': ['Day One', 'дневник'], 'Journey entries': ['Journey', 'дневник'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
 };
 /** What a company is called when I type it. Meta is both of its apps here. */
 const CALLED: Record<string, string[]> = {
   google: ['Google'], гугл: ['Google'], youtube: ['Google'], ютуб: ['Google'], facebook: ['Facebook'], фейсбук: ['Facebook'], instagram: ['Instagram'], инстаграм: ['Instagram'], meta: ['Facebook', 'Instagram'], мета: ['Facebook', 'Instagram'], twitter: ['X'], твиттер: ['X'], x: ['X'],
   telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
+  snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
 };
 const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
 const KNOWS = whole(
@@ -385,6 +423,24 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       'Selfkeeper читает то, что я ему даю, а когда я спрашиваю, ищет и считает, всё на этом телефоне. Под ответом сказано, откуда он.',
       { open: 'kept' },
     );
+  }
+  if (HID.test(q)) return answer('Everything I hid is on one page, with the way back.', 'Всё скрытое есть на одной странице, и там же его можно вернуть.', { open: 'comesup' });
+  if (STOP_UP.test(q)) {
+    return answer(
+      'I choose that in Settings, under What comes up by itself: memories, dates, people to write to, one thing for today and questions, each on or off.',
+      'Это выбирается в настройках, на странице «What comes up by itself»: воспоминания, даты, кому написать, одно дело на сегодня и вопросы. Каждое можно включить или выключить.',
+      { open: 'comesup' },
+    );
+  }
+  if (MY_WRITING.test(q)) {
+    return answer(
+      'In My story, each under its year and month, and on the page of its day. There I can change it or take it out. A word from it, asked here, finds it too.',
+      'В «My story», под своим годом и месяцем и на странице своего дня. Там это можно изменить или убрать. А ещё можно спросить здесь: хватит одного слова оттуда.',
+      { open: 'story' },
+    );
+  }
+  if (DARK_MODE.test(q)) {
+    return answer('In Settings, near the top: Dark mode. It can be on, off, or the same as my phone.', 'В настройках, сверху: Dark mode. Включить, выключить или как на телефоне.', { open: 'settings' });
   }
   if (DELETE.test(q)) {
     return answer(

@@ -9,8 +9,9 @@ import { Alert, Linking, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { typedLine } from '../../../core/typed.ts';
 import { goTo } from '../../../ui/go';
-import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
+import { Button, Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { canLock, mayTurnOff, turnOn } from '../../../ui/Lock';
 import { Choice, Choices, Section } from '../../../ui/me/parts';
@@ -31,7 +32,7 @@ function writeToClaudia(): void {
 }
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked, typed } = useLife();
   const [lockSaid, setLockSaid] = useState<string | null>(null);
   const setLock = async (on: boolean) => {
     if (on === locked) return;
@@ -48,7 +49,7 @@ export default function Settings() {
       also + START_OVER,
       [
         { text: 'Keep everything', style: 'cancel' },
-        { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
+        { text: 'Delete everything', style: 'destructive', onPress: () => void startAgain() },
       ],
     );
 
@@ -67,6 +68,11 @@ export default function Settings() {
             ))}
           </Choices>
         </View>
+      </Group>
+
+      <Section>What it shows me</Section>
+      <Group>
+        <Row icon="star" tint="mood" title="What comes up by itself" detail="Memories, dates, people to write to and questions, each on or off, and everything I hid" onPress={() => goTo('/comesup')} last />
       </Group>
 
       {canLock ? (
@@ -103,7 +109,7 @@ export default function Settings() {
           <Section>My data</Section>
           <Group>
             <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} />
-            <Row icon="heart" tint="people" title="People I remember" detail="Whom Selfkeeper should never suggest writing to" onPress={() => goTo('/remembered')} last={!usesPhotos} />
+            <Row icon="heart" tint="people" title="People I remember" detail="Someone who has died: no birthday comes up, and nothing suggests writing to them" onPress={() => goTo('/remembered')} last={!usesPhotos} />
             {usesPhotos ? (
               <Row
                 icon="refresh"
@@ -123,7 +129,7 @@ export default function Settings() {
           <Section>Trying it out</Section>
           <Group>
             {sample ? (
-              <Row icon={ownLife ? 'person' : 'camera'} tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with my photos'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
+              <Row icon="person" tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with what I have'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
             ) : null}
             {!sample ? (
               <Row
@@ -141,29 +147,37 @@ export default function Settings() {
 
       <Section>Something wrong, or an idea?</Section>
       <Group>
-        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, with only the version filled in" onPress={writeToClaudia} last />
+        <Row icon="mail" tint="people" title="Write to Claudia" detail="Claudia Kitova makes Selfkeeper. My mail app opens, and only the version and whether it is iPhone or Android are filled in" onPress={writeToClaudia} last />
       </Group>
 
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
         {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
       </T>
 
-      <View style={{ gap: 10, marginTop: 28 }}>
-        <Section>Start over</Section>
-        <T kind="small" soft>
-          {also}{START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
+      {/* marked as what it is, apart from everything else here: a red box with a warning sign */}
+      <View style={{ gap: 12, marginTop: 28, padding: 16, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1.5, borderColor: c.bad, backgroundColor: `${c.bad}14` }}>
+        <View accessible accessibilityRole="header" accessibilityLabel="Danger zone" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="warning" size={18} color={c.bad} />
+          <T kind="subheading" style={{ color: c.bad, flexShrink: 1 }}>
+            Danger zone
+          </T>
+        </View>
+        <T style={{ fontWeight: '600' }}>This can’t be undone</T>
+        <T kind="small">
+          {also}{START_OVER} Selfkeeper asks me once more first.
         </T>
+        {!sample && typedLine(typed) ? <Button title="Save what I typed as a file first" kind="outline" onPress={() => goTo('/kept')} /> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Asks once more before deleting"
           onPress={startOver}
           style={({ pressed }) => [
             { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, paddingVertical: 12 },
-            { borderRadius: 999, borderWidth: 1.5, borderColor: c.bad, backgroundColor: pressed ? c.field : 'transparent' },
+            { borderRadius: 999, backgroundColor: c.danger, opacity: pressed ? 0.75 : 1 },
           ]}
         >
-          <Icon name="restart" size={16} color={c.bad} />
-          <T kind="subheading" style={{ color: c.bad, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
+          <Icon name="trash" size={16} color={c.onDanger} />
+          <T kind="subheading" style={{ color: c.onDanger, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
         </Pressable>
       </View>
     </Screen>

@@ -15,6 +15,7 @@ import {
   keptTotal,
   leftOutLines,
   meToday,
+  calledMe,
   myName,
   nextWords,
   personRowLine,
@@ -45,6 +46,10 @@ test('the name on Me: the one I typed, else the one worked out from my chats, el
   assert.equal(myName([], files.me), 'Irene Brooks');
   assert.equal(myName([], ['irene', 'irene brooks']), 'Irene Brooks');
   assert.equal(myName([], []), null);
+  // on the page I am called what I typed, and by my first name when it is the full one my chats have
+  assert.equal(calledMe('Mary Ann', 'Mary Ann', files.me), 'Mary Ann');
+  assert.equal(calledMe('irene brooks', 'irene brooks', files.me), 'irene');
+  assert.equal(calledMe('', 'Irene Brooks', files.me), 'Irene');
   assert.equal(initials('Irene Brooks'), 'IB');
   assert.equal(initials('Leo'), 'L');
 });
@@ -122,6 +127,12 @@ test('people: found by a name in the other alphabet or by a short name', () => {
   assert.deepEqual(findPeople(russian, 'Sergey').people.map((p) => p.name), ['Сергей Лебедев']);
   assert.deepEqual(findPeople(russian, 'Сережа').people.map((p) => p.name), ['Сергей Лебедев']); // ё read as е
   assert.deepEqual(findPeople(russian, 'constructor').people, []);
+});
+
+test('A to Z begins with names: phone numbers and dashes come after them', () => {
+  const of = ['+49 170 1234567', 'Zoe', '...', '(030) 1234', 'Anna Berg'].map((name) => ({ name, group: false, messages: 1, first: '2020-01-01', last: '2020-01-01' })) as never;
+  assert.deepEqual(findPeople(of, '', 'name').people.map((p) => p.name).slice(0, 2), ['Anna Berg', 'Zoe']);
+  assert.equal(findPeople(of, '', 'name').people[4].name, '...');
 });
 
 test("a person's row on People: who they are to me in my words, else when we last wrote; never a count", () => {

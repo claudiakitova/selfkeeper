@@ -50,6 +50,8 @@ SERVICES = [
      "how": "Tick only Extended streaming history, then Request data."},
 ]
 NAMES = {service["key"]: service["name"] for service in SERVICES}
+# read too, and told apart when they arrive, with no steps on the page
+NAMES |= {"journal": "Apple Journal", "dayone": "Day One", "journey": "Journey", "claude": "Claude", "snapchat": "Snapchat", "tiktok": "TikTok", "letterboxd": "Letterboxd", "storygraph": "StoryGraph"}
 
 BY_NAME = [  # how each service names its download
     ("google", r"^takeout-\d{8}T\d{6}Z?(-\d+)*\.(zip|tgz)$"),
@@ -60,6 +62,10 @@ BY_NAME = [  # how each service names its download
     ("linkedin", r"^(basic|complete)_linkedindataexport_.+\.zip$"),
     ("netflix", r"^netflixviewinghistory.*\.csv$"),
     ("goodreads", r"^goodreads_library_export.*\.csv$"),
+    ("journal", r"^applejournalentries.*\.zip$"),
+    ("snapchat", r"^mydata~\d+.*\.zip$"),
+    ("tiktok", r"^(tiktok_data_\d+.*\.zip|user_data(_tiktok)?\.(json|zip))$"),
+    ("letterboxd", r"^letterboxd-.+-utc.*\.zip$"),
     ("whatsapp", r"^(whatsapp|chat de whatsapp|conversa do whatsapp|discussion whatsapp|czat whatsapp|чат whatsapp).*\.(zip|txt)$"),
 ]
 BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside it
@@ -71,6 +77,14 @@ BY_CONTENT = [  # a zip with an unfamiliar name: told apart by the files inside 
     ("facebook", lambda names: any(re.search(r"(?:^|/)messages/[^/]+_\d+\.json$", name) for name in names)),  # the encrypted Messenger chats
     ("linkedin", lambda names: any(name.rsplit("/", 1)[-1] == "Positions.csv" for name in names)),
     ("chatgpt", lambda names: any(re.fullmatch(r"conversations(?:-\d+)?\.json", name) for name in names) and ("index.html" in names or "chat.html" in names)),  # a big one comes in parts; earlier exports had chat.html
+    ("claude", lambda names: "conversations.json" in names and "users.json" in names),
+    ("snapchat", lambda names: "json/chat_history.json" in names),
+    ("tiktok", lambda names: any(re.fullmatch(r"(?:.*/)?user_data[^/]*\.json", name) for name in names)),
+    ("letterboxd", lambda names: "diary.csv" in names and "ratings.csv" in names),
+    ("journal", lambda names: any(name.startswith("AppleJournalEntries") for name in names)),
+    ("journey", lambda names: any(re.fullmatch(r"(?:.*/)?\d{13}-[0-9a-f]{16}\.json", name) for name in names)),
+    ("dayone", lambda names: all(re.match(r"[^/]+\.json$|(?:photos|videos|audios|pdfs)/", name) for name in names) and any(name == "Journal.json" or re.match(r"(?:photos|videos|audios|pdfs)/", name) for name in names)
+     and any(name.endswith(".json") for name in names)),
     ("netflix", lambda names: any(name.endswith("ViewingActivity.csv") for name in names)),
     ("whatsapp", lambda names: any(name.rsplit("/", 1)[-1] == "_chat.txt" for name in names)),
 ]

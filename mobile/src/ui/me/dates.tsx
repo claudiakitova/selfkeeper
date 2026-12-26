@@ -12,6 +12,7 @@ import type { Memory, MonthLine, Then } from '../../core/lasttime.ts';
 import type { Life } from '../../core/life.ts';
 import { shortName } from '../../core/person.ts';
 import { shorten, tripCover } from '../../core/story.ts';
+import { RemovedRow } from '../ahead/parts';
 import { goTo } from '../go';
 import { Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -45,10 +46,13 @@ type Dated = {
   memories: Map<string, Memory>;
   /** the times before, for a row that is open */
   before: (date: Sure) => Then[];
+  /** whether I took it off just now: its row says so, with Undo */
+  isOff: (date: Sure) => boolean;
+  onOff: (date: Sure, off: boolean) => void;
 };
 
 /** The dates of one month, or the plans for the whole year. */
-export function Dates({ dates: every, year, name, memories, before }: Dated) {
+export function Dates({ dates: every, year, name, memories, before, isOff, onOff }: Dated) {
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const most = mostOf(every);
@@ -63,8 +67,10 @@ export function Dates({ dates: every, year, name, memories, before }: Dated) {
         const on = open === date.key;
         const memory = memories.get(date.key);
         const times = on ? before(date) : [];
+        const last = i === dates.length - 1 && !folds;
+        if (isOff(date)) return <RemovedRow key={date.key} title="This date doesn’t show anymore" detail={date.text} last={last} onUndo={() => onOff(date, false)} />;
         return (
-          <View key={date.key} style={{ borderBottomWidth: i === dates.length - 1 && !folds ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+          <View key={date.key} style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${date.text}. ${onDay(date, year)}${memory ? `. ${memory.whole}` : ''}`}
@@ -86,6 +92,8 @@ export function Dates({ dates: every, year, name, memories, before }: Dated) {
                   <Button title={date.day ? 'Plan something for this day' : 'Plan something for it'} icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { date: (date.day && date.day > today ? date.day : date.day ? today : date.month) ?? year } })} />
                 )}
                 {life ? <Where date={date} life={life} /> : null}
+                {/* a plan of mine is changed or deleted instead */}
+                {date.plan ? null : <Button title="Hide this date" label={`Hide this date: ${date.text}`} icon="close" kind="quiet" onPress={() => (setOpen(null), onOff(date, true))} />}
               </View>
             ) : null}
           </View>
@@ -114,11 +122,12 @@ const LONG = 260; // letters of one line of mine here; the day's page has all of
 function Before({ then: { day, until, lines, photoIds }, known }: { then: Then; known: string }) {
   const c = useColors();
   const at = until ? span(day, until) : when(day);
+  const said = known.startsWith(at);
   const open = () => goTo(until ? { pathname: '/trip/[id]', params: { id: day } } : { pathname: '/day/[day]', params: { day } });
   return (
     <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, opacity: pressed ? 0.6 : 1 })}>
-        {known.startsWith(at) ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
+      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, minHeight: said ? 0 : 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        {said ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
         {lines.map((line) => (
           <View key={line.key} style={{ gap: 1 }}>
             <T kind="small">{`“${shorten(line.text, LONG)}”`}</T>

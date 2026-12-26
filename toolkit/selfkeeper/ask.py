@@ -299,6 +299,8 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
     ("diary journal дневник дневнике дневника", ("diary",)),
     ("search searched google googled искала искал гуглила гуглил", ("searches",)),
 ) for word in group.split()}
+# such a word that my own lines say too: «Уволили из "Лазури"» answers «Когда меня уволили?» better than a list of jobs
+SAID_TOO = {stem("уволили")}
 # Left out on purpose, though they often say how someone felt: "down", "low", "well", "fine", "okay" and "doing" are
 # too common in other senses ("wrote down", "did the trip go well", "okay, when did I...", "what was I doing in 2021"),
 # "rested" becomes "rest" ("the rest of the year"), and "cycle" becomes "cycl", which "cycling" shares.
@@ -1130,13 +1132,15 @@ def messages_of(found):
     return out
 
 
-FAR_MORE = 10  # times the messages of anyone else with the same name: the one a first name means
+FAR_MORE = 10  # times the messages: an old chat called just "Leo" gives way to the Leo I wrote so much more with
+MORE = 3  # times the messages of anyone else with the same name: the one a first name means
 
 
-def who_is_named(names, messages):
+def who_is_named(names, messages, typed):
     """Of the people each word of a question could name, those it means. "Tom" is the Tom whose chat is called just that,
-    not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is. Else, when
-    several are left, the one I wrote with far more than with each of the others. With neither, all of them stay."""
+    not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is; unless there is
+    a Tom I wrote far more with (never for a family word: "Mom" isn't "Mom of Anna"). Else, when several are left, the
+    one I wrote with much more than with each of the others. With neither, all of them stay."""
     if not any(len(each) > 1 for each in names):
         return names
     times = Counter(name for each in names for name in each)  # how many of the question's words name each person
@@ -1144,15 +1148,28 @@ def who_is_named(names, messages):
     def size(name):
         return sum(not word.isdigit() for word in WORD.findall(called(name)))
 
+    def first(name):
+        return next(iter(WORD.findall(called(name))), "").casefold()
+
     out = []
-    for each in names:
+    for each, word in zip(names, typed):
         if len(each) > 1:
             whole = {name for name in each if size(name) <= times[name]}
             longest = max(map(size, whole), default=0)
-            each = {name for name in whole if size(name) == longest} or each
+            left = {name for name in whole if size(name) == longest} or each
+            if longest == 1:
+                had = max(1, *(messages.get(name, 0) for name in left))
+                far = {name for name in each - left if first(name) in set(map(first, left)) and not ru.is_family(first(name))
+                       and messages.get(name, 0) >= FAR_MORE * had}
+                left = far or left
+            written = {name for name in left if first(name) == word}  # "Anna" is an Anna before she is an Аня
+            if written:
+                had = max(1, *(messages.get(name, 0) for name in written))
+                left = {name for name in left if name in written or messages.get(name, 0) >= FAR_MORE * had}
+            each = left
         if len(each) > 1:
             most, second = sorted((messages.get(name, 0) for name in each), reverse=True)[:2]
-            if most >= FAR_MORE * max(1, second):
+            if most >= MORE * max(1, second):
                 each = {name for name in each if messages.get(name, 0) == most}
         out.append(each)
     return out
@@ -1321,6 +1338,8 @@ def across(own, typed, capital):
         if capital[n]:
             alts[n].add(other_alphabet(said))
         alts[n].update(stem(english) for english in ru.meanings(said))  # «познакомилась» also finds "Met"
+        if said in ru.FAMILY_RU:  # "mom" also finds «Мама» of my contacts, as «мама» finds "Mom"
+            alts[n].add(stem(ru.FAMILY_RU[said][0]))
     return alts, fulls, places
 
 
@@ -1377,7 +1396,7 @@ def people_in(reading, ready):
                     more.add(part_stem)
         names.append(found)
         alts.append(more)
-    return who_is_named(names, ready["messages"]), alts
+    return who_is_named(names, ready["messages"], reading["typed"]), alts
 
 
 # What an apostrophe leaves of a short form is no word: "Why don't I" is not about Don, nor "we'll" about anyone.
@@ -1405,7 +1424,7 @@ def read(question, today=None):
         stemmed = stem(word)
         if stemmed in SAD or stemmed in HAPPY:
             feelings.add(stemmed)
-        if stemmed not in MONTH_WORDS and stemmed not in HINTS and stemmed not in SELECTORS and len(stemmed) > 1:
+        if stemmed not in MONTH_WORDS and (stemmed not in HINTS or stemmed in SAID_TOO) and stemmed not in SELECTORS and len(stemmed) > 1:
             if AFTER_IN.search(rest_[:match.start()]):
                 after_in.add(len(own))
             own.append(stemmed)
@@ -1413,7 +1432,7 @@ def read(question, today=None):
     for word in (found.casefold() for found in WORD.findall(quoted)):
         if word not in STOP and not word.isdigit():
             word = ONE_WORD.get(word, word)
-            if stem(word) not in MONTH_WORDS and stem(word) not in HINTS:
+            if stem(word) not in MONTH_WORDS and (stem(word) not in HINTS or stem(word) in SAID_TOO):
                 own.append(stem(word))
                 typed.append(word)
     upper = {found.casefold() for found in WORD.findall(question) if found[0].isupper()}  # a name may start the question
@@ -1488,6 +1507,16 @@ TYPO_TARGETS = _typo_targets()
 ASKING = {stem(word) for word in "when where which what whose когда почему зачем сколько откуда".split()}
 
 
+def stands_for_someone(question, typed):
+    """The word stands where somebody's name does: "Marta's birthday", "when did I meet Marta", «день рождения Марты». A
+    name nobody here has is then a name I haven't written yet, not Malta misspelled."""
+    word = re.escape(typed)
+    return re.search(
+        r"(?<!\w)(?:meet|met|marry|married|date|dated|dating|know|call|called|hug|hugged|kiss|kissed|invite|invited|with|who(?:['’]?s| is| was)|(?:write|wrote|writing|written|talk|talked|talking|speak|spoke|spoken|said|say) (?:to|with)"
+        r"|встретила?|познакомил\w*(?: со?)?|знаком\w* со?|зна[юел]\w*|писал\w*|(?:по)?звонил\w*|кто(?: так(?:ая|ой))?|д(?:ень|ня) рождения(?: у)?|др(?: у)?|со?|у) " + word + r"(?!\w)"
+        r"|(?<!\w)" + word + r"(?:['’]s(?!\w)|s? (?:birthday|bday)| (?:день рождения|др)(?!\w))", question, re.IGNORECASE) is not None
+
+
 def corrected(found, question, today=None):
     """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word that is no word (in
     no record, not an everyday word, words.COMMON and ORDINARY) is read as the one name, place or title of my life one
@@ -1525,7 +1554,10 @@ def corrected(found, question, today=None):
             extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and other[0] == word[0] and one_edit(word, other)}  # "rain" is not Main
         else:
             continue
+        place_of = lambda other: TYPO_TARGETS.get(len(other), {}).get(other)  # noqa: E731
         found_ = near | extra
+        if any(place_of(other) for other in found_) and stands_for_someone(question, typed):
+            found_ = {other for other in found_ if not place_of(other)}
         meaning = {TYPO_TARGETS.get(len(other), {}).get(other) or other for other in found_}  # the forms of a place are one
         if len(meaning) == 1:
             target = min(found_, key=lambda other: (other not in near, len(other), other))

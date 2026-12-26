@@ -1,20 +1,21 @@
 // What Me shows of what is ahead of me: one card at most, and the rows under it.
 //
-// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, a plan
+// The card, in this order: a clock that runs, what I dreaded and may look at again, the answer from a year ago, my own plan for today, a plan
 // these pages wrote whose day is over, and else one small thing for today. In a month I handle with care only the clock is left: nothing is asked and nothing is offered.
 //
 // Phone-only.
 
 import { dateIn, type Page, type RowKey } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
+import { comesUp } from './comesup.ts';
 import { choreThings, runningChore, startedOn, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
 import { addDays } from './dates.ts';
 import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './dread.ts';
 import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
-import { todaysThing, type OneThing } from './onething.ts';
-import { didItHappen, plannedFor } from './planned.ts';
+import { todaysThing, type Hide, type OneThing } from './onething.ts';
+import { didItHappen, plannedFor, toCome } from './planned.ts';
 import { mayMention, namesGone } from './thisday.ts';
 import { wishesLine, WISHES_INVITE, type Wish } from './wishes.ts';
 
@@ -31,6 +32,8 @@ export type MeCard = {
   happened?: Note;
   /** there is another one to show instead */
   more?: boolean;
+  /** I can hide it, so that it isn't offered again */
+  hide?: Hide;
 };
 
 type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; /** my own notes: a plan of these pages whose day is over is asked about once */ notes?: readonly Note[]; mine: Mine; today: string };
@@ -53,18 +56,26 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
       ...(dread.asked === null ? { asks: { kind: 'dread', id: dread.id } } : {}),
     };
   }
+  if (!comesUp(mine, 'card')) return null; // the clock and what I closed until today are mine to come back to
   const move = moveToday(moves, today);
   if (move) {
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
   const all = [...things, ...choreThings(chores, today, things.length)];
-  const past = didItHappen(notes, mine, today, (words) => mayMention(mine, words) && !namesGone(mine, words));
-  if (past && skipped === 0) {
+  const may = (words: string) => mayMention(mine, words) && !namesGone(mine, words);
+  // what I planned for this very day comes before anything the app would think of
+  const due = notes.filter((note) => note.date === today && toCome(note, today) && may(`${note.title} ${note.note}`));
+  if (skipped < due.length) {
+    const plan = due[skipped];
+    return { label: 'My plan for today', title: plan.title, detail: plan.note.trim().split('\n')[0], button: 'Open it', to: '/note', params: { id: plan.id }, more: due.length + all.length > 1 };
+  }
+  const past = didItHappen(notes, mine, today, may);
+  if (past && skipped === due.length) {
     return { label: plannedFor(past, today), title: past.title, detail: 'Did it happen?', button: '', to: '', happened: past, asks: { kind: 'planned', id: past.id }, more: all.length > 0 };
   }
-  const thing = todaysThing(all, today, past ? skipped - 1 : skipped);
-  return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
+  const thing = todaysThing(all, today, skipped - due.length - (past ? 1 : 0));
+  return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1, hide: thing.hide } : null;
 }
 
 /** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found

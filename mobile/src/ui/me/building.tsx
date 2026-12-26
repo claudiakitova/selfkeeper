@@ -5,10 +5,10 @@ import { View } from 'react-native';
 import { inWords, showBar, type Building } from '../../core/progress.ts';
 import { nextStep } from '../../core/today.ts';
 import { goTo } from '../go';
-import { Card, Pill, T } from '../kit';
+import { Button, Card, Pill, T } from '../kit';
 import { useColors } from '../theme';
 
-export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() => void) | null }) {
+export function BuildingCard({ now, onPhotos, onNoPhotos }: { now: Building; onPhotos: (() => void) | null; onNoPhotos: () => void }) {
   const c = useColors();
   if (!now.next) return null;
   const step = nextStep(now.next);
@@ -33,6 +33,7 @@ export function BuildingCard({ now, onPhotos }: { now: Building; onPhotos: (() =
         </View>
         <Pill title={step.button} onPress={go} />
       </View>
+      {now.next.why === 'photos' ? <Button title="Not my photos" kind="quiet" onPress={onNoPhotos} /> : null}
     </Card>
   );
 }

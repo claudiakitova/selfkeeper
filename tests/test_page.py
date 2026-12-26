@@ -507,7 +507,7 @@ class Formats(unittest.TestCase):
         self.assertEqual(said(rad=5, meh=5, good=4), "as often very good as okay")
         self.assertEqual(said(good=8, meh=6), "mostly good")
         self.assertEqual(said(good=6, meh=4, rad=4), "most often good")
-        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, the same number of days each")
+        self.assertEqual(said(good=2, meh=2, bad=2), "good, okay and bad, 2 days each")
         self.assertEqual(selfkeeper.mood_words([("a", "4"), ("b", "3,5")]).split(" <")[0], "3.8 on average")
 
     def test_my_trips(self):
@@ -649,6 +649,18 @@ class Places(unittest.TestCase):
         self.assertEqual(selfkeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
         self.assertEqual(selfkeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
 
+    def test_an_airport_on_the_way_names_no_trip(self):
+        """As in places.test.ts."""
+        berlin = {f"2021-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 17)}
+        def there(away):
+            return [t["places"] for t in places.trips({"Berlin": berlin} | away)]
+        stay = {f"2021-04-{d:02d}": 4 for d in range(6, 13)}
+        self.assertEqual(there({"Doha": {"2021-04-05": 2}, "Phuket": stay}), [["Phuket", "Doha"]])
+        self.assertEqual(there({"Doha": {"2021-04-05": 1, "2021-04-13": 2}, "Phuket": stay}), [["Phuket", "Doha"]])
+        self.assertEqual(there({"Doha": {"2021-04-05": 9}, "Phuket": stay}), [["Doha", "Phuket"]])  # I looked around
+        self.assertEqual(there({"Lisbon": {"2021-04-05": 1}, "Porto": stay}), [["Lisbon", "Porto"]])  # the same country
+        self.assertEqual(there({"Doha": {"2021-04-05": 1}, "Vienna": {"2021-04-06": 2}}), [["Doha", "Vienna"]])  # nothing says which was the trip
+
     def test_home_month_by_month(self):
         berlin = {f"{y}-{m:02d}-{d:02d}": 1 for y in (2020, 2021) for m in range(1, 13) for d in (3, 17)}
         located = {"Berlin": {day: n for day, n in berlin.items() if not "2021-03" <= day < "2021-06"},
@@ -663,6 +675,28 @@ class Places(unittest.TestCase):
         located["Oslo"] = {"2022-01-10": 1, "2022-02-10": 1, "2022-02-20": 1}
         self.assertEqual(places.homes(located)["2022-01"], "Oslo")  # two months at the end of the photos: you moved
 
+    def test_a_home_in_my_own_spelling(self):
+        lisbon = {f"{y}-07-{d:02d}": 2 for y in range(2012, 2016) for d in (1, 3, 5)}
+        for at, said in [("Saint Petersburg", "Питер"), ("Saint Petersburg", "Санкт-Петербург"), ("Saint Petersburg", "St. Petersburg"), ("Köln", "Cologne"),
+                         ("Munich", "München"), ("Kyiv", "Kiev"), ("New York City", "NYC"), ("New York City", "New York"), ("Berlin", "Berlin, Germany"), ("Tver", "деревня Заречье")]:
+            days = {f"{y}-{m:02d}-{d:02d}": 2 for y in range(2012, 2016) for m in range(1, 13) for d in (9, 17, 25)}
+            trips = places.trips({at: days, "Lisbon": lisbon}, told_homes=[(said, "2012", "2015")])
+            self.assertEqual([t["places"] for t in trips], [["Lisbon"]] * 4, said)
+        self.assertEqual(places.homes({"Köln": {"2014-05-01": 1}}, [("Cologne", "2014", "2014-02")]), {"2014-01": "Köln", "2014-02": "Köln"})
+        # a few days of holidays are no home
+        away = {"Lisbon": {"2021-08-14": 3, "2021-08-15": 2, "2022-07-03": 1}, "Kyoto": {"2025-04-05": 1, "2025-04-06": 1}}
+        self.assertEqual(places.homes(away), {})
+        self.assertEqual(len(places.trips(away)), 3)
+
+    def test_a_home_i_add_leaves_the_rest_of_the_one_before(self):
+        """As in mywords.test.ts: months with no photos between two in one town stay with it."""
+        located = {"Lisbon": {day: 2 for day in ("2021-08-14", "2021-11-02", "2022-07-03", "2023-05-01", "2025-02-03", "2025-04-04")}}
+        berlin = places.homes(located, [("Berlin", "2025", "")])
+        self.assertEqual([berlin.get(month) for month in ("2023-05", "2024-01", "2024-12", "2025-01", "2025-04")], ["Lisbon", "Lisbon", "Lisbon", "Berlin", "Berlin"])
+        brno = places.homes(located, [("Brno", "2021", "2021-12")])
+        self.assertEqual([brno.get(month) for month in ("2021-08", "2021-12", "2022-01", "2022-07")], ["Brno", "Brno", "Lisbon", "Lisbon"])
+        self.assertNotIn("2024-01", places.homes(located))
+
     def test_home_covers_its_neighbors(self):
         located = {"Manhattan": {f"2026-{m:02d}-{d:02d}": 1 for m in range(6, 13) for d in (3, 21)},
                    "Brooklyn": {f"2026-{m:02d}-09": 1 for m in range(6, 13)}, "Yonkers": {"2026-07-27": 1},
@@ -672,6 +706,22 @@ class Places(unittest.TestCase):
         self.assertEqual(places.where("New York"), places.where("New York City"))
         self.assertTrue(places.near_home("Potsdam", "Berlin"))  # 27 km: a day out, not a trip
         self.assertFalse(places.near_home("Hamburg", "Berlin"))
+
+    def test_a_town_is_the_one_i_was_in(self):
+        """The biggest Valencia is in Venezuela, and the biggest Cambridge in England (as in places.test.ts)."""
+        life = selfkeeper.Life([])
+        for month in range(1, 13):
+            for day in (3, 10, 17):
+                life.photo(f"2025-{month:02d}-{day:02d}", 42.3736, -71.1097)   # home: Cambridge, Massachusetts
+            life.photo(f"2025-{month:02d}-24", 42.3601, -71.0589)              # Boston, 5 km away
+        for day in (12, 13, 14):
+            life.photo(f"2025-06-{day}", 39.4699, -0.3763)
+        mine = places.meant(life.spots)
+        self.assertEqual([places.country_of(town, mine) for town in ("Cambridge", "Valencia")], ["United States", "Spain"])
+        self.assertEqual([places.country_of(town) for town in ("Cambridge", "Valencia")], ["United Kingdom", "Venezuela"])
+        trips = places.trips(life.located, mine=mine)
+        self.assertEqual([(trip["places"], trip["countries"]) for trip in trips], [(["Valencia"], ["Spain"])])
+        self.assertIn(["Valencia", "Spain"], selfkeeper.snapshot(life)["countries"])
 
     def test_days_you_say_were_one_trip(self):
         located = {"Berlin": {f"2023-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 23)},
