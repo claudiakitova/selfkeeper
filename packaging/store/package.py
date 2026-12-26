@@ -4,7 +4,7 @@
 It copies the app, draws the icons from toolkit/selfkeeper/icon.png and fills in AppxManifest.xml. On Windows,
 .github/workflows/release.yml then packs the folder with Microsoft's makepri and makeappx. The Store signs it.
 
-identity.json has test values until the app's name is reserved. Then its three values come from Partner Center →
+The three values in identity.json come from Partner Center →
 the app → Product identity: Package/Identity/Name, Package/Identity/Publisher and PublisherDisplayName.
 """
 import json
