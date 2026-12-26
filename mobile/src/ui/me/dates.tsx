@@ -125,7 +125,7 @@ function Before({ then: { day, until, lines, photoIds }, known }: { then: Then; 
   const open = () => goTo(until ? { pathname: '/trip/[id]', params: { id: day } } : { pathname: '/day/[day]', params: { day } });
   return (
     <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="button" accessibilityHint={until ? 'Opens that trip' : 'Opens that day'} onPress={open} style={({ pressed }) => ({ gap: 6, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
         {known.startsWith(at) ? null : <T kind="small" style={{ fontWeight: '600', color: c.accent }}>{at}</T>}
         {lines.map((line) => (
           <View key={line.key} style={{ gap: 1 }}>
