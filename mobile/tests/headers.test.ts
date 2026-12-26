@@ -1,0 +1,72 @@
+// No header ends with a period, and no line under a header either when it is one sentence. Two sentences or more are a paragraph and
+// keep theirs. This reads the screens themselves (src), so a new one follows the rule too.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+
+const ts = createRequire(import.meta.url)('typescript') as typeof import('typescript');
+type Node = import('typescript').Node;
+type Tag = import('typescript').JsxElement | import('typescript').JsxSelfClosingElement;
+
+const src = new URL('../src/', import.meta.url);
+const files = readdirSync(src, { recursive: true }).map((name) => String(name).replaceAll('\\', '/')).filter((name) => /\.tsx?$/u.test(name));
+
+/** The words a value can end with: both sides of a choice, the last part of a sum or a template. */
+function ends(node?: Node): string[] {
+  if (!node) return [];
+  if (ts.isJsxExpression(node) || ts.isParenthesizedExpression(node)) return ends(node.expression);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
+  if (ts.isTemplateExpression(node)) return [node.getText().slice(1, -1)];
+  if (ts.isConditionalExpression(node)) return [...ends(node.whenTrue), ...ends(node.whenFalse)];
+  if (ts.isBinaryExpression(node)) return ends(node.right);
+  return ts.isJsxText(node) ? [node.text] : [];
+}
+const isTag = (node?: Node): node is Tag => !!node && (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node));
+const opening = (tag: Tag) => (ts.isJsxElement(tag) ? tag.openingElement : tag);
+const nameOf = (tag: Tag) => opening(tag).tagName.getText();
+const attribute = (tag: Tag, name: string) => {
+  const found = opening(tag).attributes.properties.find((one) => one.name?.getText() === name);
+  return found && ts.isJsxAttribute(found) ? found.initializer : undefined;
+};
+const inside = (node: Node): Node[] => (ts.isJsxElement(node) || ts.isJsxFragment(node) ? node.children.filter((child) => !ts.isJsxText(child) || child.text.trim()) : []);
+const plain = (text: string) => text.replaceAll('&apos;', "'").replace(/\s+/gu, ' ').trim();
+const dot = (text: string) => /(?<!\.)\.$/u.test(plain(text));
+// a sentence that a function gives, `${so} Then more`, counts as one before the next
+const oneSentence = (text: string) => !/[.!?…]["”’')]*\s+\S|\}\s+\p{Lu}/u.test(plain(text));
+const header = (tag: Tag) => ['Title', 'Heading', 'Top'].includes(nameOf(tag)) || (nameOf(tag) === 'T' && ends(attribute(tag, 'kind')).some((kind) => ['display', 'title', 'heading', 'subheading'].includes(kind)));
+
+function wrong(file: string): string[] {
+  const code = readFileSync(new URL(file, src), 'utf8');
+  const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const out: string[] = [];
+  const headers = (texts: string[]) => out.push(...texts.filter(dot).map((text) => `${file}: ${plain(text)}`));
+  const under = (node: Node) => {
+    const all = inside(node);
+    if (all.slice(0, -1).some((part) => ends(part).some((text) => !oneSentence(`${text} x`)))) return;
+    headers(ends(all.at(-1)).filter(oneSentence));
+  };
+  const walk = (node: Node) => {
+    if (isTag(node)) {
+      for (const name of ['title', 'heading']) headers(ends(attribute(node, name)));
+      headers(ends(attribute(node, 'sub')).filter(oneSentence));
+      if (['DoneLine', 'RemovedRow', 'BackRow', 'Heading'].includes(nameOf(node))) headers(ends(attribute(node, 'detail')).filter(oneSentence));
+      if (nameOf(node) === 'T' && header(node)) headers(ends(inside(node).at(-1)));
+      if (nameOf(node) === 'Top') under(node);
+    }
+    if (ts.isPropertyAssignment(node) && node.name.getText() === 'title') headers(ends(node.initializer));
+    const all = inside(node);
+    all.forEach((one, i) => {
+      const next = all[i + 1];
+      if (isTag(one) && header(one) && isTag(next) && nameOf(next) === 'T' && !header(next)) under(next);
+    });
+    ts.forEachChild(node, walk);
+  };
+  walk(tree);
+  return out;
+}
+
+test('no header ends with a period, and no single line under one', () => {
+  assert.ok(files.length > 100, `${files.length} files`);
+  assert.deepEqual(files.flatMap(wrong), []);
+});

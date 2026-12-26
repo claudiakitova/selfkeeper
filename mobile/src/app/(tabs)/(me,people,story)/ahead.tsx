@@ -94,7 +94,7 @@ export default function MyYear() {
         </Choices>
       ) : null}
       <T kind="display">Dates I already know</T>
-      <T soft>From my own photos, chats, notes and calendar.</T>
+      <T soft>From my own photos, chats, notes and calendar</T>
       <Button title="Write down a plan" icon="note" kind="outline" onPress={plan} />
       {near && soon && what ? (
         <Card tint="accent">

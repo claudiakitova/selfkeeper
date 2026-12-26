@@ -129,7 +129,7 @@ const wroteAlready = (mine: Mine, { name, last }: Pick<Person, 'name' | 'last'>)
 
 /** "Hide this" on "Write to Oliver": nobody suggests writing to them anymore. They stay on People and everywhere else. */
 export const notSuggested = (mine: Mine, name: string): boolean => said(mine, mineKey.part('letter', name, 'off')) !== null;
-export const hideWriting = (name: string, first: string, today: string): Hide & { ask: string } => ({ ask: `Don’t ask me to write to ${first}`, kind: 'letter', id: name, part: 'off', value: today, title: `I won’t be asked to write to ${first}.`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
+export const hideWriting = (name: string, first: string, today: string): Hide & { ask: string } => ({ ask: `Don’t ask me to write to ${first}`, kind: 'letter', id: name, part: 'off', value: today, title: `I won’t be asked to write to ${first}`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
 
 let lastTime: { know: Know; out: Person[] } | null = null;
 const same = (a: Know, b: Know) => a.life === b.life && a.files === b.files && a.mine === b.mine && (a.ends ?? null) === (b.ends ?? null);

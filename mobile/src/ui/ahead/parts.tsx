@@ -119,9 +119,9 @@ export function RemovedRow({ title = removedWords(), detail = UNDO_UNTIL, last, 
   return <BackRow title={title} detail={detail} back="Undo" last={last} onPress={onUndo} />;
 }
 /** "I removed: A garden of my own". `heavy`: words that aren't said again. */
-export const removedWords = (what = '', heavy = false): string => (what.trim() && !heavy ? `I removed: ${shorten(what.trim(), 70)}` : 'I removed it.');
+export const removedWords = (what = '', heavy = false): string => (what.trim() && !heavy ? `I removed: ${shorten(what.trim(), 70)}` : 'I removed it');
 /** Under what I removed for good. */
-export const UNDO_UNTIL = 'I can undo this until I leave this page.';
+export const UNDO_UNTIL = 'I can undo this until I leave this page';
 
 const styles = StyleSheet.create({
   row: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },

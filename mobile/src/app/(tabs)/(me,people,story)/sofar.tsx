@@ -47,7 +47,7 @@ export default function SoFar() {
         <Card>
           <T kind="subheading">Nothing with a date yet</T>
           <T kind="small" soft>
-            The numbers show here once Selfkeeper has read my photos or a download.
+            The numbers show here once Selfkeeper has read my photos or a download
           </T>
           <Button title="Add to my digital self" onPress={() => goTo('/more')} />
         </Card>

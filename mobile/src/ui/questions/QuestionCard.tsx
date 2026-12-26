@@ -54,7 +54,7 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
     return (
       <Card>
         <T kind="subheading">{done.question.words}</T>
-        <T kind="small">{done.outcome === 'never' ? 'This question won’t come again. In Settings I can bring it back.' : timesPutOff(done.question.id, mine) >= TIRED ? 'This question rests for a few months.' : 'Another day, then. It will come back some time.'}</T>
+        <T kind="small">{done.outcome === 'never' ? 'This question won’t come again. In Settings I can bring it back.' : timesPutOff(done.question.id, mine) >= TIRED ? 'This question rests for a few months' : 'Another day, then. It will come back some time.'}</T>
         <View style={styles.row}>
           <Button
             title="Undo"
@@ -95,8 +95,8 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
   if (!question) {
     return (
       <Card>
-        <T kind="subheading">Nothing to ask today.</T>
-        <T soft>I can write a note about anything I remember.</T>
+        <T kind="subheading">Nothing to ask today</T>
+        <T soft>I can write a note about anything I remember</T>
         <Button title="Write a note" icon="note" onPress={() => goTo('/note')} />
         <Another onPress={askAnother} />
       </Card>

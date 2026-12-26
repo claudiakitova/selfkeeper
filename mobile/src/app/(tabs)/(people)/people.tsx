@@ -88,7 +88,7 @@ export default function People() {
           <View style={{ flex: 1, gap: 8 }}>
             <T kind="subheading">No chats yet</T>
             <T kind="small" soft>
-              {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message.`}
+              {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message`}
             </T>
             {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
             <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo({ pathname: '/more', params: { first: 'whatsapp' } })} />
@@ -137,7 +137,7 @@ export default function People() {
       ) : null}
 
       {!searching && notMine && !ofMine.some((one) => one.person.name === notMine.name) ? (
-        <DoneLine title={`${firstName(notMine)} isn’t one of my people.`} detail={`On ${firstName(notMine)}’s page I can change that.`} onUndo={() => (setMine(mineKey.personNotClose(notMine.name), null), setNotMine(null))} />
+        <DoneLine title={`${firstName(notMine)} isn’t one of my people`} detail={`On ${firstName(notMine)}’s page I can change that`} onUndo={() => (setMine(mineKey.personNotClose(notMine.name), null), setNotMine(null))} />
       ) : null}
 
       {!searching ? <WaitingForMe /> : null}

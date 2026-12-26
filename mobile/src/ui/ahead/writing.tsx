@@ -87,7 +87,7 @@ export type Removed = ReturnType<typeof useRemoved>;
 
 /** In place of a card I removed, outside a list. */
 export function RemovedCard({ one, gone }: { one: { id: string }; gone: Removed }) {
-  return <DoneLine title="I removed it." detail={UNDO_UNTIL} onUndo={() => gone.undo(one)} />;
+  return <DoneLine title="I removed it" detail={UNDO_UNTIL} onUndo={() => gone.undo(one)} />;
 }
 
 /** Says aloud what came in place of what I tapped, for who doesn't see it come. */

@@ -178,7 +178,7 @@ export default function Homes() {
             ))
           ) : (
             <T kind="small" soft>
-              {never.length ? 'No other guess: my photos don’t keep coming back to another town.' : 'No guess yet: it needs photos with places from three months or more in one town.'}
+              {never.length ? 'No other guess: my photos don’t keep coming back to another town' : 'No guess yet: it needs photos with places from three months or more in one town'}
             </T>
           )}
           {runs.some((run) => guessed(run.place)) ? (

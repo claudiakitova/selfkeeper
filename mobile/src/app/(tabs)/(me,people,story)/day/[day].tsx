@@ -213,7 +213,7 @@ export default function DayScreen() {
 
       {day < today && !view.empty ? (
         dayOff(mine, day) ? (
-          <DoneLine title="This day doesn’t come up by itself." detail="It stays in My story and in Ask." onUndo={() => setMine(...setDayOff(day, false))} />
+          <DoneLine title="This day doesn’t come up by itself" detail="It stays in My story and in Ask" onUndo={() => setMine(...setDayOff(day, false))} />
         ) : (
           <Link title="Don’t bring this day up" hint="It won’t be a memory on Me and Today. It stays in My story and in Ask" onPress={() => setMine(...setDayOff(day, true))} />
         )

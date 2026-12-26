@@ -16,7 +16,7 @@ import { MonthRow, Problem, YearField } from '../../../ui/story/when';
 
 /** This many of what I want show at first, and this many of the ones that happened when no count stands over them. */
 const FIRST = 5;
-const AGAIN = 'It’s with what I want again.';
+const AGAIN = 'It’s with what I want again';
 
 export default function WishesPage() {
   const { today } = useLife();
@@ -75,7 +75,7 @@ export default function WishesPage() {
   /** The whole of one: what I just did with it, only my words, or the wish itself. */
   const card = (one: Wish) =>
     did[one.id] === 'gone' ? (
-      <DoneLine title={`I let it go: ${one.text}`} detail="It stays here as something I once wanted." onUndo={() => undoes(one, [['gone', null]])} />
+      <DoneLine title={`I let it go: ${one.text}`} detail="It stays here as something I once wanted" onUndo={() => undoes(one, [['gone', null]])} />
     ) : did[one.id] === 'happened' ? (
       <Happened one={one} onDone={(done) => put(one.id, [['done', done]])} onUndo={() => undoes(one, [['done', null]])} />
     ) : one.risky ? (
@@ -245,7 +245,7 @@ function Happened({ one, onDone, onUndo }: { one: Wish; onDone: (done: string) =
   return (
     <Card>
       <T kind="subheading">{`It happened: ${one.text}`}</T>
-      <T kind="small" soft>{`${happenedLine(one)}.`}</T>
+      <T kind="small" soft>{happenedLine(one)}</T>
       {earlier ? (
         <>
           <MonthRow month={month} label="When it happened" onChange={(value) => (setMonth(value), setProblem(''))}>

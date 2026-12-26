@@ -121,8 +121,8 @@ export default function Me() {
       </View>
       <View style={{ gap: 2 }}>
         {name && !naming ? (
-          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${called}.`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
-            <T kind="title">{`I'm ${called}.`}</T>
+          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${called}`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
+            <T kind="title">{`I'm ${called}`}</T>
           </Pressable>
         ) : naming ? (
           <NameLine sample={sample} start={called} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined, setNaming(false))} />
@@ -132,7 +132,7 @@ export default function Me() {
           </T>
         )}
         <T kind="small" soft>
-          It&apos;s my digital self.
+          It&apos;s my digital self
         </T>
         {sample ? (
           <T kind="small" soft>

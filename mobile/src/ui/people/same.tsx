@@ -298,7 +298,7 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
       </Card>
     );
   }
-  if (done) return <DoneLine title={`One person now, with ${done.name}.`} detail={`What we wrote under both names is on this page.`} onUndo={done.undo} />;
+  if (done) return <DoneLine title={`One person now, with ${done.name}`} detail={`What we wrote under both names is on this page`} onUndo={done.undo} />;
   if (!open) return <QuietLink title="Combine with another name" label={`Combine ${chatName(person)} with another name in my chats`} onPress={() => setOpen(true)} />;
   return (
     <View style={{ gap: 10 }}>
@@ -423,7 +423,7 @@ export function SameCard({ life, stacked, atEnd = false, onPlace, onShow }: { li
     if (what.goesOn) turned.current = Date.now();
     setDone({ ...what, undo: () => (back.forEach(([key, said]) => setMine(key, said)), next()) });
   };
-  const hide = (off: boolean) => says([setSameOff(off)], off ? { title: 'This section is hidden.', detail: 'I can bring it back in Settings, under “What comes up by itself”, or at the very end of this page.', off } : { title: 'This section is back.', detail: 'It’s near the top of this page, under My people.', off });
+  const hide = (off: boolean) => says([setSameOff(off)], off ? { title: 'This section is hidden', detail: 'I can bring it back in Settings, under “What comes up by itself”, or at the very end of this page.', off } : { title: 'This section is back', detail: 'It’s near the top of this page, under My people.', off });
 
   // after Skip the next card says it; hidden, or brought back, just now: only the line, wherever I tapped
   if (done && !(done.goesOn && question)) {
@@ -461,10 +461,10 @@ function Ask({ question, byName, stacked, skipped, says, onHide }: { question: {
       <T kind="small" soft>
         {suggestWords({ keep, join: join[0] })}
       </T>
-      <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), { title: `${all} are one person now.` })} />
+      <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), { title: `${all} are one person now` })} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), { title: `${all} stay apart.` })} />
-        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), { title: `I won’t be asked about ${all} again.`, detail: 'On their page I can still combine them.', goesOn: true })} />
+        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), { title: `${all} stay apart` })} />
+        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), { title: `I won’t be asked about ${all} again`, detail: 'On their page I can still combine them.', goesOn: true })} />
       </View>
       {skipped ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>

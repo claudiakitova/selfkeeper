@@ -36,7 +36,7 @@ export default function QuestionPage() {
         {only ? null : asked ? (
           <Button title="Don’t ask me questions" kind="quiet" onPress={() => setMine(...setComesUp('questions', false))} />
         ) : (
-          <DoneLine title="Today won’t ask me questions." detail="In Settings, under What comes up by itself, I can turn them on again. Here I can still answer one." onUndo={() => setMine(...setComesUp('questions', true))} />
+          <DoneLine title="Today won’t ask me questions" detail="In Settings, under What comes up by itself, I can turn them on again. Here I can still answer one." onUndo={() => setMine(...setComesUp('questions', true))} />
         )}
         {before.length && !only ? <Heading title="What I told it before" /> : null}
         {said ? <T kind="small">{said}</T> : null}

@@ -73,7 +73,7 @@ export default function Remembered() {
       ) : null}
       {off && !kept.includes(off.name) ? (
         <DoneLine
-          title={`I took ${off.name} off this page.`}
+          title={`I took ${off.name} off this page`}
           onUndo={() => {
             setMine(mineKey.personGone(off.name), off.said);
             setOff(null);

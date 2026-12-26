@@ -47,7 +47,7 @@ export default function ToldPage() {
       {!stories ? <T soft>Looking through my messages…</T> : null}
       {one && held ? <OnlyKept story={one.story} onRemove={() => remove(one.story)} /> : null}
       {one && !held ? <Told key={id} one={one} /> : null}
-      {gone && !one ? <DoneLine title="I removed it." detail={`The messages stay as they are. ${UNDO_UNTIL}`} onUndo={() => { write(sayAgain(gone)); setGone(null); }} /> : null}
+      {gone && !one ? <DoneLine title="I removed it" detail={`The messages stay as they are. ${UNDO_UNTIL}.`} onUndo={() => { write(sayAgain(gone)); setGone(null); }} /> : null}
       {stories && (id === 'new' || !one) ? <NameOne today={day} open={id === 'new'} /> : null}
       {one && !held ? (
         <T kind="small" soft>
@@ -156,7 +156,7 @@ function Told({ one: { story, times, here } }: { one: MyOwn }) {
         <Group>
           {shown.map((one, i) =>
             just.includes(one.day) ? (
-              <RemovedRow key={one.day} title={`${when(one.day)} is off this list.`} detail="Later it waits under “What I took off this list”." last={i === shown.length - 1} onUndo={() => takeOff(one.day, false)} />
+              <RemovedRow key={one.day} title={`${when(one.day)} is off this list`} detail="Later it waits under “What I took off this list”" last={i === shown.length - 1} onUndo={() => takeOff(one.day, false)} />
             ) : (
               row(one, i === shown.length - 1)
             ),

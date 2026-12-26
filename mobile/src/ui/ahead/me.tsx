@@ -81,7 +81,7 @@ function Ahead({ children }: { children: ReactNode }) {
     const said = noDayId(plan);
     if (said && !yes) putNoDay(said, [['day', null]]);
     setTold({
-      title: yes ? 'It’s in my story now.' : 'I took it out of my plans.',
+      title: yes ? 'It’s in my story now' : 'I took it out of my plans',
       undo: () => {
         saveNote(plan);
         if (yes) deleteNote(id);
@@ -98,7 +98,7 @@ function Ahead({ children }: { children: ReactNode }) {
     put(id, [...also, [part, value]]);
     const nobody = () => {
       setMine(...setComesUp('people', false));
-      setTold({ title: 'I won’t be asked to write to anyone.', detail: 'In Settings, under What comes up by itself, I can turn it on again.', undo: () => (setMine(...setComesUp('people', true)), setTold(null)) });
+      setTold({ title: 'I won’t be asked to write to anyone', detail: 'In Settings, under What comes up by itself, I can turn it on again.', undo: () => (setMine(...setComesUp('people', true)), setTold(null)) });
     };
     setTold({ title, detail, undo: () => (put(id, [...was, [part, null]]), setTold(null)), ...(kind === 'letter' ? { also: { title: 'Don’t suggest writing to anyone', go: nobody } } : {}) });
   };

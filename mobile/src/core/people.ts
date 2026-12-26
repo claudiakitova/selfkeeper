@@ -90,7 +90,7 @@ export function offPeople(mine: Mine, name: string, off: boolean): [key: string,
 /** What the page of someone I took off People says. */
 export const offWords = (first: string): { take: string; title: string; detail: string } => ({
   take: `Take ${first} off People`,
-  title: `${first[0].toUpperCase()}${first.slice(1)} is off People.`,
+  title: `${first[0].toUpperCase()}${first.slice(1)} is off People`,
   detail: `Nothing is deleted. I can still find ${first} there by typing the name, and the app won’t bring ${first} up by itself.`,
 });
 

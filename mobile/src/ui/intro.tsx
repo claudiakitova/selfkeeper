@@ -5,8 +5,8 @@
 // The examples are Irene's, who is made up, and it is said before the first one. Each is what the app says of her life
 // (src/data/sample-life.json), and tests/intro.test.ts asks it.
 //
-// At first launch there are four short pages (FIRST): reclaim it, ask it, what it predicts, you decide. They lead to Where to start
-// (start.tsx). The full pages (INTRO) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx),
+// At first launch there are five short pages (FIRST): reclaim it, what it's for, ask it, what it predicts, you decide. They lead to
+// Where to start (start.tsx). The full pages (INTRO) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx),
 // with Close on every page. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -123,15 +123,51 @@ function Reclaim() {
         <Icon name="chevron" size={20} color={c.accent} />
       </View>
       <View accessible style={[styles.her, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
-        <T kind="display">I&apos;m Irene.</T>
+        <T kind="display">I&apos;m Irene</T>
         <T kind="small" soft>
-          It&apos;s my digital self.
+          It&apos;s my digital self
         </T>
         {['I live in Berlin', 'My people: Anna, Leo and Grandpa', 'Coming in June: Grandpa turns 94'].map((line, i) => (
           <View key={line} style={{ paddingTop: 9, marginTop: i ? 0 : 5, borderTopWidth: 1, borderColor: c.line }}>
             <T kind="small">{line}</T>
           </View>
         ))}
+      </View>
+    </>
+  );
+}
+
+/** One reason to have it, larger than a Point: there are three on the page and nothing else. */
+function Reason({ icon, tint, title, children }: { icon: IconName; tint: Hue; title: string; children: ReactNode }) {
+  return (
+    <View accessible style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
+      <IconTile name={icon} tint={tint} size={52} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <T kind="heading">{title}</T>
+        <T soft>{children}</T>
+      </View>
+    </View>
+  );
+}
+
+/** What it is for. Each reason says what the app does and promises no more: a lost phone without a backup is still a lost copy,
+ * and worry is not something an app cures. */
+function Reasons() {
+  return (
+    <>
+      <T kind="display" header>
+        What it&apos;s for
+      </T>
+      <View style={{ gap: 32, marginTop: 20 }}>
+        <Reason icon="archive" tint="work" title="Keep your data">
+          If you leave a service or lose an account, your copy stays on your phone.
+        </Reason>
+        <Reason icon="mood" tint="mood" title="Worry less">
+          When you dread something, it shows how often things went better than you thought.
+        </Reason>
+        <Reason icon="diary" tint="note" title="Trust yourself">
+          When you have a big choice to make, it shows how you chose before and what mattered to you.
+        </Reason>
       </View>
     </>
   );
@@ -268,7 +304,7 @@ function Corrected() {
 function YouDecide({ short = false }: { short?: boolean }) {
   return (
     <>
-      <Top title="You decide what it says">It&apos;s about you, so you have the last word.</Top>
+      <Top title="You decide what it says">It&apos;s about you, so you have the last word</Top>
       <Point icon="note" tint="note" title="You can correct it">
         If your home, a trip or a person is wrong, you change it, and your version stays.
       </Point>
@@ -344,7 +380,7 @@ function InTime() {
 function WhatItKnows() {
   return (
     <>
-      <Top title="What it knows">It&apos;s made from what you already have, so you don&apos;t need to write your life down.</Top>
+      <Top title="What it knows">It&apos;s made from what you already have, so you don&apos;t need to write your life down</Top>
       <Point icon="book" tint="book" title="Your story">
         Your years and months, from your first photo to today: where you lived, every trip, and what happened.
       </Point>
@@ -371,7 +407,7 @@ function WhatItKnows() {
 function WhatItGives() {
   return (
     <>
-      <Top title="What it gives you">Something to ask, on an ordinary day and on a hard one.</Top>
+      <Top title="What it gives you">Something to ask, on an ordinary day and on a hard one</Top>
       <Point icon="search" tint="search" title="Answers you can check">
         Ask &quot;When did I meet Leo?&quot;, &quot;How did I sleep last month?&quot; or &quot;How will a new job go?&quot; Each answer
         shows what it comes from.
@@ -433,7 +469,7 @@ function Waits() {
 function HowItWorks() {
   return (
     <>
-      <Top title="How it works">Your digital self is built and kept on your phone, and the AI that writes for it runs there too.</Top>
+      <Top title="How it works">Your digital self is built and kept on your phone, and the AI that writes for it runs there too</Top>
       <Point icon="camera" tint="photo" title="Photos">
         It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied, changed or
         uploaded.
@@ -475,7 +511,7 @@ function HowItWorks() {
 function HowLong() {
   return (
     <>
-      <Top title="How long it takes">It starts today and keeps growing with you.</Top>
+      <Top title="How long it takes">It starts today and keeps growing with you</Top>
       <Point icon="camera" tint="photo" title="Today">
         Your photos give it your months, homes and trips in a minute or two.{' '}
         {android ? 'A WhatsApp chat can come in today too.' : 'Health, your calendar, contacts and a WhatsApp chat can come in today too.'}
@@ -496,9 +532,10 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The four pages before Where to start: short, because someone who just opened the app wants to get in. */
+/** The five pages before Where to start: short, because someone who just opened the app wants to get in. */
 export const FIRST: Page[] = [
   { name: 'Reclaim your digital self', body: <Reclaim /> },
+  { name: "What it's for", body: <Reasons /> },
   { name: 'Ask it about your life', body: <Asked /> },
   { name: 'What it predicts', body: <Predicts /> },
   { name: 'You decide what it says', body: <YouDecide short /> },

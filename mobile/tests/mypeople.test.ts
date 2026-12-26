@@ -121,7 +121,7 @@ test('a name that is only dashes comes last, and its page says "this person"', (
   assert.deepEqual(mentions([line], { ...dashes, short: 'this person' }), []);
   assert.deepEqual(offWords('this person'), {
     take: 'Take this person off People',
-    title: 'This person is off People.',
+    title: 'This person is off People',
     detail: 'Nothing is deleted. I can still find this person there by typing the name, and the app won’t bring this person up by itself.',
   });
 });

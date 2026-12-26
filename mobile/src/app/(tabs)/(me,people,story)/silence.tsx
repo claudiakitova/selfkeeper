@@ -138,7 +138,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
     return (
       <>
         <TitleHeading title={name} />
-        <DoneLine title={`${first} won’t come up anymore.`} detail={keepOutLine(first)} onUndo={() => quiet(false)} />
+        <DoneLine title={`${first} won’t come up anymore`} detail={keepOutLine(first)} onUndo={() => quiet(false)} />
         {another}
       </>
     );
@@ -147,7 +147,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
     return (
       <>
         <TitleHeading title={name} />
-        <DoneLine title={`I wrote to ${first} ${on === today ? 'today' : `on ${saidWhen(on, today)}`}.`} detail={sent ? 'My words aren’t kept here. I see them until I leave this page.' : undefined} onUndo={() => (back(), setMine(key, null))} />
+        <DoneLine title={`I wrote to ${first} ${on === today ? 'today' : `on ${saidWhen(on, today)}`}`} detail={sent ? 'My words aren’t kept here. I see them until I leave this page.' : undefined} onUndo={() => (back(), setMine(key, null))} />
         {sent ? <Said>{sent}</Said> : null}
         {help}
       </>

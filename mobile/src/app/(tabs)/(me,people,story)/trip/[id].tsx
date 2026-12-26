@@ -46,7 +46,7 @@ export default function TripScreen() {
     return (
       <Screen padTop={false}>
         <Stack.Screen options={{ title: '' }} />
-        {was ? <DoneLine title="It isn’t a trip anymore." detail={`${was}. Its days and photos stay in My story.`} onUndo={() => setMine(none, null)} /> : <T soft>Nothing here yet.</T>}
+        {was ? <DoneLine title="It isn’t a trip anymore" detail={`${was}. Its days and photos stay in My story.`} onUndo={() => setMine(none, null)} /> : <T soft>Nothing here yet.</T>}
       </Screen>
     );
   }

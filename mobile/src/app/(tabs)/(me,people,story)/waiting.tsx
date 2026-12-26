@@ -101,7 +101,7 @@ export default function WaitingPage() {
     const now = isDone(one) ? did[one.id] : null;
     if (now?.what === 'done') return <DoneCard one={one} ran={now.ran} onMinutes={(minutes) => put(one.id, [['minutes', String(minutes)]])} onUndo={() => undo(one)} />;
     if (now?.what === 'later') return <DoneLine title={`Not today: ${one.text}`} detail={`${backWords(one, today)} Until then it’s quiet.`} onUndo={() => undo(one)} />;
-    if (now) return <DoneLine title="It’s off my list." detail={[heavy(one) ? '' : `${one.text.replace(/[.…]+$/u, '')}.`, one.reminder ? NOTHING_THERE : ''].filter(Boolean).join(' ') || undefined} onUndo={() => undo(one)} />;
+    if (now) return <DoneLine title="It’s off my list" detail={[heavy(one) ? '' : one.text.replace(/[.…]+$/u, ''), one.reminder ? NOTHING_THERE : ''].filter(Boolean).join('. ') || undefined} onUndo={() => undo(one)} />;
     if (one.risky || heavy(one)) return <OnlyMine on={one.on} words={[one.text]} out={one.reminder ? 'Take it off this list' : undefined} onOut={() => (one.reminder ? takesOff(one) : removes(one))} />;
     return (
       <ChoreCard
@@ -123,7 +123,7 @@ export default function WaitingPage() {
     gone.is(one) ? (
       <RemovedRow key={one.id} title={removedWords(one.text, one.risky || heavy(one))} last={last} onUndo={() => gone.undo(one)} />
     ) : one.id in did ? (
-      <RemovedRow key={one.id} title="It’s on my list again." last={last} onUndo={() => undo(one)} />
+      <RemovedRow key={one.id} title="It’s on my list again" last={last} onUndo={() => undo(one)} />
     ) : (
       <OpenRow key={one.id} title={one.text} line={line} last={last}>
         {more}
@@ -143,10 +143,10 @@ export default function WaitingPage() {
         <Card>
           {list.length ? null : (
             <>
-              <T kind="subheading">Nothing is waiting today.</T>
+              <T kind="subheading">Nothing is waiting today</T>
               {all.length ? null : (
                 <T kind="small" soft>
-                  I can write down something small I keep putting off, and see how long it takes.
+                  I can write down something small I keep putting off, and see how long it takes
                 </T>
               )}
             </>
@@ -214,7 +214,7 @@ export default function WaitingPage() {
         </Fold>
       ) : null}
       {remindersOut(mine) ? (
-        <DoneLine title="My reminders aren’t on this list." detail="They stay in Reminders as they are." onUndo={() => setMine(OUT_KEY, null)} />
+        <DoneLine title="My reminders aren’t on this list" detail="They stay in Reminders as they are" onUndo={() => setMine(OUT_KEY, null)} />
       ) : waits.some(({ reminder }) => reminder) || later.some(({ reminder }) => reminder) ? (
         <View>
           <T kind="small" soft>
@@ -258,7 +258,7 @@ function Clock({ one }: { one: Chore }) {
         {clockWords(ran)}
       </T>
       <T kind="small" soft>
-        {runs ? 'It counts on with the phone locked or the app closed.' : 'The clock is stopped.'}
+        {runs ? 'It counts on with the phone locked or the app closed' : 'The clock is stopped'}
       </T>
     </View>
   );
@@ -369,7 +369,7 @@ function DoneCard({ one, ran, onMinutes, onUndo }: { one: Chore; ran?: number; o
         {one.text}
       </T>
       <T kind="heading" header>
-        {one.minutes === null ? 'Done.' : `${minutesWords(one.minutes)}.`}
+        {one.minutes === null ? 'Done' : minutesWords(one.minutes)}
       </T>
       {waited ? <T>{waited}</T> : null}
       {one.reminder ? (

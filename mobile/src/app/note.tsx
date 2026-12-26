@@ -192,7 +192,7 @@ export default function NoteEditor() {
         <Done words="Saved" />
         <T kind="subheading">{`This note is now in ${name}`}</T>
         <T kind="small" soft>
-          I changed its date, so it moved from where I opened it.
+          I changed its date, so it moved from where I opened it
         </T>
         <Button title={`Open ${name}`} onPress={open} />
         <Button title="Done" kind="plain" onPress={close} />

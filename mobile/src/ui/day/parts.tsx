@@ -89,7 +89,7 @@ export function MyLine({ day, today }: { day: string; today: string }) {
       </DaySection>
     );
   }
-  if (!line) return was ? <DoneLine title="My line about this day is gone." onUndo={() => setMine(key, was)} /> : null;
+  if (!line) return was ? <DoneLine title="My line about this day is gone" onUndo={() => setMine(key, was)} /> : null;
   return (
     <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
       <T>{line}</T>

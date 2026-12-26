@@ -172,7 +172,7 @@ export default function More() {
         <View style={{ flex: 1, gap: 2 }}>
           <T kind="subheading">Add another chat</T>
           <T kind="small" soft>
-            WhatsApp hands over one chat at a time.
+            WhatsApp hands over one chat at a time
           </T>
         </View>
         <Icon name="plus" size={16} color={c.accent} />

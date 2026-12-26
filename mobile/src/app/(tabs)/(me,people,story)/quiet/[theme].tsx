@@ -79,8 +79,8 @@ function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; cou
           <Said>{last.text}</Said>
         </Card>
       ) : null}
-      {state === 'again' ? <DoneLine title={`${againLine(day!)}.`} detail="It’s a plan of mine now." onUndo={undo} /> : null}
-      {state === 'done' ? <DoneLine title={`${RESTING}.`} detail="It won’t come up again. Everything I wrote about it stays in my story." onUndo={undo} /> : null}
+      {state === 'again' ? <DoneLine title={againLine(day!)} detail="It’s a plan of mine now" onUndo={undo} /> : null}
+      {state === 'done' ? <DoneLine title={RESTING} detail="It won’t come up again. Everything I wrote about it stays in my story." onUndo={undo} /> : null}
       {state === 'open' && asking ? (
         <Card>
           <T kind="subheading" header>
@@ -149,7 +149,7 @@ function Resting({ but, alone }: { but: string; alone?: boolean }) {
       <Group>
         {all.map(({ id, name }, i) =>
           marks(id).some((key) => back[key]) ? (
-            <RemovedRow key={id} title={`${name} may come up again.`} last={i === all.length - 1} onUndo={() => undo(id)} />
+            <RemovedRow key={id} title={`${name} may come up again`} last={i === all.length - 1} onUndo={() => undo(id)} />
           ) : (
             <BackRow key={id} title={name} back="Bring it back" last={i === all.length - 1} onPress={() => bring(id)} />
           ),

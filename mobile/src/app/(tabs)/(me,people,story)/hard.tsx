@@ -47,7 +47,7 @@ export default function HardDay() {
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'A hard day' }} />
       <View style={{ gap: 4 }}>
-        {name ? <T kind="title" header>{`I'm ${calledMe(source === 'sample' ? '' : myNameTyped, name, files.me)}.`}</T> : null}
+        {name ? <T kind="title" header>{`I'm ${calledMe(source === 'sample' ? '' : myNameTyped, name, files.me)}`}</T> : null}
         <T style={BIG}>{`Today is ${dayInWords(today)}.`}</T>
         {day.home ? <T style={BIG}>{day.home}</T> : null}
       </View>

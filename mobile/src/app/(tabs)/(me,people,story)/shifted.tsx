@@ -40,12 +40,12 @@ export default function Shifted() {
       {all?.map((shift) => {
         const key = mineKey.notSo('change', shift.id);
         if (!marked(mine, key)) return <Change key={shift.id} shift={shift} onWrong={() => (setJust([...just, shift.id]), setMine(key, shift.title))} />;
-        return just.includes(shift.id) ? <DoneLine key={shift.id} title="I won’t see this one again." detail={shift.title} onUndo={() => setMine(key, null)} /> : null;
+        return just.includes(shift.id) ? <DoneLine key={shift.id} title="I won’t see this one again" detail={shift.title} onUndo={() => setMine(key, null)} /> : null;
       })}
       {found && !found.length && !just.length ? (
         <Card>
           <T kind="subheading">Nothing here yet</T>
-          <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one.</T>
+          <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one</T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
       ) : null}
@@ -136,8 +136,8 @@ function Change({ shift, onWrong }: { shift: Shift; onWrong: () => void }) {
           </View>
         ) : null}
       </Card>
-      {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (setTook(kept.title === note.title && kept.note === note.note ? null : kept), deleteNote(note.id), setJust(false))} /> : null}
-      {took && !kept ? <DoneLine title={`I removed it from my ${last}.`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
+      {kept && just ? <DoneLine title={`Kept in my ${last}`} detail={shift.title} onUndo={() => (setTook(kept.title === note.title && kept.note === note.note ? null : kept), deleteNote(note.id), setJust(false))} /> : null}
+      {took && !kept ? <DoneLine title={`I removed it from my ${last}`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
     </>
   );
 }

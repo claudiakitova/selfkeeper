@@ -43,7 +43,7 @@ export function writeNow(read: Read): OneThing | null {
 export function noDayNow(read: Read): OneThing | null {
   const [plan] = openPlans(plansNow(read));
   if (!plan) return null;
-  return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id }, hide: { kind: 'noday', id: plan.id, part: 'gone', title: `${plan.title} is off my list.`, detail: 'I can put it back under Plans with no day yet, on People.' } };
+  return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id }, hide: { kind: 'noday', id: plan.id, part: 'gone', title: `${plan.title} is off my list`, detail: 'I can put it back under Plans with no day yet, on People.' } };
 }
 
 export const plansNow = (read: Read): NoDay[] => plansWithoutDay(read, read.today, read.now);

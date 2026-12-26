@@ -50,7 +50,7 @@ export default function MovePage() {
   return (
     <Screen padTop={false}>
       {removed ? <RemovedCard one={removed} gone={gone} /> : null}
-      {now ? <DoneLine title={cameWords(now)} detail={`${thenWords(now)}.`} onUndo={() => (put(now.id, [['came', null]]), setTold(null))} /> : null}
+      {now ? <DoneLine title={cameWords(now)} detail={thenWords(now)} onUndo={() => (put(now.id, [['came', null]]), setTold(null))} /> : null}
 
       {due ? (
         <Card>
@@ -67,7 +67,7 @@ export default function MovePage() {
       ) : open && !changes ? (
         <>
           <Card>
-            <T kind="subheading">{`${saidWords(open, today)}.`}</T>
+            <T kind="subheading">{saidWords(open, today)}</T>
             <T soft>{askWords(open, today)}</T>
             <Small>
               <Button title="Change my answer" kind="quiet" onPress={() => setChanges(true)} />

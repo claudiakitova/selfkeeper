@@ -68,7 +68,7 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
         const memory = memories.get(date.key);
         const times = on ? before(date) : [];
         const last = i === dates.length - 1 && !folds;
-        if (isOff(date)) return <RemovedRow key={date.key} title="This date doesn’t show anymore." detail={date.text} last={last} onUndo={() => onOff(date, false)} />;
+        if (isOff(date)) return <RemovedRow key={date.key} title="This date doesn’t show anymore" detail={date.text} last={last} onUndo={() => onOff(date, false)} />;
         return (
           <View key={date.key} style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
             <Pressable

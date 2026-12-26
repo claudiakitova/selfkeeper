@@ -20,7 +20,7 @@ export function Loading() {
   );
 }
 
-/** The first screen: four short pages (intro.tsx), then where to start. They say "you", and the buttons already "my": what comes
+/** The first screen: five short pages (intro.tsx), then where to start. They say "you", and the buttons already "my": what comes
  * after them is written as "I", and the last line says so.
  * Someone who was already asked for their photos, hit a problem, or comes from the made-up life opens on Where to start.
  * `onStart` hears which page opens once the tabs are there. */
@@ -68,7 +68,7 @@ function WhereToStart({ onStart }: { onStart: (page: Href) => void }) {
             detail="A WhatsApp chat can come in right away. For Google, Instagram or Spotify you ask for a copy first, and some take up to a month."
             onPress={() => begin({ pathname: '/more', params: { first: 'whatsapp' } })}
           />
-          <Row icon="note" tint="note" title="Something you write" detail="Something that happened, today or years ago." onPress={() => begin('/note')} last />
+          <Row icon="note" tint="note" title="Something you write" detail="Something that happened, today or years ago" onPress={() => begin('/note')} last />
         </Group>
       ) : (
         <T kind="small" soft>
@@ -115,7 +115,7 @@ export function Reading() {
       <Prints />
       <T kind="display">Reading my photos</T>
       <T soft>
-        {total ? `${thousands(done)} of ${thousands(total)}` : 'Starting…'} · Only the day and place of each one.
+        {total ? `${thousands(done)} of ${thousands(total)}` : 'Starting…'} · Only the day and place of each one
       </T>
       <View style={[styles.bar, { backgroundColor: c.field }]}>
         <View style={{ width: `${total ? (done / total) * 100 : 3}%`, backgroundColor: c.accent, height: '100%', borderRadius: 4 }} />

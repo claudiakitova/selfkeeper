@@ -168,7 +168,7 @@ export default function PersonPage() {
         <Card style={{ gap: 10 }}>
           <T kind="subheading">{name ? `I can't find ${name} in my chats` : "I can't find this person in my chats"}</T>
           <T kind="small" soft>
-            The chat may have been removed, or the link is wrong.
+            The chat may have been removed, or the link is wrong
           </T>
           <Button title="Back to People" icon="people" onPress={() => (router.canGoBack() ? router.back() : router.replace('/people'))} />
         </Card>
