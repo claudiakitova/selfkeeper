@@ -224,6 +224,17 @@ test('whether I still do it is told by the newest line about it', async () => {
   assert.match(say(await bank('When is the dinner with Leo?')), /^I have no date ahead for it here\./u);
 });
 
+test('the same questions in Russian', async () => {
+  const ask = small({ people: ['Лео Харт'], notes: [
+    ['2024-06-01', 'Купила виолончель'], ['2025-06-01', 'Продала виолончель'], ['2026-09-01', 'Начала учить португальский'], ['2026-12-01', 'Бросила учить португальский'], ['2026-04-01', 'Посадила помидоры'], ['2026-08-15', 'Первые помидоры'],
+    ['2024-03-02', 'Ела суши с Лео у моря'], ['2026-08-11', 'Ела суши одна'], ['2026-12-20', 'Не ела суши, всё распродано'], ['2026-10-04', 'Пробежала 10 км'], ['2026-11-04', 'Лео пробежал 10 км'], ['2026-12-12', 'Опять не могла уснуть'], ['2023-08-08', 'Сломала руку'],
+  ] });
+  for (const [question, told] of [
+    ['У меня есть виолончель?', /Продала виолончель/u], ['Я всё ещё учу португальский?', /Бросила учить/u], ['Когда были первые помидоры?', /^15 августа 2026/u], ['Где я ела суши?', /у моря/u], ['С кем я ела суши?', /с Лео/u],
+    ['Когда я последний раз бегала 10 км?', /^4 октября 2026/u], ['Когда я последний раз не спала?', /^12 декабря 2026/u], ['Я когда-нибудь ломала руку?', /^8 августа 2023/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
+});
+
 test("somebody else's thing isn't where mine is", async () => {
   const ask = small({ people: ['Leo Hart'], notes: [['2026-03-02', "Leo's passport is in the drawer"], ['2026-03-03', 'My keys are at the office']] });
   assert.match(say(await ask('Where is my passport?')), /^\? Nothing here says so/u);

@@ -81,7 +81,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
-import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
+import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -778,6 +778,9 @@ function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>
     const one = still && (!by || still.day > by.day) ? (open(still) ? still : null) : by ? firstOfAll(question, mine.filter(open)) : null;
     if (one && one !== by) return { ...found, reply: { kind: 'answer', say: phrase(one, russian), from: 'note', lines: by && one === still ? [by] : [], rest: [], sure: true } };
   }
+  const ever = reply.kind === 'unknown' || wrong ? everAsked(question) : null;
+  const [once] = ever && ever.what.length ? did(ever).filter((entry) => !hide?.(entry)) : [];
+  if (once) return { ...found, reply: { kind: 'answer', say: phrase(once, russian), from: 'note', lines: [], rest: [], sure: true } };
   const more = wrong ? aboutDoing(question) : null;
   if (more) {
     const lines = did(more).filter((entry) => !hide?.(entry));

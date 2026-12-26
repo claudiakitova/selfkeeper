@@ -29,7 +29,7 @@ const LAST_RU = /^(?:(?:а|и|ну) )*когда (?:я )?(?:в )?последн�
 const DONE_RU: [RegExp, string][] = [
   [/^(?:по)?терял[аи]?$/iu, 'потерял'], [/^(?:с)?ломал[аи]?$/iu, 'сломал'], [/^(?:покупал|купил)[аи]?$/iu, 'купил'], [/^прода(?:вал|л)[аи]?$/iu, 'продал'], [/^(?:за)?платил[аи]?$/iu, 'заплатил'],
   [/^(?:съ)?ел[аи]?$/iu, '(?:съ|по)?ел'], [/^забы(?:ва)?л[аи]?$/iu, 'забыл'], [/^(?:при)?готовил[аи]?$/iu, '(?:при)?готовил'], [/^(?:с)?делал[аи]?$/iu, 'сделал'], [/^(?:под|по)?стриг(?:ся|лась)$/iu, '(?:под|по)стриг(?:ся|лась)'],
-  [/^(?:по)?менял[аи]?$/iu, 'поменял'], [/^(?:по)?чинил[аи]?$/iu, 'починил'], [/^(?:за)?болел[аи]?$/iu, '(?:за)?болел'], [/^плавал[аи]?$/iu, 'плавал'], [/^бегал[аи]?$/iu, 'бегал'], [/^плакал[аи]?$/iu, 'плакал'],
+  [/^(?:по)?менял[аи]?$/iu, 'поменял'], [/^(?:по)?чинил[аи]?$/iu, 'починил'], [/^(?:за)?болел[аи]?$/iu, '(?:за)?болел'], [/^плавал[аи]?$/iu, 'плавал'], [/^(?:про)?бе(?:г|ж)ал[аи]?$/iu, '(?:про|по|с)?бе(?:г|ж)ал'], [/^(?:по)?ссорил(?:ась|ся|ись)$/iu, 'поссорил(?:ась|ся|ись)'], [/^(?:по)?сажал[аи]?$|^посадил[аи]?$/iu, 'посадил'], [/^плакал[аи]?$/iu, 'плакал'],
 ];
 const GOING_RU = /^(?:был|ходил|сходил|попал)[аи]?$/iu;
 /** What a note says for verbs that don't take "-ed"; those of `PAST` besides. */
@@ -70,6 +70,8 @@ function doingIn(asked: string, last: boolean): Doing | null {
   return { last, did: new RegExp(`${BEGINS}${WE}${AGAIN}${going ?? past(verb)}(?!\\p{L})`, 'iu'), what: contents(rest.join(' ')) };
 }
 function doingRu(asked: string): Doing | null {
+  // «не спала», «не могла уснуть»
+  if (/^не (?:спал[аи]?|мог(?:ла|ли)? (?:уснуть|заснуть|спать))$/iu.test(asked)) return { last: true, not: true, did: new RegExp(`${BEGINS}${AGAIN}(?:не спал[аи]?|не мог(?:ла|ли)? (?:уснуть|заснуть|спать)|бессонн\\p{L}+)(?!\\p{L})`, 'iu'), what: [] };
   const [verb, ...rest] = asked.split(' ');
   // «была у врача», «ходила на рынок»; who it was and which town are told by the chats and the trips
   const did = GOING_RU.test(verb) && /^(?:у|к|ко|на|в|во) \p{Ll}/u.test(rest.join(' ')) ? '(?:был|ходил|сходил|попал)' : DONE_RU.find(([asks]) => asks.test(verb))?.[1];
@@ -106,38 +108,49 @@ export function timesAsked(question: string): Doing | null {
   if (now && /^(?:be |been |get |gotten |got |was )?(?:sick|ill)$/iu.test(now)) return { last: true, did: ILL, what: [] };
   return now ? doingIn(now, true) : null;
 }
+const ABOUT_IT_RU = /^(?:(?:а|и|ну) )*(?:(?<who>с кем)|(?<where>где)|что|как\p{L}*|за сколько|сколько|почему)(?: \p{L}+)? я (?<now>.+)$/iu;
 const ABOUT_IT = /^(?:(?:so|and|ok|okay) )*(?:(?<who>who|whom)|(?<where>where)|what|which|how|why)(?: \p{L}+)? did i (?<now>.+)$/iu;
 /** "Where did I eat sushi?", "Who did I eat sushi with?": the thing done, and what its line should have in it. */
 export function aboutDoing(question: string): (Doing & { has: RegExp | null }) | null {
+  const russian = ABOUT_IT_RU.exec(cleaned(question).replace(A_TIME, ''))?.groups;
+  const did = russian && !/последн|перв/iu.test(russian.now) ? doingRu(russian.now) : null;
+  if (russian && did) return { ...did, has: russian.who ? /(?<!\p{L})со?(?!\p{L})/iu : russian.where ? /(?<!\p{L})(?:в|на|у|возле)(?!\p{L})/iu : null };
   const asked = ABOUT_IT.exec(cleaned(question).replace(A_TIME, ''))?.groups;
   const doing = asked && !/(?<!\p{L})(?:first|last)(?!\p{L})/iu.test(asked.now) ? doingIn(asked.now, true) : null;
   return doing && { ...doing, has: asked?.who ? /(?<!\p{L})with(?!\p{L})/iu : asked?.where ? /(?<!\p{L})(?:at|in|on|near|by)(?!\p{L})/iu : null };
 }
-const STILL = /^(?:(?:so|and) )*(?:am|do|are|have) (?:i|we) still (?:(?:have|own|got) )?(?<en>.+)$|^(?:а |и )?(?:я |мы )?(?:вс[её] ещ[её]|до сих пор) (?:я |мы )?(?<ru>.+)$/iu;
+const STILL = /^(?:(?:so|and) )*(?:am|do|are|have) (?:i|we) still (?:(?:have|own|got) )?(?<en>.+)$|^(?:а |и )?(?:(?:я |мы )?(?:(?:вс[её] )?ещ[её]|до сих пор) (?:я |мы )?(?<ru>\p{L}+ .+)|у (?:меня|нас) (?:(?:вс[её] )?ещ[её]|до сих пор) есть (?<has>.+))$/iu;
 /** "Am I still learning Portuguese?": the newest line with all of it, since "Stopped learning Portuguese" came after "Started". */
 export function stillLine<L extends Line>(question: string, lines: L[], today: string): L | null {
   const asked = STILL.exec(cleaned(question))?.groups;
-  const what = asked ? contents(asked.en ?? asked.ru) : [];
+  // «учу португальский» and «бросила учить португальский»: by what it is
+  const what = asked ? contents(asked.en ?? asked.has ?? asked.ru.split(' ').slice(1).join(' ')) : [];
   if (!what.length) return null;
   return lines.reduce<L | null>((best, line) => (line.day.length === 10 && line.day <= today && (!best || line.day > best.day) && what.every((stem) => words(line.text).includes(stem)) ? line : best), null);
 }
-const HAVE = /^(?:(?:so|and) )*do (?:i|we) (?:have|own) (?:(?:a|an|the|my|our|any) )?(?<now>.+)$/iu;
+const HAVE = /^(?:(?:so|and) )*do (?:i|we) (?:have|own) (?:(?:a|an|the|my|our|any) )?(?<now>.+)$|^(?:а |и )?у (?:меня|нас) есть (?<ru>.+)$/iu;
 /** "Do I have a cat?", "Do I still have the cello?" */
 export const asksHave = (question: string): boolean => HAVE.test(cleaned(question)) || STILL.test(cleaned(question));
-const ENDED = /(?<!\p{L})(?:sold|gave (?:up|away|back|it)|given (?:up|away|back)|returned|lost|broke|threw|cancel\p{L}*|ended|quit|stopped|left)(?!\p{L})/iu;
+const ENDED = /(?<!\p{L})(?:sold|gave (?:up|away|back|it)|given (?:up|away|back)|returned|lost|broke|threw|cancel\p{L}*|ended|quit|stopped|left)(?!\p{L})|(?<!\p{L})(?:продал|отдал|вернул|потерял|сломал|выбросил|бросил|отказал|ушл|уш[её]л|отменил)\p{L}*/iu;
 /** "Do I have a cello?" after "Bought a cello" and "Sold the cello": the line that ended it, when nothing newer is about it. */
 export function endedLine<L extends Line>(question: string, lines: L[], today: string): L | null {
-  const now = HAVE.exec(cleaned(question))?.groups?.now;
-  const newest = now ? stillLine(`am I still ${now}`, lines, today) : null;
+  const asked = HAVE.exec(cleaned(question))?.groups;
+  const newest = asked ? stillLine(asked.ru ? `у меня ещё есть ${asked.ru}` : `am I still ${asked.now}`, lines, today) : null;
   return newest && ENDED.test(newest.text) && !undone(newest.text) ? newest : null;
 }
-const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$/iu;
+const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$|^когда (?:был[аои]?|появил\p{L}+) (?:мо\p{L}+ |наш\p{L}+ )?(перв\p{L}+ \p{L}+)$/iu;
 /** "When were the first tomatoes?": the line that has just these words, "First tomatoes", and not the day they were planted. */
 export function firstOfAll<L extends Line>(question: string, lines: L[]): L | null {
-  const words_ = FIRST_OF.exec(cleaned(question))?.[1];
+  const words_ = FIRST_OF.exec(cleaned(question))?.slice(1).find(Boolean);
   if (!words_) return null;
   const has = new RegExp(`(?<!\\p{L})${words_}(?!\\p{L})`, 'iu');
   return lines.filter(({ day, text }) => day.length === 10 && has.test(text) && !undone(text)).sort((a, b) => (a.day < b.day ? -1 : 1))[0] ?? null;
+}
+const EVER = /^(?:(?:so|and) )*(?:did|have) i ever (?<en>.+)$|^(?:а |и )?(?:я )?когда-(?:нибудь|либо) (?:я )?(?<ru>.+)$/iu;
+/** "Have I ever broken my arm?", «Я когда-нибудь ломала руку?» */
+export function everAsked(question: string): Doing | null {
+  const asked = EVER.exec(cleaned(question))?.groups;
+  return asked ? (asked.ru ? doingRu(asked.ru) : doingIn(asked.en, true)) : null;
 }
 const YES_NO = /^(?:(?:so|and|ok|okay) )*(?:did|have) i (?:ever |already )?(?<now>.+)$/iu;
 /** "Did I run this year?" */
