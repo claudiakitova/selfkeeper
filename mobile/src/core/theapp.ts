@@ -399,8 +399,8 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   if (LANGUAGES.test(q)) return answer('Selfkeeper answers in English and in Russian. Its buttons and pages are in English.', 'Selfkeeper отвечает на русском и на английском. Кнопки и страницы у него на английском.');
   if (WRONG.test(q)) {
     return answer(
-      'I can correct it in my own words, and they come first: with a note, on that person\'s page, or in Places when it is about where I lived. If the app itself gets something wrong, there is "Write to Claudia" in Settings.',
-      'Исправить можно своими словами, они здесь главнее: заметкой, на странице этого человека или в Places, если речь о том, где был мой дом. Если ошибается само приложение, в настройках есть «Write to Claudia».',
+      'I tap "This isn’t right" under the answer. There I can change the line it came from or take it out, and my own words come first: a note is enough. If the app itself gets something wrong, there is "Write to Claudia" in Settings.',
+      'Под ответом есть «Это не так». Там можно исправить строку, из которой он взят, или убрать её. Мои собственные слова главнее всего: достаточно заметки. Если ошибается само приложение, в настройках есть «Write to Claudia».',
       { open: 'settings' },
     );
   }

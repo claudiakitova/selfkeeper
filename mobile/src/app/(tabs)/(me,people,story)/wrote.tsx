@@ -28,7 +28,7 @@ const FIRST = 20;
 const LONG = 160; // of one's words on its row: the whole of it is inside
 const LOOKS: Record<PartOfMine, [IconName, Hue]> = {
   notes: ['note', 'photo'], days: ['sun', 'mood'], answers: ['message', 'people'], self: ['heart', 'people'], people: ['person', 'people'], about: ['person', 'photo'], homes: ['home', 'place'], places: ['globe', 'place'],
-  times: ['book', 'book'], dread: ['lock', 'calendar'], wish: ['star', 'mood'], chore: ['check', 'work'], story: ['book', 'photo'], move: ['home', 'work'], when: ['watch', 'book'],
+  times: ['book', 'book'], dread: ['lock', 'calendar'], wish: ['star', 'mood'], chore: ['check', 'work'], story: ['book', 'photo'], move: ['home', 'work'], when: ['watch', 'book'], fix: ['archive', 'work'],
 };
 
 /** What I removed here: what it was, and what to keep so that it is back. */
@@ -50,7 +50,7 @@ export default function EverythingIWrote() {
   const keep = (words: [string, string | null][]) => words.forEach(([key, value]) => setMine(key, value));
   const row = (own: Own, last: boolean) => {
     const out = gone.find((one) => one.own.id === own.id);
-    if (out) return <RemovedRow key={own.id} title={removedWords(own.words, rowWords(own, mine) !== own.words)} last={last} onUndo={() => (keep(out.was), setGone(gone.filter((one) => one !== out)))} />;
+    if (out) return <RemovedRow key={own.id} title={own.back ? `As in the file again: ${shorten(rowWords(own, mine), LONG)}` : removedWords(own.words, rowWords(own, mine) !== own.words)} last={last} onUndo={() => (keep(out.was), setGone(gone.filter((one) => one !== out)))} />;
     return (
       <OwnRow
         key={own.id}
@@ -164,7 +164,7 @@ function OwnRow({ own, last, asks, onSaid, onRemove }: { own: Own; last: boolean
           {key && !own.closed ? <Button title="Change my words" icon="note" kind="quiet" onPress={() => setAgain(true)} /> : null}
           {note ? <Button title="Open this note" icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { id: note.id } })} /> : null}
           {page ? <Button title={page.title} icon="chevron" kind="quiet" onPress={() => goTo(page.to as Href)} /> : null}
-          {own.gone.length ? <RemoveIt what={words} onPress={() => (onRemove(), AccessibilityInfo.announceForAccessibility('Removed'))} /> : null}
+          {own.back ? <Button title={own.back} kind="quiet" onPress={onRemove} /> : own.gone.length ? <RemoveIt what={words} onPress={() => (onRemove(), AccessibilityInfo.announceForAccessibility('Removed'))} /> : null}
         </View>
       )}
     </OpenRow>

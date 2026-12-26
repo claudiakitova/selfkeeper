@@ -163,7 +163,8 @@ export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
-export function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
+export function fromOf({ kind, list, fixed }: Pick<Entry, 'kind' | 'list' | 'fixed'>): From {
+  if (fixed) return 'mine';
   if (kind === 'my note' || kind === 'Keep note') return 'note';
   if (kind === 'diary') return 'diary';
   if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';
@@ -389,7 +390,7 @@ const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|скол�
 
 export const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
 const PERSON = /^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$/u;
-const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
+export const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
 
 /** A text cut to about `most` words, with "…" when cut. */
 export function clip(text: string, most = 18): string {
@@ -442,6 +443,7 @@ export function phrase(entry: Entry, russian = false): string {
   if (entry.kind === 'watched' && !russian) return `${on} ${day} I watched ${entry.text.replace(/^Watched /, '')}.`;
   if (entry.kind === 'book read' && !russian) return `${on} ${day} I read ${entry.text}.`;
   if (entry.kind === 'trip') return russian ? lineRu({ ...entry, text: entry.text.replace(TRIP_COUNTS, '') }) : entry.text.replace(TRIP_COUNTS, '');
+  if (entry.kind === 'calendar' && entry.fixed) return russian ? `${day}, с моих слов: ${entry.text}` : `${on} ${day}, by my own word: ${entry.text}`;
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
   if (entry.kind === 'contact') return russian ? `${day}, в моих контактах. ${lineRu(entry)}` : `${on} ${day}, my contacts say: ${entry.text}`;
   if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ. ${lineRu(entry)}` : `${on} ${day}, my list of jobs says: ${entry.text}`;

@@ -1,7 +1,7 @@
 // Everything I wrote here, on one page (from My data, from What's kept and from Ask): my notes, the lines about a day, what I
 // answered, what I said about people, what I dread and want, each with its date and with the way to change it or remove it. A search
 // looks through all of it, in my words and in what stands under them. My photos, my downloads and my chats aren't here: I didn't type
-// them. What I only marked with a tap, a memory I hid or a person I keep out, is under "What comes up by itself" (hidden.ts).
+// them. A line of a file that I corrected is here, with the way back (fixes.ts). What I only marked with a tap, a memory I hid or a person I keep out, is under "What comes up by itself" (hidden.ts).
 //
 // What I dread stays closed until its day, here too. Something from a time I handle with care, and what may mean that I was in danger,
 // say only when it was: my words show when I open it.
@@ -11,6 +11,7 @@
 import { inDanger } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
 import { addDays, when } from './dates.ts';
+import { asISay, fixesOf, fixSaid } from './fixes.ts';
 import type { Home, Note } from './life.ts';
 import { mineKey, said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { askKey, toldSoFar, type AskLife, type Told } from './questions.ts';
@@ -20,11 +21,11 @@ import { saidItems } from './undated.ts';
 import { whenSaid } from './when.ts';
 
 /** The parts of the page, in its order. */
-export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'wish', 'chore', 'story', 'move', 'when'] as const;
+export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'wish', 'chore', 'story', 'move', 'when', 'fix'] as const;
 export type PartOfMine = (typeof PARTS)[number];
 export const PART_TITLES: Record<PartOfMine, string> = {
   notes: 'My notes and plans', days: 'A line about a day', answers: 'What I was asked, and answered', self: 'Notes to myself', people: 'About my people', about: 'About me', homes: 'Where I lived',
-  places: 'Countries and towns', times: 'Times of my life', dread: 'What I dreaded', wish: 'Big things I want', chore: 'On my list', story: 'Stories we tell', move: 'Do I expect to move?', when: 'When I watched or read it',
+  places: 'Countries and towns', times: 'Times of my life', dread: 'What I dreaded', wish: 'Big things I want', chore: 'On my list', story: 'Stories we tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
 };
 
 /** One thing I wrote. */
@@ -51,6 +52,8 @@ export type Own = {
   note?: Note;
   home?: Home;
   told?: Told;
+  /** what its removal does, when it isn't simply gone: the line of the file is back */
+  back?: string;
   /** the page it stands on */
   page: { to: string; title: string } | null;
 };
@@ -130,6 +133,12 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
   for (const { item, when: told_ } of saidItems(files, mine)) {
     const key = mineKey.when(item.kind, item.title);
     put('when', key, item.title, { more: [told_.line ?? ''], under: `I ${item.kind === 'book' ? 'read' : 'watched'} it: ${whenSaid(told_)}`, at: told_.from, gone: [[key, null]], page: { to: `/undated?find=${encodeURIComponent(item.title)}`, title: 'Change when' } });
+  }
+
+  for (const fix of fixesOf(mine)) {
+    const { day, words } = asISay(fix);
+    const under = [`${when(day)}. ${fixSaid(fix)}`, files.lostFixes.has(fix.key) ? 'No file has this line anymore' : ''].filter(Boolean).join('. ');
+    put('fix', fix.key, words, { under, at: day, gone: [[fix.key, null]], back: 'Bring back what the file says', page: { to: `/line?key=${encodeURIComponent(fix.key)}`, title: 'Open this line' } });
   }
 
   const order = new Map(PARTS.map((part, i) => [part, i]));

@@ -17,6 +17,7 @@ import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Lines } from './lines';
+import { NotRight } from './notright';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
@@ -101,6 +102,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
+      {reply.from === 'app' ? null : <NotRight reply={reply} lang={lang} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );

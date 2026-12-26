@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
+import { fixesText, withFixes } from '../core/fixes.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type NotSo, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
@@ -717,7 +718,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     joinsNow.current = joinsText;
   }, [joinsText]);
-  const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
+  // a line of a file that I put right or took out is as I say everywhere (core/fixes.ts)
+  const fixes = useMemo(() => fixesText(words), [words]);
+  const fileLife = useMemo(() => joinSame(withFixes(withoutChanged(allFiles, keptNotes), fixes), joinsText), [allFiles, keptNotes, fixes, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
   // a plan one of the pages wrote is no part of my story once its day is over, until I say that it happened
   const livedNotes = useMemo(() => lived(notes, today), [notes, today]);

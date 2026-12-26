@@ -230,6 +230,7 @@ export function replyWords(lang: Lang) {
       wroteMe: (who: string) => `От: ${who}`,
       answeredOn: (day: string) => `Мой ответ, ${day}`,
       again: 'Спросить ещё раз',
+      notRight: { title: 'Это не так', write: 'Записать, как было на самом деле', writeHint: 'Мои слова здесь главнее всего', app: 'Ошиблось само приложение', appHint: '«Write to Claudia» в настройках' },
     };
   }
   return {
@@ -260,6 +261,7 @@ export function replyWords(lang: Lang) {
     wroteMe: (who: string) => `${who} wrote to me`,
     answeredOn: (day: string) => `I answered on ${day}`,
     again: 'Ask it again',
+    notRight: { title: 'This isn’t right', write: 'Write down how it really was', writeHint: 'My own words come first here', app: 'Selfkeeper itself got it wrong', appHint: '“Write to Claudia” in Settings' },
   };
 }
 

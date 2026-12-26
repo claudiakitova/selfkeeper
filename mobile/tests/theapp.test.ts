@@ -112,7 +112,7 @@ test('its languages, and what to do with a wrong answer', () => {
   for (const question of ['What languages do you speak?', 'Do you speak Russian?', 'do you understand spanish', 'Can I ask in French?', 'How do I change the language?', 'Is there a Russian version?', 'Есть русский язык?', 'Ты говоришь по-русски?', 'Можно по-русски?', 'Как сменить язык?', 'На каких языках ты говоришь?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Selfkeeper answers in English and in Russian\. Its buttons and pages are in English\.|Selfkeeper отвечает на русском и на английском\. Кнопки и страницы у него на английском\.)$/, question);
   for (const question of ['How do I correct an answer?', 'how can i fix a wrong answer', 'What if the answer is wrong?', "That's wrong", 'this is not true', "You're wrong", 'wrong answer', 'Как исправить ответ?', 'Это неправда', 'ты ошибаешься', 'Неправильно']) {
     const reply = aboutTheApp(question);
-    assert.ok(reply?.open === 'settings' && /^(?:I can correct it in my own words, and they come first|Исправить можно своими словами)/.test(reply.say), question);
+    assert.ok(reply?.open === 'settings' && /^(?:I tap "This isn’t right" under the answer|Под ответом есть «Это не так»)/.test(reply.say), question);
   }
   for (const question of ['What languages do I speak?', 'Do I speak Russian?', 'Did Leo learn Russian?', 'When did I learn English?', 'Is Mom Russian?', 'На каких языках я говорю?', 'Was I wrong?', 'What is wrong?', 'Was Leo wrong?', 'What did I get wrong?', 'What went wrong in 2021?', "What's wrong with Mom?", 'Did I make a mistake?', 'Everything is wrong', 'Что не так?', 'Я была неправа?', 'Почему он врёт?', 'Is it true?']) assert.equal(aboutTheApp(question), null, question);
 });

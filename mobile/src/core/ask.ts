@@ -13,6 +13,7 @@ import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { direct } from './direct.ts';
+import { fixedKey } from './fixes.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import { firstOf } from './names.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -35,6 +36,8 @@ export type Entry = {
   list?: true;
   /** their words: the day I answered when it was another one */
   replied?: string;
+  /** a line of my files as I put it right: my word, not the file's (fixes.ts) */
+  fixed?: true;
   /** a book: who wrote it */
   by?: string;
   /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
@@ -90,6 +93,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   const add = (day: string, kind: string, text: string, wrote?: string | null) => {
     const line = squash(text);
     if (day && line) out.push(wrote === undefined ? { day, kind, text: line } : { day, kind, text: line, wrote });
+    if (files.fixed.size && fixedKey(files, kind, day, line)) out[out.length - 1].fixed = true;
   };
 
   for (const note of notes) add(note.date, 'my note', note.note ? `${note.title}: ${note.note}` : note.title);

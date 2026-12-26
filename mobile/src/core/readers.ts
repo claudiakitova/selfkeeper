@@ -155,6 +155,8 @@ export class FileLife {
   itself = new Map<string, [first: string, last: string]>(); // what this phone brings by itself (phone.ts) → from when to when
   encrypted = ''; // the last day in Facebook's second file, the one with the encrypted Messenger chats; '' when it isn't here
   numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
+  fixed = new Map<string, string>(); // a line as I put it right → the key of my correction (fixes.ts)
+  lostFixes = new Set<string>(); // my corrections of a line that no file has anymore
   /** only while reading */
   about: SaidAbout | null = null;
   copies: Copies | null = null;

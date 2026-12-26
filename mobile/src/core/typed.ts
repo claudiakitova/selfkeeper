@@ -4,6 +4,7 @@
 
 import type { Entry } from './ask.ts';
 import { count, joined, when } from './dates.ts';
+import { asISay, fixesOf, fixSaid } from './fixes.ts';
 import { noteKey, shownNotes, type Home, type Note } from './life.ts';
 import { withoutCopies } from './markof.ts';
 import { said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
@@ -83,6 +84,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
     part('Stories I named', things('story', 'name')),
     part('Do I expect to move?', things('move', 'said', 'came')),
     part('Watched and read', [...of('watched'), ...of('book read')].map((entry) => line(when(entry.day), entry.text))),
+    part('What I corrected', fixesOf(mine).map((fix) => line(when(asISay(fix).day), `${asISay(fix).words}\n${fixSaid(fix)}`))),
   ].filter(Boolean);
   // "<" never stands in the data, so nothing I wrote can end it early
   const data = JSON.stringify({ selfkeeper: MARK, made: today, name: typed.name ?? '', mine, notes: typed.notes, homes }).replace(/</g, '\\u003c');

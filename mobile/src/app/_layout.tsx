@@ -35,6 +35,7 @@ export default function Layout() {
               <Stack.Screen name="add" options={{ title: 'From my computer' }} />
               <Stack.Screen name="shared" options={{ title: 'Add to my digital self' }} />
               <Stack.Screen name="intro" options={{ title: '' }} />
+              <Stack.Screen name="line" options={{ presentation: 'modal', title: 'A line from my files' }} />
               <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
             </Stack>
             <KeepReminders />

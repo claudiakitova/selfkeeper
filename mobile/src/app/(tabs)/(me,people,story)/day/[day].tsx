@@ -16,7 +16,7 @@ import { careToAsk, carriedOpen, dayHeading, dayNumbers, wroteFirstTo, daysWithS
 import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
 import { DoneLine } from '../../../../ui/ahead/parts';
-import { DayPhotos, DaySection, DaySteps, MyLine, ReplyLine, WroteLine } from '../../../../ui/day/parts';
+import { DayPhotos, DaySection, DaySteps, FileFact, MyLine, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { goTo } from '../../../../ui/go';
 import { Icon, Screen, T, type IconName } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -125,16 +125,16 @@ export default function DayScreen() {
 
       {view.wrote.length ? (
         <DaySection label="What I wrote" tint="note">
-          <More items={view.wrote}>{(line) => <WroteLine key={line.key} from={line.from} title={line.title} text={line.text} note={line.note} />}</More>
+          <More items={view.wrote}>{(line) => <WroteLine key={line.key} from={line.from} title={line.title} text={line.text} note={line.note} line={line.kind ? { kind: line.kind, day, words: line.words ?? line.text } : null} />}</More>
         </DaySection>
       ) : null}
 
       {view.calendar.length ? (
         <DaySection label="In my calendar">
           {view.calendar.map((text, i) => (
-            <Fact key={`${i}${text}`} label="calendar" icon="calendar" tint="calendar">
+            <FileFact key={`${i}${text}`} label="calendar" icon="calendar" tint="calendar" line={{ kind: 'calendar', day, words: text }}>
               {text}
-            </Fact>
+            </FileFact>
           ))}
         </DaySection>
       ) : null}
@@ -142,9 +142,9 @@ export default function DayScreen() {
       {view.did.length ? (
         <DaySection label="What I did">
           {view.did.map((one) => (
-            <Fact key={one.key} label={DID[one.kind].label} icon={DID[one.kind].icon} tint={DID[one.kind].tint}>
+            <FileFact key={one.key} label={DID[one.kind].label} icon={DID[one.kind].icon} tint={DID[one.kind].tint} line={{ kind: one.kind, day, words: one.kind === 'reminder' ? `Done: ${one.text}` : one.text }}>
               {one.text}
-            </Fact>
+            </FileFact>
           ))}
         </DaySection>
       ) : null}
@@ -175,9 +175,9 @@ export default function DayScreen() {
                 <Icon name="chevron" size={14} color={c.faint} />
               </Pressable>
             ) : (
-              <Fact key={item.key} label="book" icon="book" tint="book">
+              <FileFact key={item.key} label="book" icon="book" tint="book" line={{ kind: 'book read', day, words: item.text.replace(/^Finished /, '') }}>
                 {item.text}
-              </Fact>
+              </FileFact>
             ),
           )}
         </DaySection>

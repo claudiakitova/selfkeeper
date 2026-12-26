@@ -49,6 +49,8 @@ export const mineKey = {
   day: (day: string) => `day:${day}`,
   /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */
   when: (kind: string, title: string) => `when:${kind}:${title}`,
+  /** a line of my files that I put right or took out (core/fixes.ts); `words` is what the file says, in one line, cut at 160 letters */
+  fix: (kind: string, day: string, words: string) => `fix:${kind}:${day}:${words}`,
   /** something that doesn't come up by itself anymore: "yes"; `what` is one of COMES_UP (comesup.ts) */
   upOff: (what: string) => `up:off:${what}`,
   /** one memory ("memory", its day: "yes") or one date ("date", what it is about: how the page says it) that doesn't come up anymore */
