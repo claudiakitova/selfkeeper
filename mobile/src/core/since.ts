@@ -16,7 +16,8 @@ import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
 import { namesIt } from './jobday.ts';
 import { phrase, type LeadLife, type Reply } from './lead.ts';
-import { asksEnding, iDid } from './mydoing.ts';
+import { asksEnding, iDid, NOT_DONE } from './mydoing.ts';
+import { doingAsked, doneLines } from './oncemore.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -324,6 +325,10 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (pet && pet.lines.every(open)) return { day: pet.day, line: pet.lines[0] };
   if (who !== null && MET.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && !GOES_ON.test(about)) return null; // "How long have I waited?"
+  // "since I last ate sushi": the newest line that says I did, and never "Didn't eat sushi, sold out"
+  const again = kind === 'since' ? LAST_DID.exec(about)?.groups : undefined;
+  const doing = again ? doingAsked(again.ru ? `когда я последний раз ${again.ru}` : `when did i last ${again.en}`) : null;
+  if (doing) return line(doneLines(doing, mine, life.today)[0]);
   const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !(whole && GETS.test(stem)));
   if (!stems.length || stems.length > 4) return null;
   // a pet or a friend typed in Russian is in my notes in English: «у меня Пиксель»
@@ -346,7 +351,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (kind !== 'since') return null;
   // between two things a line stands for one of them only when no other line has its words
   if (asked.until && all.length !== 1) return null;
-  const sorted = [...all].sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
+  const sorted = all.filter(({ text }) => !/^(?:i|we|я|мы) /u.test(about) || !NOT_DONE.test(text)).sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
   return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
 }
 
@@ -356,6 +361,7 @@ const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|након
 const RENTED = /(?<!\p{L})rented(?!\p{L})/iu;
 const BUYS = /(?<!\p{L})(?:bought|buy|buying|purchased|own|owned|started|start|began|took up|learning|playing|купил\p{L}*|покупал\p{L}*|начал\p{L}*|играю)(?!\p{L})/u;
 const GETS = /(?<!\p{L})(?:got|get|getting|adopted|bought|started|began|joined|took up|signed up|picked up|brought|завел\p{L}*|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}*|появил\p{L}*)(?!\p{L})/u;
+const LAST_DID = /^(?:the last time (?:that )?(?:i|we)|(?:i|we) (?:have |had )?last) (?<en>.+)$|^(?:я |мы )?(?:в )?последний раз (?:я |мы )?(?<ru>.+)$/u;
 const FIRST_TIME = /(?<!\p{L})(?:first|перв\p{L}*|впервые)(?!\p{L})/u;
 /** What goes on: "i had pixel", "i been doing pottery", «у меня Pixel», «я учу испанский». */
 const GOES_ON = /(?<!\p{L})(?:had|been|owned|kept|played|studied|learned|learnt|practi[cs]ed|taken|done|used|collected|painted|danced|attended|volunteered|taught|trained|blogged|у меня|у нас|с нами|занима\p{L}*|хожу|учу|учусь|играю|веду|рисую|бегаю|танцую|пою|преподаю|собираю|вожу|пишу)(?!\p{L})/u;

@@ -75,7 +75,7 @@ const CHILD_DIED = new RegExp(`${OURS}[^.!?\\n]{0,24}(?<!\\p{L})(?:died|dead|pas
 /** "Pixel, our cat, passed away" */
 const BESIDE = /,\s*(?:my|our|мо\p{L}+|наш\p{L}*)\s[^,.!?\n]{1,30},/giu;
 /** Whether a line of mine, from that day on, says that they died. */
-function died(life: LeadLife, name: string, from: string): boolean {
+export function died(life: LeadLife, name: string, from: string): boolean {
   const who = them([name]);
   return life.found.some(({ kind, day, text }) => (wrote({ kind } as Entry) || kind === 'calendar') && day >= from && (CHILD_DIED.test(text) || saysDied(text.replace(BESIDE, ''), who)));
 }

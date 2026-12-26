@@ -176,6 +176,65 @@ test('the last time I did something is the newest line of mine that says so', as
   assert.match(say(await small({ people: ['Leo Hart'], notes, mine: { 'care:2026-05': '1' } })('When did I last lose my keys?')), /^\? That is from a time I handle with care/u);
 });
 
+test('the last time is told for every verb, for the dentist, and in how long ago it was', async () => {
+  const ask = small({ people: ['Leo Hart'], notes: [
+    ['2024-03-02', 'Ate sushi with Leo at the harbor'], ['2026-08-11', 'Ate sushi alone'], ['2026-12-20', "Didn't eat sushi, sold out"], ['2024-05-05', 'Ran 10k in 58 minutes'], ['2026-10-04', 'Ran 10k again, slower'], ['2026-11-04', 'Leo ran 10k'],
+    ['2025-02-02', 'Took the car to the garage, brakes'], ['2026-09-09', 'Took the car to the garage, oil'], ['2024-04-01', 'Went to the dentist'], ['2026-06-16', 'Went to the dentist, one filling'], ['2025-01-11', 'Got sick, fever all night'], ['2026-02-12', 'Got sick again, only a cold'],
+    ['2024-04-02', 'Была у врача'], ['2026-07-17', 'Была у врача, всё хорошо'], ['2025-05-05', 'Забыла зонт'], ['2026-10-10', 'Опять забыла зонт'],
+  ] });
+  for (const [question, told] of [
+    ['When did I last eat sushi?', /^On Aug 11, 2026/u], ['When was the last time I ran 10k?', /^On Oct 4, 2026/u], ['When did I last take the car to the garage?', /^On Sep 9, 2026/u], ['When did I last go to the dentist?', /^On Jun 16, 2026/u],
+    ['When was I last at the dentist?', /^On Jun 16, 2026/u], ['When was I last sick?', /^On Feb 12, 2026/u], ['How long since I last ate sushi?', /since August 11, 2026/u], ['How long ago did I last go to the dentist?', /on June 16, 2026/u],
+    ['How long since I ate sushi?', /since August 11, 2026/u], ['Когда я последний раз была у врача?', /^17 июля 2026/u], ['Когда я последний раз забывала зонт?', /^10 октября 2026/u],
+    ['When did I last take a walk?', /^\? Nothing here says so/u], ['When did I last eat pizza?', /^\? Nothing here says so/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
+});
+
+test('how many times I did something is counted by my own lines, and a line that says I didn’t is no answer', async () => {
+  const ask = small({ people: ['Leo Hart', 'Mom'], notes: [
+    ['2024-03-02', 'Ate sushi with Leo at the harbor'], ['2026-08-11', 'Ate sushi alone'], ['2026-12-20', "Didn't eat sushi, sold out"], ['2024-05-05', 'Ran 10k in 58 minutes'], ['2026-10-04', 'Leo and I ran 10k'], ['2026-11-04', 'Leo ran 10k'],
+    ['2025-01-12', 'Went to the dentist'], ['2026-01-12', 'Mom took me to the dentist'], ['2026-05-05', 'Dentist, one filling'], ['2026-06-06', 'Dentist tomorrow, scared'], ['2026-07-07', 'Leo went to the dentist'],
+    ['2025-10-10', "Couldn't sleep"], ['2026-12-12', 'Couldn’t sleep again'], ['2023-08-08', 'Broke my arm'], ['2025-03-03', 'Ела борщ'], ['2026-03-03', 'Мы с Лео ели борщ'],
+  ] });
+  for (const [question, told] of [
+    ['How many times did I eat sushi?', 'I wrote about it twice: on Mar 2, 2024 and Aug 11, 2026.'], ['How many times did I run 10k?', 'I wrote about it twice: on May 5, 2024 and Oct 4, 2026.'], ['How many times did I run 10k in 2026?', 'In 2026 I wrote about it once: on Oct 4, 2026.'],
+    ['How often do I go to the dentist?', 'I wrote about it 3 times: on Jan 12, 2025, Jan 12, 2026 and May 5, 2026.'], ['Сколько раз я ела борщ?', 'В моих записях это 2 раза: 3 марта 2025 и 3 марта 2026.'], ['How many times did I lose my keys?', '? Nothing here says so.'],
+  ]) assert.equal(say(await ask(question)), told, question);
+  for (const [question, told] of [
+    ['When did I last go to the dentist?', /^On May 5, 2026/u], ['When did I last see a dentist?', /^On May 5, 2026/u], ['When did I last run 10k?', /^On Oct 4, 2026/u], ['When did I last not sleep?', /^On Dec 12, 2026/u],
+    ['Where did I eat sushi?', /at the harbor/u], ['Who did I eat sushi with?', /with Leo/u], ['Did I run in 2025?', /^Nothing here from 2025 says so\. On Oct 4, 2026 I wrote: Leo and I ran 10k/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
+});
+
+test('whether I still do it is told by the newest line about it', async () => {
+  const notes: [string, string][] = [['2026-09-01', 'Started learning Portuguese'], ['2026-12-01', 'Stopped learning Portuguese']];
+  assert.match(say(await small({ notes })('Am I still learning Portuguese?')), /^On Dec 1, 2026 I wrote: Stopped learning Portuguese/u);
+  assert.match(say(await small({ notes: notes.slice(0, 1) })('Am I still learning Portuguese?')), /Started learning Portuguese/u);
+  const cello = small({ notes: [['2024-06-01', 'Bought a cello'], ['2025-06-01', 'Sold the cello'], ['2025-05-05', 'Got a library card'], ['2026-04-01', 'Planted tomatoes'], ['2026-08-15', 'First tomatoes']] });
+  for (const question of ['Do I have a cello?', 'Do I still have the cello?']) assert.match(say(await cello(question)), /Sold the cello/u, question);
+  assert.match(say(await cello('Do I have a library card?')), /Got a library card/u);
+  assert.match(say(await cello('When were the first tomatoes?')), /^On Aug 15, 2026/u);
+  assert.match(say(await small({ notes: [['2026-03-01', 'Rented a studio'], ['2026-09-01', 'Gave up the studio']] })('Do I still have a studio?')), /Gave up the studio/u);
+  const cat: [string, string][] = [['2025-01-01', 'Got a cat, Pixel']];
+  assert.match(say(await small({ notes: cat })('Do I have a cat?')), /Got a cat, Pixel/u);
+  assert.equal(say(await small({ notes: [...cat, ['2026-11-11', 'Pixel died']] })('Do I have a cat?')), '? Nothing here says so.');
+  // a note with a day still ahead in it isn't told as if there were none
+  const bank = small({ notes: [['2026-12-20', 'Meeting with the bank on January 7'], ['2026-11-20', 'Dinner with Leo on December 1']] });
+  assert.match(say(await bank('When is the bank meeting?')), /^On Dec 20, 2026, my note says/u);
+  assert.match(say(await bank('When is the dinner with Leo?')), /^I have no date ahead for it here\./u);
+});
+
+test('the same questions in Russian', async () => {
+  const ask = small({ people: ['Лео Харт'], notes: [
+    ['2024-06-01', 'Купила виолончель'], ['2025-06-01', 'Продала виолончель'], ['2026-09-01', 'Начала учить португальский'], ['2026-12-01', 'Бросила учить португальский'], ['2026-04-01', 'Посадила помидоры'], ['2026-08-15', 'Первые помидоры'],
+    ['2024-03-02', 'Ела суши с Лео у моря'], ['2026-08-11', 'Ела суши одна'], ['2026-12-20', 'Не ела суши, всё распродано'], ['2026-10-04', 'Пробежала 10 км'], ['2026-11-04', 'Лео пробежал 10 км'], ['2026-12-12', 'Опять не могла уснуть'], ['2023-08-08', 'Сломала руку'],
+  ] });
+  for (const [question, told] of [
+    ['У меня есть виолончель?', /Продала виолончель/u], ['Я всё ещё учу португальский?', /Бросила учить/u], ['Когда были первые помидоры?', /^15 августа 2026/u], ['Где я ела суши?', /у моря/u], ['С кем я ела суши?', /с Лео/u],
+    ['Когда я последний раз бегала 10 км?', /^4 октября 2026/u], ['Когда я последний раз не спала?', /^12 декабря 2026/u], ['Я когда-нибудь ломала руку?', /^8 августа 2023/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
+});
+
 test("somebody else's thing isn't where mine is", async () => {
   const ask = small({ people: ['Leo Hart'], notes: [['2026-03-02', "Leo's passport is in the drawer"], ['2026-03-03', 'My keys are at the office']] });
   assert.match(say(await ask('Where is my passport?')), /^\? Nothing here says so/u);
