@@ -14,7 +14,7 @@ import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { holdings } from '../../../core/newer.ts';
 import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, stoppedLine, waitingFor, worthLook } from '../../../core/renew.ts';
-import { SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
+import { ALL_SOURCES, MORE_SOURCES, SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, StoppedNow, StoppedRows, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
@@ -38,7 +38,7 @@ export default function More() {
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
-  const nextSource = next ? SOURCES.find((s) => s.id === next.id) : undefined;
+  const nextSource = next ? ALL_SOURCES.find((s) => s.id === next.id) : undefined;
   const groups = stages(built, SOURCES, nextSource?.id);
   // newer copies of what is in: which are worth it, and what I wait for
   const [doing, setDoing] = useState<string | null>(null);
@@ -64,11 +64,11 @@ export default function More() {
   const last = sample
     ? 'When the file is on this phone, I tap Add the file below and pick it. In the made-up life the button is off.'
     : 'When the file is on this phone, I tap Add the file below and pick it.';
-  const cameFor = sample ? undefined : SOURCES.find((s) => s.id === first && !onTimeline(s));
+  const cameFor = sample ? undefined : ALL_SOURCES.find((s) => s.id === first && !onTimeline(s));
   const card = (part: Part) => {
     if (part.id === cameFor?.id) return null; // it is on top
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
-    const s = SOURCES.find((x) => x.id === part.id);
+    const s = ALL_SOURCES.find((x) => x.id === part.id);
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
   };
 
@@ -76,7 +76,7 @@ export default function More() {
     setDoing(null);
     setStopped({ id, was: checklist[id] ?? null });
     mark(id, { status: 'skip', on: today });
-    AccessibilityInfo.announceForAccessibility(stoppedLine(SOURCES.find((s) => s.id === id)?.name ?? ''));
+    AccessibilityInfo.announceForAccessibility(stoppedLine(ALL_SOURCES.find((s) => s.id === id)?.name ?? ''));
   };
   const takeBack = (id: string, was: SourceState | null = null) => {
     setDoing(null);
@@ -86,7 +86,7 @@ export default function More() {
   const justStopped = stopped && now.stopped.find(({ source: s }) => s.id === stopped.id);
 
   const said = result.adding ? itsIn(result.adding.newer, today, mine) : null;
-  const askedFor = asking?.away ? SOURCES.find((s) => s.id === asking.id) : undefined;
+  const askedFor = asking?.away ? ALL_SOURCES.find((s) => s.id === asking.id) : undefined;
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
@@ -111,6 +111,15 @@ export default function More() {
   );
   // in its place on the service's own card, unless it is on top already
   const inPlace = asking?.away ? null : asking;
+  // diaries, more chats, films and books: one row, so that the page stays as long as it was. In my newer copies those that are in have rows of their own
+  const beside = MORE_SOURCES.filter((s) => s.id !== cameFor?.id && !(android && s.id === 'journal') && !(again && onTimeline(s)));
+  const elsewhere = beside.length ? (
+    <Fold icon="plus" tint="plain" title="Diaries, more chats, films and books" detail={joined(beside.map((s) => s.name))}>
+      {beside.map((s) => (
+        <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} />
+      ))}
+    </Fold>
+  ) : null;
   const addFile = !sample ? (
     <Card>
       <T kind="subheading">Add a file I downloaded</T>
@@ -155,7 +164,7 @@ export default function More() {
     </Card>
   ) : null;
   // WhatsApp hands over one chat at a time, so it is never finished: the way to the next chat stands outside what is in
-  const whatsapp = SOURCES.find((s) => s.id === 'whatsapp');
+  const whatsapp = ALL_SOURCES.find((s) => s.id === 'whatsapp');
   const another = whatsapp && onTimeline(whatsapp) ? (
     <Card>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: chat }} onPress={() => setChat(!chat)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -172,7 +181,7 @@ export default function More() {
     </Card>
   ) : null;
   if (again) {
-    const isIn = (s: Source) => built.parts.some((part) => part.id === s.id && part.state === 'in');
+    const isIn = (s: Source) => onTimeline(s) || built.parts.some((part) => part.id === s.id && part.state === 'in');
     const asked = waitingFor(checklist, isIn, now);
     const look = worthLook(asked, later, today);
     const waiting = asked.filter(({ source: s }) => s.id !== look?.source.id);
@@ -274,6 +283,7 @@ export default function More() {
             {unused.map(card)}
           </Fold>
         ) : null}
+        {elsewhere}
         {importing ? null : addFile}
         {others ? (
           <T kind="small" soft>
@@ -374,6 +384,8 @@ export default function More() {
           ) : null}
         </View>
       ))}
+
+      {elsewhere}
 
       {filesAdded}
       {!sample ? <MyName /> : null}

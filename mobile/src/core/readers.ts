@@ -27,8 +27,8 @@ type Turn = [string, boolean, string, number | null];
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
  * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
- * second file; 10: which of two towns of one name a visit was in), so the downloads the phone kept are read again once. */
-export const READERS = 10;
+ * second file; 10: which of two towns of one name a visit was in; 11: chats with Gemini, in the copy from Google), so the downloads the phone kept are read again once. */
+export const READERS = 11;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
@@ -976,6 +976,7 @@ export function goodreads(life: FileLife, content: string): void {
   }
 }
 
+const STORYGRAPH = 'books read (StoryGraph)';
 /** StoryGraph's list of my books. "Dates Read" has each time I read it ("2023/05/01-2023/05/14, 2024/01/02"). */
 export function storygraph(life: FileLife, content: string): void {
   for (const row of csvRecords(content)) {
@@ -986,12 +987,12 @@ export function storygraph(life: FileLife, content: string): void {
     const days = [...times, row['Last Date Read']].map((time) => stampDay(time)).filter((day) => day !== null);
     if (!days.length) undatedBook(life, title, author);
     for (const day of new Set(days)) {
-      life.gives('books read', day);
+      life.gives(STORYGRAPH, day);
       if (!copiesOf(life).fresh('titles', `${day} ${casefold(title)}`)) continue;
-      const into = life.at('books read', day);
+      const into = life.at(STORYGRAPH, day);
       add(into.books, day.slice(0, 7), [day, title, author]);
-      bump(into.read, 'books read');
-      into.hold('books read', day);
+      bump(into.read, STORYGRAPH);
+      into.hold(STORYGRAPH, day);
     }
   }
 }
@@ -1607,7 +1608,7 @@ export function wanted(name: string): boolean {
 
 /** What Selfkeeper reads as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one,
  * for looking at, unless I choose JSON. */
-export const HTML_PAGE = /(?:^|\/)(?:message_\d+|messages\d*|your_posts[^/]*|posts_\d+|stories|post_comments[^/]*|reels_comments|comments|watch-history|search-history|my ?activity)\.html?$/i;
+export const HTML_PAGE = /(?:^|\/)(?:message_\d+|messages\d*|your_posts[^/]*|posts_\d+|stories|post_comments[^/]*|reels_comments|comments|chat_history|watch-history|search-history|my ?activity)\.html?$/i;
 export const HTML = 'pages in HTML (Selfkeeper reads the JSON version of a download)';
 
 /** A file's name without what a browser adds when the folder already has one: "positions (1).csv", "positions-2.csv". */
@@ -1925,13 +1926,15 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
   addSnapshot(life, openSnapshot(data));
 }
 
-const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats']);
+const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'VK chats']);
 const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
 const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each
   notes: 'notes of my own', books: 'books read', calendar: 'calendar events', kept: 'Keep notes', asked: 'AI chats', moods: 'mood diary days',
   stories: 'Instagram stories', comments: 'comments I wrote', periods: 'periods (Flo)', did: 'calls',
 };
+/** Lines of the same kind that count under names of their own: with one of them in, the lines don't say how many each has. */
+const BESIDE: Partial<Record<(typeof LISTS)[number], string[]>> = { asked: ['chats with Claude', 'chats with Gemini'], books: [STORYGRAPH] };
 
 /**
  * Puts into `computer`, the file from my computer, what the downloads on the phone say of the same services and the same
@@ -1973,7 +1976,7 @@ function largest(computer: FileLife, beside: FileLife): void {
       }
     }
     const what = LINES[key];
-    if (what && all.size && computer.read.has(what)) computer.read.set(what, Math.max(computer.read.get(what)!, [...all.values()].reduce((sum, items) => sum + items.length, 0)));
+    if (what && all.size && computer.read.has(what) && !BESIDE[key]?.some((other) => computer.read.has(other))) computer.read.set(what, Math.max(computer.read.get(what)!, [...all.values()].reduce((sum, items) => sum + items.length, 0)));
   }
   if (computer.replies.some((reply) => reply[4] === null)) {
     // an older file from the computer doesn't tell the day they wrote; the same exchange in a download here does

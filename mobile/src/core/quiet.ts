@@ -137,10 +137,13 @@ const EVERY = 200; // lines read in one step
 
 /** Everything but my searches. Without a source a line can only say that a theme isn't quiet. */
 function* otherLines(files: FileLife): Generator<[source: string | null, day: string, kind: ThemeLine['kind'], text: string, to?: string]> {
-  for (const chats of files.asked.values()) for (const [day, title] of chats) yield ['AI chats', day, 'AI chat', title];
+  // which of two diaries, or of two AIs, a line is from isn't kept with it
+  const only = (what: string, others: string[]) => (others.some((other) => files.read.has(other)) ? null : what);
+  const [chats_, diary] = [only('AI chats', ['chats with Claude', 'chats with Gemini']), only('mood diary days', ['Journal entries', 'Day One entries', 'Journey entries'])];
+  for (const chats of files.asked.values()) for (const [day, title] of chats) yield [chats_, day, 'AI chat', title];
   for (const posts of files.posts.values()) for (const [day, where, text] of posts) yield [`${where} posts`, day, 'post', text];
   for (const some of files.notes.values()) for (const [day, title, note] of some) yield [OWN, day, 'note', note ? `${title}. ${note}` : title];
-  for (const lines of files.diary.values()) for (const [day, text] of lines) yield ['mood diary days', day, 'diary', text];
+  for (const lines of files.diary.values()) for (const [day, text] of lines) yield [diary, day, 'diary', text];
   for (const lines of files.kept.values()) for (const [day, text] of lines) yield ['Keep notes', day, 'note', text];
   for (const lines of files.stories.values()) for (const [day, text] of lines) yield ['Instagram stories', day, 'post', text];
   for (const lines of files.comments.values()) for (const [day, where, text] of lines) yield [`${where} comments`, day, 'comment', text];

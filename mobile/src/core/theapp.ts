@@ -171,16 +171,18 @@ const HELLO = whole(
 
 /** Services whose copy this app doesn't read, as people type them, and what each is called. The ones it reads are in sources.ts. */
 const UNREAD: [typed: string, name: string][] = [
-  ['snapchat|snap|снапчат|снэпчат', 'Snapchat'], ['tiktok|tik tok|тикток|тик ток', 'TikTok'], ['vk|vkontakte|вк|вконтакте', 'VK'], ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
+  ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
   ['skype|скайп', 'Skype'], ['wechat', 'WeChat'], ['kakaotalk|kakao', 'KakaoTalk'], ['microsoft teams|teams', 'Teams'], ['reddit|реддит', 'Reddit'], ['pinterest|пинтерест', 'Pinterest'], ['tumblr', 'Tumblr'], ['threads', 'Threads'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon'], ['twitch', 'Twitch'], ['tinder|тиндер', 'Tinder'], ['hinge', 'Hinge'], ['bumble', 'Bumble'],
-  ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['day one', 'Day One'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
-  ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['letterboxd', 'Letterboxd'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
-  ['claude', 'Claude'], ['gemini', 'Gemini'], ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
+  ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
+  ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
+  ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
 ];
+/** The ones it reads beside the twelve (sources.ts: MORE_SOURCES), as people type them. */
+const READ_TOO = ['snapchat', 'snap', 'снапчат', 'снэпчат', 'tiktok', 'tik tok', 'тикток', 'тик ток', 'vk', 'vkontakte', 'вк', 'вконтакте', 'apple journal', 'journal', 'day one', 'journey', 'claude', 'gemini', 'letterboxd', 'storygraph'];
 const UNREAD_NAMES = UNREAD.map(([typed]) => typed).join('|');
 const UNREAD_WORDS = UNREAD.flatMap(([typed]) => typed.split('|'));
 
-const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk', ...UNREAD_WORDS];
+const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk', ...READ_TOO, ...UNREAD_WORDS];
 const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|смс|фото|фотографи[а-я]*|заметк[а-я]*|переписк[а-я]*|чат[а-я]*|данны[а-я]*|файл[а-я]*|архив[а-я]*|календар[а-я]*|контакт[а-я]*|шаг[а-я]*|здоровь[а-я]*|дневник[а-я]*|пост[а-я]*|музык[а-я]*|книг[а-я]*|вотсап|ватсап|телеграм|телеграмм|инстаграм|фейсбук|вк|вконтакте|почт[ауы]|письма|снапчат|тикток|вайбер|дискорд|одноклассники|пинтерест|реддит|скайп';
 const FILL = "my|all|the|more|old|new|other|in|into|here|to|from|on|off|and|of|or|it|this|you|app|selfkeeper|iphone|phone|computer|mac|pc|another|service|services|apps|accounts?|please|too|again|google's|apple's|own|life|past";
 const FILL_RU = 'мои|мой|мою|все|всю|весь|сюда|в|из|с|со|и|еще|новые|старые|другие|приложение|selfkeeper|айфона|телефона|компьютера|свои|себя|тебе|к|на|другой|сервис';
@@ -189,12 +191,12 @@ const ADD = whole(
   `(?:how|where) (?:do|can|should) i (?:add|import|connect|upload|sync)`,
   `(?:как|куда|где|можно|можно ли|хочу) (?:мне )?(?:добавить|подключить|загрузить|импортировать|перенести|залить|закинуть|привязать)(?: (?:${FILL_RU}|${SERVICE_NAMES_RU}|${SERVICE_NAMES.join('|')}))*`,
 );
-const READ_NAMES = SOURCES.flatMap(({ name }) => { const said = name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ''); return [said, ...said.split(' ').filter((word) => word !== 'maps' && word !== 'timeline')]; }).join('|');
+const READ_NAMES = SOURCES.flatMap(({ name }) => { const said = name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ''); return [said, ...said.split(' ').filter((word) => word !== 'maps' && word !== 'timeline')]; }).concat(READ_TOO).join('|');
 const WHAT_OF = "(?:'?s)?(?: (?:messages|chats|chat|data|posts|stories|snaps|videos|photos|history|account|messenger|dms|export|download|files|calls|likes|comments))*";
 /** "Can you read my Snapchat?", "Does it work with Telegram?" */
 const READS = whole(
-  `(?:can|could|do|does|will|would|is) ${IT} (?:also |able to )*(?:read|support|import|use|take|open|include|see|have|show|work with|connect to|connect with|sync with|compatible with|understand)(?: (?:my|from|data from|messages from|the|chats from))* (?:${UNREAD_NAMES}|${READ_NAMES}|gmail|e ?mails?)${WHAT_OF}(?: too| as well| also)?`,
-  `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES})${WHAT_OF}`,
+  `(?:can|could|do|does|will|would|is) ${IT} (?:also |able to )*(?:read|support|import|use|take|open|include|see|have|show|work with|connect to|connect with|sync with|compatible with|understand)(?: (?:my|from|data from|messages from|the|chats from|chats with))* (?:${UNREAD_NAMES}|${READ_NAMES}|gmail|e ?mails?)${WHAT_OF}(?: too| as well| also)?`,
+  `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES}|${READ_TOO.filter((name) => !/^(?:snap|journal|journey|claude)$/.test(name)).join('|')})${WHAT_OF}`,
   `(?:а )?(?:ты |оно |приложение |selfkeeper )?(?:читаешь|читает|поддерживаешь|поддерживает|умеешь читать|понимает|видит|берет)(?: ли)?(?: (?:ты|оно|приложение|selfkeeper|мой|мои|переписку|сообщения|из|в|данные))* (?:${UNREAD_NAMES}|${READ_NAMES}|телеграм|вотсап|ватсап|инстаграм|фейсбук)`,
 );
 const unreadIn = (q: string) => UNREAD.find(([typed]) => new RegExp(`(?<![\\p{L}])(?:${typed})(?:'?s)?(?![\\p{L}])`, 'u').test(q))?.[1] ?? null;
@@ -261,12 +263,15 @@ const HAD: Record<string, [company: string, russian: string]> = {
   'Facebook posts': ['Facebook', 'посты'], 'Messenger chats': ['Facebook', 'переписки'],
   'Instagram posts': ['Instagram', 'посты'], 'Instagram stories': ['Instagram', 'сторис'], 'Instagram chats': ['Instagram', 'переписки'],
   'X posts': ['X', 'посты'], 'Telegram chats': ['Telegram', 'переписки'], 'songs played (Spotify)': ['Spotify', 'музыка'], 'Netflix titles watched': ['Netflix', 'просмотры'],
-  'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
+  'books read': ['Goodreads', 'книги'], 'AI chats': ['ChatGPT', 'разговоры'], 'chats with Claude': ['Claude', 'разговоры'], 'chats with Gemini': ['Google', 'разговоры с Gemini'],
+  'Snapchat chats': ['Snapchat', 'переписки'], 'TikTok chats': ['TikTok', 'переписки'], 'searches on TikTok': ['TikTok', 'поиск'], 'TikTok posts': ['TikTok', 'видео'], 'VK chats': ['VK', 'переписки'], 'VK posts': ['VK', 'посты'],
+  'films in my Letterboxd diary': ['Letterboxd', 'фильмы'], 'books read (StoryGraph)': ['StoryGraph', 'книги'], 'Day One entries': ['Day One', 'дневник'], 'Journey entries': ['Journey', 'дневник'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
 };
 /** What a company is called when I type it. Meta is both of its apps here. */
 const CALLED: Record<string, string[]> = {
   google: ['Google'], гугл: ['Google'], youtube: ['Google'], ютуб: ['Google'], facebook: ['Facebook'], фейсбук: ['Facebook'], instagram: ['Instagram'], инстаграм: ['Instagram'], meta: ['Facebook', 'Instagram'], мета: ['Facebook', 'Instagram'], twitter: ['X'], твиттер: ['X'], x: ['X'],
   telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
+  snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], vk: ['VK'], vkontakte: ['VK'], вк: ['VK'], вконтакте: ['VK'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
 };
 const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
 const KNOWS = whole(

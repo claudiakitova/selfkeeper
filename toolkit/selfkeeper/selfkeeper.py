@@ -13,14 +13,17 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     photo's own data when Pillow is installed (pip install pillow; iPhone .heic photos also need pillow-heif), or else
     the date in the file name
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
-  - Google searches (Takeout's My Activity), ChatGPT conversations (conversations.json), a time tracker's CSV
-    (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
+  - Snapchat (chat_history.json), TikTok (user_data.json: chats, comments and searches), and VK's archive (pages of chats, posts and
+    comments)
+  - Google searches and what I asked Gemini (Takeout's My Activity), ChatGPT and Claude conversations (conversations.json), a time
+    tracker's CSV (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
+  - diaries: Apple's Journal (AppleJournalEntries.zip), Day One (JSON) and Journey (its zip)
   - steps a day and sleep a night: Apple Health (export.xml) and Google Fit (Takeout's Daily activity metrics.csv)
   - Instagram stories, comments I wrote on Instagram and Facebook, and period start days from Flo's data download
   - posts: Facebook and Instagram (JSON), X/Twitter (tweets.js; retweets are other people's words and are left out)
   - calendars (.ics), Google Keep notes (Takeout JSON), LinkedIn jobs (Positions.csv)
   - what I listened to, watched and read: Spotify streaming history, YouTube watch history (Takeout),
-    Netflix viewing history (.csv), Goodreads (goodreads_library_export.csv)
+    Netflix viewing history (.csv), Letterboxd (diary.csv, reviews.csv), Goodreads (goodreads_library_export.csv), StoryGraph (.csv)
   - my_events.csv: your own notes (date,title,note). They come first in every month: your account wins.
 
 Two copies of the same service, say from June and from December, can lie in the folder together: what both of them hold is
@@ -925,6 +928,9 @@ def undated_book(life, title, author):
         life.read["books read without a date"] += 1
 
 
+STORYGRAPH = "books read (StoryGraph)"
+
+
 def storygraph(life, text):
     """StoryGraph's list of my books. "Dates Read" has each time I read it ("2023/05/01-2023/05/14, 2024/01/02")."""
     for row in csv.DictReader(io.StringIO(text)):
@@ -938,8 +944,8 @@ def storygraph(life, text):
         for day in dict.fromkeys(days):
             if life.copies.fresh("titles", f"{day} {title.casefold()}"):
                 life.books[day[:7]].append((day, title, author))
-                life.read["books read"] += 1
-                life.hold("books read", day)
+                life.read[STORYGRAPH] += 1
+                life.hold(STORYGRAPH, day)
 
 
 def letterboxd(life, text):
@@ -1855,7 +1861,7 @@ def first_name(base):
 
 # What is read as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one, for looking
 # at, unless I choose JSON (readers.ts has the same).
-HTML_PAGE = re.compile(r"(?i)(?:^|[/\\])(?:message_\d+|messages\d*|your_posts[^/\\]*|posts_\d+|stories|post_comments[^/\\]*|reels_comments|comments"
+HTML_PAGE = re.compile(r"(?i)(?:^|[/\\])(?:message_\d+|messages\d*|your_posts[^/\\]*|posts_\d+|stories|post_comments[^/\\]*|reels_comments|comments|chat_history"
                        r"|watch-history|search-history|my ?activity)\.html?$")
 HTML = "pages in HTML (Selfkeeper reads the JSON version of a download)"
 
@@ -2096,13 +2102,16 @@ def people_in_photos(life, root):
 
 # ---------- the page ----------
 
-ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "text messages", "calls", "emails I sent",
-         "location history files", "Facebook posts", "Instagram posts", "X posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
-         "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "books read", "books read without a date", "shows watched without a date", "Keep notes",
-         "searches", "AI chats", "time tracker entries", "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
+ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Snapchat chats", "TikTok chats", "VK chats", "text messages", "calls", "emails I sent",
+         "location history files", "Facebook posts", "Instagram posts", "X posts", "VK posts", "TikTok posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
+         "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "films in my Letterboxd diary", "books read", STORYGRAPH, "books read without a date", "shows watched without a date", "Keep notes",
+         "searches", "searches on TikTok", "AI chats", "chats with Claude", "chats with Gemini", "time tracker entries", "Journal entries", "Day One entries", "Journey entries",
+         "mood diary days", "nights of sleep", "days of steps", "periods (Flo)", "LinkedIn positions", "notes of my own"]
 
 
-SAID = {"Netflix titles watched": ("episode or film watched on Netflix", "episodes and films watched on Netflix")}  # each line of the file is one viewing, not one show
+SAID = {"Netflix titles watched": ("episode or film watched on Netflix", "episodes and films watched on Netflix"),  # each line of the file is one viewing, not one show
+        "searches on TikTok": ("search on TikTok", "searches on TikTok"), "Journal entries": ("Journal entry", "Journal entries"), "Day One entries": ("Day One entry", "Day One entries"),
+        "Journey entries": ("Journey entry", "Journey entries")}
 
 
 def counted(counter):
@@ -2290,7 +2299,7 @@ def thinking_section(life):
 def render(life, title):
     months = sorted(set(life.photos) | set(life.places) | set(life.visits) | set(life.sent) | set(life.talk) | set(life.posts)
                     | set(life.notes) | set(life.work) | set(life.music) | set(life.watched) | set(life.books) | set(life.calendar) | set(life.did)
-                    | set(life.kept) | set(life.searches) | set(life.asked) | set(life.hours) | set(life.moods) | set(life.stories) | set(life.comments)
+                    | set(life.kept) | set(life.searches) | set(life.asked) | set(life.hours) | set(life.moods) | set(life.diary) | set(life.stories) | set(life.comments)
                     | set(life.periods) | set(life.photo_people) | set(life.sleep) | set(life.steps))
     months = [month for month in months if re.fullmatch(r"\d{4}-\d{2}", month)]
     year_notes = {key: items for key, items in life.notes.items() if re.fullmatch(r"\d{4}", key)}  # "1977": known only by the year

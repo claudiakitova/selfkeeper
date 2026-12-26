@@ -7,10 +7,12 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 import zoneinfo
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "toolkit" / "selfkeeper"))
+import collect  # noqa: E402
 import selfkeeper  # noqa: E402
 
 
@@ -69,7 +71,7 @@ class Sources(unittest.TestCase):
         self.assertEqual(life.diary["2022-02"], [("2022-02-02", "Just a short one.")])
         self.assertEqual(life.read["Day One entries"], 2)
         self.assertEqual(list(life.located["Lisbon"]), ["2024-06-14"])
-        self.assertIn("The lake", selfkeeper.render(life, "x"))
+        self.assertIn("The lake", selfkeeper.render(life, "x"))  # a diary alone is a life too
 
     @unittest.skipUnless(zones(), "this Python has no list of time zones")
     def test_an_evening_entry_keeps_its_day(self):
@@ -207,6 +209,29 @@ class Sources(unittest.TestCase):
         life = self.build()
         self.assertEqual((life.books["2023-05"], life.books["2024-01"]), ([("2023-05-14", "The Sea", "Mara Lind")], [("2024-01-02", "The Sea", "Mara Lind")]))  # once, though both apps have it
         self.assertEqual(life.undated_books, [("Old Tales", "Mara Lind")])
+        self.assertEqual(sum(life.read[what] for what in ("books read", "books read (StoryGraph)")), 2)
+
+
+class Arriving(unittest.TestCase):
+    def test_downloads_are_told_apart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def zipped(name, *inside):
+                path = Path(folder) / name
+                with zipfile.ZipFile(path, "w") as archive:
+                    for one in inside:
+                        archive.writestr(one, "{}")
+                return path
+            for key, path in (
+                    ("journal", zipped("AppleJournalEntries.zip", "AppleJournalEntries/index.html")), ("dayone", zipped("2026-12-26.zip", "Journal.json", "photos/a.jpeg")),
+                    ("journey", zipped("journey-multiple.zip", "1718429400000-3fe8fd2121c01e26.json")), ("claude", zipped("data-2026-12-26-batch-0000.zip", "conversations.json", "users.json")),
+                    ("snapchat", zipped("mydata~1705732505000.zip", "html/chat_history.html")), ("snapchat", zipped("my snaps.zip", "index.html", "json/chat_history.json")),
+                    ("tiktok", zipped("TikTok_Data_1741000000.zip", "user_data_tiktok.json")), ("tiktok", zipped("mine.zip", "user_data.json")),
+                    ("vk", zipped("Archive.zip", "index.html", "messages/index-messages.html")), ("letterboxd", zipped("letterboxd-irene-2026-12-26-10-00-utc.zip", "diary.csv")),
+                    ("letterboxd", zipped("films.zip", "diary.csv", "ratings.csv", "profile.csv"))):
+                self.assertEqual((path.name, collect.recognize(path)), (path.name, key))
+                self.assertIn(key, collect.NAMES)
+            for other in (zipped("settings.zip", "settings.json", "readme.txt"), zipped("chat.zip", "conversations.json")):
+                self.assertNotIn(collect.recognize(other), ("claude", "dayone"), other.name)
 
 
 if __name__ == "__main__":

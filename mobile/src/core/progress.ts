@@ -73,8 +73,19 @@ export function inWords(b: Building): string {
 /** Whether to show how many of how many as a bar: only once three services are in, as inWords says it. */
 export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'photos' && part.state === 'in').length >= 3;
 
-/** What is read from other apps than the twelve services, in words, in this order. */
+/** What is read from elsewhere than the twelve services, in words, in this order. */
 const OTHER_APPS: [string, string][] = [
+  ['Journal entries', 'Apple Journal'],
+  ['Day One entries', 'Day One'],
+  ['Journey entries', 'Journey'],
+  ['Snapchat chats', 'Snapchat'],
+  ['TikTok chats', 'TikTok'],
+  ['searches on TikTok', 'TikTok'],
+  ['VK chats', 'VK'],
+  ['VK posts', 'VK'],
+  ['chats with Claude', 'Claude'],
+  ['films in my Letterboxd diary', 'Letterboxd'],
+  ['books read (StoryGraph)', 'StoryGraph'],
   ['text messages', 'my text messages'],
   [CALLS, 'my calls'],
   ['emails I sent', 'emails I sent'],
