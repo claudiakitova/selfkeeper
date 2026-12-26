@@ -29,7 +29,7 @@ const DIED: Record<string, string[]> = {
 const PARTED: Record<string, string[]> = {
   'Leo Hart': [
     'Leo and I are not together anymore', 'Leo is my ex now', 'Leo ended it today', "Leo and I aren't together anymore", 'Leo and I are over',
-    'I ended it with Leo', 'Leo broke up with me', 'Leo walked out on me', 'Leo and I went our separate ways', 'Leo left me for someone else',
+    'I ended it with Leo', 'Leo broke up with me', 'Leo left me', 'Leo walked out on me', 'Leo and I went our separate ways', 'Leo left me for someone else',
     'Leo filed for divorce', 'I left Leo', 'I’m leaving Leo', 'Leo and I parted ways', 'Leo and I decided to split up', 'My ex Leo called again',
     'Leo wants a divorce', 'I kicked Leo out', 'Leo stopped loving me',
   ],
@@ -41,6 +41,7 @@ const PARTED: Record<string, string[]> = {
 };
 /** Somebody else's loss, a film, a plant, a phone, a team, or nothing of the kind. */
 const NONE = [
+  'Leo left me the car keys', 'Leo left me a note on the fridge', 'Leo left me two slices of cake', 'Leo and I broke up the old fence for firewood',
   "Anna's mom died", "Anna's mom didn't wake up", 'Kate lost her mom', 'Tom and Kate broke up', 'Tom and Kate are not together anymore',
   'Kate told me she and Tom broke up', 'We lost Mom in the supermarket, found her at the cheese', 'My phone died', "The basil didn't survive the winter",
   'We lost the final', "Mom didn't make it to dinner", "Mom missed the bus and didn't make it", 'Leo left the keys', 'Leo left for work',
@@ -94,3 +95,8 @@ for (const place of PLACES) {
     for (const line of NONE) assert.deepEqual(lost(line, '', place), [], line);
   });
 }
+
+test('"left me" and a time is a parting, "left me" and a thing is not', () => {
+  for (const line of ['Leo left me last night', 'Leo left me two days before my birthday', 'Leo left me the day before the wedding', 'Leo left me the same week']) assert.deepEqual(lost(line, 'Leo Hart', 'note'), ['Leo Hart over'], line);
+  for (const line of ['Leo left me the last piece', 'Leo left me his bike', 'Leo left me 40 euros']) assert.deepEqual(lost(line, 'Leo Hart', 'note'), [], line);
+});
