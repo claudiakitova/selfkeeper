@@ -104,13 +104,13 @@ function townRu(words: string, isTown: (name: string) => boolean): string | null
 }
 
 const sentencesOf = (text: string) => text.split(/(?<=[.!?…])\s+|\n+|(?<=[\p{L}\p{N}»"”]):\s+/u).map((one) => one.trim()).filter(Boolean);
-/** The newest thing I wrote that `read` makes something of. */
-function newest<T>(wrote: Wrote[], since: string, read: (sentence: string) => T | null): (Wrote & { found: T }) | null {
+/** The newest thing I wrote that `read` makes something of. `may`: a word any such line has; a long diary is read for it first. */
+function newest<T>(wrote: Wrote[], since: string, may: RegExp, read: (sentence: string) => T | null): (Wrote & { found: T }) | null {
   let best: (Wrote & { found: T }) | null = null;
   for (const { day, text } of wrote) {
-    if (day.slice(0, since.length) <= since.slice(0, day.length) || (best && day <= best.day)) continue;
+    if (day.slice(0, since.length) <= since.slice(0, day.length) || (best && day <= best.day) || !may.test(text)) continue;
     for (const sentence of sentencesOf(text)) {
-      if (sentence.length > 200 || NOT_SO.test(sentence)) continue;
+      if (sentence.length > 200 || !may.test(sentence) || NOT_SO.test(sentence)) continue;
       const found = read(sentence);
       if (found !== null) best = { day, text: sentence, found };
     }
@@ -118,11 +118,13 @@ function newest<T>(wrote: Wrote[], since: string, read: (sentence: string) => T 
   return best;
 }
 
+/** A word of every line `leaves` and `starts` know. */
+const OF_WORK = /left|quit|resigned|lost|laid|fired|let go|sacked|redundant|(?:first|last) day|joined|new (?:job|position|role)|started|began|увол|уш(?:ла|[её]л)|потерял|сократили|последний|новая работа|устроил|наш(?:ла|[её]л)|выш(?:ла|ел)/iu;
 /** What I wrote about my work after the day the job my data knows began (`since`, "" when it knows none): that I left it (`at` null), or
  * the new one. */
 export function jobNews(wrote: Wrote[], company: string | null, since: string): JobNews | null {
   const same = (at: string) => company !== null && re(`^${called(company)}`).test(at);
-  const news = newest(wrote, since, (sentence) => {
+  const news = newest(wrote, since, OF_WORK, (sentence) => {
     if (leaves(sentence, company)) return '';
     const at = starts(sentence);
     return at === null || same(at) ? null : at;
@@ -130,9 +132,10 @@ export function jobNews(wrote: Wrote[], company: string | null, since: string): 
   return news && { day: news.day, text: news.text, at: news.found || null };
 }
 
+const OF_HOME = /moved|relocated|live|переехал|переезд/iu;
 /** The town I wrote I moved to, after the month I came to the home my data knows. */
 export function homeNews(wrote: Wrote[], since: string, isTown: (name: string) => boolean): HomeNews | null {
-  const news = newest(wrote, since, (sentence) => {
+  const news = newest(wrote, since, OF_HOME, (sentence) => {
     if (FOR_A_WHILE.test(sentence)) return null;
     const moved = MOVED.exec(sentence) ?? LIVES.exec(sentence);
     if (moved) return townOf(moved[1] ?? moved[2] ?? moved[3], isTown);

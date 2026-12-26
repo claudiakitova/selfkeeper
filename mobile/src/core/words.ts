@@ -862,13 +862,17 @@ function sameTowns(key: string): Set<string> {
   return towns.get(key) ?? new Set([key]);
 }
 
+let spellings: Map<string, string[]> | null = null; // by townKey, read once: a life has hundreds of places to look up
 /** The other names of a town, as they are written: where a town is can be looked up by any of them. */
 export const townSpellings = (typed: string): string[] => {
-  const key = townKey(typed);
-  return [...PLACES, ...table(TOWN_NAMES_TEXT)].flatMap(([left, right]) => {
-    const names = [...left, ...right].map((name) => name.replace(/\*$/, ''));
-    return names.some((name) => townKey(name) === key) ? names.filter((name) => name !== typed) : [];
-  });
+  if (!spellings) {
+    spellings = new Map();
+    for (const [left, right] of [...PLACES, ...table(TOWN_NAMES_TEXT)]) {
+      const names = [...left, ...right].map((name) => name.replace(/\*$/, ''));
+      for (const key of new Set(names.map(townKey))) spellings.set(key, [...(spellings.get(key) ?? []), ...names]);
+    }
+  }
+  return (spellings.get(townKey(typed)) ?? []).filter((name) => name !== typed);
 };
 
 /** The one of `known` that a town I typed is, however I spelled it: "krakow" is Kraków, "Munich, Germany" is Munich. */
