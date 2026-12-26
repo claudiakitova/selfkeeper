@@ -113,6 +113,32 @@ export function aboutDoing(question: string): (Doing & { has: RegExp | null }) |
   const doing = asked && !/(?<!\p{L})(?:first|last)(?!\p{L})/iu.test(asked.now) ? doingIn(asked.now, true) : null;
   return doing && { ...doing, has: asked?.who ? /(?<!\p{L})with(?!\p{L})/iu : asked?.where ? /(?<!\p{L})(?:at|in|on|near|by)(?!\p{L})/iu : null };
 }
+const STILL = /^(?:(?:so|and) )*(?:am|do|are|have) (?:i|we) still (?:(?:have|own|got) )?(?<en>.+)$|^(?:а |и )?(?:я |мы )?(?:вс[её] ещ[её]|до сих пор) (?:я |мы )?(?<ru>.+)$/iu;
+/** "Am I still learning Portuguese?": the newest line with all of it, since "Stopped learning Portuguese" came after "Started". */
+export function stillLine<L extends Line>(question: string, lines: L[], today: string): L | null {
+  const asked = STILL.exec(cleaned(question))?.groups;
+  const what = asked ? contents(asked.en ?? asked.ru) : [];
+  if (!what.length) return null;
+  return lines.reduce<L | null>((best, line) => (line.day.length === 10 && line.day <= today && (!best || line.day > best.day) && what.every((stem) => words(line.text).includes(stem)) ? line : best), null);
+}
+const HAVE = /^(?:(?:so|and) )*do (?:i|we) (?:have|own) (?:(?:a|an|the|my|our|any) )?(?<now>.+)$/iu;
+/** "Do I have a cat?", "Do I still have the cello?" */
+export const asksHave = (question: string): boolean => HAVE.test(cleaned(question)) || STILL.test(cleaned(question));
+const ENDED = /(?<!\p{L})(?:sold|gave (?:up|away|back|it)|given (?:up|away|back)|returned|lost|broke|threw|cancel\p{L}*|ended|quit|stopped|left)(?!\p{L})/iu;
+/** "Do I have a cello?" after "Bought a cello" and "Sold the cello": the line that ended it, when nothing newer is about it. */
+export function endedLine<L extends Line>(question: string, lines: L[], today: string): L | null {
+  const now = HAVE.exec(cleaned(question))?.groups?.now;
+  const newest = now ? stillLine(`am I still ${now}`, lines, today) : null;
+  return newest && ENDED.test(newest.text) && !undone(newest.text) ? newest : null;
+}
+const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$/iu;
+/** "When were the first tomatoes?": the line that has just these words, "First tomatoes", and not the day they were planted. */
+export function firstOfAll<L extends Line>(question: string, lines: L[]): L | null {
+  const words_ = FIRST_OF.exec(cleaned(question))?.[1];
+  if (!words_) return null;
+  const has = new RegExp(`(?<!\\p{L})${words_}(?!\\p{L})`, 'iu');
+  return lines.filter(({ day, text }) => day.length === 10 && has.test(text) && !undone(text)).sort((a, b) => (a.day < b.day ? -1 : 1))[0] ?? null;
+}
 const YES_NO = /^(?:(?:so|and|ok|okay) )*(?:did|have) i (?:ever |already )?(?<now>.+)$/iu;
 /** "Did I run this year?" */
 export function didAsked(question: string): Doing | null {

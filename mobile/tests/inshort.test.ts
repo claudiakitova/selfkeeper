@@ -206,6 +206,24 @@ test('how many times I did something is counted by my own lines, and a line that
   ] as [string, RegExp][]) assert.match(say(await ask(question)), told, question);
 });
 
+test('whether I still do it is told by the newest line about it', async () => {
+  const notes: [string, string][] = [['2026-09-01', 'Started learning Portuguese'], ['2026-12-01', 'Stopped learning Portuguese']];
+  assert.match(say(await small({ notes })('Am I still learning Portuguese?')), /^On Dec 1, 2026 I wrote: Stopped learning Portuguese/u);
+  assert.match(say(await small({ notes: notes.slice(0, 1) })('Am I still learning Portuguese?')), /Started learning Portuguese/u);
+  const cello = small({ notes: [['2024-06-01', 'Bought a cello'], ['2025-06-01', 'Sold the cello'], ['2025-05-05', 'Got a library card'], ['2026-04-01', 'Planted tomatoes'], ['2026-08-15', 'First tomatoes']] });
+  for (const question of ['Do I have a cello?', 'Do I still have the cello?']) assert.match(say(await cello(question)), /Sold the cello/u, question);
+  assert.match(say(await cello('Do I have a library card?')), /Got a library card/u);
+  assert.match(say(await cello('When were the first tomatoes?')), /^On Aug 15, 2026/u);
+  assert.match(say(await small({ notes: [['2026-03-01', 'Rented a studio'], ['2026-09-01', 'Gave up the studio']] })('Do I still have a studio?')), /Gave up the studio/u);
+  const cat: [string, string][] = [['2025-01-01', 'Got a cat, Pixel']];
+  assert.match(say(await small({ notes: cat })('Do I have a cat?')), /Got a cat, Pixel/u);
+  assert.equal(say(await small({ notes: [...cat, ['2026-11-11', 'Pixel died']] })('Do I have a cat?')), '? Nothing here says so.');
+  // a note with a day still ahead in it isn't told as if there were none
+  const bank = small({ notes: [['2026-12-20', 'Meeting with the bank on January 7'], ['2026-11-20', 'Dinner with Leo on December 1']] });
+  assert.match(say(await bank('When is the bank meeting?')), /^On Dec 20, 2026, my note says/u);
+  assert.match(say(await bank('When is the dinner with Leo?')), /^I have no date ahead for it here\./u);
+});
+
 test("somebody else's thing isn't where mine is", async () => {
   const ask = small({ people: ['Leo Hart'], notes: [['2026-03-02', "Leo's passport is in the drawer"], ['2026-03-03', 'My keys are at the office']] });
   assert.match(say(await ask('Where is my passport?')), /^\? Nothing here says so/u);

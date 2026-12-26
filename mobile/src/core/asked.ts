@@ -6,7 +6,7 @@ import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, w
 import { afterToday, answer, asking, CARE_IS_IN, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aboutAgain, placeAsked, tellable, trips } from './again.ts';
-import { ageFromBirth, ageOnTrip, theirAge } from './ages.ts';
+import { ageFromBirth, ageOnTrip, died, theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
@@ -81,7 +81,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
-import { aboutDoing, didAsked, doingAsked, doneLines, timesAsked, undone, type Doing } from './oncemore.ts';
+import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -768,6 +768,16 @@ function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>
     const lines = did(ran).filter((entry) => !hide?.(entry));
     return { ...found, reply: lines.length ? { kind: 'answer', say: `${then}${phrase(lines[0], russian)}`, from: 'note', lines: lines.slice(1, 3), rest: [], sure: true } : { kind: 'unknown', why: then.trim(), rest: [], sure: true } };
   }
+  if (by || reply.kind === 'unknown') {
+    const open = (entry: Entry) => !hide?.(entry) && !at.over?.(entry.day, entry.text) && (tellable(at, entry.text) || /^\W*(?:i )?gave up (?:the|my|our) /iu.test(entry.text));
+    const mine = at.found.filter((entry) => OWN.has(entry.kind));
+    // "Got a cat, Pixel", and Pixel has died since: not told as if they were here
+    if (by && asksHave(question) && [...by.text.matchAll(/(?<=[\s,(])\p{Lu}\p{L}+/gu)].some(([name]) => died(at, name, by.day))) return { ...found, reply: { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
+    // the newest line about it is one that is held back: the one before it would say that it goes on
+    const still = stillLine(question, mine, at.today) ?? endedLine(question, mine, at.today);
+    const one = still && (!by || still.day > by.day) ? (open(still) ? still : null) : by ? firstOfAll(question, mine.filter(open)) : null;
+    if (one && one !== by) return { ...found, reply: { kind: 'answer', say: phrase(one, russian), from: 'note', lines: by && one === still ? [by] : [], rest: [], sure: true } };
+  }
   const more = wrong ? aboutDoing(question) : null;
   if (more) {
     const lines = did(more).filter((entry) => !hide?.(entry));
@@ -1194,10 +1204,17 @@ const HOW_LONG_WE = ['How long have we been together?', 'Сколько мы в�
 /** "When is the dentist?" asks for a day to come. When all that is found is over, the answer says so first. */
 const WHEN_IS = /^\s*when(?:['’]?s|\s+is|\s+are)\s+(?:my|our|the)\s+(?:next\s+)?\p{L}|^\s*when\s+(?:am\s+i|are\s+we|do\s+(?:i|we))\s+(?:go|going|due|have|move|moving|leave|leaving|fly|flying|travel(?:l?ing)?|see|seeing|meet|meeting|visit(?:ing)?|return(?:ing)?|coming|get|getting|starting)\b|^\s*когда\s+(?:у\s+меня\s+|мо[йяеё]\s+|мне\s+)?(?:следующ\p{L}+\s+)?(?!я\s|мы\s)\p{L}+[\s?.!]*$|^\s*когда\s+(?:я|мы)\s+(?:переезжа|уезжа|улета|лет[ия]|лечу|ед[уе]|выхо[жд]|встреча)\p{L}*(?!\p{L})/iu;
 const FROM_A_LINE = new Set(['calendar', 'note', 'diary', 'post', 'mine', 'trips', 'chats', 'photos', 'data']);
+const A_DATE = /(?<!\p{L})(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*\.? (\d{1,2})(?!\d)|(?<!\d)(\d{1,2})(?:st|nd|rd|th)? (?:of )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр)/giu;
+const MONTHS_IN = ['jan|январ', 'feb|феврал', 'mar|март', 'apr|апрел', 'may|ма[яй]', 'jun|июн', 'jul|июл', 'aug|август', 'sep|сентябр', 'oct|октябр', 'nov|ноябр', 'dec|декабр'].map((one) => new RegExp(`^(?:${one})`, 'iu'));
+/** Whether a line names a day still ahead: "Meeting with the bank on January 7", written in December. */
+const saysAhead = ({ day, text }: Entry, today: string): boolean => day.length === 10 && [...text.matchAll(A_DATE)].some(([, m, d, d2, m2]) => {
+  const date = `${String(MONTHS_IN.findIndex((one) => one.test(m ?? m2)) + 1).padStart(2, '0')}-${(d ?? d2).padStart(2, '0')}`;
+  return `${Number(day.slice(0, 4)) + (date < day.slice(5) ? 1 : 0)}-${date}` >= today;
+});
 function noneAhead(question: string, reply: Reply, at: LeadLife): Reply | null {
   if (reply.kind !== 'answer' || reply.sure || reply.otherTime || !FROM_A_LINE.has(reply.from) || !WHEN_IS.test(question) || /birthday|anniversar|рожден|годовщин/iu.test(question)) return null;
   if (!reply.lines.length && !/\b\d{4}\b/u.test(reply.say)) return null;
-  if (reply.lines.some(({ day }) => day >= at.today) || (reply.say.match(/\b\d{4}\b/gu) ?? []).some((year) => year > at.today.slice(0, 4))) return null;
+  if (reply.lines.some((line) => line.day >= at.today || (reply.say.includes(line.text) && saysAhead(line, at.today))) || (reply.say.match(/\b\d{4}\b/gu) ?? []).some((year) => year > at.today.slice(0, 4))) return null;
   const russian = ru.isCyrillic(question);
   // a line of a chat, or a trip that is over, says no day of it
   if (reply.from === 'chats' || reply.from === 'trips') return { kind: 'unknown', why: russian ? 'Впереди такой даты здесь нет.' : 'I have no date ahead for it here.', rest: [...reply.lines, ...reply.rest], sure: true };
