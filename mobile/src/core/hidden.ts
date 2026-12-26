@@ -6,7 +6,7 @@
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
 
 import { ASKS, hiddenKey, hiddenSlots } from './about.ts';
-import { datesOff, daysOff, setDayOff, tookChangesOff } from './comesup.ts';
+import { datesOff, daysOff, sameOff, setDayOff, setSameOff, tookChangesOff } from './comesup.ts';
 import { count, when } from './dates.ts';
 import { takenOut } from './good.ts';
 import { mineKey, saidUnder, thingsOf, type Mine } from './mine.ts';
@@ -65,6 +65,7 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
   const wrong = (['home', 'trip', 'change'] as const).flatMap((what) =>
     saidUnder(mine, mineKey.notSo(what, '')).map(([id, text]): Hidden => ({ key: `${what} ${id}`, title: text, detail: NOT_SO[what], back: [[mineKey.notSo(what, id), null]] })));
   return [
+    ...(sameOff(mine) ? [{ key: 'same', title: 'The question “Same person?”', detail: 'Names that may be one person, on People', back: [setSameOff(false)] }] : []),
     ...hiddenSlots(mine).map((slot): Hidden => ({ key: `about ${slot}`, title: ASKS[slot].title, detail: 'A line on Me', back: [[hiddenKey(slot), null]] })),
     ...people.sort(byName),
     ...alive.sort(byName),

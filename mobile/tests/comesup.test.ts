@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { offNow, readPeople } from '../src/core/ahead-people.ts';
 import { hiddenDates, sureDates } from '../src/core/coming.ts';
-import { changesOff, COMES_UP, comesUp, dateId, dateKey, dateOff, datesOff, dayOff, daysOff, fromCalendar, setChangesOff, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
+import { changesOff, COMES_UP, comesUp, dateId, dateKey, dateOff, datesOff, dayOff, daysOff, fromCalendar, sameOff, setChangesOff, setComesUp, setDateOff, setDayOff, setSameOff } from '../src/core/comesup.ts';
 import { hiddenElsewhere, hiddenThings } from '../src/core/hidden.ts';
 import { letGo } from '../src/core/letgo.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -155,6 +155,13 @@ test('everything I hid is in one list, and each comes back with its own marks', 
   assert.ok(back[mineKey.personGone('Grandpa')] && back[mineKey.part('chore', 'k1', 'text')], 'nothing else is taken away');
 });
 
+test('the question about two names, hidden on People, is first in the list, and comes back from there', () => {
+  const mine = keep({}, [setSameOff(true), [mineKey.personQuiet('Leo Hart'), 'yes']]);
+  const [first, second] = hiddenThings(mine, askLife(life, []));
+  assert.deepEqual([first.title, second.title], ['The question “Same person?”', 'Leo Hart']);
+  assert.equal(sameOff(keep(mine, first.back)), false);
+});
+
 test('a memory I hid is known by how it begins, and pages with a list of their own are named', () => {
   const [{ day }] = memories(life, TODAY, undefined, files.replies, {}).cards;
   const marks = keep({}, [setDayOff(day, true)]);
@@ -179,7 +186,7 @@ test('a memory I hid is known by how it begins, and pages with a list of their o
 test('Ask knows where things are stopped, and where what I hid is', () => {
   for (const q of ['Stop asking me questions', "Don't ask me questions", 'No more questions', 'stop showing me memories', "I don't want to see birthdays", 'Turn off memories', 'How do I turn off questions?', "Don't suggest people to write to", "stop suggesting people to write to", 'не задавай мне вопросы', 'хватит спрашивать', 'как отключить воспоминания'])
     assert.equal(aboutTheApp(q)?.open, 'comesup', q);
-  for (const q of ['What did I hide?', 'What have I hidden', 'where can i find what i hid', 'что я скрыла?']) assert.equal(aboutTheApp(q)?.open, 'comesup', q);
+  for (const q of ['What did I hide?', 'What have I hidden', 'where can i find what i hid', 'что я скрыла?', 'How do I bring back the same person question?', 'Where can I get back the box about two names']) assert.equal(aboutTheApp(q)?.open, 'comesup', q);
   // about my life, not about the app
   for (const q of ['What did I hide from Mom?', "What questions did Leo ask me?", 'What are my best memories?', 'When did I stop writing to Daniel?', 'Which birthdays are in March?', 'Why did I stop asking questions at work?', "I don't want to call anyone"]) assert.notEqual(aboutTheApp(q)?.open, 'comesup', q);
   const answer = letGo("Don't suggest writing to Daniel", life.people, {});

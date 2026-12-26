@@ -2,7 +2,7 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   Platform,
@@ -16,6 +16,7 @@ import {
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -102,7 +103,8 @@ function useKeyboardCover() {
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
-export function Screen({ children, padTop = true, tab = false }: { children: ReactNode; padTop?: boolean; tab?: boolean }) {
+/** `scroller`: for a page that takes me to a place on it. */
+export function Screen({ children, padTop = true, tab = false, scroller }: { children: ReactNode; padTop?: boolean; tab?: boolean; scroller?: Ref<ScrollViewInstance> }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
@@ -115,6 +117,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const { area, cover, measure } = useKeyboardCover();
   const scroll = (
     <ScrollView
+      ref={scroller}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}

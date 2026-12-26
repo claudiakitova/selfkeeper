@@ -231,6 +231,8 @@ const STOP_UP = whole(
 const HID = whole(
   "(?:what|which (?:things|people|dates|memories|questions)|who|whom) (?:did i|have i|i|i've|ive) (?:hide|hidden|hid|take out|taken out|put away|turn off|turned off|switch off|switched off|mute|muted|remove|removed)(?: (?:here|so far|before|from (?:me|today|people)))?", '(?:show me |where (?:is|are) )?(?:everything|the things|things|what|all) (?:that )?(?:i|i\'ve|ive) (?:hid|hidden|took out|put away)',
   "(?:where|how) (?:can|do) i (?:find|see|bring back|get back|unhide|restore) (?:what|the things|things|everything) (?:that )?i (?:hid|have hidden|took out)", 'что (?:я )?(?:скрыла?|спрятала?|убрала?|отключила?)(?: здесь)?', '(?:где|как вернуть) то что я (?:скрыла?|спрятала?|убрала?)', 'как вернуть (?:скрытое|спрятанное)',
+  // the question about two names, which I can hide on People
+  "(?:(?:how|where) (?:can|do) i |i want to )?(?:bring back|get back|unhide|restore) (?:the )?(?:(?:question|box|section|card|part) )?(?:(?:about|with|on|for) )?(?:the )?(?:same person|two names|names that may be one person)(?: (?:question|box|section|card|part))?",
 );
 
 const DELETE = whole(

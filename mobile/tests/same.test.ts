@@ -12,6 +12,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
   alreadyNamed,
+  betterName,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -451,6 +452,12 @@ test('Skip hides one pair and the next one is asked about, and what is left is c
   assert.equal(sameOff(skipped), false, 'the section stays');
   assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
   assert.equal(questionsIn([]), 0);
+});
+
+test('joined by hand, the name I know them by is offered first, from whichever page I started', () => {
+  const [leo, insta, cut] = [person('Leo Hart', 90), person('Instagram · Leo Hart', 400), person('Leo H.', 500)];
+  for (const [here, other] of [[leo, insta], [insta, leo], [leo, cut], [cut, leo]]) assert.equal(betterName(here, other), 'Leo Hart');
+  assert.equal(betterName(person('Book club (group)'), leo), 'Book club (group)');
 });
 
 test('hiding the section keeps what I answered, and it comes back as it was', () => {

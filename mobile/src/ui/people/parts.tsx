@@ -46,7 +46,7 @@ import { maybeGone, namesKey } from '../../core/same.ts';
 import { hideWriting, notSuggested } from '../../core/silence.ts';
 import { addMonths, keepOutLine, STALE } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
-import { DoneLine } from '../ahead/parts';
+import { DoneLine, useSaid } from '../ahead/parts';
 import { CallButton } from '../Call';
 import { firstTap, goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
@@ -357,6 +357,16 @@ export function QuietLink({ title, label, onPress }: { title: string; label?: st
   );
 }
 
+/** A small line about what I did just now, said aloud too. */
+export function Told({ words }: { words: string }) {
+  useSaid(words);
+  return (
+    <T kind="small" soft style={{ flexShrink: 1 }}>
+      {words}
+    </T>
+  );
+}
+
 /** Other names I call them ("Ivan Petrovich, Gramps"), low on the page: People finds them by any of these, and my lines that
  * use one show on this page. */
 export function OtherNames({ person }: { person: Person }) {
@@ -616,6 +626,7 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   // I wrote that they died: only an answer to that brings them up again, never this box
   const wrote = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null;
   const off = offWords(first);
+  const [asked, setAsked] = useState<string | null>(null); // what the line about writing to them did just now
   const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
   if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
   return (
@@ -655,10 +666,11 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
       </Group>
       {/* the smaller choice, for someone I haven't written to in a while: nobody else is suggested in the first place */}
       {gone || quiet || maybeGone(mine, person.name) ? null : notSuggested(mine, person.name) ? (
-        <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), null)} />
+        <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), null), setAsked(`Writing to ${first} may be suggested again.`))} />
       ) : !person.group && person.last < addMonths(today, -STALE) ? (
-        <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), today)} />
+        <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), today), setAsked(hideWriting(person.name, first, today).title))} />
       ) : null}
+      {asked && !gone && !quiet ? <Told key={asked} words={asked} /> : null}
       {/* for someone who has died it stands last on the page (Died): it isn't the first thing to offer then */}
       {gone ? null : <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />}
     </View>

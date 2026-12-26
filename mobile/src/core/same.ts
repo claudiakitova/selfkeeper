@@ -545,6 +545,12 @@ function keepFirst(a: Seen, b: Seen): Maybe {
   return a.person.name <= b.person.name ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
 }
 
+/** Which of the two names to offer first when I join them by hand: the same rule, whichever page I started from. The first one when nothing tells. */
+export function betterName(here: Person, other: Person): string {
+  const [a, b] = [seenAs(here), seenAs(other)];
+  return a && b ? keepFirst(a, b).keep : here.name;
+}
+
 /** A word as it sounds, in one alphabet: «Верескова» and "Vereskova", «Юля» and "Julia" (not "Yulia" alone), «Дмитрий» and "Dmitry". */
 export function sounds(word: string): string {
   return latin(word)
