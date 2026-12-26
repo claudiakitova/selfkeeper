@@ -78,7 +78,9 @@ My story shows your years as numbers filled with your own photos. Above them is 
 
 On iOS 27, new messages and notes can come in by themselves: the shortcut has an automation now, and once it is on, it runs whenever you open Selfkeeper.
 
-Ask answers many more plain questions: "What does Grandpa write most?", "What did Leo and I write first?", "What did I search for?" If something can't wait, like a heart attack, the emergency numbers come first. On a hard day, one button opens a short message to someone close, ready to send. It also knows what is on your list, what you want and what you're dreading. Someone who has died, or someone you parted from, is no longer offered as a person to write to.
+Ask answers many more plain questions: "What does Grandpa write most?", "What did Leo and I write first?", "What did I search for?" If something can't wait, like a heart attack, the emergency numbers come first. On a hard day, one button opens a short message to someone close, ready to send. It also knows what is on your list, what you want and what you're dreading. Someone who has died, or someone you parted from, is no longer offered as a person to write to. And it reads what you write down here yourself: "Where did I put my passport?"
+
+You can put right what Selfkeeper gets wrong. Add, rename or take off the countries and towns you've been to, take out a home that wasn't one, and correct what you wrote where it stands. A page in Settings lists what comes up by itself: questions, people to write to, memories and dates. Each can be turned off, and everything you hid is there, with a way back.
 
 ## Screenshots, in this order
 
