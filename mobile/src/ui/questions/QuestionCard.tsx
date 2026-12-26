@@ -15,7 +15,7 @@ import {
 } from '../../core/questions.ts';
 import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
-import { Button, Card, Icon, T } from '../kit';
+import { asHeader, Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { AnswerFields, Correct } from './Answer';
@@ -155,7 +155,7 @@ function Ask({ question, wrong, onKeep, onPutOff, onAnother }: {
       </T>
       {question.why ? (
         <T kind="small" soft>
-          {question.why}
+          {asHeader(question.why)}
         </T>
       ) : null}
       <AnswerFields
