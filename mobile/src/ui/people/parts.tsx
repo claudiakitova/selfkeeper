@@ -109,6 +109,7 @@ export function WordsField({
   action = 'Save',
   problem,
   number,
+  long,
 }: {
   label: string;
   value: string;
@@ -122,6 +123,8 @@ export function WordsField({
   problem?: (words: string) => string | null;
   /** the phone's keys for a number */
   number?: boolean;
+  /** room for a few lines, for words that may be a whole sentence or two */
+  long?: boolean;
 }) {
   const c = useColors();
   const [wrong, setWrong] = useState<string | null>(null);
@@ -155,8 +158,10 @@ export function WordsField({
         // never my own number, offered by the phone
         autoComplete={number ? 'off' : undefined}
         textContentType={number ? 'none' : undefined}
+        multiline={long}
+        submitBehavior={long ? 'blurAndSubmit' : undefined}
         onSubmitEditing={keep}
-        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }]}
+        style={[type.body, styles.field, { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.soft }, long && { minHeight: 96, textAlignVertical: 'top' }]}
       />
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {wrong ? <T kind="small">{wrong}</T> : null}

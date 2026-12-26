@@ -75,6 +75,7 @@ export function MyLine({ day, today }: { day: string; today: string }) {
     return (
       <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
         <WordsField
+          long
           label="My line about this day"
           value={field.words}
           onChange={field.setWords}
