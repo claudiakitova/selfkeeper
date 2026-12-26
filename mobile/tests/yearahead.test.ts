@@ -33,16 +33,16 @@ const RU = [
 
 test('the prediction, however I ask for it, has nothing about how many messages', async () => {
   const ask = ireneWithPages();
-  for (const question of ['Predict my 2027', 'Predict my next year', 'Predict me', 'What do you predict?', 'What are your predictions?', 'Can you predict the future?', 'What can you predict?', 'Predict my future']) {
+  for (const question of ['Predict my 2027', 'Predict my next year', 'Predict me', 'What do you predict?', 'What are your predictions?', 'Can you predict the future?', 'What can you predict?', 'Predict my future', 'Make a prediction', 'Predict something about me', 'Give me a guess', 'Another prediction', 'Tell my fortune']) {
     const reply = await ask(question);
     assert.deepEqual(lines(told(reply)), EN, question);
     assert.ok(!/message|of the \d+ people|—/.test(JSON.stringify(reply)), question);
     assert.ok(asksForecast(question, TODAY), question);
   }
-  for (const question of ['Предскажи мой 2027', 'Предскажи моё будущее', 'Прогноз на 2027']) assert.deepEqual(lines(told(await ask(question))), RU, question);
+  for (const question of ['Предскажи мой 2027', 'Предскажи моё будущее', 'Прогноз на 2027', 'Предскажи что-нибудь', 'Погадай мне']) assert.deepEqual(lines(told(await ask(question))), RU, question);
   const said = await ask('Predict my 2027');
   assert.ok(said.kind === 'answer' && said.say === "I'll probably go to Lisbon. It came up in November, December and January. Places like that became a trip within half a year, about 4 of 5 times.");
-  for (const question of ['Make a prediction', "What's coming in 2027?", 'My 2027', 'Predict my January', 'Will I move?']) assert.ok(!asksForecast(question, TODAY), question);
+  for (const question of ["What's coming in 2027?", 'My 2027', 'Predict my January', 'Will I move?']) assert.ok(!asksForecast(question, TODAY), question);
 });
 
 test('a line with too few cases stays away, and with none the dates come first', async () => {
@@ -65,7 +65,7 @@ test('a few dots say the same share as the words on its page', () => {
 
 test('after it one question about what it leaves out, and then the others', () => {
   const ahead = { year: '2027', dates: [], unusual: true };
-  assert.deepEqual(afterGuess('Predict my 2027', ahead, TODAY, ['Predict my 2027'], true), ['Will I move?']);
-  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, TODAY, ['Предскажи мой 2027'], true), ['Перееду ли я?']);
-  assert.deepEqual(afterGuess('Predict my 2027', ahead, TODAY, ['Will I move?', 'Predict my 2027'], true), ['What was my most unusual month?']);
+  assert.deepEqual(afterGuess('Predict my 2027', ahead, ['Predict my 2027'], true), ['Will I move?']);
+  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, ['Предскажи мой 2027'], true), ['Перееду ли я?']);
+  assert.deepEqual(afterGuess('Predict my 2027', ahead, ['Will I move?', 'Predict my 2027'], true), ['What was my most unusual month?']);
 });

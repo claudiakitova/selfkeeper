@@ -60,6 +60,7 @@ function wrong(file: string): string[] {
       }
       if (nameOf(node) === 'T' && header(node)) headers(ends(inside(node).at(-1)));
       if (nameOf(node) === 'Top') under(node);
+      if (nameOf(node) === 'Moment') headers(ends(attribute(node, 'small')).filter(oneSentence));
     }
     if (ts.isPropertyAssignment(node) && node.name.getText() === 'title') headers(ends(node.initializer));
     // { title, detail }: a row or a card whose words are put together away from the screen

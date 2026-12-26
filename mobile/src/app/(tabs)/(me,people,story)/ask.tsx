@@ -339,7 +339,7 @@ function AskPage() {
       const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.toCome ? futureQuestions(leadLife.toCome(), true) : []) : tries;
       return all.filter((one) => !done.has(one));
     }
-    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), today, asked.map((one) => one.question), Boolean(first.forecast));
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), asked.map((one) => one.question), Boolean(first.forecast));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);

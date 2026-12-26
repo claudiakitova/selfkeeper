@@ -331,9 +331,9 @@ function InTime() {
       <MadeUp kind="tiny">An example: Irene Brooks, who is made up</MadeUp>
       <View>
         <Moment icon="past" tint="time" when="March 14, 2021" words="Irene met Leo" small="At Anna's birthday party. Irene wrote it down back then." />
-        <Moment icon="trip" tint="trip" when="August 2021" words="Nine days in Lisbon" small="Found from the day and place of the photos." />
+        <Moment icon="trip" tint="trip" when="August 2021" words="Nine days in Lisbon" small="Found from the day and place of the photos" />
         <Moment icon="person" tint="people" when="Today" words="Irene lives in Berlin" small="The closest people are Anna, Leo and Grandpa. If a line is wrong, Irene can change it." />
-        <Moment icon="cake" tint="mood" when="June 18" words="Grandpa turns 94" small="What Irene wrote about it before stands under the date." />
+        <Moment icon="cake" tint="mood" when="June 18" words="Grandpa turns 94" small="What Irene wrote about it before stands under the date" />
         <Moment icon="note" tint="note" when="A day Irene dreads" words="Irene writes it down" small="The note stays closed until the day after. Then the app asks how it really was." last />
       </View>
     </>

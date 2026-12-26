@@ -427,7 +427,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const end = told.length ? told[told.length - 1].day : '';
   const before = `${Number(end.slice(0, 4)) - FORGET_YEARS}${end.slice(4)}`;
   const away = [...marks.gone.keys(), ...marks.quiet].map((name) => wordOf(name).toLowerCase());
-  const heard = life.told; // the guesses told (future.ts: oneGuess) are in it too, under keys of their own
+  const heard = life.told;
   const key = (entry: Entry) => `${entry.day} ${entry.text.length}`;
   const fine = (entry: Entry) => {
     if (heard?.lines.has(key(entry))) return false;

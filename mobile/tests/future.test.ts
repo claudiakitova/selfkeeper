@@ -9,7 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { outcome } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk, toCome } from '../src/core/asked.ts';
-import { afterGuess, asksOneGuess, futureQuestion, futureQuestions, soonAsked, yearAsked, yearMeant } from '../src/core/future.ts';
+import { afterGuess, futureQuestion, futureQuestions, soonAsked, yearAsked, yearMeant } from '../src/core/future.ts';
 import type { Told } from '../src/core/known.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
@@ -116,31 +116,14 @@ test('words of my own in the question, or a year that is over, are not about the
   assert.ok(over.kind === 'answer' && over.say.startsWith('No more dates in 2027. The next ones are in 2028. '), JSON.stringify(over));
 });
 
-test('one guess at a time, another each time I ask, and what to ask next', async () => {
-  const told: Told = { from: 0, lines: new Set() };
-  const one = asker({}, [], told);
-  const heard: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    const reply = await one(i % 2 ? 'Predict something about me' : 'Make a prediction');
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && /^right /.test(reply.fair ?? ''));
-    heard.push(reply.say);
-  }
-  assert.equal(new Set(heard).size, 5, heard.join(' | '));
-  assert.ok(!heard.some((line) => line.includes('%')), heard.join(' | '));
-  assert.ok(heard.includes("In January 2027 I'll probably write fewer messages than in January 2026, when it was 37."));
-  // with every one of them told, it begins again, and what I may have forgotten is not told as heard
-  for (let i = 0; i < 60; i++) assert.ok('say' in (await one('Tell my fortune')));
-  assert.ok([...told.lines].every((line) => line.startsWith('ahead ')));
-  const quiet = await asker({ 'person:Nina Vogel:gone': 'yes' }, [], { from: 0, lines: new Set() })('Predict something else');
-  assert.ok(quiet.kind === 'answer' && !quiet.say.includes('Nina'));
-  assert.ok(asksOneGuess('Predict something about me', '2026-12-23') && asksOneGuess('Предскажи что-нибудь', '2026-12-23') && asksOneGuess('Another prediction', '2026-12-23'));
-  assert.ok(!asksOneGuess('Predict my 2027', '2026-12-23') && !asksOneGuess('Tell me something I forgot', '2026-12-23'));
+test('what to ask next after a guess: only what I have not asked yet', () => {
   const ahead = coming();
-  assert.deepEqual(afterGuess('Make a prediction', ahead, '2026-12-23', ['Make a prediction']), ['Make a prediction', "What's coming in 2027?"]);
-  assert.deepEqual(afterGuess('How many photos will I take?', ahead, '2026-12-23', ['How many photos will I take?']), ["What's coming in 2027?", 'What was my most unusual month?']);
+  assert.deepEqual(afterGuess('Make a prediction', ahead, ['Make a prediction']), ["What's coming in 2027?", 'What was my most unusual month?']);
+  assert.deepEqual(afterGuess('Make a prediction', ahead, ['Make a prediction'], true), ['Will I move?']);
+  assert.deepEqual(afterGuess('How many photos will I take?', ahead, ['How many photos will I take?']), ["What's coming in 2027?", 'What was my most unusual month?']);
   // what was asked before isn't offered again
-  assert.deepEqual(afterGuess('Predict my 2027', ahead, '2026-12-23', ["What's coming in 2027?", 'Predict my 2027']), ['What was my most unusual month?', 'Whose birthday is next?']);
-  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, '2026-12-23', ['Предскажи мой 2027']), ['Что впереди в 2027 году?', 'Какой месяц был самым необычным?']);
+  assert.deepEqual(afterGuess('Predict my 2027', ahead, ["What's coming in 2027?", 'Predict my 2027']), ['What was my most unusual month?', 'Whose birthday is next?']);
+  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, ['Предскажи мой 2027']), ['Что впереди в 2027 году?', 'Какой месяц был самым необычным?']);
 });
 
 /** A newcomer's life: photos of the phone's own library and steps up to a day, and no chats. */
@@ -275,7 +258,7 @@ test('a name close to a word of the question is not who it asks about', async ()
   const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-23', name: 'Irene Brooks', records: found, pairs: said, guessFrom: '2026-12-01' });
   for (const question of ['Make a prediction', 'Give me a guess', 'Make a guess about me']) {
     const { reply } = await firstAnswer(question, at);
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess', question);
+    assert.ok(reply.kind === 'answer' && reply.open === 'ahead' && !reply.say.includes('Маке'), question);
   }
 });
 
@@ -470,7 +453,7 @@ test('what is coming up, the odds with someone, and what is not guessed', async 
   const photo = await ask('Will I take more photos in 2027 than in 2026?');
   assert.ok(photo.kind === 'answer' && /^I can't guess whether it'll be more\. I'll take at least 35 photos in 2027\. In my last twelve months it was \d+\.$/.test(photo.say), JSON.stringify(photo));
   const surprise = await ask('Surprise me with a prediction');
-  assert.ok(surprise.kind === 'answer' && surprise.from === 'guess');
+  assert.ok(surprise.kind === 'answer' && surprise.open === 'ahead');
   // and a book I read is still found, whatever its name says
   const tomorrow = await ask('What is Tomorrow and Tomorrow and Tomorrow about?');
   assert.ok(tomorrow.kind === 'answer' && tomorrow.say.includes('Gabrielle Zevin'), JSON.stringify(tomorrow).slice(0, 200));
