@@ -144,8 +144,12 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
 
   for (const fix of fixesOf(mine)) {
     const { day, words } = asISay(fix);
-    const under = [`${when(day)}. ${fixSaid(fix)}`, files.lostFixes.has(fix.key) ? 'No file has this line anymore' : ''].filter(Boolean).join('. ');
-    put('fix', fix.key, words, { under, at: day, gone: [[fix.key, null]], back: 'Bring back what the file says', page: { to: `/line?key=${encodeURIComponent(fix.key)}`, title: 'Open this line' } });
+    if (files.lostFixes.has(fix.key)) {
+      // its file or its service is taken out, and then the words are gone from every page, this one too
+      put('fix', fix.key, 'A line I corrected', { under: `${when(day)}. No file has it anymore`, at: day, gone: [[fix.key, null]] });
+      continue;
+    }
+    put('fix', fix.key, words, { under: `${when(day)}. ${fixSaid(fix)}`, at: day, gone: [[fix.key, null]], back: 'Bring back what the file says', page: { to: `/line?key=${encodeURIComponent(fix.key)}`, title: 'Open this line' } });
   }
 
   const order = new Map(PARTS.map((part, i) => [part, i]));

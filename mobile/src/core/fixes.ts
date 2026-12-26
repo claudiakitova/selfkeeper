@@ -145,7 +145,7 @@ export type FileLine = { key: string; kind: string; file: { day: string; words: 
 /** The line of a key (fixKey), as it stands. Null when no file has it and I never corrected it. */
 export function lineAt(files: FileLife, mine: Mine, key: string): FileLine | null {
   const [, kind, day, words] = KEY.exec(key.replace(/^fix:/u, '')) ?? [];
-  const list = kind ? listOf(kind) : null;
+  const list = kind && kind !== HEALTHS ? listOf(kind) : null;
   if (!list) return null;
   const fix = fixesOf(mine).find((one) => one.key === key) ?? null;
   const [at, rows] = [LISTS[list], files[list] as Map<string, Row[]>];
@@ -224,8 +224,11 @@ export function fixSaid({ kind, day, words, said }: Fix): string {
 /** The line as I say it, on the day I say. */
 export const asISay = ({ kind, day, words, said }: Fix): { day: string; words: string } => (said.out ? { day, words } : { day: said.day || day, words: said.words || words });
 
-/** Whether a line of an answer can be put right here. */
-export const canFix = ({ kind, day, text }: Pick<Entry, 'kind' | 'day' | 'text'>): boolean => !!text && listOf(kind) !== null && (day.length === 10 || kind === 'LinkedIn');
+/** Lines that come from Health. */
+const HEALTHS = 'workout';
+/** Whether a line of an answer can be put right here. A workout can't: what I say about a line is kept with its words among what I wrote,
+ * which goes into the phone's backup, and what comes from Health never does. Health itself is the place to change it. */
+export const canFix = ({ kind, day, text }: Pick<Entry, 'kind' | 'day' | 'text'>): boolean => !!text && kind !== HEALTHS && listOf(kind) !== null && (day.length === 10 || kind === 'LinkedIn');
 
 // ---------- which lines an answer rests on ----------
 

@@ -671,6 +671,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         if (!gone || deleted()) return;
         const was = stopsNow.current;
         const unread = was.stopped.some((one) => one.id === id && !one.shown);
+        changePrefs({ ownWords: null }); // sentences How I think found, maybe in this file; it finds them again
         await keepDownloads(downloadsNow.current.filter((d) => d.id !== id));
         forgetDownload(gone);
         await keepStops({ ...was, fresh: was.fresh.filter((one) => one !== id), stopped: was.stopped.filter((one) => one.id !== id) });
@@ -829,6 +830,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     (key: string, out: boolean) => {
       setMine(key, out ? localDay(Date.now()) : null);
       if (sample) return;
+      if (out) changePrefs({ ownWords: null }); // sentences How I think found, maybe in what goes; it finds them again
       const deleted = sinceDeleted();
       void inTurn(async () => {
         if (deleted() || !downloadsNow.current.length || readWithout.current === leaveText(wordsNow.current)) return; // read without it already
@@ -837,7 +839,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await readDownloads(settings.me, deleted).finally(() => setImporting(null));
       }).catch(() => undefined);
     },
-    [inTurn, readDownloads, sample, setMine, settings.me],
+    [changePrefs, inTurn, readDownloads, sample, setMine, settings.me],
   );
   const mark = useCallback((id: string, state: SourceState | null) => {
     setChecklist((now) => {

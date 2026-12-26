@@ -100,7 +100,7 @@ test('what stands on a locked phone', () => {
   assert.equal(showsAtFirst({}, anna, false), true); // a birthday by its name
   assert.equal(showsAtFirst({}, anna, true), false); // with the app's lock on, only when I say so
   assert.equal(showsAtFirst({}, mine, false), false); // my own words, only when I say so
-  assert.equal(showsAtFirst(remind({}, anna, ['1'], true), mine, false), true); // and then the next one begins the same way
+  assert.equal(showsAtFirst(remind({}, anna, ['1'], true), mine, false), false); // also when a birthday, or another plan, says its name
   assert.deepEqual(sayingOf({ text: mine.text, day: '2027-01-20' }, '1', false), { title: 'Tomorrow: a date I want to remember', body: 'A tap shows which one' });
   // what is hard is never said there, whatever I chose for another one, and still reminds me
   for (const text of ['Chemo', 'Court date', "Grandpa's funeral", 'Therapy at 5', 'Операция']) {
