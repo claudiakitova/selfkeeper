@@ -112,7 +112,7 @@ function Reclaim() {
   return (
     <>
       <Top title="Reclaim your digital self">
-        Companies use what they know about you to predict what you&apos;ll do next. Take a copy back, and the predictions are for you.
+        Companies use what they know about you to predict what you&apos;ll do next. Take back a copy, and see for yourself what comes next.
       </Top>
       <View style={{ marginTop: 4 }}>
         <MadeUp kind="tiny">An example: Irene Brooks, who is made up</MadeUp>
