@@ -183,6 +183,7 @@ export const LOOK: Record<string, [IconName, Hue]> = {
   dayone: ['diary', 'post'],
   journey: ['diary', 'book'],
   claude: ['ai', 'trip'],
+  signal: ['message', 'calendar'],
   snapchat: ['message', 'time'],
   tiktok: ['message', 'plain'],
   letterboxd: ['watch', 'book'],

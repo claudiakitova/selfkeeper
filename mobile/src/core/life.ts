@@ -434,7 +434,7 @@ export function tripPlaces(trip: Trip): string {
   return trip.places.slice(0, 5).join(', ') + (trip.places.length > 5 ? ' and more' : '');
 }
 
-const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats', 'text messages', 'calls', 'emails I sent',
+const ORDER = ['snapshots from a computer', 'photos', 'Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Signal chats', 'Snapchat chats', 'TikTok chats', 'text messages', 'calls', 'emails I sent',
   'location history files', 'Facebook posts', 'Instagram posts', 'X posts', 'TikTok posts', 'retweets left out', 'Instagram stories', 'comments I wrote',
   'calendar events', 'events from the calendar on this phone', 'songs played (Spotify)', 'YouTube videos watched', 'Netflix titles watched', 'films in my Letterboxd diary', 'books read', 'books read (StoryGraph)', 'books read without a date', 'shows watched without a date', 'Keep notes',
   'searches', 'searches on TikTok', 'AI chats', 'chats with Claude', 'chats with Gemini', 'time tracker entries', 'Journal entries', 'Day One entries', 'Journey entries', 'mood diary days', 'moods from Health', 'nights of sleep', 'days of steps', 'workouts', 'periods (Flo)', 'periods from Health', 'reminders done', 'birthdays from my contacts', 'LinkedIn positions', 'notes of my own'];

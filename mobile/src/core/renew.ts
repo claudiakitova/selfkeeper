@@ -107,6 +107,7 @@ const HAS: Record<string, string> = {
   dayone: 'My diary',
   journey: 'My diary',
   claude: 'What I asked about',
+  signal: 'My chats',
   snapchat: 'My chats',
   tiktok: 'My chats and searches',
   letterboxd: 'Films I saw',

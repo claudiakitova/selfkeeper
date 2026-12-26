@@ -13,7 +13,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     photo's own data when Pillow is installed (pip install pillow; iPhone .heic photos also need pillow-heif), or else
     the date in the file name
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
-  - Snapchat (chat_history.json) and TikTok (user_data.json: chats, comments and searches)
+  - Signal (main.jsonl from its own export), Snapchat (chat_history.json) and TikTok (user_data.json: chats, comments and searches)
   - Google searches and what I asked Gemini (Takeout's My Activity), ChatGPT and Claude conversations (conversations.json), a time
     tracker's CSV (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
   - diaries: Apple's Journal (AppleJournalEntries.zip), Day One (JSON) and Journey (its zip)
@@ -1466,6 +1466,64 @@ def snapchat(life, histories, friends):
             store.add(key, name, rows, "group" if group else "one", called=called)
 
 
+def signal_name(contact):
+    """Signal's name for someone: the one in my contacts, which is what my other chats call them, else the one I gave them
+    there, their own, or their number."""
+    nickname = contact.get("nickname") if isinstance(contact.get("nickname"), dict) else {}
+    full = lambda given, family: " ".join(f"{given or ''} {family or ''}".split())  # noqa: E731
+    return (full(contact.get("systemGivenName"), contact.get("systemFamilyName")) or full(nickname.get("given"), nickname.get("family"))
+            or full(contact.get("profileGivenName"), contact.get("profileFamilyName")) or (f"+{contact['e164']}" if contact.get("e164") else "") or str(contact.get("username") or ""))
+
+
+# what in a line of Signal's is a message of somebody; the rest is Signal's own: a call, a new member, a message that was deleted
+SIGNAL_SAID = {"standardMessage", "directStoryReplyMessage", "contactMessage", "stickerMessage", "viewOnceMessage", "poll", "giftBadge", "paymentNotification"}
+
+
+def signal(life, content):
+    """Signal's own export (main.jsonl): a line for each person, chat and message, first who, then the chats, then what was
+    said. My notes to myself and Signal's news are no chat with anyone. A last line that was cut off is left out."""
+    what, people, chats, ours = "Signal chats", {}, {}, False
+    part = lambda data, *names: part(data.get(names[0]), *names[1:]) if names and isinstance(data, dict) else data if not names else None  # noqa: E731
+    for line in content.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            frame = json.loads(line)
+        except ValueError:
+            continue
+        frame = frame if isinstance(frame, dict) else {}
+        ours = ours or "backupTimeMs" in frame
+        if not ours:
+            break
+        who, chat, item = (frame.get(name) if isinstance(frame.get(name), dict) else {} for name in ("recipient", "chat", "chatItem"))
+        if who.get("id"):
+            contact = who.get("contact")
+            if isinstance(contact, dict):
+                people[str(who["id"])] = (signal_name(contact), str(contact.get("aci") or contact.get("e164") or "") or None, False)
+            elif isinstance(who.get("deletedContact"), dict):
+                people[str(who["id"])] = ("", None, False)
+            elif isinstance(who.get("group"), dict):
+                people[str(who["id"])] = (" ".join(str(part(who, "group", "snapshot", "title", "title") or "").split()), None, True)
+        elif chat.get("id"):
+            if str(chat.get("recipientId")) in people:
+                chats[str(chat["id"])] = (str(chat["recipientId"]), [])
+        elif item.get("chatId"):
+            into, day, mine = chats.get(str(item["chatId"])), day_of(item.get("dateSent")), "outgoing" in item
+            if not into or not day or not (mine or "incoming" in item) or not SIGNAL_SAID & item.keys():
+                continue
+            said = part(item, "standardMessage", "text", "body")
+            said = part(item, "directStoryReplyMessage", "textReply", "text", "body") if said is None else said
+            author = ME if mine else people.get(str(item.get("authorId")), ("",))[0] or "deleted account"
+            into[1].append((clock(item["dateSent"]), day, author, chat_text(str(said or "").replace("\ufffc", "")), None))  # the sign stands for a name
+    if not ours:
+        raise ValueError("not Signal's export")
+    store = life.copies.chats(what, lambda chat: told_chat(life, what, chat))
+    for person, rows in chats.values():
+        name, key, group = people[person]
+        if rows:
+            store.add(key, name or None, sorted(rows, key=lambda row: row[0]), "group" if group else "one")
+
+
 def key_letters(key):
     return re.sub(r"[^a-z0-9]", "", key.lower())
 
@@ -1886,6 +1944,8 @@ def read_all(root, me, opened):
                 linkedin_positions(life, read().decode("utf-8-sig", "replace"))
             elif base in ("tweets.js", "tweet.js"):
                 twitter(life, read().decode("utf-8", "replace"))
+            elif base == "main.jsonl":
+                signal(life, read().decode("utf-8", "replace"))
             elif suffix == ".ics":
                 calendar_events(life, read().decode("utf-8", "replace"))
             elif suffix == ".csv":  # told apart by their first line
@@ -2072,7 +2132,7 @@ def people_in_photos(life, root):
 
 # ---------- the page ----------
 
-ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Snapchat chats", "TikTok chats", "text messages", "calls", "emails I sent",
+ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Signal chats", "Snapchat chats", "TikTok chats", "text messages", "calls", "emails I sent",
          "location history files", "Facebook posts", "Instagram posts", "X posts", "TikTok posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
          "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "films in my Letterboxd diary", "books read", STORYGRAPH, "books read without a date", "shows watched without a date", "Keep notes",
          "searches", "searches on TikTok", "AI chats", "chats with Claude", "chats with Gemini", "time tracker entries", "Journal entries", "Day One entries", "Journey entries",

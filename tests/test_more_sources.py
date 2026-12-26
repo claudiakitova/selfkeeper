@@ -1,4 +1,4 @@
-"""Diaries (Day One, Apple's Journal, Journey), chats (Snapchat, TikTok, Claude, Gemini), films (Letterboxd) and books
+"""Diaries (Day One, Apple's Journal, Journey), chats (Signal, Snapchat, TikTok, Claude, Gemini), films (Letterboxd) and books
 (StoryGraph): one small made-up file per format, written the way each service writes it.
 
     python -m unittest discover -s tests
@@ -90,6 +90,49 @@ class Sources(unittest.TestCase):
         life = self.build()
         self.assertEqual(life.diary["2024-05"], [("2024-05-04", "We swam until noon."), ("2024-05-04", "We swam until noon.")])  # one from each app
         self.assertEqual((life.read["Journal entries"], life.read["Day One entries"]), (1, 1))
+
+    def signal(self, *items, cut=""):
+        """main.jsonl as Signal writes it: a line for each thing, and its long numbers as text."""
+        who = [{"id": "1", "self": {}}, {"id": "2", "releaseNotes": {}},
+               {"id": "3", "contact": {"aci": "AAAAAAAAAAAAAAAAAAAAAA==", "e164": "15555550100", "profileGivenName": "leo", "systemGivenName": "Leo", "systemFamilyName": "Hart", "nickname": {"given": "Bear"}, "registered": {}}},
+               {"id": "4", "contact": {"aci": "BBBBBBBBBBBBBBBBBBBBBB==", "profileGivenName": "Nina", "profileFamilyName": "Vale", "registered": {}}},
+               {"id": "5", "contact": {"e164": "15555550101", "notRegistered": {"unregisteredTimestamp": "0"}}}, {"id": "6", "deletedContact": {}},
+               {"id": "7", "group": {"whitelisted": True, "snapshot": {"title": {"title": "Book  club"}, "version": 3}}}, {"id": "8", "distributionList": {"distributionId": "AA=="}}]
+        lines = [{"version": "1", "backupTimeMs": "1705900000000"}, {"account": {"givenName": "Irene", "familyName": "Brooks"}}, *({"recipient": one} for one in who),
+                 *({"chat": {"id": str(10 + n), "recipientId": str(n), "expireTimerVersion": 1}} for n in range(1, 8)), {"stickerPack": {}}, *({"chatItem": one} for one in items)]
+        return "\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n" + cut
+
+    def test_signal(self):
+        said = lambda chat, who, at, text, **more: {"chatId": str(10 + chat), "authorId": str(who), "dateSent": str(at), **({"outgoing": {"sendStatus": []}} if who == 1 else {"incoming": {"read": True}}),  # noqa: E731
+                                                    **(more or {"standardMessage": {"text": {"body": text}}})}
+        self.write("signal-export-2024-01-22-05-06-40/main.jsonl", self.signal(
+            said(3, 3, 1705732385000, "Soup tonight?"), said(3, 1, 1705732505000, "Yes! Bring the big bowl"), said(3, 3, 1705732600000, None, stickerMessage={"sticker": {"emoji": "x"}}),
+            said(3, 3, 1705732700000, None, remoteDeletedMessage={}), {"chatId": "13", "authorId": "3", "dateSent": "1705732800000", "directionless": {}, "updateMessage": {"individualCall": {"type": "AUDIO_CALL"}}},
+            said(3, 1, 1705732900000, None, directStoryReplyMessage={"textReply": {"text": {"body": "Where is that?"}}}),
+            said(7, 1, 1705818800000, "Which day?"), said(7, 4, 1705818900000, "Saturday then, \ufffc"), said(7, 6, 1705818950000, "Fine"),
+            said(5, 5, 1705819000000, "Your parcel is here"), said(1, 1, 1705819100000, "Buy salt"), said(2, 2, 1705819200000, "What is new in Signal"), cut='{"chatItem": {"chatId": "13", "aut'))
+        self.write("signal-export-2024-01-22-05-06-40/metadata.json", {"version": 1})
+        life = self.build()
+        self.assertEqual(life.people["Leo Hart"], {"first": "2024-01-20", "last": "2024-01-20", "messages": 4, "mine": 2})
+        self.assertEqual(life.people["Book club (group)"]["messages"], 3)
+        self.assertEqual(set(life.people), {"Leo Hart", "Book club (group)", "+15555550101"})  # not my notes to myself, and not Signal's news
+        self.assertEqual(life.replies[0][:4], ["2024-01-20", "Leo Hart", "Soup tonight?", "Yes! Bring the big bowl"])
+        self.assertIn(["2024-01-21", "Book club (group)", "Nina Vale", "Saturday then,"], life.said)
+        self.assertEqual({what: n for what, n in life.read.items() if n}, {"Signal chats": 3, "replies I wrote": 1})
+        self.assertEqual(sum(life.skipped.values()), 0)
+
+    def test_signal_twice(self):
+        said = lambda who, at, text: {"chatId": "13", "authorId": str(who), "dateSent": str(at), ("outgoing" if who == 1 else "incoming"): {}, "standardMessage": {"text": {"body": text}}}  # noqa: E731
+        first, second = said(3, 1705732385000, "Soup tonight?"), said(1, 1705732505000, "Yes! Bring the big bowl")
+        self.write("signal-export-2024-01-22-05-06-40/main.jsonl", self.signal(first))
+        self.write("signal-export-2024-02-22-05-06-40/main.jsonl", self.signal(first, second))
+        life = self.build()
+        self.assertEqual((life.people["Leo Hart"]["messages"], life.read["Signal chats"]), (2, 1))  # what is in both copies counts once
+
+    def test_another_main_jsonl(self):
+        self.write("notes/main.jsonl", '{"title": "Not from Signal"}\n')
+        life = self.build()
+        self.assertEqual((sum(life.read.values()), sum(life.skipped.values())), (0, 1))
 
     def test_snapchat(self):
         said = lambda who, mine, stamp, text, kind="TEXT", title=None: {  # noqa: E731

@@ -1333,6 +1333,62 @@ export function snapchat(life: FileLife, histories: [string, Json][], friends: J
   });
 }
 
+/** Signal's name for someone: the one in my contacts, which is what my other chats call them, else the one I gave them there, their own, or
+ * their number. */
+function signalName(contact: Json): string {
+  const nickname = dict(contact.nickname);
+  const full = (given: unknown, family: unknown) => squash(`${text(given ?? '')} ${text(family ?? '')}`);
+  return (
+    full(contact.systemGivenName, contact.systemFamilyName) || full(nickname.given, nickname.family) || full(contact.profileGivenName, contact.profileFamilyName) || (contact.e164 ? `+${text(contact.e164)}` : '') || text(contact.username ?? '')
+  );
+}
+
+/** What in a line of Signal's is a message of somebody. The rest is Signal's own: a call, a new member, a message that was deleted. */
+const SIGNAL_SAID = ['standardMessage', 'directStoryReplyMessage', 'contactMessage', 'stickerMessage', 'viewOnceMessage', 'poll', 'giftBadge', 'paymentNotification'];
+
+/** Signal's own export (main.jsonl): a line for each person, chat and message, first who, then the chats, then what was said. My notes to
+ * myself and Signal's news are no chat with anyone. A last line that was cut off is left out. */
+export function signal(life: FileLife, content: string): void {
+  const what = 'Signal chats';
+  const people = new Map<string, { name: string; key: string | null; group: boolean }>();
+  const chats = new Map<string, { person: string; rows: Line[] }>();
+  let ours = false;
+  for (const line of content.split('\n')) {
+    if (!line.trim()) continue;
+    let frame: Json;
+    try {
+      frame = dict(JSON.parse(line));
+    } catch {
+      continue;
+    }
+    ours ||= 'backupTimeMs' in frame;
+    if (!ours) break;
+    const [who, chat, item] = [dict(frame.recipient), dict(frame.chat), dict(frame.chatItem)];
+    if (who.id) {
+      const contact = dict(who.contact);
+      if (isDict(who.contact)) people.set(text(who.id), { name: signalName(contact), key: text(contact.aci ?? contact.e164 ?? '') || null, group: false });
+      else if (isDict(who.deletedContact)) people.set(text(who.id), { name: '', key: null, group: false });
+      else if (isDict(who.group)) people.set(text(who.id), { name: squash(text(dict(dict(dict(who.group).snapshot).title).title ?? '')), key: null, group: true });
+    } else if (chat.id) {
+      if (people.has(text(chat.recipientId))) chats.set(text(chat.id), { person: text(chat.recipientId), rows: [] });
+    } else if (item.chatId) {
+      const [into, day, mine] = [chats.get(text(item.chatId)), dayOf(item.dateSent), 'outgoing' in item];
+      if (!into || !day || (!mine && !('incoming' in item)) || !SIGNAL_SAID.some((kind) => kind in item)) continue;
+      const said = dict(dict(item.standardMessage).text).body ?? dict(dict(dict(item.directStoryReplyMessage).textReply).text).body;
+      into.rows.push([clock(item.dateSent), day, mine ? ME : people.get(text(item.authorId))?.name || 'deleted account', chatText(text(said ?? '').replace(/\ufffc/g, '')), null]); // the sign stands for a name
+      life.gives(what, day);
+    }
+  }
+  if (!ours) throw new Error("not Signal's export");
+  const store = copiesOf(life).chats(what, (chat) => toldChat(life, what, chat));
+  for (const { person, rows } of chats.values()) {
+    const { name, key, group } = people.get(person)!;
+    if (!rows.length) continue;
+    rows.sort((a, b) => (a[0] as number) - (b[0] as number));
+    store.add(key, name || null, rows, { kind: group ? 'group' : 'one' });
+  }
+}
+
 const letters = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
 /** What stands under a name in TikTok's file, wherever it is: the parts were moved and renamed over the years ("Chat
  * History" → "ChatHistory"), and one often stands inside another of the same name. */
@@ -1577,7 +1633,7 @@ export function suffixOf(name: string): string {
 /** Files the readers below can use. Everything else in a download (photos, videos, web pages) isn't kept on the phone. */
 export function wanted(name: string): boolean {
   const suffix = suffixOf(name);
-  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix) || JOURNAL_PAGE.test(name);
+  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix) || JOURNAL_PAGE.test(name) || firstName(baseName(name).toLowerCase()) === 'main.jsonl';
 }
 
 /** What Selfkeeper reads as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one,
@@ -1644,6 +1700,8 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         twitter(life, decode(await read(), true));
       } else if (JOURNAL_PAGE.test(name)) {
         journalEntry(life, name, decode(await read(), true));
+      } else if (base === 'main.jsonl') {
+        signal(life, decode(await read(), true));
       } else if (suffix === '.ics') {
         calendarEvents(life, decode(await read(), true));
       } else if (suffix === '.csv') {
@@ -1897,7 +1955,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
   addSnapshot(life, openSnapshot(data));
 }
 
-const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Snapchat chats', 'TikTok chats']);
+const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Signal chats', 'Snapchat chats', 'TikTok chats']);
 const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
 const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each

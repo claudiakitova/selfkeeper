@@ -78,6 +78,7 @@ const OTHER_APPS: [string, string][] = [
   ['Journal entries', 'Apple Journal'],
   ['Day One entries', 'Day One'],
   ['Journey entries', 'Journey'],
+  ['Signal chats', 'Signal'],
   ['Snapchat chats', 'Snapchat'],
   ['TikTok chats', 'TikTok'],
   ['searches on TikTok', 'TikTok'],

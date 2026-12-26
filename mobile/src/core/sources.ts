@@ -428,6 +428,22 @@ export const MORE_SOURCES: Source[] = [
     again: { where: 'On the page', steps: ['Open "Privacy" and press "Export data".', 'Download the file as soon as the link comes: it works for 24 hours.'] },
   },
   {
+    id: 'signal',
+    reads: ['Signal chats'],
+    name: 'Signal',
+    gives: 'Who I talked to, and when',
+    wait: 'Ready right away',
+    now: true,
+    steps: [
+      'In Signal: my picture, "Settings", "Chats", then "Export chat history". If it isn\'t there, Signal needs an update first.',
+      'Export without media, and save it to my files. My photos are here already.',
+      'It makes a folder called signal-export and the date. The file to add here is main.jsonl in it.',
+    ],
+    notes: ['Messages that disappear by themselves are not in this copy.', 'In that folder my chats are open to read for anyone. Once they are in Selfkeeper, I can delete it.'],
+    help: { title: "Signal's help page", url: 'https://support.signal.org/hc/articles/360007059752' },
+    again: { where: 'In Signal', steps: ['"Settings", "Chats", then "Export chat history", without media.', 'Add main.jsonl from the new folder.'] },
+  },
+  {
     id: 'snapchat',
     asked: { says: 'It can take hours to a few days.', look: 1, late: 7 },
     email: 'Snapchat',

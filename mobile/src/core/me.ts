@@ -203,6 +203,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'WhatsApp chats': { one: 'WhatsApp chat', many: 'WhatsApp chats', from: 'WhatsApp' },
   'Messenger chats': { one: 'Messenger chat', many: 'Messenger chats', from: 'Facebook' },
   'Instagram chats': { one: 'Instagram chat', many: 'Instagram chats', from: 'Instagram' },
+  'Signal chats': { one: 'Signal chat', many: 'Signal chats', from: 'Signal' },
   'Snapchat chats': { one: 'Snapchat chat', many: 'Snapchat chats', from: 'Snapchat' },
   'TikTok chats': { one: 'TikTok chat', many: 'TikTok chats', from: 'TikTok' },
   'text messages': { one: 'text message', many: 'text messages', from: "my phone's messages", app: 'messages' },
