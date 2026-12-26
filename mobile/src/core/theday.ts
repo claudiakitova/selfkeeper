@@ -188,6 +188,14 @@ const WEEK_OF_MONTH = at(`(?:(?:in|on|over|during|for|at) )?(?:the )?${NTH} (wee
 const PART_OF_MONTH = at(`(?:(?:at|in|by) )?(?:the )?(beginning|start|middle|end) of (?:${MONTH}|(last|this) month)|(?:in )?(early|mid|late)[- ]${MONTH}|(?:в )?(начал|середин|кон)[а-я]+ ${MONTH_RU}`);
 const TODAY = at("today|tonight|this (?:morning|afternoon|evening)|сегодня|(?:how|what)(?:'s| is| was| has| did| does) my day(?: (?:been|going|go|look(?:ing)?(?: like)?|like))?|как(?:ой)? (?:у меня |прош[её]л |проходит |выглядит )?(?:мой )?день"); // "How was my day?"
 const WEEKDAY = at(`(?:(?:last|past|this past|this) )?(${WEEKDAYS.join('|')})|(?:(?:прошл|эт)[а-я]+ )?(?:(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)?)`);
+/** "Next Tuesday", «в следующую субботу», and a weekday with nothing else said ("on Tuesday", "what about Saturday?") are the coming one. */
+const NEXT_WEEKDAY = at(`(?:(?:on|for|this) )?(?:(?:the )?(?:next|coming|upcoming) )(${WEEKDAYS.join('|')})|(?:(?:в|во|на) )?(?:следующ|ближайш|предстоящ)[а-я]+ (?:(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)?)`);
+/** «Что у меня на субботу?», but «в ночь на субботу» and «что было на субботу» are over. */
+const FOR_WEEKDAY_RU = at(`()на (?:эт[а-я]+ )?(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)?`);
+const NOT_AHEAD_RU = /(?<!\p{L})(?:ноч[а-я]+|со? \p{L}+|был[аои]?|прошл\p{L}+) на (?!\p{L}*нед)|(?<!\p{L})был[аои]?(?!\p{L})/u;
+const ONLY_WEEKDAY = new RegExp(`^(?:(?:what|how) about )?(?:(?:on|this) )*(${WEEKDAYS.join('|')})$|^(?:а )?(?:(?:что )?насч[её]т )?(?:во? )?(?:эт[а-я]+ )?(?:(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и|ы|а)?)$`, 'u');
+/** "Saturday next week", «на следующей неделе в субботу»: that day of the week that starts next Monday. */
+const DAY_NEXT_WEEK = at(`(?:on )?(${WEEKDAYS.join('|')})(?: of)? next week|next week(?:,? on|,? this)? (${WEEKDAYS.join('|')})|(?:во? )?(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)? (?:на )?следующей недел[еи]|(?:на )?следующей неделе,? (?:во? )?(${WEEKDAYS_RU.join('|')})(?:е|у|ь|ья|ю|и)?`);
 
 /** My question as it is read here: small letters, one kind of apostrophe, single spaces, «Новый 2024 год» as «новый год 2024». */
 const plainly = (question: string) =>
@@ -216,7 +224,7 @@ const inDays = (said: string): string => said.replace(/^((?:а )?(?:через )
 
 /** The day or days a question is about, or null. `born` is the birthday the question names, as "06-03" or "1994-06-03", and `theirs` is
  * what it's called when it isn't mine. */
-export function dayAsked(question: string, today: string, born: string | null = null, theirs: Say | null = null): DayAsked | null {
+export function dayAsked(question: string, today: string, born: string | null = null, theirs: Say | null = null, /** only a piece of my question: "since Monday" */ piece = false): DayAsked | null {
   const said = inDays(plainly(question));
   const now = Number(today.slice(0, 4));
   const cut = (text: string, found: RegExpExecArray) => `${text.slice(0, found.index)} ${text.slice(found.index + found[0].length)}`;
@@ -233,7 +241,7 @@ export function dayAsked(question: string, today: string, born: string | null = 
 
   const since = toCome || /поздрав/u.test(said) ? null : SINCE_THEN.exec(said); // «поздравила с 8 марта» is no "since"
   if (since) {
-    const anchor = dayAsked(sinceRu(said.slice(since.index + since[0].length)), today, born, theirs);
+    const anchor = dayAsked(sinceRu(said.slice(since.index + since[0].length)), today, born, theirs, true);
     const first = anchor && !anchor.loose && !anchor.none ? (anchor.itself?.find((day) => day <= today) ?? anchor.groups[0]?.[0]) : undefined;
     if (anchor && first && first <= today && first > addDays(today, -366)) return some(run(first, dayNumber(today) - dayNumber(first) + 1), `${said.slice(0, since.index)} ${anchor.rest}`, anchor.plain);
   }
@@ -245,7 +253,7 @@ export function dayAsked(question: string, today: string, born: string | null = 
   const weekBy = WEEK_BY.exec(said);
   if (weekBy) {
     const from = weekBy.index + weekBy[0].length;
-    const anchor = dayAsked(said.slice(from), today, born, theirs);
+    const anchor = dayAsked(said.slice(from), today, born, theirs, true);
     // "the week before I moved" names no day
     if (anchor?.itself?.length && !anchor.weekend && !anchor.week) {
       const side = /^(?:before|leading|до|перед)/u.test(weekBy[2] ?? weekBy[4]) ? 'before' : /^(?:after|following|после)/u.test(weekBy[2] ?? weekBy[4]) ? 'after' : 'of';
@@ -414,6 +422,17 @@ export function dayAsked(question: string, today: string, born: string | null = 
     const saturday = addDays(today, -((weekdayOf(today) + 1) % 7) - (on && /^(?:last|past|previous|this past|прошл|последн)/u.test(weekend[1] ?? weekend[2] ?? '') ? 7 : 0));
     return { ...one(saturday, weekend), groups: [[saturday, addDays(saturday, 1)]], next: null, weekend: true };
   }
+  const weekAfter = DAY_NEXT_WEEK.exec(said);
+  if (weekAfter) {
+    const [en, ru] = [weekAfter[1] ?? weekAfter[2], weekAfter[3] ?? weekAfter[4]];
+    const wanted = en ? WEEKDAYS.indexOf(en) : WEEKDAYS_RU.indexOf(ru);
+    return one(addDays(today, 7 - ((weekdayOf(today) + 6) % 7) + ((wanted + 6) % 7)), weekAfter);
+  }
+  const coming = NEXT_WEEKDAY.exec(said) ?? (NOT_AHEAD_RU.test(said) ? null : FOR_WEEKDAY_RU.exec(said)) ?? (piece ? null : ONLY_WEEKDAY.exec(said.replace(/[\s?!.,…]+$/u, '')));
+  if (coming) {
+    const wanted = coming[1] ? WEEKDAYS.indexOf(coming[1]) : WEEKDAYS_RU.indexOf(coming[2]);
+    return one(addDays(today, ((wanted - weekdayOf(today) + 6) % 7) + 1), coming);
+  }
   const weekday = WEEKDAY.exec(said);
   if (weekday) {
     const wanted = weekday[1] ? WEEKDAYS.indexOf(weekday[1]) : WEEKDAYS_RU.indexOf(weekday[2]);
@@ -467,7 +486,7 @@ const COMING = new Set(
   `will i'll we'll won't gonna going plan plans planned calendar schedule agenda next coming happens like probably likely у буду будем будет будут план планы планах планов запланировано записано
 календаре есть ли собираюсь собираемся отмечать праздновать встречать делать напишет провести следующий следующее следующую куда иду идем идём еду едем пойду пойдем пойдём лечу летим going where`.split(/\s+/),
 );
-const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what(?:'s| is) (?:on|up|planned|happening|going on)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у (?:меня|нас)|собира(?:юсь|емся)|куда (?:(?:я|мы) )?(?:иду|ид[её]м|еду|едем|пойду|пойд[её]м|лечу|летим)|что (?:там )?(?:(?:в|на) )?(?:эт(?:у|от) )?во? (?:эт(?:у|от) )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?=[\s?!.]*$))(?![\p{L}])/u;
+const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what(?:'s| is) (?:on|up|planned|happening|going on)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something)|is (?:anything|something) (?:on|planned|happening|going on))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у (?:меня|нас)|собира(?:юсь|емся)|куда (?:(?:я|мы) )?(?:иду|ид[её]м|еду|едем|пойду|пойд[её]м|лечу|летим)|что (?:там )?(?:(?:в|на) )?(?:эт(?:у|от) )?во? (?:эт(?:у|от) )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?=[\s?!.]*$))(?![\p{L}])/u;
 const POSTED = /(?<![\p{L}])(?:post(?:ed)?|share(?:d)?|запостил[а]?|выложил[а]?|постил[а]?)(?![\p{L}])/u;
 /** Whom I wrote with, not whom I met: "Who did I talk to on Christmas?" */
 const WROTE_WITH = /(?<![\p{L}])(?:wr(?:ite|ote|iting)|text(?:ed)?|messag(?:e|es|ed)|chat(?:ted)?|talk(?:ed|ing)?|писал[аи]?|переписывал(?:ся|ась|ись)|общал(?:ся|ась|ись)|пишу|переписываюсь|общаюсь)(?![\p{L}])/u;
@@ -798,7 +817,7 @@ function sideBySide(kind: Daily, asked: DayAsked, life: LeadLife, russian: boole
   const yesterday = addDays(life.today, -1);
   const last = asked.groups.flat().join() === yesterday || (kind === 'sleep' && asked.groups.flat().join() === life.today);
   // "than the night before" is said beside last night
-  const other = last && BEFORE_THAT.test(asked.rest) ? dayAsked(asked.rest.replace(BEFORE_THAT, ' the day before yesterday '), life.today) : dayAsked(asked.rest, life.today);
+  const other = last && BEFORE_THAT.test(asked.rest) ? dayAsked(asked.rest.replace(BEFORE_THAT, ' the day before yesterday '), life.today) : dayAsked(asked.rest, life.today, null, null, true);
   if (!other || other.every || asked.every || other.none || asked.none || whoElse(other.rest, null, () => null, COUNTING) !== '') return null;
   const night = (day: string) => (kind === 'sleep' ? addDays(day, 1) : day); // "yesterday" beside "today": the nights I woke up from
   // "Did I sleep better today than yesterday?": last night and the one before it
@@ -829,13 +848,13 @@ function eachOf(said: string, life: LeadLife, marks: Marks, named: () => string 
     // the year may be said once, of both: "December 24 and December 25, 2024"
     const years = [said.slice(0, joint.index), said.slice(joint.index + joint[0].length)].map((part) => /(?<=[\d\p{L}]) (?:19|20)\d\d(?= |$)/u.exec(part)?.[0] ?? '');
     const [left, right] = [said.slice(0, joint.index), said.slice(joint.index + joint[0].length)].map((part, i) => part.replace(years[i], ''));
-    const [a, b] = [dayAsked(left, life.today), dayAsked(right, life.today)];
+    const [a, b] = [left, right].map((part) => dayAsked(part, life.today, null, null, true));
     if (!a || !b || !alone(a) || !alone(b)) continue;
     const [x, y] = [words(left, a), words(right, b)];
     if (!x || !y || !left.endsWith(x) || !right.startsWith(y)) continue;
     const [start, after] = [left.slice(0, left.length - x.length).replace(/^compare /u, 'what did i do on ').replace(/^сравни /u, 'что я делала '), right.slice(y.length)];
     const then = [years[0] || (/\d/u.test(x) ? years[1] : ''), years[1] || (/\d/u.test(y) ? years[0] : '')];
-    const [from, until] = [dayAsked(x + then[0], life.today)?.groups[0]?.[0] ?? '', dayAsked(y + then[1], life.today)?.groups[0]?.[0] ?? ''];
+    const [from, until] = [x + then[0], y + then[1]].map((part) => dayAsked(part, life.today, null, null, true)?.groups[0]?.[0] ?? '');
     if (!years[0] && years[1] && from > until) then[0] = ` ${Number(years[1]) - 1}`; // "December 31 and January 1, 2025"
     const [one, other] = [`${start}${x}${then[0]}${after}`, `${start}${y}${then[1]}${after}`].map((question) => aboutDay(question, life, marks, named));
     if (!one || !other || [one, other].some(({ kind }) => kind !== 'answer' && kind !== 'unknown')) return null;
@@ -1323,7 +1342,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   const written = planned(life, null, { from: day, until: day, en: called, ru: called, month: null });
   const lines = person ? naming(life, person, written) : written;
   const sure = person ? '' : saidDates(life.coming?.(day, day) ?? [], russian);
-  if (lines.length) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? 'Вот что записано на этот день.' : `This is what I wrote down for ${called}.`}`, from: 'mine', lines, rest: [], sure: true };
+  if (lines.length) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? `Вот что записано на ${name ? forDay(name.ru) : dateSaid(day, true)}.` : `This is what I wrote down for ${called}.`}`, from: 'mine', lines, rest: [], sure: true };
 
   const open = asked.past.map((group) => group.filter((one) => !careOf(life.mine, one)));
   const here = holding(life, open.flat(), careHidden(marks, '', life.today), marks.gone.size || marks.quiet.size ? (one) => outOfTouch(marks, one) : null);

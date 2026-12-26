@@ -5,9 +5,10 @@
 // Phone-only.
 
 import { countdown, saidDates, untilWords, type Sure } from './coming.ts';
-import { addDays, count, joined, MONTH_NAMES } from './dates.ts';
+import { addDays, count } from './dates.ts';
 import { longDate } from './day.ts';
 import { soonAsked, yearAsked } from './future.ts';
+import { birthdaysSaid } from './hadbirthday.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { casefold } from './text.ts';
@@ -100,14 +101,7 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
   if (birthdays && !whose && year === now) {
     const gone = right(life.coming(`${now + 1}-01-01`, `${now + 1}-12-31`)).filter(({ day }) => day && day.slice(5) < life.today.slice(5));
     if (gone.length) {
-      const named_ = gone.slice(0, 6).map(({ person: one, who, day, text }) => {
-        const name = one ? firstOf(one) : (who ?? '');
-        const [m, d] = [Number(day!.slice(5, 7)) - 1, Number(day!.slice(8, 10))];
-        return russian ? `${who === 'me' ? 'мой' : ru.personRu(name || text)} (${d} ${ru.OF_MONTHS[m]})` : `${who === 'me' ? 'mine' : name ? `${name}’s` : text} (${MONTH_NAMES[m]} ${d})`;
-      });
-      const more = gone.length - named_.length;
-      const all = more > 0 ? [...named_, russian ? `ещё ${more}` : `${more} more`] : named_;
-      return told(russian ? `Все дни рождения ${now} года уже прошли: ${ru.inWords(all)}.` : `All birthdays of ${now} are over: ${joined(all)}.`);
+      return told(russian ? `Все дни рождения ${now} года уже прошли: ${birthdaysSaid(gone, true)}.` : `All birthdays of ${now} are over: ${birthdaysSaid(gone, false)}.`);
     }
   }
   const near = soon || year !== null ? right(life.coming(addDays(until, 1), addDays(until, 366))) : [];

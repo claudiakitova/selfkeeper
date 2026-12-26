@@ -280,6 +280,8 @@ function ownAnswer(q: Asking, found: Entry[], can: (entry: Entry) => boolean): E
 
 /** Kinds whose day is only where they start, or no day of theirs at all. */
 const NO_DAY = new Set(['home', 'LinkedIn', 'contact', 'person', 'messages', 'my words', 'my answer']);
+/** Whose birthdays are in a month: "Grandpa turned 90" tells one without the word "birthday" in it. */
+const BIRTHDAYS_TOLD = /^(?:The (?:next )?birthdays? (?:in|is|are)|No birthday comes up|(?:Ближайшие\s)?(?:Дни|День|дни|день) рождения)(?!\p{L})/u;
 /** What is said in front of a line from another time than the question names, or '': "Nothing here from 2024 says so. On
  * Mar 28, 2020 I wrote: ..." A trip counts until its last day. */
 function notThen(entry: Entry, then: ReturnType<typeof askedThen>, russian: boolean): string {
@@ -1166,7 +1168,7 @@ export function lead(a: Answer, given: string, life: LeadLife, marks: Marks): Re
   if (a.summary && a.alone) return { kind: 'unknown', why: a.summary, rest: [], ...(a.about ? { tell: a.about } : {}), ...(a.birthdayOf ? { birthdayOf: a.birthdayOf } : {}) };
 
   const backing = a.summary ? a.top.slice(0, a.backed ?? a.top.length) : [];
-  if (own && (!a.summary || (!a.whole && offTopic(q, look, backing)))) {
+  if (own && (!a.summary || (!a.whole && !BIRTHDAYS_TOLD.test(a.summary) && offTopic(q, look, backing)))) {
     const rest = all.filter((entry) => entry !== own);
     return { kind: 'answer', say: `${before(own)}${phrase(own, russian)}`, ...other(own), from: fromOf(own), lines: [], rest: show(rest), ...(a.summary ? { full: a.summary } : {}) };
   }

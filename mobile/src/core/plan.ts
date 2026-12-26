@@ -10,7 +10,7 @@ import { outOfTouch, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, joined, MONTH_NAMES, monthsNamed, monthTitle, thousands, when } from './dates.ts';
-import { planned, soonAsked, yearAsked, type Soon } from './future.ts';
+import { planned, soonAsked, surely, yearAsked, type Soon } from './future.ts';
 import { hurts } from './gentle.ts';
 import { glad } from './good.ts';
 import { goesWith, type Goes } from './helps.ts';
@@ -319,7 +319,7 @@ function whereTo(said: string, tools: Tools): Reply | null {
   const soon = time ? soonAsked(russian ? `что буду делать ${time}` : `what will i do ${time}`, life.today) : null;
   const year = yearAsked(time, life.today);
   const plan = soon?.from ?? (year && String(year) > life.today.slice(0, 4) ? `${year}-01-01` : addDays(life.today, 1));
-  const lines = soon || year ? planned(life, year, soon).filter(({ text }) => /(?<!\p{L})(?:trip|flight|train|fly|travel|vacation|hotel|visit|поездк|рейс|поезд|отпуск|билет|лечу|едем|еду)/iu.test(text)) : [];
+  const lines = soon || year ? planned(life, year, soon).filter((e) => surely(e, life.today) && /(?<!\p{L})(?:trip|flight|train|fly|travel|vacation|hotel|visit|поездк|рейс|поезд|отпуск|билет|лечу|едем|еду)/iu.test(e.text)) : [];
   if (lines.length) return answered(russian ? 'Вот что уже записано.' : 'This is what I wrote down already.', 'mine', { lines });
   const trips = tripsOf(tools);
   if (!trips.length) return { kind: 'unknown', why: russian ? 'Поездок здесь пока нет, так что выбрать мне нечем помочь.' : 'There are no trips here yet, so nothing in my past helps me choose.', rest: [], sure: true, more: true, plan };

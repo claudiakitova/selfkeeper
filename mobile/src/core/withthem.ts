@@ -95,6 +95,17 @@ function written(what: string, life: LeadLife): LeadLife['found'][number] | unde
 /** What I wrote down for today, asked for as something ahead. */
 const isToday = (line: LeadLife['found'][number], russian: boolean): Reply => ({ kind: 'answer', say: russian ? `Это запланировано на сегодня: «${clip(line.text, 24)}».` : `It is planned for today: “${clip(line.text, 24)}”.`, from: line.kind === 'calendar' ? 'calendar' : 'mine', lines: [line], rest: [], sure: true });
 
+const TURNS = [/^(?:my )?(?<who>\p{L}[\p{L}' -]*?) (?:turns?|will turn|is|will be|gets|becomes) (?<n>\d{1,3})(?: years old)?$/u, /^(?:(?:того|тех пор),? (?:как|когда) )?(?:мо(?:ей|ему) )?(?<who>\p{L}[\p{L} -]*?) (?:исполнится|будет|исполняется) (?<n>\d{1,3})(?: (?:год|года|лет))?$/u];
+/** "until Grandpa turns 94": the birthday it is on, when I know the year they were born. */
+function turning(what: string, life: LeadLife): string | null {
+  const asked = TURNS.map((one) => one.exec(what)?.groups).find(Boolean);
+  if (!asked) return null;
+  const theirs = life.coming?.(life.today, addDays(life.today, 366)).find(({ birthday, born, day, person, who }) => birthday && !!born && !!day && [person && firstOf(person), person, who].some((name) => !!name && sameName(name, asked.who)));
+  if (!theirs?.born || !theirs.day) return null;
+  const day = `${theirs.born + Number(asked.n)}${theirs.day.slice(4)}`;
+  return day > life.today && day <= addDays(life.today, 366 * 30) ? day : null;
+}
+
 /** "How long until I move?": counted to a line I wrote down for later. Birthdays and holidays are counted before this (theday.ts). */
 export function untilThat(question: string, life: LeadLife): Reply | null {
   const q = tidy(question);
@@ -132,6 +143,8 @@ export function untilThat(question: string, life: LeadLife): Reply | null {
     if (weekday !== 6 && weekday !== 0) return told(addDays(today, 6 - weekday), null);
     return null;
   }
+  const turns = turning(what, life);
+  if (turns) return told(turns, null);
   const stems = words(what).filter((stem) => !SMALL.has(stem));
   if (!stems.length || stems.length > 5) return null;
   const line = written(what, life);

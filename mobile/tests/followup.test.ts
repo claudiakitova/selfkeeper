@@ -57,7 +57,7 @@ test('a search asked with a time is looked for in that time, and the first one e
 });
 
 test('the next trip: that none is written down, and never an old line with "next" in it', async () => {
-  const none = 'No trip is written down yet. I took a trip in 6 of the last 9 years, the latest to Kraków in May 2026.';
+  const none = 'No trip is written down yet. I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026.';
   await each(irene(), [
     ['what is my next trip', none], ['When is my next trip?', none], ['next trip', none], ['Where am I going next?', none], ['How many trips are planned?', none],
     ['Какая у меня следующая поездка?', /^Поездка пока не записана\. /u], ['когда следующая поездка', /^Поездка пока не записана\. /u], ['Куда я еду дальше?', /^Поездка пока не записана\. /u],
