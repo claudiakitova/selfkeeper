@@ -337,6 +337,9 @@ export default function More() {
         )}
       </Card>
 
+      {/* before the first service: one tap and no file, where WhatsApp takes four steps */}
+      <FromThisPhone photos={false} />
+
       {nextSource ? (
         <>
           <Label>Next step</Label>
@@ -347,8 +350,6 @@ export default function More() {
       {addFile}
 
       {another}
-
-      <FromThisPhone photos={false} />
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>
