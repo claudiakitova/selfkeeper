@@ -353,7 +353,7 @@ test('what I took off the list can come back, also later and beside three newer 
   // Kai is older than the three shown: put back by hand, his plan is there all the same
   assert.deepEqual(names({ ...mark('Kai', 0, 'back'), ...mark('Cy', 3, 'gone') }), [['Di', 'Bo', 'Ada', 'Kai'], ['Cy']]);
   // nobody I lost, and nobody I keep out of Today, waits in that fold either
-  assert.deepEqual(names({ ...off, [mineKey.personGone('Cy')]: 'yes', ...(Object.fromEntries(quietKept({}, 'Kai', true).filter(([, words]) => words)) as Mine) })[1], []);
+  assert.deepEqual(names({ ...off, [mineKey.personGone('Cy')]: 'yes', ...(Object.fromEntries(quietKept({}, 'Kai', true, '2027-01-05').filter(([, words]) => words)) as Mine) })[1], []);
 });
 
 test('three at most, the newest first, and one of a kind with a person', () => {

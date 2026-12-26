@@ -128,7 +128,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
     setSent('');
   };
   const quiet = (yes: boolean) => {
-    quietKept(mine, name, yes).forEach(([each, kept]) => setMine(each, kept));
+    quietKept(mine, name, yes, today).forEach(([each, kept]) => setMine(each, kept));
     if (yes) forget();
     else back();
   };

@@ -533,7 +533,7 @@ export function AskGone({ person, wrote }: { person: Person; wrote: { day: strin
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Button title="Yes" label={words.yes} kind="outline" onPress={() => setMine(mineKey.personGone(person.name), 'yes')} />
         <Button title="Not now" label={words.later} kind="outline" onPress={() => answer(mineKey.personAskLater(person.name), today, words.laterDone, `${first} doesn’t come up by itself, and nothing here offers me to write.`)} />
-        <Button title={words.no} kind="outline" onPress={() => answer(mineKey.personNotDied(person.name), 'yes', `${words.no}.`, 'I won’t be asked that again.')} />
+        <Button title={words.no} kind="outline" onPress={() => answer(mineKey.personNotDied(person.name), today, `${words.no}.`, 'I won’t be asked that again.')} />
       </View>
     </Card>
   );
@@ -606,7 +606,8 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   const gone = isGone(mine, person.name);
   // whom my own lines say I lost doesn't come up already: the box says so, and taking the tick off lets them come up again
   const kept = quiet || maybeGone(mine, person.name);
-  const asked = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null && asksGone(mine, person.name, today);
+  // I wrote that they died: only an answer to that brings them up again, never this box
+  const wrote = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null;
   const off = offWords(first);
   const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
   if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
@@ -635,13 +636,13 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
             onPress={() => (close ? takeOff(person.name) : add(person.name))}
           />
         )}
-        {gone || asked ? null : (
+        {gone || wrote ? null : (
           <Tick
             title={`Don’t bring ${first} up`}
             on={kept}
             label={`Don’t bring ${first} up`}
             detail={keepOutLine(first)}
-            onPress={() => say(quietKept(mine, person.name, !kept))}
+            onPress={() => say(quietKept(mine, person.name, !kept, today))}
           />
         )}
       </Group>

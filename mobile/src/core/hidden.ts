@@ -48,12 +48,13 @@ const byName = (a: Hidden, b: Hidden) => a.title.localeCompare(b.title);
 
 /** All of it, in the order the page has it. `asks` is for the words of a question; `plans` are the ones I took off (ahead-people.ts:
  * offNow), which need my chats. `from`: what a memory and a date say, read from my data, since only their marks are kept. */
-export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: string; title: string }[] = [], from: { memory?: (day: string) => string | null; dates?: ReadonlyMap<string, string> } = {}): Hidden[] {
+export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: string; title: string }[] = [], from: { memory?: (day: string) => string | null; dates?: ReadonlyMap<string, string>; today?: string } = {}): Hidden[] {
   const names = (part: string) => saidUnder(mine, 'person:').flatMap(([rest]) => (rest.endsWith(`:${part}`) ? [rest.slice(0, -part.length - 1)] : []));
   const people = [...new Set([...names('quiet'), ...names('off')])].filter((name) => !isGone(mine, name)).map((name): Hidden =>
     isOff(mine, name)
       ? { key: `off ${name}`, title: name, detail: 'Off People', back: offPeople(mine, name, false) }
-      : { key: `quiet ${name}`, title: name, detail: 'Doesn’t come up by itself', back: quietKept(mine, name, false) });
+      : { key: `quiet ${name}`, title: name, detail: 'Doesn’t come up by itself', back: quietKept(mine, name, false, from.today ?? 'yes') });
+  const alive = names('not-died').filter((name) => !isGone(mine, name) && !isOff(mine, name)).map((name): Hidden => ({ key: `alive ${name}`, title: name, detail: 'I said it isn’t so that they died', back: [[mineKey.personNotDied(name), null]] }));
   const letters = thingsOf(mine, 'letter').filter(({ id }) => notSuggested(mine, id) && !isGone(mine, id) && !isQuiet(mine, id)).map(({ id }): Hidden => ({
     key: `letter ${id}`, title: `Writing to ${id}`, detail: 'Not suggested anymore', back: [[mineKey.part('letter', id, 'off'), null]],
   }));
@@ -66,6 +67,7 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
   return [
     ...hiddenSlots(mine).map((slot): Hidden => ({ key: `about ${slot}`, title: ASKS[slot].title, detail: 'A line on Me', back: [[hiddenKey(slot), null]] })),
     ...people.sort(byName),
+    ...alive.sort(byName),
     ...letters.sort(byName),
     ...plans.map(({ id, title }): Hidden => ({ key: `plan ${id}`, title, detail: 'A plan with no day yet', back: [[mineKey.part('noday', id, 'gone'), null], [mineKey.part('noday', id, 'back'), 'yes']] })),
     ...daysOff(mine).map((day): Hidden => ({ key: `day ${day}`, title: when(day), detail: memoryLine(from.memory?.(day) ?? null), back: [setDayOff(day, false)] })),

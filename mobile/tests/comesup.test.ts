@@ -138,6 +138,7 @@ test('everything I hid is in one list, and each comes back with its own marks', 
     ['about-hidden:home', 'yes'],
     [mineKey.personQuiet('Leo Hart'), 'yes'],
     [mineKey.personOff('Book Shop'), 'yes'], [mineKey.personQuiet('Book Shop'), 'yes'],
+    [mineKey.personNotDied('Anna Berg'), '2027-01-02'],
     [mineKey.personQuiet('Grandpa'), 'yes'], [mineKey.personGone('Grandpa'), 'March 2026'],
     [mineKey.part('letter', 'Daniel Ross', 'off'), '2027-01-02'],
     setDayOff('2021-01-05', true), setDateOff({ key: 'mine 2027-05-01', kind: 'birthday', day: '2027-05-01', month: '2027-05' }, true),
@@ -146,7 +147,7 @@ test('everything I hid is in one list, and each comes back with its own marks', 
     [mineKey.part('place', 'Kyoto', 'out'), '2027-01-02'],
   ]);
   const list = hiddenThings(mine, asks, [{ id: 'p1', title: 'Coffee with Kai' }]);
-  assert.deepEqual(list.map(({ title }) => title), ['Where I live', 'Book Shop', 'Leo Hart', 'Writing to Daniel Ross', 'Coffee with Kai', 'Jan 5, 2021', 'A birthday, May 1', question.words, 'Sew on the buttons', 'Kyoto']);
+  assert.deepEqual(list.map(({ title }) => title), ['Where I live', 'Book Shop', 'Leo Hart', 'Anna Berg', 'Writing to Daniel Ross', 'Coffee with Kai', 'Jan 5, 2021', 'A birthday, May 1', question.words, 'Sew on the buttons', 'Kyoto']);
   let back = mine;
   for (const one of list) back = keep(back, one.back);
   assert.deepEqual(hiddenThings(back, asks), []);

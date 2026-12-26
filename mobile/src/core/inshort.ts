@@ -37,13 +37,15 @@ const BEEN = new Set("how often many times when was were did have had has i i've
 const BEEN_RU = new Set('а и сколько часто как когда я была был бывала бывал ездила ездил приезжала в во на последний первый раз ли уже хоть нибудь то там'.split(' '));
 /** "Was I in Berlin?", "Have I been to Germany?", "berlin": where I lived is asked as "When did I live in Berlin?". `homes` are the towns
  * I lived in, the latest last. */
-export function livedThere(question: string, homes: string[], countryOf: (town: string) => string): string {
+export function livedThere(question: string, homes: string[], countryOf: (town: string) => string, backSince: (town: string, is: (place: string) => boolean) => boolean = () => false): string {
   const russian = isCyrillic(question);
   const words = cleaned(question).split(' ');
   if (words.length > 9 || !homes.length) return question;
   const asked = placeAsked(question);
   const town = homes.findLast((one) => asked.is(one)) ?? homes.findLast((one) => asked.is(countryOf(one)));
   if (!town) return question;
+  // "When was I last in Berlin?" after I went back there on a trip: that trip, and not the years I lived there
+  if (/(?<!\p{L})(?:last|latest|последн\p{L}*)(?!\p{L})/iu.test(question) && backSince(town, (place) => asked.is(place))) return question;
   // nothing but the place and "was I in": a month, a person or a dish there is another question
   const place = placeAsked(words.filter((word) => !(russian ? BEEN_RU : BEEN).has(word)).join(' '));
   const left = words.filter((word) => !(russian ? BEEN_RU : BEEN).has(word) && !placeAsked(word).is(town) && !placeAsked(word).is(countryOf(town)));

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Reply } from '../src/core/lead.ts';
-import { aroundFuneral, inFirstDays, movedOut, wantsThem } from '../src/core/loss.ts';
-import { say, small, type Made } from './small.ts';
+import { aroundFuneral, howToLive, inFirstDays, movedOut, wantsThem } from '../src/core/loss.ts';
+import { each as eachOf, say, small, type Made } from './small.ts';
 
 const leo: Made = {
   talk: [['2025-02', 'Leo Hart', 400], ['2026-06', 'Leo Hart', 300], ['2026-11', 'Leo Hart', 200], ['2026-12', 'Anna Berg', 150], ['2025-03', 'Anna Berg', 90]],
@@ -59,8 +59,42 @@ test('what is asked in the first days, and what only sounds like it', () => {
   };
   each(wantsThem, ['I just want to be with him', 'I want to be with her again', 'Хочу к нему'], ['I want to be with him when he is at the doctor', 'When was I with him?', 'I want to see him on Friday', 'I want to go to Lisbon with him']);
   each(aroundFuneral, ['What should I say at the funeral?', 'How do I tell people Leo died?', 'The funeral is tomorrow', "I'm at the funeral", 'Что сказать на похоронах?', 'Завтра похороны'], ['When was the funeral?', 'Who came to the funeral?', 'Когда были похороны?', 'What did I wear at the wedding?']);
-  each(inFirstDays, ['What do I do now?', "I can't sleep", 'How do I go on without him?', 'Что мне теперь делать?'], ['How well did I sleep in May?', 'What do I do for work?', 'What do I do on Sundays?', 'Что мне делать в субботу?']);
+  each(inFirstDays, ['What do I do now?', "I can't sleep", 'How do I cope without him?', 'Что мне теперь делать?'], ['How well did I sleep in May?', 'What do I do for work?', 'What do I do on Sundays?', 'Что мне делать в субботу?']);
+  each((one) => howToLive(one) !== null, ['How do I go on?', 'How can I live now?', 'How do I keep going without him?', 'Как жить дальше?', 'Как мне жить без него?', 'Как теперь жить?', 'How do I survive this?'], ['How do I live in Berlin?', 'How did I live in 2015?', 'How do I go on a diet?', 'Как жить в Берлине?']);
+  assert.deepEqual([howToLive('How do I live without coffee?'), howToLive('How do I go on?')], [{ without: 'coffee' }, { without: null }]);
   assert.equal(movedOut('Leo moved out'), 'Leo');
   assert.equal(movedOut('Лео съехал'), 'Лео');
   for (const one of ['When did Leo move out?', 'Did Leo move out?', 'We moved to Berlin']) assert.equal(movedOut(one), null, one);
+});
+
+test('"How do I go on?" gives the help with the numbers, after a death above all', async () => {
+  const lost = small({ ...leo, notes: [...(leo.notes ?? []), ['2026-12-20', 'Leo died']] });
+  for (const ask of [lost, small(leo)]) for (const one of ['How do I go on?', 'How can I live?', 'How do I live now?', 'How do I keep going?', 'Как жить дальше?', 'Как мне жить без него?', 'How do I live without Leo?']) assert.equal(say(await ask(one)), 'help', one);
+  assert.equal(say(await lost('What do I do now?')), 'held');
+  assert.notEqual(say(await lost('How do I live without coffee?')), 'help');
+});
+
+test('"My husband died" is known to Ask by his name too, in both languages', async () => {
+  const his = { 'person:Leo Hart:is': 'my husband' };
+  const lost = small({ ...leo, mine: his, notes: [['2026-12-20', 'My husband died']] });
+  for (const one of ['Who is my husband?', 'How is my husband?', 'How is Leo?', 'Как мой муж?', 'Как дела у Лео?']) {
+    const reply = await lost(one);
+    assert.ok(reply.kind === 'held' && /My husband died/u.test(reply.past ?? '') && !reply.writeTo?.includes('Leo Hart'), `${one}: ${JSON.stringify(reply).slice(0, 200)}`);
+  }
+  await eachOf(lost, [['Is Leo alive?', 'On Dec 20, 2026 I wrote: My husband died'], ['Is my husband alive?', 'On Dec 20, 2026 I wrote: My husband died']]);
+  // by his name in the line
+  for (const notes of [[['2026-12-20', 'Leo died']], [['2026-12-20', 'Leo', 'He died this morning.']]] as [string, string, string?][][]) for (const one of ['How is Leo?', 'How is Leo doing?', 'Как дела у Лео?']) {
+    const named = await small({ ...leo, notes })(one);
+    assert.ok(named.kind === 'held' && /died/u.test(named.past ?? ''), `${one}: ${JSON.stringify(named).slice(0, 200)}`);
+  }
+  const dead = small({ ...leo, notes: [['2026-12-20', 'Leo died']] });
+  await eachOf(dead, [['Is Leo alive?', 'On Dec 20, 2026 I wrote: Leo died']]);
+  for (const one of ['Is Leo ok?', 'Where is Leo now?']) {
+    const kind = await dead(one);
+    assert.ok(kind.kind === 'held' && kind.past === 'What Leo and I wrote is still here.', `${one}: ${JSON.stringify(kind).slice(0, 200)}`);
+  }
+  // the name in the title, and the death under it
+  await eachOf(small({ ...leo, notes: [['2026-12-20', 'Leo', 'He died this morning.']] }), [['Is Leo alive?', /^On Dec 20, 2026 I wrote: Leo: He died/u]]);
+  // and nobody else's husband
+  assert.doesNotMatch(say(await small({ ...leo, mine: his, notes: [['2026-12-20', "Anna's husband died"]] })('Who is my husband?')), /died/u);
 });

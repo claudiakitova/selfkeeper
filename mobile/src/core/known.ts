@@ -320,7 +320,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
 
   // ---------- how old someone is ----------
   // "how old was Oskar in 2025": the last word caught may be "in"
-  const old = caught(OLD, text)?.replace(/\s+(?:in|on|at|when|by|now|today|then)$/iu, '') ?? null;
+  const old = caught(OLD, text)?.replace(/\s+(?:in|on|at|when|by|now|today|then|be|turn|get)$/iu, '') ?? null;
   if (old && tools.people < 2) {
     const gone = name ? (marks.gone.get(name) ?? null) : null;
     const who = name ? firstOf(name) : plainName(old);
