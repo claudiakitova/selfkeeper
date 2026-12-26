@@ -73,6 +73,9 @@ export function outOfTouch(mine: Mine, name: string): boolean {
   return isGone(mine, name) || isQuiet(mine, name);
 }
 
+/** The same, and whom a line of mine says I lost or parted from while I marked nobody (over.ts: withDied): for whatever comes up by itself. */
+export const notByItself = (mine: Mine, name: string): boolean => outOfTouch(mine, name) || maybeGone(mine, name);
+
 /** True when I chose this person as one of my people. */
 export function isClose(mine: Mine, name: string): boolean {
   return marked(mine, mineKey.personClose(name));

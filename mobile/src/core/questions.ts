@@ -12,7 +12,10 @@ import { when } from './dates.ts';
 import { bornYear, typed, withTyping, type Typing } from './about.ts';
 import { homeRuns, type Home, type Life, type Note } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { kinOf, relationOf } from './kin.ts';
+import { wordOf } from './names.ts';
 import { isGone, isQuiet } from './people.ts';
+import { MAYBE_GONE, maybeGone } from './same.ts';
 import { chapters } from './story.ts';
 
 /** My own keys for what I said to a question besides an answer. All start with "ask:" (the lead may move them to mineKey). */
@@ -240,7 +243,7 @@ export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
   // is listed here, gently, but the card never asks it by itself (pickQuestion): only when I ask for another question.
   for (const person of a.people.slice(0, PEOPLE)) {
     const name = person.name;
-    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || isQuiet(mine, name)) continue;
+    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || isQuiet(mine, name) || maybeGone(mine, name)) continue;
     const gone = isGone(mine, name);
     out.push({
       id: `person:${name}`,
@@ -331,8 +334,10 @@ export function pickQuestion(a: AskLife, mine: Mine, today: string, turn = 0, be
   return n % 2 === 0 ? (gap() ?? fixedOne()) : (fixedOne() ?? gap());
 }
 
-/** Whether a question is about someone I said has died. */
-export const aboutGone = (q: Question, mine: Mine) => Boolean(q.person && isGone(mine, q.person));
+/** Whether a question is about someone who has died, by a mark or by a line of mine: about a person, or about my parents. */
+export const aboutGone = (q: Question, mine: Mine) =>
+  q.person ? isGone(mine, q.person) || maybeGone(mine, q.person) : q.id === 'parents' && [...saidUnder(mine, 'person:').flatMap(([id]) => /^(.+):gone$/su.exec(id)?.[1] ?? []), ...saidUnder(mine, MAYBE_GONE).flatMap(([name, lost]) => (lost === 'over' ? [] : [name]))].some((name) => PARENTS.has(kinOf(wordOf(name)) ?? relationOf(said(mine, mineKey.personIs(name)) ?? '')?.kin ?? ''));
+const PARENTS = new Set(['Mom', 'Dad']);
 
 /**
  * Another question, when I open the question page and ask for one: the next open one I haven't been shown on this visit

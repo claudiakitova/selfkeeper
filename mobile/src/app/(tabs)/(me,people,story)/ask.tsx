@@ -133,8 +133,8 @@ function AskPage() {
     [lines, life, marks, mine],
   );
   // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
-  const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
-  const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
+  const people = useMemo(() => whoCanWrite(replies, marks, mine), [replies, marks, mine]);
+  const received = useMemo(() => messagesToTry(replies, marks, mine), [replies, marks, mine]);
 
   // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
   const [text, setText] = useState('');

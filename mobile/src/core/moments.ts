@@ -7,7 +7,7 @@ import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { countriesOf } from './countries.ts';
 import type { Mine } from './mine.ts';
-import { isGone, outOfTouch } from './people.ts';
+import { isGone, notByItself } from './people.ts';
 import { toCome } from './planned.ts';
 import type { Trip } from './places.ts';
 
@@ -89,7 +89,7 @@ export function onThisDay(life: Life, today: string, replies: Replied = NO_REPLI
   for (const [day, moments] of days) {
     const y = Number(day.slice(0, 4));
     if (y >= thisYear || inCare(mine, day)) continue;
-    const kept = moments.filter((m) => !(m.kind === 'reply' && touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote })) && !(m.kind === 'reply' && m.person && outOfTouch(mine, m.person)) && !(m.kind === 'first' && outOfTouch(mine, m.text.replace('First message with ', ''))));
+    const kept = moments.filter((m) => !(m.kind === 'reply' && touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote })) && !(m.kind === 'reply' && m.person && notByItself(mine, m.person)) && !(m.kind === 'first' && notByItself(mine, m.text.replace('First message with ', ''))));
     if (kept.length) out.push({ year: day.slice(0, 4), yearsAgo: thisYear - y, day, moments: kept });
   }
   return out.sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0));
@@ -197,7 +197,7 @@ export function lately(life: Life, today: string, mine: Mine = {}, ends: Readonl
     }
     return total;
   };
-  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !outOfTouch(mine, name));
+  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !notByItself(mine, name));
   const talkNow = sum(window, talk);
   const talkThen = sum(before, talk);
   const drifted = mostCommon(talkThen)
