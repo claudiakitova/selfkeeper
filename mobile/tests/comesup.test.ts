@@ -168,6 +168,7 @@ test('the pairs I skipped are one row, without those I joined since, and can be 
   const [row, ...rest] = hiddenThings(mine, askLife(life, []));
   assert.deepEqual([row.title, row.detail, rest.length], ['Names I skipped', '2 pairs that “Same person?” doesn’t ask about', 0]);
   assert.deepEqual(keep(mine, row.back), {});
+  assert.deepEqual([row.done, hiddenThings(keep(mine, [setSameOff(true)]), askLife(life, []))[1].done], ['I’ll be asked about them again, on People.', 'I’ll be asked about them again once “Same person?” is back.']);
   const joined = keep(mine, joining(mine, 'Leo H.', 'Leo Hart'));
   assert.equal(hiddenThings(joined, askLife(life, []))[0].detail, '1 pair that “Same person?” doesn’t ask about');
 });

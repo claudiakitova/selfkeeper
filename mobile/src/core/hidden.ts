@@ -69,7 +69,7 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
   const skipped = skippedPairs(mine);
   return [
     ...(sameOff(mine) ? [{ key: 'same', title: 'The question “Same person?”', detail: 'Names that may be one person, on People', back: [setSameOff(false)] }] : []),
-    ...(skipped.length ? [{ key: 'skipped', title: 'Names I skipped', detail: `${count(skipped.length, 'pair')} that “Same person?” doesn’t ask about`, back: skipped.map((key): [string, null] => [key, null]), tap: 'Ask me again', done: 'I may be asked about them again.' }] : []),
+    ...(skipped.length ? [{ key: 'skipped', title: 'Names I skipped', detail: `${count(skipped.length, 'pair')} that “Same person?” doesn’t ask about`, back: skipped.map((key): [string, null] => [key, null]), tap: 'Ask me again', done: sameOff(mine) ? 'I’ll be asked about them again once “Same person?” is back.' : 'I’ll be asked about them again, on People.' }] : []),
     ...hiddenSlots(mine).map((slot): Hidden => ({ key: `about ${slot}`, title: ASKS[slot].title, detail: 'A line on Me', back: [[hiddenKey(slot), null]] })),
     ...people.sort(byName),
     ...alive.sort(byName),
