@@ -57,12 +57,14 @@ const ASKS = any([
   '^(?:in|on|at|since|from|until|till|by|for|to|with|about|of|during|after|before) (?:what|which|when|whom|who|where|how (?:many|much|long))(?!\\p{L})', `(?<!\\p{L})(?:in|on|at|since|from|until|till|by|during) (?:what|which) ${ASKED}(?!\\p{L})`,
   '(?<!\\p{L})(?:when|since|since when|called|named|which year|what year)$', "(?:name|birthday|favou?rite \\S+|number|address|job|age)(?:'s)? (?:is|was)(?: on| in| at)?$", '^(?:\\S+ and )?(?:i|we)(?: \\S+){1,3} (?:in|on|at|from)$',
   '^(?:the |my |all )*(?:stories|things|words|jokes|songs|recipes|names|people|friends) (?:that )?(?:i|we) (?:tell|told|learn(?:ed|t)|like|love|do|did|wrote|made|cook|sing|use|know|see|saw|met)(?: (?:most|often|the most|a lot))?$',
+  // what my data holds, said in a few words: "I searched for cello", "I was in Krakow twice"
+  '^i (?:searched for|googled|listened to|watched|read|drove to|flew to|went to|visited|travell?ed to|was in|have been (?:in|to)|ve been (?:in|to)) (?!(?:love|pain|shock|tears|trouble|hospital|bed|therapy|rehab|court|jail|prison|him|her|them)(?!\\p{L}))\\S+(?: \\S+)?(?: (?:once|twice|again))?$',
   `(?<!\\p{L})(?:${TIME})`,
 ]);
 const ASKS_RU = any([
   '^(?:кем|чем|насколько|скольк\\p{L}*|котор\\p{L}+|(?:про|на|за|через) что)(?!\\p{L})',
   '(?<!(?:^|\\s)(?:не|ни) )(?<!\\p{L})(?:в|во|на|с|со|из|от|до|к|по|о|об|за|у|для|про|при|через|под) (?:как(?:ой|ом|ого|ому|их|им|ими|ие|ую|ая)(?! (?:то|нибудь|либо)(?!\\p{L}))|скольк\\p{L}+|кем|чем|ком|кого|чего|когда)(?!\\p{L}| (?:то|нибудь|либо)(?!\\p{L}))',
-  '(?<!\\p{L})(?:когда|зовут|называется|с какого|сколько)$', '^(?:\\S+ и )?(?:я|мы)(?: \\S+){1,3} (?:в|на|с|из)$', '^(?:мои |все )*(?:истории|вещи|слова|шутки|песни|рецепты|люди|друзья) котор\\p{L}+ (?:я|мы) \\p{L}+(?: чаще всего| часто)?$',
+  '(?<!\\p{L})(?:когда|зовут|называется|с какого|сколько)$', '^\\S+(?: \\S+)? (?:что|когда|где|куда|сколько|как часто)(?: (?:я|мы|раз))* \\p{L}+(?:л|ла|ли)(?: \\S+)?$', '^давно (?:ли )?(?:я|мы) ', '^(?:месяц\\p{L}*|год\\p{L}*|дн\\p{L}+) (?:когда|в котор\\p{L}+) (?:я|мы) (?:больше|чаще|реже|меньше)', '(?<!\\p{L})(?:больше|чаще|меньше|реже) .*(?<!\\p{L})или(?!\\p{L})', '^мы с \\S+(?: \\S+)?$', '^(?:\\S+ и )?(?:я|мы)(?: \\S+){1,3} (?:в|на|с|из)$', '^(?:мои |все )*(?:истории|вещи|слова|шутки|песни|рецепты|люди|друзья) котор\\p{L}+ (?:я|мы) \\p{L}+(?: чаще всего| часто)?$',
   `(?<!\\p{L})(?:${TIME})`,
 ]);
 const OF_A_TIME = new RegExp(`(?<!\\p{L})(?:${TIME})`, 'u');
