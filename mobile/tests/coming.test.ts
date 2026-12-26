@@ -166,6 +166,12 @@ test('my own birthday, plans, and what is in the calendar on this phone', () => 
   assert.deepEqual(byMonth(dates).map(({ month, dates: some }) => [month, some.length]), [[null, 1], ['2027-02', 1], ['2027-04', 1], ['2027-05', 1]]);
 });
 
+test('what a calendar file has ahead is there too, once when the phone has it as well', () => {
+  const dates = of(made([], (f) => f.calendar.set('2027-05', [['2027-05-14', 'Flight to Lisbon'], ['2027-05-20', 'Concert']]), { events: [['2027-05-20', 'concert']] }));
+  assert.deepEqual(dates.map(({ kind, day, text }) => [kind, day, text]), [['calendar', '2027-05-14', 'Flight to Lisbon'], ['calendar', '2027-05-20', 'concert']]);
+  assert.equal(dates[0].why, 'From my calendar.');
+});
+
 test('in sentences: the ones that matter most, no more than two of a kind, and how many are left', () => {
   const all = of(irene);
   assert.equal(saidDates(all, false), "On March 14 it's six years since I met Leo. On April 1 it's five years since I moved in with Leo. Mom's birthday is on May 9. Grandpa turns 94 on June 18. And 8 more dates.");

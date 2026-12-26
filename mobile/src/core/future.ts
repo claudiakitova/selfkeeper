@@ -408,7 +408,9 @@ function knownAhead(life: LeadLife, year: number | null, next: boolean, russian:
   const now = Number(life.today.slice(0, 4));
   const later = addDays(life.today, 365);
   const dates: Sure[] = life.coming?.(year === null || year === now ? life.today : `${year}-01-01`, year === null ? later : `${year}-12-31`) ?? [];
-  const lines = planned(life, year);
+  // what my calendar has is among the dates; what I wrote down stands under them
+  const has = new Set(dates.map(({ day, text }) => `${day} ${text.toLowerCase()}`));
+  const lines = ahead(life, year).filter(({ day, kind, text }) => kind !== 'calendar' || !has.has(`${day} ${text.toLowerCase()}`)).slice(0, 3);
   const n = dates.length;
   const answered = (say: string, from: 'data' | 'mine'): Answered => ({ kind: 'answer', say, from, lines, rest: [], sure: true, apart: true, open: 'ahead' });
   if (!n && lines.length) return answered(WRITTEN(russian), 'mine');

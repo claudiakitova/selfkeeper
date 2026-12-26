@@ -811,6 +811,11 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.corrected(self.found, "how many calendar events in 2021", TODAY)[1], [])
         self.assertEqual(ask.corrected(self.found, "what did grandma say", TODAY)[1], [])  # not "grandpa"
         self.assertEqual(ask.corrected(self.found, "did i ever go to brazil", TODAY)[1], [])  # nothing is one letter away
+        # a name nobody here has yet is a name, not Malta or Romania misspelled
+        for question in ("When is Marta's birthday?", "when did I meet Marta?", "photos with Milana", "Who is Romana?", "marta birthday", "когда день рождения Марты", "Кто такая Милана?"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY)[1], [], question)
+        self.assertEqual(ask.corrected(self.found, "When did I go to Matla?", TODAY)[1], [("matla", "malta")])
+        self.assertEqual(ask.corrected(self.found, "trip to Romana", TODAY)[1], [("romana", "romania")])
         for question in ("I cheered when Leo sang", "is Leo alive", "это было с дедом", "он такой", "мне нужна мама", "где я рос"):
             self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
 

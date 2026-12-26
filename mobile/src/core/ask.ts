@@ -1731,6 +1731,15 @@ export function corrected(found: Entry[], question: string, today?: string): { q
   CORRECTED.set(found, { question, today, out });
   return out;
 }
+/** The word stands where somebody's name does: "Marta's birthday", "when did I meet Marta", «день рождения Марты». A name nobody here
+ * has is then a name I haven't written yet, not Malta misspelled. */
+function standsForSomeone(question: string, typed: string): boolean {
+  const word = typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(?<!${W})(?:meet|met|marry|married|date|dated|dating|know|call|called|hug|hugged|kiss|kissed|invite|invited|with|who(?:['’]?s| is| was)|(?:write|wrote|writing|written|talk|talked|talking|speak|spoke|spoken|said|say) (?:to|with)`
+    + `|встретила?|познакомил\\p{L}*(?: со?)?|знаком\\p{L}* со?|зна[юел]\\p{L}*|писал\\p{L}*|(?:по)?звонил\\p{L}*|кто(?: так(?:ая|ой))?|д(?:ень|ня) рождения(?: у)?|др(?: у)?|со?|у) ${word}(?!${W})`
+    + `|(?<!${W})${word}(?:['’]s(?!${W})|s? (?:birthday|bday)| (?:день рождения|др)(?!${W}))`, 'iu').test(question);
+}
 const CORRECTED = new WeakMap<Entry[], { question: string; today: string | undefined; out: { question: string; meant: [string, string][] } }>();
 
 function correct(found: Entry[], question: string, today?: string): { question: string; meant: [string, string][] } {
@@ -1783,7 +1792,9 @@ function correct(found: Entry[], question: string, today?: string): { question: 
         for (const [other, place] of TYPO_TARGETS.get(size) ?? []) if (place && other[0] === word[0] && oneEdit(letters, [...other])) extra.add(other); // "rain" is not Main
       }
     } else return;
-    const all = new Set([...near, ...extra]);
+    const placeOf = (other: string) => TYPO_TARGETS.get([...other].length)?.get(other);
+    const someone = [...near, ...extra].some(placeOf) && standsForSomeone(question, typed);
+    const all = new Set([...near, ...extra].filter((other) => !(someone && placeOf(other))));
     const meaning = new Set([...all].map((other) => TYPO_TARGETS.get([...other].length)?.get(other) || other)); // the forms of a place are one
     if (meaning.size === 1) {
       const target = [...all].sort((a, b) => Number(!near.has(a)) - Number(!near.has(b)) || [...a].length - [...b].length || (a < b ? -1 : a > b ? 1 : 0))[0];

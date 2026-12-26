@@ -226,6 +226,10 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     assert.deepEqual(meant(question), [], question);
   }
   assert.deepEqual(meant('how many pics in japn'), [['japn', 'japan']]);
+  // a name nobody here has yet is a name, not Malta or Romania misspelled
+  for (const question of ["When is Marta's birthday?", 'when did I meet Marta?', 'photos with Milana', 'Who is Romana?', 'marta birthday', 'когда день рождения Марты', 'Кто такая Милана?']) assert.deepEqual(meant(question), [], question);
+  assert.deepEqual(meant('When did I go to Matla?'), [['matla', 'malta']]);
+  assert.deepEqual(meant('trip to Romana'), [['romana', 'romania']]);
   assert.deepEqual(meant('кагда я была в лисабоне'), [['кагда', 'когда'], ['лисабоне', 'лиссабоне']]);
   assert.match(top('кагда я была в лисабоне')[0], /^Aug 13, 2021 · trip · Trip to Lisbon/);
   // 2. a season or holiday with nothing in it: say so, where my data ends, and show the same one earlier

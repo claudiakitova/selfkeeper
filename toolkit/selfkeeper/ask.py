@@ -1505,6 +1505,16 @@ TYPO_TARGETS = _typo_targets()
 ASKING = {stem(word) for word in "when where which what whose когда почему зачем сколько откуда".split()}
 
 
+def stands_for_someone(question, typed):
+    """The word stands where somebody's name does: "Marta's birthday", "when did I meet Marta", «день рождения Марты». A
+    name nobody here has is then a name I haven't written yet, not Malta misspelled."""
+    word = re.escape(typed)
+    return re.search(
+        r"(?<!\w)(?:meet|met|marry|married|date|dated|dating|know|call|called|hug|hugged|kiss|kissed|invite|invited|with|who(?:['’]?s| is| was)|(?:write|wrote|writing|written|talk|talked|talking|speak|spoke|spoken|said|say) (?:to|with)"
+        r"|встретила?|познакомил\w*(?: со?)?|знаком\w* со?|зна[юел]\w*|писал\w*|(?:по)?звонил\w*|кто(?: так(?:ая|ой))?|д(?:ень|ня) рождения(?: у)?|др(?: у)?|со?|у) " + word + r"(?!\w)"
+        r"|(?<!\w)" + word + r"(?:['’]s(?!\w)|s? (?:birthday|bday)| (?:день рождения|др)(?!\w))", question, re.IGNORECASE) is not None
+
+
 def corrected(found, question, today=None):
     """The question with its typos corrected, and what was corrected, as [(typed, used)]. A word that is no word (in
     no record, not an everyday word, words.COMMON and ORDINARY) is read as the one name, place or title of my life one
@@ -1542,7 +1552,10 @@ def corrected(found, question, today=None):
             extra = {other for size in sizes for other, place in TYPO_TARGETS.get(size, {}).items() if place and other[0] == word[0] and one_edit(word, other)}  # "rain" is not Main
         else:
             continue
+        place_of = lambda other: TYPO_TARGETS.get(len(other), {}).get(other)  # noqa: E731
         found_ = near | extra
+        if any(place_of(other) for other in found_) and stands_for_someone(question, typed):
+            found_ = {other for other in found_ if not place_of(other)}
         meaning = {TYPO_TARGETS.get(len(other), {}).get(other) or other for other in found_}  # the forms of a place are one
         if len(meaning) == 1:
             target = min(found_, key=lambda other: (other not in near, len(other), other))

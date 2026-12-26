@@ -105,6 +105,7 @@ export default function WishesPage() {
 
       {writes || !list.length ? (
         <Card>
+          {list.length ? null : <T soft>Something big I hope for, in my words. It stays here with one small first step, until it happens or I let it go.</T>}
           <Write
             typing="wish:new"
             field="wish"

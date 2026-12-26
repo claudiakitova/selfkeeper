@@ -49,10 +49,12 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
     setAt(at + 1);
     if (cards) AccessibilityInfo.announceForAccessibility(cards[(at + 1) % cards.length].label);
   };
-  if (alone && !quiet) return <Today today={today} width={across} />;
+  // nothing from other years, or I don't want them to come up: today has the whole width. One tree for both, so a line being
+  // typed stays under my fingers when that changes
+  const only = !quiet && (alone || (!notThis && cards?.length === 0));
   return (
     <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
-      <Page color={c.card} shadow={c.shadow} width={page}>
+      {only ? null : <Page color={c.card} shadow={c.shadow} width={page}>
         {quiet ? (
           <>
             <T style={{ flexGrow: 1 }}>{quiet}</T>
@@ -104,13 +106,9 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
               <Link title="Not this one" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day)} />
             </View>
           </>
-        ) : cards ? (
-          <T kind="small" soft>
-            Nothing from other years near this day.
-          </T>
         ) : null}
-      </Page>
-      <Today today={today} width={page} />
+      </Page>}
+      <Today today={today} width={only ? across : page} />
     </View>
   );
 }

@@ -14,6 +14,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
 import { comesUp, setDayOff } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
+import { wroteAnything } from '../../../core/mywords.ts';
 import { firstOf } from '../../../core/names.ts';
 import { nextPlans } from '../../../core/phone.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
@@ -44,6 +45,10 @@ export default function Me() {
   const large = useLargeText();
   // a list of books or shows without a date is something to ask about too, also once I've dated every one of them
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
+  // Ask has something to answer from once there is a word of mine; the way to add my photos stays until they or my chats are in,
+  // also after my first note, unless I said not my photos
+  const hasWords = hasData || wroteAnything(mine, today);
+  const bare = !!life && !life.photos && !life.messages && !(hasWords && checklist.photos?.status === 'skip');
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // who is gone or quiet, the times in care and my lines about other days, as one string: typing my line about today
@@ -138,29 +143,24 @@ export default function Me() {
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
       <MyLines naming={name || naming ? null : <NameLine sample={sample} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined)} />} />
 
-      {hasData ? (
-        <>
-          <AskMyself question={shows.question ? question : undefined} onTapped={tapped} />
-          <HardDay />
-        </>
-      ) : (
-        <>
-          <Card tint="accent">
-            <T kind="subheading">No photos or chats yet</T>
-            <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-            <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
-          </Card>
-          <HardDay />
-        </>
-      )}
-      {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
-      <AheadOfMe quiet={hasData && !shows.question}>
-        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} alone={!comesUp(mine, 'memories')} notThis={notThis} onNotThis={drop} onNext={next} /> : null}
+      {hasWords ? <AskMyself question={shows.question && hasData ? question : undefined} onTapped={tapped} /> : null}
+      {bare ? (
+        <Card tint="accent">
+          <T kind="subheading">No photos or chats yet</T>
+          <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
+          <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
+        </Card>
+      ) : null}
+      <HardDay />
+      {/* a line about today, a question for me and what is ahead need nothing of mine to be in: on the first evening they are what I
+          can already do */}
+      <AheadOfMe quiet={!shows.question}>
+        <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} alone={!comesUp(mine, 'memories')} notThis={notThis} onNotThis={drop} onNext={next} />
       </AheadOfMe>
       <Group>
-        {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
+        {shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />
-        <Row icon="heart" tint="mood" title="What made me well" detail="My best and lowest months" onPress={() => goTo('/well')} last />
+        <Row icon="heart" tint="mood" title="What made me well" detail={files.moods.size ? 'My best and lowest months' : 'From a mood diary, once I add one'} onPress={() => goTo('/well')} last />
       </Group>
     </Screen>
   );

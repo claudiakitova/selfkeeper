@@ -32,6 +32,7 @@ export default function MovePage() {
   const now = told ? all.find(({ id, came }) => id === told && came) : undefined;
   const before = all.filter((one) => one.came !== null && one !== now);
   const other = hasNumbers(born, today) === false; // I'm of an age the study has nothing for
+  const seen = born === null ? 'I answer first. Then, with the year I was born, I see how many people of my age who said the same moved.' : 'I answer first. Then I see how many of the people who said the same moved.';
 
   // it asks on one day only: the first on which I see it
   const first = due && open.asked === null ? open.id : null;
@@ -88,7 +89,7 @@ export default function MovePage() {
             ))}
           </Choices>
           <T kind="small" soft>
-            {other ? 'In a year it asks me how it went.' : 'I answer first. Then I see how many of the people who said the same moved.'}
+            {other ? 'In a year it asks me how it went.' : seen}
           </T>
           {changes && open ? <Button title="Leave it as it was" kind="quiet" onPress={() => setChanges(false)} /> : null}
         </Card>

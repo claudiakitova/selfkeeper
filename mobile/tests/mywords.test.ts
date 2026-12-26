@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { mineKey, type Mine } from '../src/core/mine.ts';
+import { wroteAnything } from '../src/core/mywords.ts';
 import { homes, Towns, type DaysByPlace } from '../src/core/places.ts';
 import { memories } from '../src/core/thisday.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -64,6 +65,12 @@ test('what is of no day is not told as something of today', async () => {
     assert.doesNotMatch(JSON.stringify(await small(life)(question)), /throw pots|northern|library|river bench|555/u, question);
   }
   assert.match(say(await small({ ...life, notes: [['2027-01-05', 'Baked bread']] })('What did I do today?')), /Baked bread/);
+});
+
+test('one word of mine is enough for Ask to stand on Me', () => {
+  assert.equal(wroteAnything({}, '2027-01-05'), false);
+  assert.equal(wroteAnything({ [mineKey.personQuiet('Anna')]: 'yes' }, '2027-01-05'), false);
+  for (const mine of [MINE, { [mineKey.day('2027-01-05')]: 'Soup with Marta' }, { [mineKey.answer('born')]: 'Brno' }]) assert.equal(wroteAnything(mine, '2027-01-05'), true);
 });
 
 test('what a time handled with care keeps back is said to be kept back', async () => {

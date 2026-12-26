@@ -338,7 +338,7 @@ function myBirthday(life: Life): string | null {
  * first in it. `born` is the year I was born, for my own birthday.
  */
 export function sureDates(known: Known, from: string, until: string, born: string | null = null): Sure[] {
-  const { life, mine, today, events = [] } = known;
+  const { life, files, mine, today } = known;
   const start = from > today ? from : today;
   if (start > until) return [];
   const again = yearlyOf(known).flatMap((item): Coming[] => {
@@ -373,8 +373,12 @@ export function sureDates(known: Known, from: string, until: string, born: strin
       text: note.title, ru: note.title, why: note.note.trim(), weight: 100,
     }));
   const told = new Set([...birthdays, ...later].map(({ day, text }) => `${day} ${text.toLowerCase()}`));
+  // the phone's own calendar, and what a calendar file I added has ahead (Google Calendar's copy); the same event in both is there once
+  const fromFile = [...files.calendar.values()].flat().filter(([day]) => day.length === 10 && day > today);
+  const events = [...new Map([...fromFile.map(([day, title]): [string, string, string] => [day, title, 'From my calendar.']), ...(known.events ?? []).map(([day, title]): [string, string, string] => [day, title, 'From the calendar on this phone.'])]
+    .map((one) => [`${one[0]} ${one[1].toLowerCase()}`, one])).values()];
   const calendar = events.filter(([day, title]) => day >= start && day <= until && !told.has(`${day} ${title.toLowerCase()}`) && !yearly(title) && mayMention(mine, title) && !namesGone(mine, title) && !inCare(mine, day))
-    .map(([day, title]): Item => ({ ...blank, key: `calendar ${day} ${title}`, kind: 'calendar', day, month: day.slice(0, 7), text: title, ru: title, why: 'From the calendar on this phone.', weight: 80 }));
+    .map(([day, title, why]): Item => ({ ...blank, key: `calendar ${day} ${title}`, kind: 'calendar', day, month: day.slice(0, 7), text: title, ru: title, why, weight: 80 }));
   const whole = ({ day, month }: Item) => day !== null || month === null || until >= addDays(addMonths(`${month}-01`, 1), -1);
   const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar];
   const at = (one: Item) => one.day ?? one.month ?? '';

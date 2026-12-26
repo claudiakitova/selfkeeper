@@ -99,6 +99,9 @@ function onMyPages(mine: Mine, today: string): Entry[] {
   return out;
 }
 
+/** Whether Ask has a word of mine to answer from, with no photo, chat or note in: a line about a day, an answer, a wish. */
+export const wroteAnything = (mine: Mine, today: string): boolean => ['day:', 'about:', 'answer:'].some((start) => saidUnder(mine, start).length > 0) || onMyPages(mine, today).length > 0;
+
 /**
  * My own words as lines Ask reads, each kept exactly as I typed it:
  * - a line about a day (`day:<day>`), of the kind "my line", dated that day;

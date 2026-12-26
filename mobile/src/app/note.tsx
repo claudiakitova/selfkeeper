@@ -13,6 +13,7 @@ import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { savedByMe } from '../core/planned.ts';
+import { SAMPLE_PERSON } from '../core/sample.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
@@ -28,7 +29,7 @@ const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
-  const { life, notes, saveNote, deleteNote, today } = useLife();
+  const { life, notes, saveNote, deleteNote, today, source } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
   const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
@@ -212,6 +213,8 @@ export default function NoteEditor() {
         <T kind="small" soft>
           {say.about}
         </T>
+        {/* on the first evening I may write something true here, and look for it later */}
+        {source === 'sample' ? <T kind="small">{`This is the life of ${SAMPLE_PERSON}, who is made up. What I write here goes away when the app closes.`}</T> : null}
         {kept ? (
           <View style={[styles.kept, { backgroundColor: c.note }]}>
             <T kind="small" style={{ flex: 1, minWidth: 160 }}>

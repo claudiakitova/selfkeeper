@@ -32,6 +32,9 @@ const PAST = new Map(
     .split(/[|\n]+/).map((pair) => pair.split(' ') as [string, string]),
 );
 const NOW = new Set(PAST.values());
+const THEN = new Map([...PAST].map(([past, now]) => [now, past]));
+/** "meet" → "met"; null for a verb I don't know. */
+export const pastOf = (verb: string): string | null => THEN.get(verb.toLowerCase()) ?? null;
 const HELPS = new Set('am is are was were will would can could should'.split(' ')); // they change places with who it is about
 const ALSO = new Set('usually always often first last really ever never once just mostly actually originally both all'.split(' '));
 const SHORT = new Map(`i'm i am|i've i have|we're we are|we've we have|you're you are|you've you have|they're they are|they've they have|he's he is|she's she is|it's it is|i'll i will|we'll we will|you'll you will|he'll he will|she'll she will|it'll it will|they'll they will`.split('|').map((one) => [one.split(' ')[0], one.split(' ').slice(1)] as [string, string[]]));
