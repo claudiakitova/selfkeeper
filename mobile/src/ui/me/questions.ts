@@ -19,7 +19,11 @@ let kept: { life: Life; day: string; mine: Mine; opens: number; questions: strin
 
 /** The one that stands there now, and what to do when I tap it. */
 export function useReadyQuestion(): { question: string | undefined; tapped: (question: string) => void } {
-  const { life, files, ends, notes, mine, homes, source, opens, phone, tapped, changePrefs } = useLife();
+  const { life, files, ends, notes, mine, homes, source, opens, phone, tapped: mineTapped, changePrefs } = useLife();
+  // what I tap in the made-up life is not kept: those questions are not mine
+  const [tried, setTried] = useState<string[]>([]);
+  const sample = source === 'sample';
+  const tapped = sample ? tried : mineTapped;
   const events = source === 'sample' ? undefined : phone.ahead;
   const [questions, setQuestions] = useState<string[]>(() => (kept && kept.life === life ? kept.questions : []));
   useEffect(() => {
@@ -39,5 +43,5 @@ export function useReadyQuestion(): { question: string | undefined; tapped: (que
   }, [life, files, ends, notes, mine, homes, events, source, opens, tapped]);
   // with everything tapped, the last one I tapped is the only one that waits its turn
   const question = questions.find((one) => !tapped.includes(one)) ?? questions.find((one) => one !== tapped.at(-1));
-  return { question, tapped: useCallback((one: string) => changePrefs({ tapped: withTapped(tapped, one) }), [changePrefs, tapped]) };
+  return { question, tapped: useCallback((one: string) => (sample ? setTried(withTapped(tapped, one)) : changePrefs({ tapped: withTapped(tapped, one) })), [changePrefs, tapped, sample]) };
 }

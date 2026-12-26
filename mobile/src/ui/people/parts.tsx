@@ -38,7 +38,7 @@ import {
   type BeforeCall,
   type Warm,
 } from '../../core/people.ts';
-import { namesKey } from '../../core/same.ts';
+import { maybeGone, namesKey } from '../../core/same.ts';
 import { notSuggested } from '../../core/silence.ts';
 import { keepOutLine } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
@@ -585,7 +585,7 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
           />
         )}
       </Group>
-      {notSuggested(mine, person.name) ? <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), null)} /> : null}
+      {notSuggested(mine, person.name) && !gone && !quiet && !maybeGone(mine, person.name) ? <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), null)} /> : null}
       <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />
     </View>
   );

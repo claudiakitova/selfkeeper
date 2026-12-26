@@ -5,7 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { addBeen, before, changeLand, changeTown, offTheList, partTowns, takeLandOff, takeTownOff, townsOf, type BeenForm, type MyTown, type Writes, type Wrong } from '../../../core/been.ts';
+import { addBeen, before, changeFirst, changeLand, changeTown, offTheList, partTowns, saidFirst, takeLandOff, takeTownsOff, townsOf, type BeenForm, type Done, type MyTown, type Writes, type Wrong } from '../../../core/been.ts';
 import type { Life } from '../../../core/life.ts';
 import { countryLine } from '../../../core/story.ts';
 import { BackRow, DoneLine } from '../../../ui/ahead/parts';
@@ -25,18 +25,17 @@ export default function Countries() {
 }
 
 function Page({ life, name }: { life: Life; name: string }) {
-  const { mine, setMine } = useLife();
-  const { list, places, runs } = useBeen(life);
+  const { mine, setMine, today } = useLife();
+  const { list, places } = useBeen(life);
   // the country may get another name while I'm here
   const [open, setOpen] = useState(name === NO_COUNTRY ? '' : name);
   const [adding, setAdding] = useState(!name);
   const [town, setTown] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState(false);
+  const [asking, setAsking] = useState<'name' | 'first' | null>(null);
   const [done, setDone] = useState<{ title: string; undo: Writes; open: string } | null>(null);
   const one = name ? list.find(({ country }) => country === open) : undefined;
-  const towns = one ? townsOf(one, places, runs, mine) : [];
-  const off = offTheList(life, mine);
-  const offHere = { towns: off.towns.filter(({ country }) => !name || country === open), lands: off.lands.filter((country) => !name || country === open) };
+  const towns = one ? townsOf(one, places, mine) : [];
+  const off = offTheList(places, mine, list).filter(({ country }) => !name || country === open);
   const title = open || 'Other places';
 
   const write = (writes: Writes) => writes.forEach(([key, words]) => setMine(key, words));
@@ -45,8 +44,14 @@ function Page({ life, name }: { life: Life; name: string }) {
     write(writes);
     setOpen(to);
     setTown(null);
-    setRenaming(false);
+    setAsking(null);
     setAdding(false);
+  };
+  /** Writes it down and says so, or gives back what is wrong with it. */
+  const put = (said: Done | Wrong, words: (done: Done) => string, stay = false): Wrong | null => {
+    if ('problem' in said) return said;
+    change(words(said), said.writes, stay ? open : said.country);
+    return null;
   };
   const undo = () => {
     if (!done) return;
@@ -81,15 +86,9 @@ function Page({ life, name }: { life: Life; name: string }) {
                 country={open}
                 first={!i}
                 onCancel={() => setTown(null)}
-                onSave={(form) => {
-                  const said = changeTown(each, form, list);
-                  if ('problem' in said) return said;
-                  const to = said.country === open ? '' : `, in ${said.country}`;
-                  change(`It’s ${form.town.trim()}${to} now.`, said.writes);
-                  return null;
-                }}
-                onOff={() => change(`${each.town} is off my list.`, takeTownOff(each.names, true))}
-                onPart={() => change('They’re two towns again.', partTowns(each))}
+                onSave={(form) => put(changeTown(each, form, places, mine), (now) => `It’s ${now.town}${now.country === open ? '' : `, in ${now.country}`} now.`, true)}
+                onOff={() => change(`${each.town} is off my list.`, takeTownsOff([each], places, mine))}
+                onPart={() => change('They’re towns of their own again.', partTowns(each, mine))}
               />
             ) : (
               <TownRow key={each.town} each={each} first={!i} onPress={() => setTown(each.town)} />
@@ -103,48 +102,44 @@ function Page({ life, name }: { life: Life; name: string }) {
           key={open}
           country={open}
           onCancel={name ? () => setAdding(false) : undefined}
-          onSave={(form, today) => {
-            const said = addBeen(form, list, life, mine, today);
-            if ('problem' in said) return said;
-            const what = [form.town.trim(), said.country].filter(Boolean).join(', ');
-            change(`${what} is on my list.`, said.writes);
-            return null;
-          }}
+          onSave={(form) => put(addBeen(form, places, mine, today), (now) => `${[now.town, now.country].filter(Boolean).join(', ')} is on my list.`, true)}
         />
       ) : (
         <Button title={name && open ? `Add a town in ${open}` : name ? 'Add a town' : 'Add another'} icon="place" kind="plain" onPress={() => (setDone(null), setAdding(true))} />
       )}
 
-      {one && open ? (
-        renaming ? (
-          <RenameLand
-            country={open}
-            onCancel={() => setRenaming(false)}
-            onSave={(words) => {
-              const said = changeLand(one, towns, words, list, mine);
-              if ('problem' in said) return said;
-              change(`It’s ${said.country} now.`, said.writes, said.country);
-              return null;
-            }}
-          />
-        ) : (
-          <View style={{ paddingHorizontal: 4 }}>
-            <Link title="Change the country’s name" hint="Its towns go with it" onPress={() => setRenaming(true)} />
-            <Link title={`Take ${open} off my list`} hint="With its towns. I can put it back" onPress={() => change(`${open} is off my list.`, takeLandOff(open, true))} />
-          </View>
-        )
+      {one && open && asking === 'name' ? (
+        <RenameLand country={open} onCancel={() => setAsking(null)} onSave={(words) => put(changeLand(open, words, places, mine), (now) => `It’s ${now.country} now.`)} />
+      ) : null}
+      {one && open && asking === 'first' ? (
+        <FirstThere
+          country={open}
+          said={saidFirst(open, places, mine)}
+          onCancel={() => setAsking(null)}
+          onSave={(form) => put(changeFirst(open, form, places, mine, today), () => (form.year ? 'It’s changed.' : 'It goes by my photos and trips again.'))}
+        />
+      ) : null}
+      {one && open && !asking ? (
+        <View style={{ paddingHorizontal: 4 }}>
+          <Link title="Change the country’s name" hint="Its towns go with it" onPress={() => setAsking('name')} />
+          {one.homes.length ? null : <Link title={one.first ? 'Change when I was first there' : 'Say when I was first there'} onPress={() => setAsking('first')} />}
+          <Link title={`Take ${open} off my list`} hint="With its towns" onPress={() => change(`${open} is off my list.`, takeLandOff(one, places, mine))} />
+        </View>
       ) : null}
 
-      {offHere.towns.length || offHere.lands.length ? (
+      {off.length ? (
         <Card style={{ padding: 0, gap: 0 }}>
           <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
             <T kind="subheading">What I took off</T>
           </View>
-          {[
-            ...offHere.lands.map((country) => ({ key: `land ${country}`, title: country, detail: '', writes: takeLandOff(country, false) })),
-            ...offHere.towns.map((each) => ({ key: `town ${each.town}`, title: each.town, detail: name ? '' : each.country, writes: takeTownOff([each.town], false) })),
-          ].map((each, i, all) => (
-            <BackRow key={each.key} title={each.title} detail={each.detail} last={i === all.length - 1} onPress={() => change(`${each.title} is on my list again.`, each.writes)} />
+          {off.map((each, i) => (
+            <BackRow
+              key={`${each.country} ${each.title}`}
+              title={each.title}
+              detail={each.detail === open ? '' : each.detail}
+              last={i === off.length - 1}
+              onPress={() => change(`${each.title} is on my list again.`, each.writes)}
+            />
           ))}
         </Card>
       ) : null}
@@ -180,10 +175,7 @@ function TownRow({ each, first, onPress }: { each: MyTown; first: boolean; onPre
   );
 }
 
-const alsoCalled = ({ town, names }: MyTown): string => {
-  const others = names.filter((name) => name !== town);
-  return others.length ? `${others.join(', ')} in my photos` : '';
-};
+const alsoCalled = ({ also }: MyTown): string => (also.length ? `${also.join(', ')} in my photos` : '');
 
 function Field({ label, value, onChange, autoFocus }: { label: string; value: string; onChange: (words: string) => void; autoFocus?: boolean }) {
   const c = useColors();
@@ -228,11 +220,11 @@ function EditTown({ each, country, first, onSave, onOff, onPart, onCancel }: {
       <T kind="small" soft>
         Country
       </T>
-      <Field label="Country" value={form.country} onChange={(land) => change({ country: land })} />
+      <Field label={country ? 'Country' : 'Country, if I know it'} value={form.country} onChange={(land) => change({ country: land })} />
       <Problem words={wrong?.at === 'country' ? wrong.problem : ''} />
       <Button title="Save" onPress={() => setWrong(onSave(form))} />
       <Button title={`Take ${each.town} off my list`} kind="outline" onPress={onOff} />
-      {each.names.some((name) => name !== each.town) ? <Button title="These are two towns" kind="quiet" onPress={onPart} /> : null}
+      {each.apart ? <Button title="These are two towns" kind="quiet" onPress={onPart} /> : null}
       <Button title="Cancel" kind="quiet" onPress={onCancel} />
     </View>
   );
@@ -252,6 +244,31 @@ function RenameLand({ country, onSave, onCancel }: { country: string; onSave: (w
   );
 }
 
+function FirstThere({ country, said, onSave, onCancel }: { country: string; said: string; onSave: (form: { year: string; month: string }) => Wrong | null; onCancel: () => void }) {
+  const [form, setForm] = useState({ year: said.slice(0, 4), month: said.slice(5, 7).replace(/^0/, '') });
+  const [wrong, setWrong] = useState<Wrong | null>(null);
+  const change = (part: Partial<typeof form>) => {
+    setWrong(null);
+    setForm({ ...form, ...part });
+  };
+  return (
+    <Card>
+      <T kind="subheading">{`When was I first in ${country}?`}</T>
+      <MonthRow label="Month I was first there" month={form.month} onChange={(month) => change({ month })}>
+        <YearField label="Year I was first there" value={form.year} onChange={(year) => change({ year })} autoFocus />
+      </MonthRow>
+      <Problem words={wrong?.problem ?? ''} />
+      {said ? (
+        <T kind="small" soft>
+          With no year here, it goes by my photos and trips.
+        </T>
+      ) : null}
+      <Button title="Save" onPress={() => setWrong(onSave(form))} />
+      <Button title="Cancel" kind="quiet" onPress={onCancel} />
+    </Card>
+  );
+}
+
 const EMPTY: BeenForm = { country: '', town: '', year: '', month: '' };
 /** The form as one string, the way half-typed words are kept (ui/me/typing.ts). */
 const formOf = (words: string, country: string): BeenForm => {
@@ -262,8 +279,8 @@ const formOf = (words: string, country: string): BeenForm => {
   }
 };
 
-function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form: BeenForm, today: string) => Wrong | null; onCancel?: () => void }) {
-  const { source, today } = useLife();
+function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form: BeenForm) => Wrong | null; onCancel?: () => void }) {
+  const { source } = useLife();
   const typing = useTyping('countries-typing', country || 'new', '', source === 'sample');
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const form = formOf(typing.words, country);
@@ -301,7 +318,7 @@ function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form
       <Button
         title="Add it to my list"
         onPress={() => {
-          const problem = onSave(form, today);
+          const problem = onSave(form);
           setWrong(problem);
           if (!problem) finish();
         }}

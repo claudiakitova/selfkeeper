@@ -63,9 +63,9 @@ export const mineKey = {
  * - noday: a plan with no day yet (`offered`, `day`, or `gone` and `back`)
  * - letter: someone I wrote to after a long silence (`on`), or whom I don't want to be asked to write to (`off`)
  * - planned: a plan one of these pages wrote, once its day is over (the day Me `asked` whether it happened); `id` is the note's
- * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, with
- *   `on`, the year or month I was first there; `id` is the town as my photos call it, or as I typed it
- * - land: a country on that list: `off`, or `add` and `on` as above
+ * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, `on`, the
+ *   year or month I was first there; `id` is the town as my photos call it, or as I typed it
+ * - land: a country on that list: `as` another name, `add` and `on` as above
  * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */
 export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned', 'town', 'land'] as const;

@@ -14,6 +14,7 @@ import { inCare } from '../../core/chapters.ts';
 import { dreads } from '../../core/dread.ts';
 import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
+import { mineKey } from '../../core/mine.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
 import type { Hide } from '../../core/onething.ts';
 import { noDayId } from '../../core/planned.ts';
@@ -90,10 +91,11 @@ function Ahead({ children }: { children: ReactNode }) {
   };
 
   /** Not offered again. The card stays away until I come back to Me; then it has something else. */
-  const hides = ({ kind, id, part, title, detail }: Hide) => {
+  const hides = ({ kind, id, part, title, detail, with: also = [] }: Hide) => {
     const put = kind === 'letter' ? putLetter : kind === 'chore' ? putChore : putNoDay;
-    put(id, [[part, 'yes']]);
-    setTold({ title, detail, undo: () => (put(id, [[part, null]]), setTold(null)) });
+    const was = also.map(([one]): [string, string | null] => [one, mine[mineKey.part(kind, id, one)] ?? null]);
+    put(id, [...also, [part, 'yes']]);
+    setTold({ title, detail, undo: () => (put(id, [...was, [part, null]]), setTold(null)) });
   };
 
   return (

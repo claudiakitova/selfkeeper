@@ -523,8 +523,8 @@ export function countriesBeen(
   life: { trips: Pick<Trip, 'start' | 'places'>[]; towns: string[] },
   runs: Run[],
   countryOf: (place: string) => string,
-  /** what I said on that list (been.ts): when I was first in a town, and the countries I added, with a year or "" */
-  told: { towns: Map<string, string>; lands: Map<string, string> } = { towns: new Map(), lands: new Map() },
+  /** what I said on that list (been.ts): when I was first in a town, the countries I added, and since when I know a country */
+  told: { towns: Map<string, string>; lands: Set<string>; since: Map<string, string> } = { towns: new Map(), lands: new Set(), since: new Map() },
 ): Country[] {
   const first = new Map<string, string>();
   const note = (town: string, month: string) => first.set(town, sooner(first.get(town) ?? '', month));
@@ -540,10 +540,10 @@ export function countriesBeen(
     entry.towns.push(town);
     entry.first = sooner(entry.first, first.get(town) ?? '');
   }
-  for (const [country, on] of told.lands) {
+  for (const country of told.lands) if (!byCountry.has(country)) byCountry.set(country, { country, towns: [], first: '', trips: 0, homes: [] });
+  for (const [country, on] of told.since) {
     const entry = byCountry.get(country);
-    if (entry) entry.first = sooner(entry.first, on);
-    else byCountry.set(country, { country, towns: [], first: on, trips: 0, homes: [] });
+    if (entry) entry.first = on; // my own word stands before the photos'
   }
   const later = (a: string, b: string) => (a || '9999') < (b || '9999') ? -1 : (a || '9999') > (b || '9999') ? 1 : 0;
   for (const entry of byCountry.values()) {

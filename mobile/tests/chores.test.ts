@@ -243,4 +243,20 @@ test('a chore I hid on Me stays on my list and is not offered there', () => {
   mine = withMine(mine, mineKey.part(thing.hide.kind, thing.hide.id, thing.hide.part), 'yes');
   assert.deepEqual(choreThings(read(mine), TODAY), []);
   assert.equal(openChores(read(mine), TODAY).length, 1);
+  // the row for the page doesn't name it either, and names the next one
+  assert.equal(waitingLine(read(mine), TODAY), 'Waiting since December 1');
+  assert.equal(waitingLine(read(put(mine, 'b', adding('Water the plants', '2026-12-20'))), TODAY), 'Water the plants, and 1 more');
+});
+
+test('a reminder I hid on Me is still a reminder', () => {
+  const [{ hide }] = choreThings(read({}, [COAT]), TODAY);
+  assert.ok(hide?.with);
+  const mine = put({}, hide.id, [...hide.with, [hide.part, 'yes']]);
+  const [one] = read(mine, [COAT]);
+  assert.deepEqual([one.reminder, one.hidden, sinceWords(one, TODAY)], [true, true, sinceWords(read({}, [COAT])[0], TODAY)]);
+  assert.deepEqual(read(mine, []), [], 'ticked off on the phone, it is gone here too');
+  // one that names someone who has died is not shown, hidden or not
+  const lamp: WaitingReminder = { id: 'r2', title: 'Buy a lamp for Daniel', since: '2026-10-01' };
+  const hidden = put({ [mineKey.personGone('Daniel')]: 'yes' }, 'r2', [['text', lamp.title], ['on', lamp.since], ['from', 'reminders'], ['hidden', 'yes']]);
+  assert.deepEqual(read(hidden, [lamp]), []);
 });

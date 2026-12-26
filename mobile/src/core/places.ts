@@ -108,6 +108,14 @@ export class Towns {
     return this.placeLabel(lat, lon);
   }
 
+  private lands: string[] | null = null;
+
+  /** Every country the list has, each once. */
+  allLands(): readonly string[] {
+    this.lands ??= [...new Set(this.list.map(({ country }) => country.trim()))].filter(Boolean).sort();
+    return this.lands;
+  }
+
   private countries = new Map<string, string>();
 
   /** The country of a town by its name. Kept per name: the list has tens of thousands of towns, and a life's places

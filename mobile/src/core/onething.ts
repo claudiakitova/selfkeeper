@@ -7,7 +7,7 @@
 import type { KindOfMine } from './mine.ts';
 
 /** What "Hide this" writes down (mineKey.part, "yes"), and what the card says then. */
-export type Hide = { kind: KindOfMine; id: string; part: string; title: string; detail: string };
+export type Hide = { kind: KindOfMine; id: string; part: string; title: string; detail: string; /** what is written with it: a reminder's own words, so it stays a reminder */ with?: [part: string, words: string | null][] };
 /** `to` is the page it opens, `params` what that page needs. */
 export type OneThing = { key: string; title: string; detail: string; button: string; to: string; params?: Record<string, string>; /** what I put off until today: it comes before the others */ first?: true; /** how it is hidden for good */ hide?: Hide };
 

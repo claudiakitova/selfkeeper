@@ -142,6 +142,7 @@ function Today({ today, width }: { today: string; width: number }) {
           {has ? keptLine(today) : 'It stays in My story, and comes back next year.'}
         </T>
       )}
+      {has && !focused ? <Link title="See it there" hint="Opens today's page in My story, with this line" onPress={() => goTo({ pathname: '/day/[day]', params: { day: today } })} /> : null}
       {writing || has ? <Link title="Write more" hint="Opens a longer note dated today" onPress={() => goTo({ pathname: '/note', params: { date: today } })} /> : null}
     </Page>
   );

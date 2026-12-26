@@ -408,7 +408,7 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
   );
   if (!atEnd) return card;
   return (
-    <Fold title="Names that may be one person" detail={`${count(more, 'question')} waiting, none of them urgent`} icon="people" tint="plain">
+    <Fold title="Names that may be one person" detail={`${count(more, 'question')} waiting${more === 1 ? '' : ', none of them urgent'}`} icon="people" tint="plain">
       {card}
     </Fold>
   );

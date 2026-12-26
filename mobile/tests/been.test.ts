@@ -6,8 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
-import { addBeen, before, changeLand, changeTown, landsOn, listChanged, myCountries, offTheList, partTowns, takeLandOff, takeTownOff, townsOf, type BeenForm, type Writes, type Wrong } from '../src/core/been.ts';
-import { townsOutOfCare, tripsOutOfCare } from '../src/core/chapters.ts';
+import { addBeen, before, changeFirst, changeLand, changeTown, landsOn, listChanged, myCountries, offTheList, partTowns, placesOf, saidFirst, takeLandOff, takeTownsOff, townsOf, type BeenForm, type BeenLife, type Done, type Writes, type Wrong } from '../src/core/been.ts';
 import { buildLife, homeRuns } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
@@ -25,28 +24,36 @@ const runs = homeRuns(life.homes);
 const TODAY = '2026-12-25';
 const FORM: BeenForm = { country: '', town: '', year: '', month: '' };
 
-const list = (mine: Mine) => myCountries(life, runs, mine);
-const names = (mine: Mine) => list(mine).map(({ country }) => country);
+const list = (mine: Mine, of_: BeenLife = life) => myCountries(placesOf(of_, mine), mine);
+const names = (mine: Mine, of_: BeenLife = life) => list(mine, of_).map(({ country }) => country);
 const of = (mine: Mine, country: string) => list(mine).find((one) => one.country === country);
 const put = (mine: Mine, writes: Writes) => writes.reduce((now, [key, words]) => withMine(now, key, words), mine);
-const fine = (said: { writes: Writes; country: string } | Wrong) => {
+const fine = (said: Done | Wrong) => {
   assert.ok(!('problem' in said), JSON.stringify(said));
-  return said as { writes: Writes; country: string };
+  return said as Done;
 };
-const add = (mine: Mine, form: Partial<BeenForm>) => put(mine, fine(addBeen({ ...FORM, ...form }, list(mine), life, mine, TODAY)).writes);
+const at = (mine: Mine) => placesOf(life, mine);
+const tryAdd = (mine: Mine, form: Partial<BeenForm>) => addBeen({ ...FORM, ...form }, at(mine), mine, TODAY);
+const add = (mine: Mine, form: Partial<BeenForm>) => put(mine, fine(tryAdd(mine, form)).writes);
 const wrong = (mine: Mine, form: Partial<BeenForm>) => {
-  const said = addBeen({ ...FORM, ...form }, list(mine), life, mine, TODAY);
+  const said = tryAdd(mine, form);
   return 'problem' in said ? said : null;
 };
 const town = (mine: Mine, country: string, name: string) => {
-  const one = townsOf(of(mine, country)!, life, runs, mine).find((each) => each.town === name);
+  const one = townsOf(of(mine, country)!, at(mine), mine).find((each) => each.town === name);
   assert.ok(one, `${name} in ${country}`);
   return one;
 };
+const off = (mine: Mine, country: string, name: string) => put(mine, takeTownsOff([town(mine, country, name)], at(mine), mine));
+const landOff = (mine: Mine, country: string) => put(mine, takeLandOff(of(mine, country)!, at(mine), mine));
+const rename = (mine: Mine, country: string, name: string, form: { town: string; country: string }) => put(mine, fine(changeTown(town(mine, country, name), form, at(mine), mine)).writes);
+const renameLand = (mine: Mine, country: string, name: string) => put(mine, fine(changeLand(country, name, at(mine), mine)).writes);
+const taken = (mine: Mine) => offTheList(at(mine), mine, list(mine));
 const say = async (question: string, mine: Mine) => {
   const { reply } = await firstAnswer(question, lifeToAsk({ life, files, notes: [], mine, today: TODAY, name: 'Irene Brooks', records: records(files, life, []), pairs: pairs(files) }));
   return reply.kind === 'answer' ? reply.say : reply.kind;
 };
+const JAPAN = of({}, 'Japan')!.towns;
 
 test('nothing changes until I change something', () => {
   assert.equal(listChanged({}), false);
@@ -54,31 +61,38 @@ test('nothing changes until I change something', () => {
   assert.deepEqual(names({}).toSorted(), ['Germany', 'Japan', 'Poland', 'Portugal', 'Turkey']);
 });
 
+test('a change that changes nothing gives the same list', () => {
+  const mine = { [mineKey.part('land', 'Nowhere', 'as')]: 'Somewhere' };
+  assert.equal(listChanged(mine), true);
+  assert.deepEqual(list(mine), list({}));
+  // Save with the same words writes nothing
+  assert.deepEqual(fine(changeTown(town({}, 'Portugal', 'Lisbon'), { town: ' Lisbon ', country: 'portugal' }, at({}), {})).writes, []);
+  assert.deepEqual(fine(changeLand('Portugal', 'Portugal', at({}), {})).writes, []);
+});
+
 test('a country I take off goes from the list, My life so far and Ask, and comes back', async () => {
-  const mine = put({}, takeLandOff('Turkey', true));
+  const mine = landOff({}, 'Turkey');
   assert.ok(!names(mine).includes('Turkey'));
-  assert.deepEqual(offTheList(life, mine).lands, ['Turkey']);
+  assert.deepEqual(taken(mine).map(({ title, detail }) => [title, detail]), [['Turkey', 'Istanbul']]);
   assert.equal(lifeSoFar(life, new Map(), {}, mine)?.countries.length, 4);
   const said = await say('How many countries have I been to?', mine);
   assert.match(said, /^I've been to 4 countries: /);
   assert.ok(!said.includes('Turkey'), said);
   assert.match(await say('Сколько стран я посетила?', mine), /^В моём списке 4 страны: /);
   // the trip itself is as it was
-  assert.match(await say('When was I in Turkey?', mine), /Turkey|Istanbul|Antalya|Izmir/);
-  const back = put(mine, takeLandOff('Turkey', false));
-  assert.deepEqual(back, {});
-  assert.deepEqual(list(back), list({}));
+  assert.match(await say('When was I in Turkey?', mine), /May 19 to 23, 2023/);
+  assert.deepEqual(put(mine, taken(mine)[0].writes), {});
 });
 
 test('a town I take off goes, and its country with it when it was the only one', () => {
-  const before_ = of({}, 'Japan')!;
-  let mine = put({}, takeTownOff(town({}, 'Japan', before_.towns[0]).names, true));
-  assert.ok(!of(mine, 'Japan')?.towns.includes(before_.towns[0]));
-  for (const name of before_.towns.slice(1)) mine = put(mine, takeTownOff(town(mine, 'Japan', name).names, true));
+  let mine = off({}, 'Japan', JAPAN[0]);
+  assert.ok(!of(mine, 'Japan')?.towns.includes(JAPAN[0]));
+  assert.deepEqual(taken(mine).map(({ title, detail }) => [title, detail]), [[JAPAN[0], 'Japan']]);
+  for (const name of JAPAN.slice(1)) mine = off(mine, 'Japan', name);
   assert.equal(of(mine, 'Japan'), undefined);
-  assert.deepEqual(offTheList(life, mine).towns.map((one) => one.country), before_.towns.map(() => 'Japan'));
-  for (const { town: name } of offTheList(life, mine).towns) mine = put(mine, takeTownOff([name], false));
-  assert.deepEqual(mine, {});
+  const [row, ...more] = taken(mine);
+  assert.deepEqual([row.title, more.length], ['Japan', 0]);
+  assert.deepEqual(put(mine, row.writes), {});
 });
 
 test('a country I add: alone, with a town, with a year, by any name it has', async () => {
@@ -86,7 +100,9 @@ test('a country I add: alone, with a town, with a year, by any name it has', asy
   assert.deepEqual(of(mine, 'France'), { country: 'France', towns: [], first: '', trips: 0, homes: [] });
   assert.equal(landsOn(life, mine).length, 6);
   assert.match(await say('How many countries have I been to?', mine), /^I've been to 6 countries: .*France/);
-  mine = add(mine, { country: 'Франция', town: 'lyon', year: '2009' });
+  const said = fine(tryAdd(mine, { country: 'Франция', town: 'lyon', year: '2009' }));
+  assert.deepEqual([said.town, said.country], ['Lyon', 'France']);
+  mine = put(mine, said.writes);
   assert.deepEqual(of(mine, 'France'), { country: 'France', towns: ['Lyon'], first: '2009', trips: 0, homes: [] });
   assert.equal(names(mine)[0], 'France', 'the first one I went to');
   mine = add(mine, { country: 'USA', town: 'Boston', year: '2015', month: '6' });
@@ -97,74 +113,145 @@ test('a country I add: alone, with a town, with a year, by any name it has', asy
   assert.match(file, /Boston, United States/);
 });
 
+test('one country and one town, however I spell them, also when they are not on the list yet', () => {
+  const only = (typed: string, name: string) => assert.deepEqual(names(add({}, { country: typed })).filter((one) => !names({}).includes(one)), [name], typed);
+  only('Usa', 'United States');
+  only('uk', 'United Kingdom');
+  only('netherlands', 'The Netherlands');
+  only('Holland', 'The Netherlands');
+  only('Франция', 'France');
+  only('сша', 'United States');
+  only('Neverland', 'Neverland');
+  const mine = add({}, { country: 'USA', town: 'Boston' });
+  assert.equal(wrong(mine, { country: 'Usa' })?.at, 'country');
+  assert.equal(wrong({}, { country: 'poland', town: 'krakow' })?.problem, 'Kraków is on my list already.');
+  // written down before I went: the photos' name for it is the one that stands
+  const before_: BeenLife = { ...life, towns: life.towns.filter((one) => one !== 'Kraków'), trips: life.trips.filter(({ places }) => !places.includes('Kraków')) };
+  const early = put({}, fine(addBeen({ ...FORM, country: 'Poland', town: 'Krakow', year: '2016' }, placesOf(before_, {}), {}, TODAY)).writes);
+  assert.deepEqual(list(early, before_).find(({ country }) => country === 'Poland')?.towns, ['Krakow']);
+  assert.deepEqual([of(early, 'Poland')?.towns, of(early, 'Poland')?.first], [['Kraków'], '2016']);
+});
+
 test('what is there already, or makes no sense, is said and not written', () => {
   assert.deepEqual(wrong({}, {}), { at: 'country', problem: 'Write the country.' });
   assert.equal(wrong({}, { country: 'japan' })?.at, 'country');
-  const [one] = of({}, 'Japan')!.towns;
-  assert.equal(wrong({}, { country: 'Japan', town: one.toUpperCase() })?.problem, `${one} is on my list already.`);
-  assert.equal(wrong({}, { country: 'France', town: one })?.problem, `${one} is on my list already, in Japan.`);
+  assert.equal(wrong({}, { country: 'Japan', town: JAPAN[0].toUpperCase() })?.problem, `${JAPAN[0]} is on my list already.`);
   assert.equal(wrong({}, { country: 'France', year: '2030' })?.at, 'year');
   assert.equal(wrong({}, { country: 'France', year: '20' })?.at, 'year');
   assert.equal(wrong({}, { country: 'France', month: '3' })?.at, 'year');
 });
 
-test('one taken off comes back when I add it again', () => {
-  const [one] = of({}, 'Japan')!.towns;
-  const mine = add(put({}, takeTownOff([one], true)), { country: 'Japan', town: one });
-  assert.ok(of(mine, 'Japan')?.towns.includes(one));
-  assert.ok(names(add(put({}, takeLandOff('Turkey', true)), { country: 'turkey' })).includes('Turkey'));
+test('one taken off comes back when I add it again, and one only I had written down is gone for good', () => {
+  assert.deepEqual(add(off({}, 'Japan', JAPAN[0]), { country: 'Japan', town: JAPAN[0] }), {});
+  const typed = add({}, { country: 'France', town: 'Lyn', year: '2009' });
+  assert.deepEqual(off(typed, 'France', 'Lyn'), {});
+  assert.deepEqual(landOff(add(typed, { country: 'France' + '', town: 'Lyon' }), 'France'), {});
+  assert.deepEqual(landOff(add({}, { country: 'France', year: '2009' }), 'France'), {});
+});
+
+test('two towns of one name are two, each in its country', () => {
+  let mine = add({}, { country: 'UK', town: 'Cambridge' });
+  mine = add(mine, { country: 'USA', town: 'Cambridge', year: '2011' });
+  assert.deepEqual([of(mine, 'United Kingdom')?.towns, of(mine, 'United States')?.towns], [['Cambridge'], ['Cambridge']]);
+  assert.deepEqual([of(mine, 'United Kingdom')?.first, of(mine, 'United States')?.first], ['', '2011']);
+  assert.equal(town(mine, 'United States', 'Cambridge').apart, false);
+  mine = off(mine, 'United Kingdom', 'Cambridge');
+  assert.deepEqual([of(mine, 'United Kingdom'), of(mine, 'United States')?.towns], [undefined, ['Cambridge']]);
 });
 
 test('another name for a town, and two names that are one town', () => {
   const { country: land, towns: [a, b] } = list({}).toSorted((x, y) => y.towns.length - x.towns.length)[0];
   assert.ok(b, 'a country with two towns');
-  let mine = put({}, fine(changeTown(town({}, land, a), { town: 'Old Harbor', country: land }, list({}))).writes);
+  let mine = rename({}, land, a, { town: 'Old Harbor', country: land });
   assert.ok(of(mine, land)?.towns.includes('Old Harbor') && !of(mine, land)?.towns.includes(a));
-  assert.equal(of(mine, land)?.trips, of({}, land)?.trips);
-  assert.equal(of(mine, land)?.first, of({}, land)?.first);
-  // back to its own name
-  mine = put(mine, fine(changeTown(town(mine, land, 'Old Harbor'), { town: a, country: land }, list(mine))).writes);
-  assert.deepEqual(of(mine, land)?.towns, of({}, land)?.towns);
-  // one town under the other's name, and apart again
-  mine = put(mine, fine(changeTown(town(mine, land, a), { town: b.toLowerCase(), country: land }, list(mine))).writes);
+  assert.deepEqual([of(mine, land)?.trips, of(mine, land)?.first], [of({}, land)?.trips, of({}, land)?.first]);
+  const renamed = town(mine, land, 'Old Harbor');
+  assert.deepEqual([renamed.also, renamed.apart], [[a], false], 'one town with a new name is not two');
+  assert.deepEqual(rename(mine, land, 'Old Harbor', { town: a, country: land }), {});
+  // one town under the other's name, taken off and put back together, and apart again
+  mine = rename({}, land, a, { town: b.toLowerCase(), country: land });
   const both = town(mine, land, b);
-  assert.deepEqual(both.names.toSorted(), [a, b].toSorted());
+  assert.deepEqual([both.ids.toSorted(), both.apart], [[a, b].toSorted(), true]);
   assert.equal(of(mine, land)?.towns.length, of({}, land)!.towns.length - 1);
-  assert.deepEqual(of(put(mine, partTowns(both)), land)?.towns, of({}, land)?.towns);
+  const gone = off(mine, land, b);
+  assert.deepEqual(taken(gone).map(({ title }) => title), [b]);
+  assert.deepEqual(put(gone, taken(gone)[0].writes), mine);
+  assert.deepEqual(put(mine, partTowns(both, mine)), {});
 });
 
-test('a town moves to another country, and a whole country gets another name', () => {
-  const [one] = of({}, 'Japan')!.towns;
-  let mine = put({}, fine(changeTown(town({}, 'Japan', one), { town: one, country: 'korea' }, list({}))).writes);
-  assert.deepEqual(of(mine, 'Korea')?.towns, [one]);
-  mine = add({}, { country: 'Holland', year: '2011' });
-  mine = add(mine, { country: 'Holland', town: 'Delft' });
-  const said = fine(changeLand(of(mine, 'Holland')!, townsOf(of(mine, 'Holland')!, life, runs, mine), 'Netherlands', list(mine), mine));
-  assert.equal(said.country, 'Netherlands');
-  const now = put(mine, said.writes);
-  assert.equal(of(now, 'Holland'), undefined);
-  assert.deepEqual(of(now, 'Netherlands'), { country: 'Netherlands', towns: ['Delft'], first: '2011', trips: 0, homes: [] });
-  assert.deepEqual(put(now, before(said.writes, mine)), mine, 'Undo');
-  // one from my photos, with its trips
+test('a town moves to another country, also to one I took off, and nothing else comes back with it', () => {
+  assert.deepEqual(of(rename({}, 'Japan', JAPAN[0], { town: JAPAN[0], country: 'korea' }), 'South Korea')?.towns, [JAPAN[0]]);
+  const mine = rename(landOff({}, 'Turkey'), 'Portugal', 'Cascais', { town: 'Cascais', country: 'Turkey' });
+  assert.deepEqual(of(mine, 'Turkey')?.towns, ['Cascais']);
+  assert.deepEqual(taken(mine).map(({ title }) => title), ['Istanbul']);
+  const turkey = renameLand(landOff({}, 'Turkey'), 'Poland', 'turkey');
+  assert.deepEqual(of(turkey, 'Turkey')?.towns, of({}, 'Poland')?.towns);
+});
+
+test('a country gets another name, and keeps it for a trip to come', () => {
+  let mine = add({}, { country: 'Ruritania', year: '2011' });
+  mine = add(mine, { country: 'Ruritania', town: 'Strelsau' });
+  const now = renameLand(mine, 'Ruritania', 'Zenda');
+  assert.equal(of(now, 'Ruritania'), undefined);
+  assert.deepEqual(of(now, 'Zenda'), { country: 'Zenda', towns: ['Strelsau'], first: '2011', trips: 0, homes: [] });
+  assert.deepEqual(put(now, before(fine(changeLand('Ruritania', 'Zenda', at(mine), mine)).writes, mine)), mine, 'Undo');
+  // one from my photos, with its trips, and a town I see there later
   const poland = of({}, 'Poland')!;
-  const moved = put({}, fine(changeLand(poland, townsOf(poland, life, runs, {}), 'Polska', list({}), {})).writes);
-  assert.deepEqual(of(moved, 'Polska'), { ...poland, country: 'Polska' });
-  assert.equal(landsOn(life, moved).length, 5);
+  const polska = renameLand({}, 'Poland', 'Polska');
+  assert.deepEqual(of(polska, 'Polska'), { ...poland, country: 'Polska' });
+  const later: BeenLife = { ...life, towns: [...life.towns, 'Warsaw'] };
+  assert.deepEqual(names(polska, later).toSorted(), ['Germany', 'Japan', 'Polska', 'Portugal', 'Turkey']);
+  assert.deepEqual(add(polska, { country: 'Poland', town: 'Gdansk' })[mineKey.part('land', 'Poland', 'as')], 'Polska');
+  assert.ok(of(add(polska, { country: 'Poland', town: 'Gdansk' }), 'Polska')?.towns.includes('Gdansk'));
+  assert.deepEqual(renameLand(polska, 'Polska', 'Poland'), {});
+  assert.equal(of(renameLand({}, 'Poland', 'Germany'), 'Germany')?.towns.length, poland.towns.length + of({}, 'Germany')!.towns.length);
 });
 
-test('a town with the name of one in another country is not mixed with it', () => {
-  const [one] = of({}, 'Japan')!.towns;
-  const [other] = of({}, 'Poland')!.towns;
-  const said = changeTown(town({}, 'Japan', one), { town: other, country: 'Japan' }, list({}));
-  assert.ok('problem' in said && said.at === 'town');
+test('when I was first in a country is my word, earlier or later, until I take it back', () => {
+  const first = (mine: Mine, year: string, month = '') => put(mine, fine(changeFirst('Japan', { year, month }, at(mine), mine, TODAY)).writes);
+  const mine = first({}, '2026');
+  assert.deepEqual([of(mine, 'Japan')?.first, saidFirst('Japan', at(mine), mine)], ['2026', '2026']);
+  assert.equal(names(mine).at(-1), 'Japan');
+  assert.equal(of(first(mine, '1999', '3'), 'Japan')?.first, '1999-03');
+  assert.deepEqual(first(mine, ''), {});
+  assert.equal(of(add({}, { country: 'Japan', year: '2024' }), 'Japan')?.first, '2024');
 });
 
-test('a town from a time in care stays unnamed, also when I had changed its name', () => {
+test('Ask knows a place only I wrote down', async () => {
+  const mine = add(add(add({}, { country: 'France', town: 'Lyon', year: '2009' }), { country: 'Norway' }), { country: 'Greece', town: 'Athens', year: '2012', month: '7' });
+  assert.equal(await say('Have I been to France?', mine), 'Yes. I was first in France in 2009, by my own list.');
+  assert.equal(await say('When was I in Lyon?', mine), 'I was first in Lyon in 2009, by my own list.');
+  assert.equal(await say('When was I first in Greece?', mine), 'I was first in Greece in July 2012, by my own list.');
+  assert.equal(await say('Have I ever been to Norway?', mine), 'Yes, Norway is on my list.');
+  assert.equal(await say('When did I go to Norway?', mine), "Norway is on my list, but I didn't write down when I was there.");
+  assert.equal(await say('Была ли я во Франции?', mine), 'Да. Франция есть в моём списке стран, первый раз в 2009 году.');
+  assert.equal(await say('Когда я была в Греции?', mine), 'Греция есть в моём списке стран, первый раз в июле 2012 года.');
+  assert.equal(await say('Я была в Норвегии?', mine), 'Да, Норвегия есть в моём списке стран.');
+  assert.equal(await say('Have I been to Sweden?', mine), 'unknown');
+  // where my photos have trips, they answer
+  assert.equal(await say('When was I in Portugal?', mine), await say('When was I in Portugal?', {}));
+});
+
+test('a time in care: the same number everywhere, and nothing from it is named', async () => {
   const trip = life.trips.find(({ countries }) => countries.includes('Japan'))!;
-  let mine = put({}, fine(changeTown(town({}, 'Japan', trip.places[0]), { town: 'Edo', country: 'Japan' }, list({}))).writes);
+  let mine = rename({}, 'Japan', trip.places[0], { town: 'Edo', country: 'Japan' });
+  mine = renameLand(add(mine, { country: 'France' }), 'Japan', 'Nihon');
   mine = withMine(mine, mineKey.care(trip.start.slice(0, 4)), 'yes');
-  const places = { trips: tripsOutOfCare(life.trips, mine), towns: townsOutOfCare(life.towns, life.townMonths, mine), countryOf: life.countryOf };
-  assert.equal(myCountries(places, runs, mine).find(({ country }) => country === 'Japan'), undefined);
+  assert.ok(!names(mine).some((one) => one === 'Japan' || one === 'Nihon'));
+  const said = await say('How many countries have I been to?', mine);
+  assert.ok(!/Japan|Nihon/.test(said), said);
+  assert.equal(lifeSoFar(life, new Map(), {}, mine)?.countries.length, names(mine).length);
+  // a month I typed that is in care now is not said either
+  assert.equal(of(withMine(add({}, { country: 'France', town: 'Lyon', year: '2009', month: '5' }), mineKey.care('2009-05'), 'yes'), 'France')?.first, '');
+});
+
+test('a town whose country nobody knows can get a name alone', () => {
+  const lost: BeenLife = { ...life, towns: [...life.towns, 'Pine Hollow Mill'] };
+  const places = placesOf(lost, {});
+  const other = list({}, lost).find(({ country }) => !country)!;
+  const [one] = townsOf(other, places, {});
+  const mine = put({}, fine(changeTown(one, { town: 'The mill', country: '' }, places, {})).writes);
+  assert.deepEqual(list(mine, lost).find(({ country }) => !country)?.towns, ['The mill']);
 });
 
 test('the earlier of two times, the month over its year', () => {

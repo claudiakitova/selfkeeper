@@ -148,7 +148,7 @@ export default function Settings() {
         {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
       </T>
 
-      {/* marked as what it is, apart from everything else here: a red box, a warning sign, and the only red button in the app */}
+      {/* marked as what it is, apart from everything else here: a red box with a warning sign */}
       <View style={{ gap: 12, marginTop: 28, padding: 16, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1.5, borderColor: c.bad, backgroundColor: `${c.bad}14` }}>
         <View accessible accessibilityRole="header" accessibilityLabel="Danger zone" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Icon name="warning" size={18} color={c.bad} />

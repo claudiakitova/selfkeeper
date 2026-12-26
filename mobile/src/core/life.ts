@@ -140,6 +140,8 @@ export type Life = {
   photosByDay: Map<string, string[]>;
   /** the country of a town, for trips and the countries you've been to */
   countryOf: (place: string) => string;
+  /** every country there is, for the one I type */
+  lands: () => readonly string[];
   /** what was read from the downloads, and what wasn't */
   read: Counter;
   skipped: Counter;
@@ -354,6 +356,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     people,
     photos: photoTotal,
     countryOf,
+    lands: () => towns.allLands(),
     notes: notes.length,
     messages,
     posts: postsTotal,

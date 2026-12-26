@@ -204,18 +204,18 @@ export function choreThings(all: Chore[], today: string, others = 0): OneThing[]
   return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
     ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
-    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'Me won’t show this again.', detail: 'It stays on my list.' },
+    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'Me won’t show this again.', detail: 'It stays on my list.', with: one.reminder ? kept(one) : undefined },
   }));
 }
 
-/** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
+/** The row on Me: the one that waits longest by its name, when it is one Me may name and I didn't hide it, else since when it waits. Null when nothing
  * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
   const clock = runningChore(all);
   if (clock) return startedOn(clock) < today ? `The clock is still running, since ${dateIn(startedOn(clock), today)}` : 'The clock is running';
   const waits = openChores(all, today).filter(({ apart }) => !apart);
-  const [first] = waits;
-  if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
+  const first = waits.find(({ hidden }) => !hidden) ?? waits[0];
+  if (first?.plain && !first.hidden) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
   if (first) return first.on === today ? 'Written down today' : `Waiting since ${dateIn(first.on, today)}`;
   const [next] = laterChores(all, today);
   return next ? `Back on ${dayAhead(next.back as string, today)}` : null;

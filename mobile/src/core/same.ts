@@ -100,6 +100,7 @@ function wroteAbout(mine: Mine, no = false): Set<string> {
     if (!mine[key].trim()) continue;
     if (key.startsWith('person:')) names.add(key.slice(7, key.lastIndexOf(':')));
     else if (key.startsWith(NEVER_ASK)) names.add(key.slice(NEVER_ASK.length));
+    else if (key.startsWith('letter:')) names.add(key.slice(7, key.lastIndexOf(':')));
     else if (key.startsWith(SAME)) for (const name of [key.slice(SAME.length), mine[key].trim()]) names.add(name);
     else if (no && key.startsWith(NOT_SAME)) for (const name of key.slice(NOT_SAME.length).split('\n')) names.add(name);
   }

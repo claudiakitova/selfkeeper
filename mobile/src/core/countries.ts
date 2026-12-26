@@ -2,20 +2,20 @@
 // Ask's own sentence counts my trips, as the computer's does (answers.py), so what home adds is said after it and both
 // give one number. Phone-only.
 
-import { landsOn, listChanged } from './been.ts';
+import { asksBeen, landsOn, listChanged, saidBeen, type BeenLife } from './been.ts';
 import { count, joined } from './dates.ts';
 import type { Reply } from './lead.ts';
-import { homeRuns, type Life } from './life.ts';
+import { homeRuns } from './life.ts';
 import type { Mine } from './mine.ts';
 import * as ru from './words.ts';
 
-export type Countries = { home: string[]; trips: string[]; /** each once, home first */ all: string[]; /** I changed the list on My story (been.ts), and `all` is that list */ changed?: boolean };
+export type Countries = { home: string[]; trips: string[]; /** each once, home first */ all: string[]; /** I changed the list on My story (been.ts), and `all` is that list */ changed?: boolean; /** what my list says to "Have I been to France?" */ been?: (question: string) => string | null };
 
-export function countriesOf(life: Pick<Life, 'homes' | 'trips' | 'towns' | 'countryOf'>, mine: Mine = {}): Countries {
+export function countriesOf(life: BeenLife, mine: Mine = {}): Countries {
   const each = (names: string[]) => [...new Set(names.filter(Boolean))];
   const home = each(homeRuns(life.homes).map((run) => life.countryOf(run.place)));
   const trips = each(life.trips.flatMap((trip) => trip.countries));
-  return listChanged(mine) ? { home, trips, all: landsOn(life, mine), changed: true } : { home, trips, all: each([...home, ...trips]) };
+  return listChanged(mine) ? { home, trips, all: landsOn(life, mine), changed: true, been: (question) => saidBeen(question, life, mine) } : { home, trips, all: each([...home, ...trips]) };
 }
 
 /** My own list, once I changed it: Ask says that one, not only the countries of my trips. */
@@ -27,11 +27,14 @@ const HOW_MANY = new RegExp(
     '|(?:сколько|какие) стран[ы]? я (?:посети|виде|повида)[а-яё]*|в (?:скольких|каких) странах я (?:был|была|побывала?))\\s*[?.!]*$',
   'iu',
 );
-/** "How many countries have I been to?" once I changed the list: also when none of them comes from a trip. Null when I didn't. */
+/** "How many countries have I been to?" once I changed the list, also when none of them comes from a trip, and whether I've been to a place only
+ * I wrote down. Null when I changed nothing. */
 export function aboutMyCountries(question: string, counted?: () => Countries): Reply | null {
-  if (!HOW_MANY.test(question)) return null;
-  const { all, changed } = counted?.() ?? { all: [] };
-  return changed ? { kind: 'answer', say: myList(all, ru.isCyrillic(question)), from: 'counted', lines: [], rest: [], sure: true, apart: true } : null;
+  const number = HOW_MANY.test(question);
+  if (!number && !asksBeen(question)) return null;
+  const { all, changed, been } = counted?.() ?? { all: [] };
+  const say = changed ? (number ? myList(all, ru.isCyrillic(question)) : been?.(question)) : null;
+  return say ? { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true, apart: true } : null;
 }
 
 /** All my trips, with no year or month asked; a longer list ("at least 9") has no exact count to add to. */
