@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type StyleProp,
@@ -180,6 +181,9 @@ export function Label({ children, color }: { children: string; color?: string })
     </T>
   );
 }
+
+/** How wide a short field is, like the one for a year: wider when the phone's text is large, or its digits are cut off. */
+export const useFieldWidth = (width: number) => ({ width: width * Math.max(1, useWindowDimensions().fontScale), maxWidth: '100%' as const });
 
 /** The terracotta button with rounded ends, for the one thing a screen asks you to do. */
 export function Pill({ title, onPress, label, icon }: { title: string; onPress: () => void; label?: string; icon?: IconName }) {

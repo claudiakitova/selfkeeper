@@ -13,7 +13,7 @@ import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts
 import { date } from '../../core/words.ts';
 import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { Lines } from './lines';
@@ -157,6 +157,7 @@ function Kept({ lang, again }: { lang: Lang; again: () => void }) {
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
 function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
+  const wide = useFieldWidth(160);
   const say = replyWords(lang);
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
@@ -184,7 +185,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
       />
       {tell.askYear ? (
         <TextInput
-          style={[field, { width: 160 }]}
+          style={[field, wide]}
           value={year}
           onChangeText={(v) => {
             setYear(v.replace(/\D/g, '').slice(0, 4));

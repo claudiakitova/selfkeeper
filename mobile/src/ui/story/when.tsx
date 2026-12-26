@@ -5,16 +5,17 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { MONTH_CHOICES } from '../../core/when.ts';
-import { T } from '../kit';
+import { T, useFieldWidth } from '../kit';
 import { Choice, Choices } from '../me/parts';
 import { useColors } from '../theme';
 
 /** A year, four digits. */
 export function YearField({ value, onChange, label, autoFocus }: { value: string; onChange: (year: string) => void; label: string; autoFocus?: boolean }) {
   const c = useColors();
+  const wide = useFieldWidth(100);
   return (
     <TextInput
-      style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink, width: 100 }]}
+      style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }, wide]}
       value={value}
       onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, 4))}
       keyboardType="number-pad"

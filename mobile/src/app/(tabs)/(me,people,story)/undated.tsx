@@ -154,7 +154,7 @@ function SayWhen({ item, was, onDone }: { item: Undated; was: When | null; onDon
         style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={form.line}
         onChangeText={(line) => change({ line })}
-        placeholder="A few words of my own, if I want"
+        placeholder="My own words, if I want"
         placeholderTextColor={c.soft}
         returnKeyType="done"
         onSubmitEditing={keep}

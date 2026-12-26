@@ -384,6 +384,12 @@ export function stacked(width: number, fontScale: number): boolean {
   return width / Math.max(fontScale, 0.5) < 340;
 }
 
+/** True when each word of these names fits in `room` points in bold letters of this size. A longer one breaks in the
+ * middle ("Amberval-e"), so its row is laid out another way. */
+export function wordsFit(names: readonly string[], room: number, size: number): boolean {
+  return names.every((name) => name.split(/[\s-]+/u).every((word) => [...word].length * size * 0.6 <= room));
+}
+
 /** A heading as a screen reader says it, the count with its noun: "Everyone, 6 people", "Group chats, 1 group chat". */
 export function headingWords(title: string, n: number, one: string, many: string, more = ''): string {
   return `${title}, ${count(n, one, many)}${more ? `, ${more}` : ''}`;

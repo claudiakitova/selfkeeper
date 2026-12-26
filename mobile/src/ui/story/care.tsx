@@ -85,7 +85,7 @@ export function CareMark({ time, onMarked }: { time: string; onMarked?: () => vo
           style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
           value={line}
           onChangeText={setLine}
-          placeholder="A few words of my own, if I want"
+          placeholder="My own words, if I want"
           placeholderTextColor={c.soft}
           multiline
           autoFocus

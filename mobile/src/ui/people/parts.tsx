@@ -12,7 +12,7 @@ import { when as when_ } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
 import { lostBy, wroteTheyDied } from '../../core/over.ts';
-import { firstName } from '../../core/person.ts';
+import { firstName, stacked as isStacked, wordsFit } from '../../core/person.ts';
 import { chatName, personRowLine } from '../../core/me.ts';
 import { closeWords, goneProblem, guessAsks, ofMineLine, type OfMine } from '../../core/mypeople.ts';
 import {
@@ -213,7 +213,7 @@ export function WhoLine({ person, named }: { person: Person; named: Entry[] | nu
           onChange={field.setWords}
           returned={field.returned}
           onClear={field.clear}
-          placeholder={person.group ? 'For example, friends from school' : 'For example, my friend from school'}
+          placeholder={person.group ? 'Like friends from school' : 'Like my friend from school'}
           onKeep={keep}
           onCancel={() => field.finish(who ?? '')}
         />
@@ -404,18 +404,22 @@ function useMyPeople() {
   };
 }
 
-/** The letters of a word that fit beside the two buttons on a small phone. */
-const BESIDE_BUTTONS = 8;
-/** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
- * is under the name, or "Grandpa" has no room and breaks, and so it is under a name with a long word in it. */
-export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void; onNo: (person: Person) => void }) {
+/** Whether the two buttons go under the names: with large text, on a narrow phone or with a long last name there is no
+ * room beside them, and "Grandpa" breaks. It is one answer for all the rows, so the card looks even. */
+export function buttonsUnder(people: readonly OfMine[], width: number, fontScale: number): boolean {
+  const room = width - 220 - 85 * fontScale; // what the picture, the edges and the two buttons leave
+  return isStacked(width, fontScale) || !wordsFit(people.filter((one) => !one.chosen).map((one) => chatName(one.person)), room, 17 * fontScale);
+}
+
+/** One of my people on People: name and line open their page; beside a guess, or under it (buttonsUnder), Yes makes them
+ * my choice. */
+export function MyPersonRow({ one, last, stacked, under, onAdded, onNo }: { one: OfMine; last: boolean; stacked: boolean; under: boolean; onAdded: (name: string) => void; onNo: (person: Person) => void }) {
   const { mine } = useLife();
   const { add, takeOff } = useMyPeople();
   const c = useColors();
   const { person, chosen } = one;
   const name = chatName(person);
   const line = ofMineLine(one, mine, personRowLine(person));
-  const under = stacked || (!chosen && name.split(/[\s-]+/u).some((word) => [...word].length > BESIDE_BUTTONS));
   return (
     <View
       style={[
