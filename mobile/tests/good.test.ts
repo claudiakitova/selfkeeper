@@ -177,3 +177,11 @@ test('a life with nothing has nothing good to show, and says so instead of faili
   assert.deepEqual(goodThings({ life: null, replies: [], photos: new Map(), moods: new Map() }), []);
   assert.deepEqual(goodOrder([], {}, '2026-12-13'), []);
 });
+
+test('kind words with a password in them, and a link alone, are no good thing to open a page with', () => {
+  const from = (said: string) => words(goodThings({ life: null, replies: [['2026-02-03', 'Leo Hart', said, 'thanks', '2026-02-03']], photos: new Map(), moods: new Map() }));
+  assert.deepEqual(from('Love you, sweetheart'), ['Leo Hart: Love you, sweetheart']);
+  assert.deepEqual(from('Love you. The wifi password is tulip'), []);
+  assert.deepEqual(from('Люблю тебя. Пароль tulip'), []);
+  assert.deepEqual(from('https://example.com/love-you'), []);
+});
