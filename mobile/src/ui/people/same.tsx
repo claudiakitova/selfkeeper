@@ -12,6 +12,7 @@ import { inCare } from '../../core/chapters.ts';
 import { sameOff, setSameOff } from '../../core/comesup.ts';
 import { wayBack } from '../../core/mine.ts';
 import { count, joined, when } from '../../core/dates.ts';
+import { isByHand, renamingByHand } from '../../core/byhand.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
 import { NEW_NAME_TYPING } from '../../core/people.ts';
@@ -122,6 +123,7 @@ function Messages({ person }: { person: Person }) {
 export function ChangeName({ life, person }: { life: Life; person: Person }) {
   const { mine, setMine } = useLife();
   const here = person.name;
+  const hand = isByHand(person);
   const shown = chatName(person);
   const field = useFieldTyping(NEW_NAME_TYPING, `newname:${here}`, shown);
   const [taken, setTaken] = useState<Person | null>(null);
@@ -138,7 +140,7 @@ export function ChangeName({ life, person }: { life: Life; person: Person }) {
     setOther(false);
     if (has) return setTaken(has);
     field.finish(shown);
-    if (to !== here) write(renaming(mine, here, to), to);
+    if (to !== here) write(hand ? renamingByHand(mine, here, to) : renaming(mine, here, to), to);
   };
   const cancel = () => {
     setTaken(null);
@@ -178,7 +180,7 @@ export function ChangeName({ life, person }: { life: Life; person: Person }) {
     return (
       <View style={{ gap: 8 }}>
         <T kind="small" soft>
-          {other ? 'A name that nobody else in my chats has, so I can tell them apart:' : 'The new name shows everywhere in Selfkeeper. In my chats nothing changes.'}
+          {other ? 'A name that nobody else in my chats has, so I can tell them apart:' : `The new name shows everywhere in Selfkeeper.${hand ? '' : ' In my chats nothing changes.'}`}
         </T>
         <WordsField
           label={`A new name for ${shown}`}
@@ -423,7 +425,7 @@ export function SameCard({ life, stacked, atEnd = false, onPlace, onShow }: { li
     if (what.goesOn) turned.current = Date.now();
     setDone({ ...what, undo: () => (back.forEach(([key, said]) => setMine(key, said)), next()) });
   };
-  const hide = (off: boolean) => says([setSameOff(off)], off ? { title: 'This section is hidden', detail: 'I can bring it back in Settings, under “What comes up by itself”, or at the very end of this page.', off } : { title: 'This section is back', detail: 'It’s near the top of this page, under My people.', off });
+  const hide = (off: boolean) => says([setSameOff(off)], off ? { title: 'This section is hidden', detail: 'I can bring it back in Settings, under “What comes up by itself”, or at the very end of this page', off } : { title: 'This section is back', detail: 'It’s near the top of this page, under My people', off });
 
   // after Skip the next card says it; hidden, or brought back, just now: only the line, wherever I tapped
   if (done && !(done.goesOn && question)) {
@@ -464,7 +466,7 @@ function Ask({ question, byName, stacked, skipped, says, onHide }: { question: {
       <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), { title: `${all} are one person now` })} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), { title: `${all} stay apart` })} />
-        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), { title: `I won’t be asked about ${all} again`, detail: 'On their page I can still combine them.', goesOn: true })} />
+        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), { title: `I won’t be asked about ${all} again`, detail: 'On their page I can still combine them', goesOn: true })} />
       </View>
       {skipped ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>

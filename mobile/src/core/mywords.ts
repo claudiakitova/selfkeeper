@@ -69,7 +69,7 @@ const TIME = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/;
 const ended = (words: string) => (/[.!?…]$/u.test(words) ? words : `${words}.`);
 /**
  * What I wrote on the pages about what is ahead of me and for myself: a big wish and its first step, what is on my list or was,
- * how something I dreaded went, a chapter's name and lines, a story we tell, my notes for a hard day. What has a day of its own is dated by it,
+ * how something I dreaded went, a chapter's name and lines, a story I tell, my notes for a hard day. What has a day of its own is dated by it,
  * the rest is timeless. Left out: what I let go or kept apart, a dread that is still closed or not answered, and what my phone's reminders already say.
  */
 function onMyPages(mine: Mine, today: string): Entry[] {
@@ -86,9 +86,9 @@ function onMyPages(mine: Mine, today: string): Entry[] {
     else put(`On my list: ${parts.text}`);
   }
   for (const { parts } of thingsOf(mine, 'dread')) {
-    if (parts.text && parts.how && !parts.apart) put(`I was dreading this: ${ended(parts.text)} How it was: ${parts.how}${parts.line ? `. ${parts.line}` : ''}`, parts.day);
+    if (parts.text && parts.how && !parts.apart) put(`A worry of mine: ${ended(parts.text)} How it was: ${parts.how}${parts.line ? `. ${parts.line}` : ''}`, parts.day);
   }
-  for (const { parts } of thingsOf(mine, 'story')) if (parts.name && !parts.apart) put(`A story we tell: ${parts.name}`);
+  for (const { parts } of thingsOf(mine, 'story')) if (parts.name && !parts.apart) put(`A story I tell: ${parts.name}`);
   const chapters = new Map<string, { name?: string; text?: string }>();
   for (const [rest, words] of saidUnder(mine, 'chapter:')) {
     const [from, part] = [rest.slice(0, rest.lastIndexOf(':')), rest.slice(rest.lastIndexOf(':') + 1)];

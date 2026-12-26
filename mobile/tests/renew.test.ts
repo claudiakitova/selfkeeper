@@ -63,6 +63,13 @@ test('worth adding now goes by how much a service held in its last year and how 
   assert.equal(expected(holding('facebook', '2015-08-01', 900), TODAY), 0);
 });
 
+test('ChatGPT and Claude stand next to each other among my newer copies too', () => {
+  const now = round([...ALL, holding('claude', '2025-07-01', 300), holding('chatgpt', '2025-08-25', 300)], {}, TODAY);
+  assert.deepEqual(ids(now.worth), ['spotify', 'chatgpt', 'claude', 'google', 'whatsapp', 'telegram']);
+  const fresh = round([holding('claude', '2026-02-20', 30), holding('google', '2026-02-21', 30), holding('chatgpt', '2026-02-22', 30)], {}, TODAY).fresh;
+  assert.deepEqual(ids(fresh), ['google', 'chatgpt', 'claude']);
+});
+
 test('up to date means within a month: October is not up to date in December', () => {
   const day = '2026-12-23';
   const at = (last: string, more = {}) => round([holding('spotify', last, 4000, { added: day, latest: day, ...more })], {}, day);

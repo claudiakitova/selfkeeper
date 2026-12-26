@@ -437,7 +437,7 @@ export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d
 
 // ---------- the rows on Me ----------
 
-export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting';
+export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting' | 'letters';
 /** A page of mine as Me sees it. `line` is what it has to say today, null when I have nothing there that is still open. `invite` is
  * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. `calm` is what it
  * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there. */

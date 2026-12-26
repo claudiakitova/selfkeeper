@@ -53,7 +53,7 @@ export function building(
 
 /**
  * How much of my digital self is in, in words. With three services or more in, how many of how many ("My photos and 5
- * of 12 services are in"); with fewer, their names ("My photos and WhatsApp are in"), because "0 of 12" reads as a
+ * of 13 services are in"); with fewer, their names ("My photos and WhatsApp are in"), because "0 of 13" reads as a
  * failure on the first day. Services I said I don't use aren't counted.
  */
 export function inWords(b: Building): string {
@@ -73,15 +73,15 @@ export function inWords(b: Building): string {
 /** Whether to show how many of how many as a bar: only once three services are in, as inWords says it. */
 export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'photos' && part.state === 'in').length >= 3;
 
-/** What is read from elsewhere than the twelve services, in words, in this order. */
+/** What is read from elsewhere than the services of sources.ts, in words, in this order. */
 const OTHER_APPS: [string, string][] = [
   ['Journal entries', 'Apple Journal'],
   ['Day One entries', 'Day One'],
   ['Journey entries', 'Journey'],
+  ['Signal chats', 'Signal'],
   ['Snapchat chats', 'Snapchat'],
   ['TikTok chats', 'TikTok'],
   ['searches on TikTok', 'TikTok'],
-  ['chats with Claude', 'Claude'],
   ['films in my Letterboxd diary', 'Letterboxd'],
   ['books read (StoryGraph)', 'StoryGraph'],
   ['text messages', 'my text messages'],

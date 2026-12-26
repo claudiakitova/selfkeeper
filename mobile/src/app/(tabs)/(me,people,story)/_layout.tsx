@@ -93,14 +93,20 @@ function Body() {
       <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
       <Stack.Screen name="shortcuts" options={{ title: 'Messages' }} />
       <Stack.Screen name="sofar" options={{ title: 'My life so far' }} />
+      <Stack.Screen name="counted" options={{ title: '' }} />
       <Stack.Screen name="undated" options={{ title: 'Date unknown' }} />
+      <Stack.Screen name="wrote" options={{ title: 'Everything I wrote' }} />
+      <Stack.Screen name="out" options={{ title: 'Take out a chat or a service' }} />
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
       <Stack.Screen name="remembered" options={{ title: 'People I remember' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="comesup" options={{ title: 'What comes up by itself' }} />
       <Stack.Screen name="wanted" options={{ title: 'Places that keep coming up' }} />
       <Stack.Screen name="move" options={{ title: 'Do I expect to move?' }} />
-      <Stack.Screen name="dread" options={{ title: 'What am I dreading?' }} />
+      <Stack.Screen name="dread" options={{ title: 'What am I worried about?' }} />
+      <Stack.Screen name="birthdays" options={{ title: 'Three birthdays' }} />
+      <Stack.Screen name="someone" options={{ title: 'Add someone' }} />
+      <Stack.Screen name="letters" options={{ title: 'A letter to myself' }} />
       <Stack.Screen name="wishes" options={{ title: 'Big things I want' }} />
       <Stack.Screen name="waiting" options={{ title: 'On my list' }} />
       <Stack.Screen name="silence" options={{ title: 'After a long silence' }} />

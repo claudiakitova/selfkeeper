@@ -54,13 +54,13 @@ export function guessWords(people: OfMine[]): string | null {
 /** The line under "One of my people" on the page of someone I chose. */
 export function closeWords(people: OfMine[], name: string, gone: boolean): string | undefined {
   const one = people.find((each) => each.person.name === name);
-  return one?.chosen && gone ? 'Stays here as someone I remember.' : undefined;
+  return one?.chosen && gone ? 'Stays here as someone I remember' : undefined;
 }
 
 /** What a guess asks on their page, instead of two boxes that say opposite things. */
 export const guessAsks = (first: string): { title: string; detail: string } => ({
   title: `Is ${first} one of my people?`,
-  detail: 'Selfkeeper guessed so from my last year of chats.',
+  detail: 'Selfkeeper guessed so from my last year of chats',
 });
 
 /** The line about my people I wrote on Me myself, or null: it stands there instead of the names below. */

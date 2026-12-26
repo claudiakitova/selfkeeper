@@ -27,7 +27,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Text messages (iPhone, Mac) | The Selfkeeper app copies them from an iPhone backup on your computer (Apple Devices app or iTunes on Windows, Finder on a Mac), or from Messages on a Mac | iMessage and SMS, with names from your contacts | ✓ |
 | Calls (iPhone, Mac) | The Selfkeeper app copies them from an encrypted iPhone backup, or from a Mac | Who called whom and for how long, for people in your contacts | ✓ |
 | Email | Google Takeout → Mail (.mbox); Outlook → export (.pst) | The people you wrote to, and when | ✓ Gmail, sent mail only |
-| Signal | No full export; its backups are encrypted | Nothing you can open | not yet |
+| Signal | Settings → Chats → Export chat history. It makes a folder, and the file to add is `main.jsonl` | Every chat, with dates. Messages that disappear by themselves aren't in it | ✓ new |
 | Snapchat | [My Data](https://accounts.snapchat.com/accounts/downloadmydata), as JSON | Chats that were saved there. Messages that disappeared aren't in the copy | ✓ new |
 | TikTok | Settings and privacy → Account → Download your data (JSON) | Chats, your comments and searches. The videos you watched are only links and are left out | ✓ new |
 | Discord | Settings → Data & Privacy → Request data | Only your own side of each chat: what others wrote isn't in the copy | not yet |
@@ -42,7 +42,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Facebook, Instagram posts, stories and comments | "Export your information" (JSON) | Posts, stories and your comments, with dates | ✓ |
 | X / Twitter | Settings → Your account → Download an archive | Tweets (retweets are left out because they're other people's words) | ✓ |
 | Notes | Google Keep (Takeout) | Lists and notes with dates | ✓ |
-| Diaries | Apple's Journal: Settings → Apps → Journal → Export All Journal Entries. Day One: Settings → Import/Export, as JSON. Journey: Settings → Data & Cloud Services → Export, as a zip | Your entries, with dates, and from Day One also where you were. Not the pictures | ✓ new |
+| Diaries | Apple's Journal: Settings → Apps → Journal → Export All Journal Entries. Day One: Settings → Import/Export, as JSON. Journey: Settings → Data & Cloud Services → Export, as a zip | Your entries, with dates, and from Day One and Journey also where you were. Not the pictures | ✓ new |
 | Notes apps | Notion (Markdown), Evernote (ENEX), Apple Notes (with an exporter app) | Notes | not yet |
 | Mood diaries | DailyBean, Daylio and similar: export in each app (CSV) | A mood and a few words for each day | ✓ |
 | Your own documents | Word and Excel files with notes, lists and plans | Notes you kept outside any app | not yet |

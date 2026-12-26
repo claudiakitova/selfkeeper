@@ -12,7 +12,7 @@ import { ownRecords } from '../../../core/mywords.ts';
 import { building } from '../../../core/progress.ts';
 import { askLife } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { typedFile, typedLine, typedName } from '../../../core/typed.ts';
+import { savedLine, typedFile, typedLine, typedName, typedPrint } from '../../../core/typed.ts';
 import { handOver } from '../../../data/typed';
 import { android } from '../../../ui/device';
 import { goTo } from '../../../ui/go';
@@ -38,7 +38,7 @@ export default function Kept() {
         <Step icon="archive" tint="book" title="Where my life is kept" large={large}>
           <T kind="small">{staysWords(android)}</T>
           {phone.on.health && source === 'mine' ? <T kind="small">What comes from Health on this phone is left out of that copy.</T> : null}
-          <T kind="small">No account, no ads and no tracking.</T>
+          <T kind="small">Free, with no in-app purchases, no ads, no account and no tracking.</T>
           <T kind="small" soft>
             {android
               ? 'To check the backup: Settings, then Google, then Backup.'
@@ -80,6 +80,11 @@ export default function Kept() {
           )}
         </Card>
       </Fold>
+      {kinds.length ? (
+        <Group>
+          <Row icon="trash" tint="plain" title="Take out a chat or a service" detail="It goes from every page and from Ask, and I can bring it back" onPress={() => goTo('/out')} last />
+        </Group>
+      ) : null}
 
       <WhatITyped />
 
@@ -132,7 +137,7 @@ export default function Kept() {
           icon="code"
           tint="plain"
           title="Selfkeeper on GitHub"
-          detail="Free, and its code is open for anyone to check"
+          detail="Its code is open for anyone to check"
           onPress={() => Linking.openURL('https://github.com/claudiakitova/selfkeeper')}
           last
         />
@@ -143,7 +148,8 @@ export default function Kept() {
 
 /** My notes, lines and marks as a file of my own: everything else is in files or photos I have already. */
 function WhatITyped() {
-  const { typed, life, files, me, myNameTyped, source, today } = useLife();
+  const { typed, saved, changePrefs, life, files, me, myNameTyped, source, today } = useLife();
+  const last = useMemo(() => savedLine(saved, typed), [saved, typed]);
   const [said, setSaid] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const line = typedLine(typed);
@@ -154,7 +160,10 @@ function WhatITyped() {
       const firsts = new Map((life?.people ?? []).map((person) => [person.name, person.first]));
       const own = ownRecords(typed.mine, askLife(life), (name) => firsts.get(name), today, files);
       const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-      if (await handOver(typedName(today), typedFile(typed, own, name, today))) setSaid('The file is saved.');
+      if (await handOver(typedName(today), typedFile(typed, own, name, today))) {
+        if (source !== 'sample') changePrefs({ saved: { on: today, print: typedPrint(typed) } });
+        setSaid('The file is saved.');
+      }
     } catch {
       setSaid('That didn’t work. I try again, or choose another place for it.');
     }
@@ -173,7 +182,13 @@ function WhatITyped() {
           </T>
         ) : null}
       </View>
+      {line ? <Button title="See and change it" icon="note" kind="outline" onPress={() => goTo('/wrote')} /> : null}
       {line ? <Button title="Save it as a file" icon="share" kind="outline" onPress={() => void keep()} disabled={working} /> : null}
+      {last ? (
+        <T kind="small" soft>
+          {last}
+        </T>
+      ) : null}
       {said ? (
         <View accessibilityLiveRegion="polite">
           <T kind="small">{said}</T>

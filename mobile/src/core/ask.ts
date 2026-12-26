@@ -13,6 +13,7 @@ import { danger, helpText } from './danger.ts';
 import { careOfDay, caredBy, daysOf, type Dated } from './care.ts';
 import { span, thousands, when, whole } from './dates.ts';
 import { direct } from './direct.ts';
+import { fixedKey } from './fixes.ts';
 import { homeRuns, mostCommon, sleepLine, stepsLine, type Life, type Note } from './life.ts';
 import { firstOf } from './names.ts';
 import type { Counter, FileLife } from './readers.ts';
@@ -35,6 +36,8 @@ export type Entry = {
   list?: true;
   /** their words: the day I answered when it was another one */
   replied?: string;
+  /** a line of my files as I put it right: my word, not the file's (fixes.ts) */
+  fixed?: true;
   /** a book: who wrote it */
   by?: string;
   /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
@@ -90,6 +93,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   const add = (day: string, kind: string, text: string, wrote?: string | null) => {
     const line = squash(text);
     if (day && line) out.push(wrote === undefined ? { day, kind, text: line } : { day, kind, text: line, wrote });
+    if (files.fixed.size && fixedKey(files, kind, day, line)) out[out.length - 1].fixed = true;
   };
 
   for (const note of notes) add(note.date, 'my note', note.note ? `${note.title}: ${note.note}` : note.title);
@@ -2134,11 +2138,12 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
   const people = marks.gone.size || marks.maybe?.size
-    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
+    ? { out: [...marks.gone.keys(), ...(marks.maybe ?? [])].filter((name) => !asked.has(name)), leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
   if (marks.cut) Object.assign(people, { cut: marks.cut, missing: marks.missing });
+  if (marks.died) Object.assign(people, { died: marks.died });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -2328,6 +2333,8 @@ export type Marks = {
   care: Set<string>;
   /** the ones a line of mine says have died, which I marked nowhere (over.ts): a guess, so nothing is said of it, and they are only left out of lists */
   maybe?: Set<string>;
+  /** no mark of mine either: whether a line of mine says that somebody died who has no chat here, by a name in a birthday; `alive` is a day they were still here */
+  died?: (who: string, alive: string) => boolean;
   /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
   /** nor this: my chats that go on in a file that isn't here, in a sentence, or "" (future.ts: elsewhere) */
@@ -2481,7 +2488,7 @@ export function fitting(found: Entry[], question: string, chars = Infinity, limi
 export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = [], marks: Marks = NO_MARKS): string[] {
   const out: string[] = [];
   const cared = caredBy(marks);
-  const person = life.people.find((p) => !p.group && !outOfTouch(marks, p.name) && !cared(p.first));
+  const person = life.people.find((p) => !p.group && !!p.first && !outOfTouch(marks, p.name) && !cared(p.first));
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
   if (first && !(marks.care.size && cared(answersIn(first)))) out.push(first);

@@ -16,14 +16,16 @@ import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { ForecastCard } from './forecast';
 import { Lines } from './lines';
+import { NotRight } from './notright';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'], comesup: ['/comesup', 'gear'], silence: ['/silence', 'message'] };
+const PAGES: Record<Page, [Href, IconName]> = { someone: ['/someone', 'plus'], ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'], comesup: ['/comesup', 'gear'], silence: ['/silence', 'message'], wrote: ['/wrote', 'note'], out: ['/out', 'trash'], letters: ['/letters', 'mail'] };
 const pageOf = (open: Page, id?: string): Href => (open === 'told' && id ? { pathname: '/told/[story]', params: { story: id } } : PAGES[open][0]);
 
 export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
@@ -67,6 +69,14 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
       </>
     );
   }
+  if (reply.forecast) {
+    return (
+      <>
+        <ForecastCard forecast={reply.forecast} to={pageOf} />
+        <NotRight reply={reply} lang={lang} />
+      </>
+    );
+  }
   // about Selfkeeper itself, or a story of a few sentences: the first large, the rest as text
   const [first, more] = reply.from === 'app' || reply.apart ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
@@ -101,6 +111,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
+      {reply.from === 'app' ? null : <NotRight reply={reply} lang={lang} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );

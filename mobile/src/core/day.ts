@@ -15,7 +15,7 @@ import { wroteOn } from './theirday.ts';
 import { pairs } from './twin.ts';
 
 /** Something I wrote that day, with where it is from: "my note", "my Facebook post", "my diary". */
-export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null };
+export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null; /** a line of a file: its kind and words as Ask has them (fixes.ts) */ kind?: string; words?: string };
 
 /** An exchange, on the day I answered and on the day they wrote when it was another: ` on Aug 16` goes with the side
  * that isn't of this day, and is empty otherwise. */
@@ -100,16 +100,16 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
   for (const note of month?.notes ?? []) {
     if (note.date === day) wrote.push({ key: `note${note.id}`, from: 'my note', title: note.title, text: note.note, note });
   }
-  for (const [d, text] of month?.diary ?? []) if (d === day) wrote.push({ key: `diary${wrote.length}`, from: 'my diary', title: '', text, note: null });
+  for (const [d, text] of month?.diary ?? []) if (d === day) wrote.push({ key: `diary${wrote.length}`, from: 'my diary', title: '', text, note: null, kind: 'diary' });
   for (const [d, where2, text] of month?.posts ?? []) {
-    if (d === day) wrote.push({ key: `post${wrote.length}`, from: `my ${where2} post`, title: '', text, note: null });
+    if (d === day) wrote.push({ key: `post${wrote.length}`, from: `my ${where2} post`, title: '', text, note: null, kind: `${where2} post` });
   }
-  for (const [d, text] of month?.kept ?? []) if (d === day) wrote.push({ key: `kept${wrote.length}`, from: 'my Keep notes', title: '', text, note: null });
+  for (const [d, text] of month?.kept ?? []) if (d === day) wrote.push({ key: `kept${wrote.length}`, from: 'my Keep notes', title: '', text, note: null, kind: 'Keep note' });
   for (const [d, text] of month?.stories ?? []) {
-    if (d === day && text) wrote.push({ key: `story${wrote.length}`, from: 'my Instagram story', title: '', text, note: null });
+    if (d === day && text) wrote.push({ key: `story${wrote.length}`, from: 'my Instagram story', title: '', text, note: null, kind: 'Instagram story' });
   }
   for (const [d, where2, text] of month?.comments ?? []) {
-    if (d === day) wrote.push({ key: `comment${wrote.length}`, from: `my ${where2.split(',')[0]} comment`, title: '', text, note: null });
+    if (d === day) wrote.push({ key: `comment${wrote.length}`, from: `my ${where2.split(',')[0]} comment`, title: '', text, note: null, kind: 'comment', words: `${where2}: ${text}` });
   }
 
   const calendar = (month?.calendar ?? []).filter(([d]) => d === day).map(([, text]) => text);
@@ -180,7 +180,7 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
     for (const list of [m.diary, m.posts, m.calendar, m.did, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
-  for (const person of life.people) if (!person.group) days.add(person.first);
+  for (const person of life.people) if (!person.group && person.first) days.add(person.first);
   for (const [day, , , , wrote] of files.replies) {
     days.add(day);
     if (wrote) days.add(wrote);

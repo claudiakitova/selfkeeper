@@ -51,7 +51,7 @@ export type Figure = { n: string; what: string };
 /** The three numbers My life so far starts with: photos, messages and countries when this life has them, else the next ones. */
 export function topNumbers(life: Life | null, countries: number): Figure[] {
   if (!life) return [];
-  const people = life.people.filter((p) => !p.group).length;
+  const people = life.people.filter((p) => !p.group && p.messages > 0).length;
   const all: [number, string, string][] = [
     [life.photos, 'photo', 'photos'],
     [life.messages, 'message', 'messages'],
@@ -68,7 +68,7 @@ export function topNumbers(life: Life | null, countries: number): Figure[] {
 }
 
 /** "My photos and WhatsApp are in · next: Telegram", the line under "Add to my digital self" on Me: said the way
- * progress.ts inWords says it, by names until three services are in, since "0 of 12" reads as failing. */
+ * progress.ts inWords says it, by names until three services are in, since "0 of 13" reads as failing. */
 export function progressLine(b: Building): string {
   return b.next ? `${inWords(b)} · next: ${b.next.name}` : inWords(b);
 }
@@ -93,9 +93,9 @@ export type Stage = 'asked' | 'now' | 'computer' | 'in' | 'skip';
 
 /** Where each part stands, in the order the Add screen shows them: what I can act on first, then what's in. */
 export const STAGES: { stage: Stage; title: string; detail: string }[] = [
-  { stage: 'asked', title: 'Waiting for a copy I asked for', detail: 'Add the file when it comes.' },
+  { stage: 'asked', title: 'Waiting for a copy I asked for', detail: 'Add the file when it comes' },
   { stage: 'now', title: 'Ready to do now', detail: 'The quick ones first. Some take days to arrive.' },
-  { stage: 'computer', title: 'Needs a computer', detail: 'These services make the file only on a computer.' },
+  { stage: 'computer', title: 'Needs a computer', detail: 'These services make the file only on a computer' },
   { stage: 'in', title: 'In my digital self', detail: '' },
   { stage: 'skip', title: 'Not for me', detail: '' },
 ];
@@ -134,7 +134,7 @@ export function findPeople(people: Person[], query = '', order: Order = 'most'):
 }
 
 /** "Leo (group)" → "Leo": the readers mark a group chat in its name; the list shows it under Group chats instead. */
-export function chatName(person: Person): string {
+export function chatName(person: Pick<Person, 'name' | 'group'>): string {
   return person.group ? person.name.replace(/ \(group\)$/, '') : person.name;
 }
 
@@ -148,7 +148,7 @@ export function chatName(person: Person): string {
 export function personRowLine(person: Pick<Person, 'last'>, who: string | null = null, gone = false): string {
   if (who) return who;
   if (gone) return '';
-  return `Last in ${when(person.last.slice(0, 7))}`;
+  return person.last ? `Last in ${when(person.last.slice(0, 7))}` : 'Added by hand';
 }
 
 /**
@@ -203,6 +203,7 @@ const KINDS: Record<string, { one: string; many: string; from: string; app?: str
   'WhatsApp chats': { one: 'WhatsApp chat', many: 'WhatsApp chats', from: 'WhatsApp' },
   'Messenger chats': { one: 'Messenger chat', many: 'Messenger chats', from: 'Facebook' },
   'Instagram chats': { one: 'Instagram chat', many: 'Instagram chats', from: 'Instagram' },
+  'Signal chats': { one: 'Signal chat', many: 'Signal chats', from: 'Signal' },
   'Snapchat chats': { one: 'Snapchat chat', many: 'Snapchat chats', from: 'Snapchat' },
   'TikTok chats': { one: 'TikTok chat', many: 'TikTok chats', from: 'TikTok' },
   'text messages': { one: 'text message', many: 'text messages', from: "my phone's messages", app: 'messages' },
@@ -266,6 +267,12 @@ export function kindWords(what: string, n: number): string {
   return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
 }
 
+/** The same, with a chat as a chat: "4 Telegram chats". */
+export function kindOf(what: string, n: number): string {
+  const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
+  return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+}
+
 export type KeptKind = { what: string; line: string; span: [string, string] | null; from: string };
 
 /** Which months each kind covers, from the first to the last month that has it. One pass over the months. */
@@ -309,13 +316,13 @@ export function keptKinds(life: Life): KeptKind[] {
   return read.map(([what, n]) => {
     const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
     const span = own(what) ?? covered.get(what) ?? null;
-    const words = `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+    const words = kindOf(what, n);
     return { what, line: span ? `${words}, ${spanWords(span)}` : words, span, from: kind ? `From ${kind.from}` : '' };
   });
 }
 
 /**
- * The line over everything read: "From my photos and 12 services", and the other apps when some kinds came from apps
+ * The line over everything read: "From my photos and 13 services", and the other apps when some kinds came from apps
  * that aren't among the services (a mood diary, Apple Health, a time tracker). It counts services the way Me and Add do,
  * and nothing else, so the three never show different numbers.
  */

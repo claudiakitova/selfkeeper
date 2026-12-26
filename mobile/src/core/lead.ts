@@ -31,7 +31,7 @@ import type { Sure } from './coming.ts';
 import type { Countries } from './countries.ts';
 import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
-import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
+import { aboutTheApp, lastSaved, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Ends, Guess } from './ahead.ts';
 import { readSaid, type Moment } from './said.ts';
 import { lostBy } from './over.ts';
@@ -45,6 +45,7 @@ import { bornOn, mentions, ourChat, shortName } from './person.ts';
 import { askedOfMe, canSay, formsOf, them } from './whose.ts';
 import type { LookedBack } from './lookback.ts';
 import type { MyPages } from './mypages.ts';
+import type { Forecast } from './yearahead.ts';
 import type { ToldHome } from './places.ts';
 import type { Held, Surprise } from './surprise.ts';
 import type { Well } from './well.ts';
@@ -102,6 +103,8 @@ export type LeadLife = {
   heldUp?: (month: string) => Held;
   /** an Android phone, for the words about its backup (theapp.ts) */
   android?: boolean;
+  /** when I last saved what I typed as a file on this phone, null when I never did, and whether anything is new since (typed.ts) */
+  saved?: () => { on: string | null; fresh: boolean };
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
   kept?: () => KeptKind[];
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
@@ -115,6 +118,8 @@ export type LeadLife = {
   toldHomes?: ToldHome[];
   /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
   over?: (day: string, text: string) => boolean;
+  /** whether a line of mine says that they died; `alive` is a day they were still here */
+  died?: (who: string, alive: string) => boolean;
   /** the countries I lived in and went to, counted as My life so far does (countries.ts) */
   /** a question with my data's own name for a place, instead of the one I gave it on my list (been.ts) */
   placed?: (question: string) => string;
@@ -129,7 +134,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'moods' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story' | 'dread' | 'wishes' | 'waiting' | 'move' | 'wanted' | 'told' | 'comesup' | 'silence';
+export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story' | 'dread' | 'wishes' | 'waiting' | 'move' | 'wanted' | 'told' | 'comesup' | 'silence' | 'wrote' | 'out' | 'letters' | 'someone';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };
@@ -143,7 +148,7 @@ export type Reply =
    * shows with no date too, so no card about them follows. `fair`: how often
    * such a guess was right before; `open`: the page that says more: my dates to come, what is kept, Add to my
    * digital self, Settings; `day`: the day it told, to open its page; `plan`: a day to come, to write a plan down. `offer`: questions to try follow it; `urgent`: the way to a person comes first (theapp.ts). */
-  | { kind: 'answer'; /** whose page has what it says (letgo.ts) */ person?: string; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; /** its line is from another time than the question names, and it says so */ otherTime?: true; fair?: string; open?: Page; /** of a page that has several of a kind, which one: a story I named */ openId?: string; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string }
+  | { kind: 'answer'; /** whose page has what it says (letgo.ts) */ person?: string; say: string; from: From; lines: Entry[]; rest: Entry[]; full?: string; tell?: string; sure?: true; titles?: true; /** its line is from another time than the question names, and it says so */ otherTime?: true; fair?: string; open?: Page; /** of a page that has several of a kind, which one: a story I named */ openId?: string; day?: string; plan?: string; /** what the plan's note is called */ planned?: string; /** the phone's own AI put it into words */ worded?: true; offer?: true; urgent?: true; /** its first sentence is large, the rest is text */ apart?: true; /** a month or a year of mine to open: "2026-05", "2026" */ see?: string; /** what my past says about the year, line by line (yearahead.ts) */ forecast?: Forecast }
   /** nothing close enough: "I don't know yet", why, and what came close. `tell`: as above. `plan`: a day or a month with
    * nothing written down for it yet, to start a note with; `noteOn`: a day that is over with nothing from it, for what I
    * remember. `more`: there is too little of my past here, and more can be added. */
@@ -163,7 +168,8 @@ export const OWN = new Set(['my line', 'my answer', 'my words', 'my note', 'Keep
 /** Lines that are a count, never the answer by themselves. */
 const NEVER_LEAD = new Set(['person', 'mood', 'messages', 'searches', 'music', 'watched', 'time', 'sleep', 'steps', 'location history', 'period', 'AI chat']);
 
-export function fromOf({ kind, list }: Pick<Entry, 'kind' | 'list'>): From {
+export function fromOf({ kind, list, fixed }: Pick<Entry, 'kind' | 'list' | 'fixed'>): From {
+  if (fixed) return 'mine';
   if (kind === 'my note' || kind === 'Keep note') return 'note';
   if (kind === 'diary') return 'diary';
   if (kind === 'my line' || kind === 'my answer' || kind === 'my words') return 'mine';
@@ -389,7 +395,7 @@ const COUNTS = /(?<![\p{L}])(?:how\s+(?:many|much|often|long|far|tall)|скол�
 
 export const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/u;
 const PERSON = /^(.*): first message (.+?), last message (.+?), ([\d,]+) messages$/u;
-const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
+export const TRIP_COUNTS = /, \d+ days, [\d,]+ photos(?=:|$)/u;
 
 /** A text cut to about `most` words, with "…" when cut. */
 export function clip(text: string, most = 18): string {
@@ -442,6 +448,7 @@ export function phrase(entry: Entry, russian = false): string {
   if (entry.kind === 'watched' && !russian) return `${on} ${day} I watched ${entry.text.replace(/^Watched /, '')}.`;
   if (entry.kind === 'book read' && !russian) return `${on} ${day} I read ${entry.text}.`;
   if (entry.kind === 'trip') return russian ? lineRu({ ...entry, text: entry.text.replace(TRIP_COUNTS, '') }) : entry.text.replace(TRIP_COUNTS, '');
+  if (entry.kind === 'calendar' && entry.fixed) return russian ? `${day}, с моих слов: ${entry.text}` : `${on} ${day}, by my own word: ${entry.text}`;
   if (entry.kind === 'calendar') return russian ? `${day}, в моём календаре: ${entry.text}` : `${on} ${day}, my calendar says: ${entry.text}`;
   if (entry.kind === 'contact') return russian ? `${day}, в моих контактах. ${lineRu(entry)}` : `${on} ${day}, my contacts say: ${entry.text}`;
   if (entry.kind === 'LinkedIn' && entry.list) return russian ? `${day}, из моего списка работ. ${lineRu(entry)}` : `${on} ${day}, my list of jobs says: ${entry.text}`;
@@ -1045,7 +1052,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
   if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return helpWith(given, life, marks);
-  const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
+  const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? (life.saved ? lastSaved(given, life.saved) : null) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   if (feelsNow(given)) return heavyDay(given, life, marks);
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;

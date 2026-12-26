@@ -10,7 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "toolkit" / "selfkeeper"))
+sys.path.insert(0, str(ROOT / "tests"))
 import ask  # noqa: E402
+import irene_2025  # noqa: E402
 import selfkeeper  # noqa: E402
 import twin  # noqa: E402
 
@@ -144,8 +146,9 @@ class Twin(unittest.TestCase):
         self.assertEqual({found["person"] for found in found}, {"Anna Berg", "Mom", "Leo Hart", "Daniel Ross", "Grandpa", "Sofia Lind", "Nina Vogel"})  # no Book club
         first = twin.similar(found, "See you at 7?")[0]
         self.assertEqual((first["person"], first["reply"].split("\n")[0]), ("Leo Hart", "yes! I'll bring wine"))
-        self.assertEqual(twin.similar(found, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")
-        self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 5 words long.", "Replies usually start with a small letter, not a capital.",
+        before = twin.pairs(selfkeeper.build(str(irene_2025.folder()), []))  # she wrote Russian with her mother then
+        self.assertEqual(twin.similar(before, "Как ты, дочка?")[0]["reply"].split("\n")[0], "всё хорошо, мам. позвоню вечером")
+        self.assertEqual(twin.voice(found)[:3], ["A usual reply is about 6 words long.", "Replies usually start with a small letter, not a capital.",
                                                  "Replies rarely end with a period."])
         written = twin.draft(found, ask.records(life, chats=False), "See you at 7?", lambda system, asked: "yes! I'll bring wine", "Leo Hart")
         self.assertEqual(written["text"], "yes! I'll bring wine")
@@ -171,7 +174,7 @@ class Twin(unittest.TestCase):
 
     def test_russian_and_english_find_each_other(self):
         """Testers' Russian messages found nothing while their English twins found my replies (Dec 13, 2026)."""
-        found = twin.pairs(selfkeeper.build(str(ROOT / "demo" / "exports"), []))
+        found = twin.pairs(selfkeeper.build(str(irene_2025.folder()), []))
         first = lambda message: twin.draft(found, [], message)  # noqa: E731
         for russian, english, reply in [("Ты покормила Пикселя?", "Did you feed Pixel?", "twice. she says it was once"),
                                         ("Ты дома?", "Are you home?", "ten minutes away"),

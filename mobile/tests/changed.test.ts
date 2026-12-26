@@ -50,7 +50,8 @@ test('a year beside another is told by what was different, and what stayed is sa
   assert.equal(await june('Compare 2024 and 2025'), 'I went to Tokyo and Kyoto in 2025, and on no trip in 2024. About the same: my steps (6,699 a day), my sleep (7 h 18 min a night) and my moods.');
   assert.equal(await june('Что изменилось в этом году?'), 'Поездки с января по май: в 2026 году Краков, в 2025 году Токио и Киото. Примерно так же: шаги (6 588 в день), сон (7 ч 20 мин за ночь), настроение.');
   const eve = irene('2026-12-24');
-  assert.equal(await eve('What has changed since 2021?'), 'Compared with 2021, by the end of November Leo and I wrote 150 messages instead of 348, Daniel and I none instead of 48. I went to Kraków in 2026, and to Lisbon and Sintra in 2021.');
+  // Leo isn't in it: her phone's messages begin in March 2021, so that year isn't whole there
+  assert.equal(await eve('What has changed since 2021?'), 'Compared with 2021, by the end of November Daniel and I wrote no messages instead of 48. I went to Kraków in 2026, and to Lisbon and Sintra in 2021.');
   // nobody who has died is brought up, and no month I handle with care
   assert.doesNotMatch(await irene('2026-12-24', { 'person:Leo Hart:gone': 'August 2026' })('What has changed since 2021?'), /Leo/u);
   assert.doesNotMatch(await irene('2026-12-24', { 'care:2026-05': 'yes' })('What changed this year?'), /Kraków/u);

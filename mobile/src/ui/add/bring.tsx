@@ -459,7 +459,7 @@ export function BringPage() {
         </Card>
       ) : !n ? (
         <>
-          <T soft>{messages ? 'Once they are in, I can ask who wrote what, and when.' : 'What I wrote down, on the day I began it.'}</T>
+          <T soft>{messages ? 'Once they are in, I can ask who wrote what, and when' : 'What I wrote down, on the day I began it'}</T>
           <First kind={kind} bring={() => bring()} />
         </>
       ) : null}

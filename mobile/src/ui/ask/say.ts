@@ -207,7 +207,7 @@ export function replyWords(lang: Lang) {
       close: 'Близко, но не ответ',
       more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
-      open: { ahead: 'Все даты, которые я уже знаю', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы', story: 'Моя история', dread: 'Чего я жду со страхом', wishes: 'Мои большие желания', waiting: 'Мой список дел', move: 'Жду ли я переезда', wanted: 'Места, которые повторяются', told: 'Открыть эту историю', comesup: 'Что появляется само', silence: 'После долгого молчания' },
+      open: { someone: 'Добавить человека', ahead: 'Все даты, которые я уже знаю', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы', story: 'Моя история', dread: 'Чего я жду со страхом', wishes: 'Мои большие желания', waiting: 'Мой список дел', move: 'Жду ли я переезда', wanted: 'Места, которые повторяются', told: 'Открыть эту историю', comesup: 'Что появляется само', silence: 'После долгого молчания', wrote: 'Всё, что написано мной', out: 'Убрать переписку или сервис', letters: 'Письма себе' },
       openDay: 'Открыть этот день',
       see: (time: string) => `Открыть: ${time.length === 4 ? time : monthLabel(Number(time.slice(0, 4)) * 12 + Number(time.slice(5, 7)) - 1)}`,
       plan: 'Записать план',
@@ -230,6 +230,7 @@ export function replyWords(lang: Lang) {
       wroteMe: (who: string) => `От: ${who}`,
       answeredOn: (day: string) => `Мой ответ, ${day}`,
       again: 'Спросить ещё раз',
+      notRight: { title: 'Это не так', write: 'Записать, как было на самом деле', writeHint: 'Мои слова здесь главнее всего', app: 'Ошиблось само приложение', appHint: '«Write to Claudia» в настройках' },
     };
   }
   return {
@@ -237,7 +238,7 @@ export function replyWords(lang: Lang) {
     close: 'Close, but not an answer',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
-    open: { ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I dreading?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story we tell', comesup: 'What comes up by itself', silence: 'After a long silence' },
+    open: { someone: 'Add someone by hand', ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I worried about?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story I tell', comesup: 'What comes up by itself', silence: 'After a long silence', wrote: 'Everything I wrote', out: 'Take out a chat or a service', letters: 'Letters to myself' },
     openDay: 'Open that day',
     see: (time: string) => (time.length === 4 ? `See my ${time}` : `See ${monthTitle(time)}`),
     plan: 'Write down a plan',
@@ -260,6 +261,7 @@ export function replyWords(lang: Lang) {
     wroteMe: (who: string) => `${who} wrote to me`,
     answeredOn: (day: string) => `I answered on ${day}`,
     again: 'Ask it again',
+    notRight: { title: 'This isn’t right', write: 'Write down how it really was', writeHint: 'My own words come first here', app: 'Selfkeeper itself got it wrong', appHint: '“Write to Claudia” in Settings' },
   };
 }
 

@@ -59,6 +59,10 @@ export type Reading = {
    * most and least: by the owner's decision of Dec 21, 2026, "Don't bring X up" only means the app never brings X up
    * by itself, so someone kept out of Today is never left out of an answer to what I asked. */
   leftOut?: (name: string) => boolean;
+  /** The same people by name, also those who have no chat here: a birthday can be anybody's. */
+  out?: string[];
+  /** Whether a line of mine says that somebody died who is only a name in a birthday: phone only. */
+  died?: (who: string, alive: string) => boolean;
   /** Whether I marked them as gone, or a line of mine says that they died or that we parted: phone only. */
   lost?: (name: string) => boolean;
   /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */
@@ -940,10 +944,9 @@ export function birthdayTold(found: Entry[], who: string, chats: Entry[]): strin
 function leftOutWords(found: Entry[], reading: Reading): Set<string> {
   const out = new Set<string>();
   if (!reading.leftOut) return out;
-  for (const person of people(found)) {
-    if (!reading.leftOut(person.name)) continue;
-    out.add(casefold(person.name));
-    out.add(casefold(person.name.split(' ')[0]));
+  for (const name of reading.out ?? []) {
+    out.add(casefold(name));
+    out.add(casefold(name.split(' ')[0]));
   }
   return out;
 }
@@ -1064,6 +1067,7 @@ const birthday: Shape = (found, reading) => {
   for (const told of birthdays(found, reading.chats)) {
     if (told.who === 'me') continue;
     if (leftOut.size && [...whoIs(told.who)].some((word) => leftOut.has(word))) continue;
+    if (reading.died?.(told.who, told.entry.kind === 'chat' ? told.entry.day : '')) continue;
     const key = full.get(casefold(told.who)) ?? [...whoIs(told.who)].sort()[0]; // "Anna" of my calendar is Anna Berg of my chats
     const had = eachOne.get(key);
     if (!had || byTrust(told, had) < 0) eachOne.set(key, told);

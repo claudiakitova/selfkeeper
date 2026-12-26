@@ -9,7 +9,7 @@ import { Alert, Linking, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
-import { typedLine } from '../../../core/typed.ts';
+import { savedLine, typedLine } from '../../../core/typed.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -32,7 +32,7 @@ function writeToClaudia(): void {
 }
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked, typed } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked, typed, saved } = useLife();
   const [lockSaid, setLockSaid] = useState<string | null>(null);
   const setLock = async (on: boolean) => {
     if (on === locked) return;
@@ -151,7 +151,7 @@ export default function Settings() {
       </Group>
 
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
-        {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
+        {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, with no in-app purchases and no ads. Its code is open for anyone to read.`}
       </T>
 
       {/* marked as what it is, apart from everything else here: a red box with a warning sign */}
@@ -166,7 +166,13 @@ export default function Settings() {
         <T kind="small">
           {also}{START_OVER} Selfkeeper asks me once more first.
         </T>
-        {!sample && typedLine(typed) ? <Button title="Save what I typed as a file first" kind="outline" onPress={() => goTo('/kept')} /> : null}
+        <Button title="Only a chat or a service" kind="outline" onPress={() => goTo('/out')} />
+        {!sample && typedLine(typed) ? (
+          <>
+            <Button title="Save what I typed as a file first" kind="outline" onPress={() => goTo('/kept')} />
+            <T kind="tiny">{savedLine(saved, typed)}</T>
+          </>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Asks once more before deleting"

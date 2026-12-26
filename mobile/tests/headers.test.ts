@@ -60,8 +60,14 @@ function wrong(file: string): string[] {
       }
       if (nameOf(node) === 'T' && header(node)) headers(ends(inside(node).at(-1)));
       if (nameOf(node) === 'Top') under(node);
+      if (nameOf(node) === 'Moment') headers(ends(attribute(node, 'small')).filter(oneSentence));
     }
     if (ts.isPropertyAssignment(node) && node.name.getText() === 'title') headers(ends(node.initializer));
+    // { title, detail }: a row or a card whose words are put together away from the screen
+    if (ts.isObjectLiteralExpression(node)) {
+      const own = new Map(node.properties.filter(ts.isPropertyAssignment).map((one) => [one.name.getText(), one.initializer]));
+      if (own.has('title') || own.has('label')) for (const name of ['detail', 'sub', 'small', 'hint']) headers(ends(own.get(name)).filter(oneSentence));
+    }
     const all = inside(node);
     all.forEach((one, i) => {
       const next = all[i + 1];

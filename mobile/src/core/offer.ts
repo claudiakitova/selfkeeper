@@ -93,7 +93,7 @@ function remember(at: OfferFrom): Offer[] {
 
 /** About people: who I wrote to the most, and what each of them wrote to me. */
 function aboutPeople({ life, files, mine }: OfferFrom): Offer[] {
-  const people = life.people.filter((person) => !person.group && !person.name.startsWith('an unknown '));
+  const people = life.people.filter((person) => !person.group && person.messages > 0 && !person.name.startsWith('an unknown '));
   const most = [...people].sort((a, b) => b.messages - a.messages).slice(0, 8);
   const top = most.slice(0, 3);
   const firsts = new Map<string, number>();

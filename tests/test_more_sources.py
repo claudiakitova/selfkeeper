@@ -1,4 +1,4 @@
-"""Diaries (Day One, Apple's Journal, Journey), chats (Snapchat, TikTok, Claude, Gemini), films (Letterboxd) and books
+"""Diaries (Day One, Apple's Journal, Journey), chats (Signal, Snapchat, TikTok, Claude, Gemini), films (Letterboxd) and books
 (StoryGraph): one small made-up file per format, written the way each service writes it.
 
     python -m unittest discover -s tests
@@ -73,6 +73,22 @@ class Sources(unittest.TestCase):
         self.assertEqual(sorted(life.diary["2024-06"]), [("2024-06-14", "Stars from the roof."), ("2024-06-14", "Tea & a book."), ("2024-06-16", "Rain after midnight.")])
         self.assertEqual((life.read["Day One entries"], life.read["Journey entries"]), (2, 1))
 
+    def test_where_a_journey_entry_was_written(self):
+        entry = lambda n, day, lat, lon, text="A day": self.write(f"journey/{n}-3fe8fd2121c01e26.json", {"text": text, "date_journal": day, "id": str(n), "timezone": "UTC", "lat": lat, "lon": lon})  # noqa: E731
+        entry(1718445600000, 1718445600000, 38.7223, -9.1393)
+        entry(1718532000000, 1718532000000, 1.7976931348623157e308, 1.7976931348623157e308)  # an entry without a place
+        entry(1718618400000, 1718618400000, 0, 0)
+        entry(1718704800000, 1718704800000, 52.52, 13.405, "")  # only a picture, and still a place
+        life = self.build()
+        self.assertEqual({town: list(days) for town, days in life.located.items()}, {"Lisbon": ["2024-06-15"], "Berlin": ["2024-06-18"]})
+        self.assertEqual(life.read["Journey entries"], 3)
+
+    def test_apple_journal_without_its_folder(self):
+        self.write("Entries/2024-05-04_The lake.html", journal("Saturday, 4 May 2024", "The lake", "We swam."))
+        self.write("Entries/Another page.html", "<html><body>Not from Journal</body></html>")
+        life = self.build()
+        self.assertEqual((life.diary["2024-05"], life.read["Journal entries"]), ([("2024-05-04", "The lake\nWe swam.")], 1))
+
     def test_apple_journal(self):
         self.write("AppleJournalEntries/index.html", "<html><body><a href='Entries/2024-05-04_The%20lake.html'>The lake</a></body></html>")
         self.write("AppleJournalEntries/Entries/2024-05-04_The lake.html", journal("Saturday, 4 May 2024", "The lake", "We swam &amp; slept.", "", "Leo made soup.<br/>Twice.", prompt="What made me smile?"))
@@ -90,6 +106,49 @@ class Sources(unittest.TestCase):
         life = self.build()
         self.assertEqual(life.diary["2024-05"], [("2024-05-04", "We swam until noon."), ("2024-05-04", "We swam until noon.")])  # one from each app
         self.assertEqual((life.read["Journal entries"], life.read["Day One entries"]), (1, 1))
+
+    def signal(self, *items, cut=""):
+        """main.jsonl as Signal writes it: a line for each thing, and its long numbers as text."""
+        who = [{"id": "1", "self": {}}, {"id": "2", "releaseNotes": {}},
+               {"id": "3", "contact": {"aci": "AAAAAAAAAAAAAAAAAAAAAA==", "e164": "15555550100", "profileGivenName": "leo", "systemGivenName": "Leo", "systemFamilyName": "Hart", "nickname": {"given": "Bear"}, "registered": {}}},
+               {"id": "4", "contact": {"aci": "BBBBBBBBBBBBBBBBBBBBBB==", "profileGivenName": "Nina", "profileFamilyName": "Vale", "registered": {}}},
+               {"id": "5", "contact": {"e164": "15555550101", "notRegistered": {"unregisteredTimestamp": "0"}}}, {"id": "6", "deletedContact": {}},
+               {"id": "7", "group": {"whitelisted": True, "snapshot": {"title": {"title": "Book  club"}, "version": 3}}}, {"id": "8", "distributionList": {"distributionId": "AA=="}}]
+        lines = [{"version": "1", "backupTimeMs": "1705900000000"}, {"account": {"givenName": "Irene", "familyName": "Brooks"}}, *({"recipient": one} for one in who),
+                 *({"chat": {"id": str(10 + n), "recipientId": str(n), "expireTimerVersion": 1}} for n in range(1, 8)), {"stickerPack": {}}, *({"chatItem": one} for one in items)]
+        return "\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n" + cut
+
+    def test_signal(self):
+        said = lambda chat, who, at, text, **more: {"chatId": str(10 + chat), "authorId": str(who), "dateSent": str(at), **({"outgoing": {"sendStatus": []}} if who == 1 else {"incoming": {"read": True}}),  # noqa: E731
+                                                    **(more or {"standardMessage": {"text": {"body": text}}})}
+        self.write("signal-export-2024-01-22-05-06-40/main.jsonl", self.signal(
+            said(3, 3, 1705732385000, "Soup tonight?"), said(3, 1, 1705732505000, "Yes! Bring the big bowl"), said(3, 3, 1705732600000, None, stickerMessage={"sticker": {"emoji": "x"}}),
+            said(3, 3, 1705732700000, None, remoteDeletedMessage={}), {"chatId": "13", "authorId": "3", "dateSent": "1705732800000", "directionless": {}, "updateMessage": {"individualCall": {"type": "AUDIO_CALL"}}},
+            said(3, 1, 1705732900000, None, directStoryReplyMessage={"textReply": {"text": {"body": "Where is that?"}}}),
+            said(7, 1, 1705818800000, "Which day?"), said(7, 4, 1705818900000, "Saturday then, \ufffc"), said(7, 6, 1705818950000, "Fine"),
+            said(5, 5, 1705819000000, "Your parcel is here"), said(1, 1, 1705819100000, "Buy salt"), said(2, 2, 1705819200000, "What is new in Signal"), cut='{"chatItem": {"chatId": "13", "aut'))
+        self.write("signal-export-2024-01-22-05-06-40/metadata.json", {"version": 1})
+        life = self.build()
+        self.assertEqual(life.people["Leo Hart"], {"first": "2024-01-20", "last": "2024-01-20", "messages": 4, "mine": 2})
+        self.assertEqual(life.people["Book club (group)"]["messages"], 3)
+        self.assertEqual(set(life.people), {"Leo Hart", "Book club (group)", "+15555550101"})  # not my notes to myself, and not Signal's news
+        self.assertEqual(life.replies[0][:4], ["2024-01-20", "Leo Hart", "Soup tonight?", "Yes! Bring the big bowl"])
+        self.assertIn(["2024-01-21", "Book club (group)", "Nina Vale", "Saturday then,"], life.said)
+        self.assertEqual({what: n for what, n in life.read.items() if n}, {"Signal chats": 3, "replies I wrote": 1})
+        self.assertEqual(sum(life.skipped.values()), 0)
+
+    def test_signal_twice(self):
+        said = lambda who, at, text: {"chatId": "13", "authorId": str(who), "dateSent": str(at), ("outgoing" if who == 1 else "incoming"): {}, "standardMessage": {"text": {"body": text}}}  # noqa: E731
+        first, second = said(3, 1705732385000, "Soup tonight?"), said(1, 1705732505000, "Yes! Bring the big bowl")
+        self.write("signal-export-2024-01-22-05-06-40/main.jsonl", self.signal(first))
+        self.write("signal-export-2024-02-22-05-06-40/main.jsonl", self.signal(first, second))
+        life = self.build()
+        self.assertEqual((life.people["Leo Hart"]["messages"], life.read["Signal chats"]), (2, 1))  # what is in both copies counts once
+
+    def test_another_main_jsonl(self):
+        self.write("notes/main.jsonl", '{"title": "Not from Signal"}\n')
+        life = self.build()
+        self.assertEqual((sum(life.read.values()), sum(life.skipped.values())), (0, 1))
 
     def test_snapchat(self):
         said = lambda who, mine, stamp, text, kind="TEXT", title=None: {  # noqa: E731
@@ -110,10 +169,10 @@ class Sources(unittest.TestCase):
     def test_snapchat_before_2023(self):
         self.write("snap/json/chat_history.json", {
             "Received Saved Chat History": [{"From": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:00:00 UTC", "Text": "Home yet?"}],
-            "Sent Saved Chat History": [{"To": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:05:00 UTC", "Text": "Almost"}]})
+            "Sent Saved Chat History": [{"To": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:05:00 UTC", "Text": "Almost, I&#39;m on the bus"}]})
         life = self.build()
         self.assertEqual((life.people["leo.hart"]["messages"], life.people["leo.hart"]["mine"]), (2, 1))
-        self.assertEqual(life.replies[0][:4], ["2021-05-01", "leo.hart", "Home yet?", "Almost"])
+        self.assertEqual(life.replies[0][:4], ["2021-05-01", "leo.hart", "Home yet?", "Almost, I'm on the bus"])
 
     def test_tiktok(self):
         self.write("tiktok/user_data_tiktok.json", {

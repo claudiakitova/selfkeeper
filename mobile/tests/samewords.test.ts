@@ -79,7 +79,7 @@ test('a question about who called whom, said as one about messages', () => {
 
 test('with no calls here that is said first, and then what our messages say', async () => {
   await each(irene(), [
-    ['did i call mom on her birthday', 'My calls aren’t here. Nothing I wrote to Mom on May 9, 2026 is here. On May 9, 2021 I wrote: “С днём рождения, мама! Happy birthday, Mom.”'],
+    ['did i call mom on her birthday', 'My calls aren’t here. Nothing I wrote to Mom on May 9, 2026 is here. On May 9, 2021 I wrote: “Happy birthday, Mom. Thank you for everything.”'],
     ['When did I last call Mom?', 'My calls aren’t here. The last message between Mom and me was on Nov 29, 2026.'], ['Did I call Mom yesterday?', '? My calls aren’t here.'], ['Did I ever call Nina?', /^My calls aren’t here\. Nina Vogel and I wrote 136 messages/], ['Did Dad call me?', '? My calls aren’t here.'], ['Show me my calls', '? My calls aren’t here.'],
     ['Кто мне звонил вчера?', '? Моих звонков здесь нет.'], ['Я звонила маме на день рождения?', /^\? Моих звонков здесь нет\.$/],
   ]);

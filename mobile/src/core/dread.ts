@@ -91,7 +91,7 @@ export function better(all: Dread[]): Often | null {
   return yes * 2 >= answered.length ? often(yes, answered.length) : null;
 }
 
-export const betterWords = ({ yes, all }: Often): string => `Of ${all} things I dreaded, ${yes} went better than I wrote.`;
+export const betterWords = ({ yes, all }: Often): string => `Of ${all} things I was worried about, ${yes} went better than I wrote.`;
 
 /** What stands under one that is over: how it was in my words, else in the word I chose, and its day. */
 export function howLine({ how, line, day }: Dread, today: string): string {
@@ -125,12 +125,12 @@ export const DREAD_INVITE = 'I write it down, and it stays closed until it is ov
 const HERS: [text: string, how: How, line: string, ago: number][] = [
   ['The dentist will find five holes.', BETTER, 'None.', 12],
   ["Leo's parents will hate the soup.", BETTER, 'They asked for more.', 34],
-  ['Nobody will come to the studio opening.', BETTER, 'Forty people.', 58],
+  ["I'll know nobody at the party.", BETTER, 'I knew three.', 58],
   ['The big bowl will crack.', SAME, 'It did.', 83],
   ['The long drive will be too much for Grandpa.', BETTER, 'He slept, then told stories.', 121],
   ['The client will hate the green.', BETTER, 'They kept it.', 150],
   ['The talk with my boss will go badly.', WORSE, 'It did, for an hour.', 188],
-  ["I'll know nobody at the party.", BETTER, 'I knew three.', 230],
+  ["I'll be late for the train.", BETTER, 'The train was later.', 230],
   ['The landlord will say no to the shelf.', SAME, 'No, was the whole answer.', 271],
 ];
 

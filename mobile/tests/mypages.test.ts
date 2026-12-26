@@ -13,7 +13,9 @@ const OPENS: [question: string, page: string, says: RegExp][] = [
   ['What am I afraid of?', 'dread', /closed until January 14/u],
   ['чего я жду со страхом', 'dread', /^Одно открылось\. Ещё одно закрыто до 14 января\.$/u],
   ['Чего я боюсь?', 'dread', /закрыто до 14 января/u],
-  ['How many of my dreads went better than I thought?', 'dread', /^Of 9 things I dreaded, 6 went better than I wrote\.$/u],
+  ['How many of my dreads went better than I thought?', 'dread', /^Of 9 things I was worried about, 6 went better than I wrote\.$/u],
+  ['What am I worried about?', 'dread', /One is open again\. One more is closed until January 14\.$/u],
+  ['How many of the things I was worried about went better?', 'dread', /^Of 9 things I was worried about, 6 went better than I wrote\.$/u],
   ['What is on my list?', 'waiting', /^4 things wait on my list, the longest first: “Sew two buttons on the blue coat”, “Find the receipts for the studio”, “Frame the Kyoto drawing” and “Bigger pot for the fig tree”\.$/u],
   ["what's on my to-do list", 'waiting', /^4 things wait/u],
   ['What am I putting off?', 'waiting', /^4 things wait/u],
@@ -55,7 +57,7 @@ test('who I could write to: the long silence first, and never for someone who wa
   for (const question of ['Who could I write to?', 'who should i write to', 'Who can I text?', 'Кому я могу написать?', 'кому бы мне написать']) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'held' && reply.open && reply.silent, question);
-    assert.deepEqual(reply.silent, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'We last wrote in June 2024.' });
+    assert.deepEqual(reply.silent, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'We last wrote in June 2024' });
   }
   for (const question of ['Who should I call?', 'I need to talk to someone', 'Who can I talk to?', 'с кем мне поговорить', 'кому позвонить']) {
     const reply = await ask(question);
@@ -85,7 +87,7 @@ test('nothing written down there is said to be that, or leaves the question to m
   await each(irene(), [
     ['What is on my list?', 'Nothing waits on my list now.'],
     ['Что у меня в списке?', 'Сейчас в списке ничего не ждёт.'],
-    ['What am I dreading?', 'Nothing I dread is written down here.'],
+    ['What am I dreading?', "Nothing I'm worried about is written down here."],
     ['Do I expect to move?', 'I haven’t answered that here yet.'],
     ['What do I want?', 'This is what I wrote about what I want, the latest first.'],
     ['How many of my wishes came true?', /^\? /u],

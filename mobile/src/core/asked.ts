@@ -11,6 +11,7 @@ import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } fr
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { asMyData } from './been.ts';
+import { isByHand, noChatWith } from './byhand.ts';
 import { inCare } from './chapters.ts';
 import { aboutMyCountries, countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
@@ -23,7 +24,7 @@ import { aboutFirstLast } from './firstlast.ts';
 import { goesOnFrom } from './followup.ts';
 import { hadBirthday } from './hadbirthday.ts';
 import { onTrip } from './ontrip.ts';
-import { aboutFuture, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } from './future.ts';
+import { aboutFuture, asksForecast, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, myBirthYear, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { lived, toCome as planToCome } from './planned.ts';
@@ -58,7 +59,7 @@ import { maybeGone, SAME } from './same.ts';
 import { oldNames } from './people.ts';
 import { firstOf } from './names.ts';
 import { aboutOccasions } from './occasions.ts';
-import { lostBy, wroteTheyDied } from './over.ts';
+import { lostBy, over, wroteTheyDied } from './over.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
@@ -83,6 +84,7 @@ import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
 import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
+import { stillPlanned } from './stayorgo.ts';
 import { asksMove, foretold } from './willit.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -233,6 +235,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records: all,
     countryOf: life.countryOf,
     toldHomes: homes,
     over: (day, text) => isOver(known, day, text),
+    died: (who, alive) => over(life, files, mine).died([who], alive),
     pairs,
     theirs: wroteToMe(pairs, files.said),
     toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
@@ -709,11 +712,6 @@ function beforeNow(at: LeadLife): LeadLife {
   if (!past) PAST_LIFE.set(at, (past = { ...at, found: at.found.filter((entry) => !isAhead(entry, at.today)) }));
   return past;
 }
-function stillPlanned(plan: Entry, today: string, russian: boolean): Reply {
-  const text = plan.text.replace(/[.…]+$/u, '');
-  const day = plan.day === today ? (russian ? 'сегодня' : 'today') : russian ? (plan.day.length === 10 ? ru.dayLabel(plan.day) : ru.date(when(plan.day))) : plan.day.length === 10 ? longDate(plan.day) : plan.day.length === 7 ? monthTitle(plan.day) : plan.day;
-  return { kind: 'answer', say: russian ? `Это запланировано на ${day}: «${text}».` : `It is planned for ${day}: “${text}”.`, from: 'mine', lines: [], rest: [], sure: true, open: 'ahead' };
-}
 
 /** "When did I start my diary?", "When did I start at Google?": what began. A line about something else that began is no answer. */
 const BEGAN = /^\W*(?:(?:so|and|but|well)\s+)*(?:when|what\s+(?:day|year|month)|(?:in|on)\s+(?:what|which)\s+(?:day|year|month))\s+did\s+(?:i|we)\s+(?:first\s+)?(?:start|begin|join|stop|quit|finish|lose|lost|sell|sold)\s+(.+?)[\s?.!]*$/iu;
@@ -737,6 +735,10 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const mine = someoneElses(question, first.reply, at) ? { ...first, matches: { kind: 'nothing' as const }, reply: { kind: 'unknown' as const, why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: first.reply.kind === 'answer' ? first.reply.lines : [], sure: true as const } } : first;
   const seen = lastSeen(question, first.reply, at);
   if (seen) return { ...first, reply: seen };
+  const named = at.people.some(isByHand) ? about(question, at).person : null;
+  const hand = named ? at.people.find(({ name }) => name === named) : undefined;
+  const none = hand && noChatWith(question, hand, first.reply);
+  if (none) return { ...first, reply: none };
   const answered = onceMore(question, mine.reply.kind === 'unknown' ? ((await byOldName(mine.meant, at)) ?? mine) : mine, at);
   if (answered.reply.kind === 'unknown' && !answered.reply.sure && /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u.test(answered.reply.why) && (await isInCare(question, at, before))) return { ...answered, reply: { ...answered.reply, why: CARE_IS_IN[ru.isCyrillic(question) ? 'ru' : 'en'], sure: true } };
   return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
@@ -1177,7 +1179,7 @@ function unlessAsked(at: LeadLife, question: string): LeadLife {
   return { ...at, coming: (from, until) => withoutParted(coming(from, until), at.people, gone) };
 }
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
-  const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
+  const marks = { ...marksOf(at.mine), cut: at.cut, died: at.died, missing: (russian: boolean) => elsewhere(at, russian) };
   // a friend whose last words with me were a quarrel (lastwords.ts) is no best friend, however many messages we have; and the next
   // birthdays leave them out, and so do the dates ahead, unless the question names them
   const parted = () => at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }) => name);
@@ -1204,6 +1206,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   };
   const aged = AGE_ASKED.test(meant) ? await ageWhen(meant, at, marks, myBirthYear(at), async () => lead(await answer(at.found, meant, undefined, Infinity, 30, at.today, marks), meant, at, marks)) : null;
   if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
+  if (asksForecast(meant, at.today)) await at.pages?.reckon();
   // the note is called what I typed, not by the names in my chats
   const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? aboutMyCountries(meant, at.countries) ?? aboutMyCountries(question, at.countries) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? hadBirthday(meant, at, person, (name) => marks.gone.has(name) || outOfTouch(marks, name) || maybeGone(at.mine, name)) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? ageFromBirth(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply: withHoliday(meant, reply, at.found, (entry) => phrase(entry, ru.isCyrillic(meant)), (entry) => !inCare(at.mine, entry.day) && !careHidden(marks, meant, at.today)?.(entry)) };

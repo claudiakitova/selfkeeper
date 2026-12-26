@@ -54,7 +54,7 @@ test('without an answer it is not in the count', () => {
   for (let i = 0; i < 20; i += 1) mine = put(mine, `b${i}`, [...closing(`Other ${i}`, '2026-08-01', '2026-07-01'), ['asked', '2026-08-02']]);
   const count = better(read(mine));
   assert.deepEqual(count, { yes: 6, all: 9 });
-  assert.equal(count && betterWords(count), 'Of 9 things I dreaded, 6 went better than I wrote.');
+  assert.equal(count && betterWords(count), 'Of 9 things I was worried about, 6 went better than I wrote.');
 });
 
 test('no count of a hard year, and none of a few', () => {

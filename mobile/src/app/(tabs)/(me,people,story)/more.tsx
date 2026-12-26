@@ -305,7 +305,7 @@ export default function More() {
       {top}
       <Card tint="accent">
         <T kind="heading">{inWords(built)}</T>
-        {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
+        {/* a bar only once three services are in: on the first day "0 of 13" says I failed */}
         {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
         {others ? <T kind="small">{asHeader(others)}</T> : null}
         {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}

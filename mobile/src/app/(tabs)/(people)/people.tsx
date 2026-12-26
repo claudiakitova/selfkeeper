@@ -11,6 +11,7 @@
 // one likely pair of names at a time (ui/people/same.tsx). Whom I took off People is in no list here, only behind the last row
 // of the page, where I put them back, and when I type the name.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, type ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
@@ -33,12 +34,23 @@ import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
+/** For someone who never wrote here: a page about them that I begin myself. */
+const AddByHand = ({ name }: { name?: string }) => (
+  <Button title={name ? `Add ${name}` : 'Add someone by hand'} icon="plus" kind="quiet" onPress={() => goTo({ pathname: '/someone', params: name ? { name } : {} })} />
+);
+
 export default function People() {
   const { life, files, ends, today, mine, setMine, phone } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
-  const [order, setOrder] = useState<Order>('name');
+  const { order: cameFor } = useLocalSearchParams<{ order?: string }>(); // from how many messages there are, on My life so far
+  const [order, setOrder] = useState<Order>(cameFor === 'most' ? 'most' : 'name');
+  const [came, setCame] = useState(cameFor);
+  if (came !== cameFor) {
+    setCame(cameFor);
+    if (cameFor === 'most') setOrder('most');
+  }
   // the search I asked to see all of ("" for everyone), else null: another letter starts short again
   const [openFor, setOpenFor] = useState<string | null>(null);
   // never names someone who has died or that I keep out of Today
@@ -92,6 +104,7 @@ export default function People() {
             </T>
             {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
             <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo({ pathname: '/more', params: { first: 'whatsapp' } })} />
+            <AddByHand />
           </View>
         </Card>
       </Screen>
@@ -251,6 +264,8 @@ export default function People() {
           {searching ? `No one I wrote to is called "${query.trim()}".` : 'Only group chats so far.'}
         </T>
       )}
+
+      {searching ? (shown.length || found.groups.length ? null : <AddByHand name={query.trim()} />) : <AddByHand />}
 
       {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : shown.length > FIRST_PEOPLE ? <Button title="Show fewer" kind="plain" onPress={() => setOpenFor(null)} /> : null}
 
