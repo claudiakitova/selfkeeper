@@ -49,7 +49,7 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const person = (name: string, messages = 10): Person => ({ name, first: '2021-01-01', last: '2024-01-01', messages, mine: 5, busiest: '2021', group: name.endsWith(' (group)') });
 const names = (people: string[]) => likelyPairs(people.map((n) => person(n)));
 const has = (pairs: { keep: string; join: string }[], a: string, b: string) => pairs.some((p) => (p.keep === a && p.join === b) || (p.keep === b && p.join === a));
-const apply = (mine: Mine, writes: [string, string][]) => writes.reduce((m, [key, words]) => withMine(m, key, words), mine);
+const apply = (mine: Mine, writes: [string, string | null][]) => writes.reduce((m, [key, words]) => withMine(m, key, words), mine);
 
 /** Irene's chats: Leo in WhatsApp as "Leo Hart" and on Instagram as "Leo H.", Anna on Instagram as a handle. */
 function ireneFiles(): FileLife {

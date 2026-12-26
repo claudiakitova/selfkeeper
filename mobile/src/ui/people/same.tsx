@@ -382,9 +382,9 @@ export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
         {suggestWords({ keep, join: join[0] })}
       </T>
       <Button title="Yes, the same" onPress={() => joiningAll(mine, join, keep).forEach(([k, words]) => setMine(k, words))} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
-        <Quiet title="No" label={`No, ${all} are different people`} onPress={() => join.forEach((name) => setMine(notSameKey(keep, name), 'yes'))} />
-        <Quiet title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => join.forEach((name) => setMine(notSameKey(keep, name), 'yes'))} />
+        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
       </View>
       <T kind="small" soft>
         If I’m not sure, I skip them. I won’t be asked about them again.
