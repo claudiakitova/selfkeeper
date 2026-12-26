@@ -1,13 +1,15 @@
 // Before the tabs: the first screen, reading the photos, and the moment while the phone's copy loads.
 
+import type { Href } from 'expo-router';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 
 import { thousands } from '../core/dates.ts';
 import { android } from './device';
 import { FIRST, Pager, Prints } from './intro';
-import { Button, Card, Gap, IconTile, Screen, T } from './kit';
+import { Button, Gap, Group, Row, Screen, T } from './kit';
 import { useLife } from './LifeContext';
 import { useColors } from './theme';
+import { WHAT } from './usePhone';
 
 export function Loading() {
   const c = useColors();
@@ -18,65 +20,89 @@ export function Loading() {
   );
 }
 
-/** The first screen: two short pages (what my digital self is, and that it stays mine), then where to start.
- * Someone who was already asked for their photos, or hit a problem, opens on Where to start, where the answer is. */
-export function Welcome() {
-  const { access, problem, canReadPhotos } = useLife();
-  const pages = [...FIRST, { name: 'Where to start', body: <WhereToStart /> }];
+/** The first screen: four short pages (intro.tsx), then where to start. They say "you", and the buttons already "my": what comes
+ * after them is written as "I", and the last line says so.
+ * Someone who was already asked for their photos, hit a problem, or comes from the made-up life opens on Where to start.
+ * `onStart` hears which page opens once the tabs are there. */
+export function Welcome({ onStart }: { onStart: (page: Href) => void }) {
+  const { access, problem, canReadPhotos, source } = useLife();
+  const pages = [...FIRST, { name: 'Where to start', body: <WhereToStart onStart={onStart} /> }];
   const asked = canReadPhotos && access === 'none';
-  return <Pager pages={pages} skip start={problem || asked ? pages.length - 1 : 0} />;
+  return <Pager pages={pages} skip start={problem || asked || source === 'sample' ? pages.length - 1 : 0} />;
 }
 
-function WhereToStart() {
-  const { startWithPhotos, startWithDownloads, startWithSample, access, problem, canReadPhotos, canAddFiles } = useLife();
+/** Four ways in, each a row that says what comes of it. Photos are the quickest and stand first, but nobody has to begin with them. */
+function WhereToStart({ onStart }: { onStart: (page: Href) => void }) {
+  const { startWithPhotos, startWithDownloads, startWithSample, access, problem, canReadPhotos, canAddFiles, phone } = useLife();
   const c = useColors();
+  const denied = canReadPhotos && access === 'none';
+  const here: string[] = [...WHAT.filter((what) => phone.can[what]), ...(phone.offersShortcut ? ['messages', 'notes'] : [])];
+  const begin = (page: Href) => {
+    onStart(page);
+    void startWithDownloads();
+  };
   return (
     <>
       <View style={{ gap: 8 }}>
         <T kind="display">Where to start</T>
-        <T soft>
-          I start with my photos: in a minute or two they give me my months, homes and trips. Chats, posts and music can come
-          later, one at a time, whenever I like.
-        </T>
+        <T soft>Pick one. The rest can come in later, one at a time.</T>
       </View>
-      <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-        <IconTile name="lock" tint="book" />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T kind="subheading">Only the day and place of each photo</T>
-          <T kind="small" soft>
-            Selfkeeper reads when and where each photo was taken. It never copies, changes or sends a photo.
-          </T>
-        </View>
-      </Card>
-      <Gap size={2} />
-      {canReadPhotos && access === 'none' ? (
+      {canReadPhotos || canAddFiles ? (
+        <Group>
+          {canReadPhotos && !denied ? (
+            <Row
+              icon="camera"
+              tint="photo"
+              title="Photos"
+              detail="Your homes, trips and months, in a minute or two. It reads only the day and place of each photo."
+              onPress={startWithPhotos}
+            />
+          ) : null}
+          {here.length ? (
+            <Row icon="calendar" tint="calendar" title={denied ? 'From this phone' : 'More from this phone'} detail={`${listed(here)}. You turn on each one yourself.`} onPress={() => begin('/more')} />
+          ) : null}
+          <Row
+            icon="message"
+            tint="people"
+            title="Chats, posts and music"
+            detail="A WhatsApp chat can come in right away. For Google, Instagram or Spotify you ask for a copy first, and some take up to a month."
+            onPress={() => begin({ pathname: '/more', params: { first: 'whatsapp' } })}
+          />
+          <Row icon="note" tint="note" title="Something you write" detail="Something that happened, today or years ago." onPress={() => begin('/note')} last />
+        </Group>
+      ) : (
+        <T kind="small" soft>
+          Your own life starts on a phone. Here you can look at the made-up one.
+        </T>
+      )}
+      {denied ? (
         <>
           <T kind="small" soft>
-            Selfkeeper can&apos;t see my photos. I can allow it in Settings, under{' '}
+            Selfkeeper can&apos;t see your photos. You can allow it in Settings, under{' '}
             {android ? 'Apps → Selfkeeper → Permissions' : 'Selfkeeper → Photos'}.
           </T>
-          <Button title="Open Settings" onPress={() => Linking.openSettings()} />
+          <Button title="Open Settings" kind="plain" onPress={() => Linking.openSettings()} />
         </>
-      ) : (
-        <Button title="Start with my photos" icon="camera" onPress={startWithPhotos} disabled={!canReadPhotos} />
-      )}
-      {!canReadPhotos ? (
-        <T kind="small" soft>
-          Photos can be read only on a phone. Here I can look at the made-up life.
-        </T>
       ) : null}
-      {/* on a phone, photos are the one main button and the made-up life the second; where photos can't be read, the
-          made-up life is the one that works, so it is the main one */}
-      <Button title="Look around a made-up life first" kind={canReadPhotos ? 'plain' : 'primary'} onPress={startWithSample} />
-      {canAddFiles ? <Button title="Start without my photos" kind="quiet" onPress={startWithDownloads} /> : null}
       {problem ? (
         <T kind="small" style={{ color: c.bad }}>
           {problem}
         </T>
       ) : null}
+      <Button title="Look around a made-up life first" kind={canReadPhotos || canAddFiles ? 'plain' : 'primary'} onPress={startWithSample} />
+      {canAddFiles ? <Button title="Decide later" kind="quiet" onPress={startWithDownloads} /> : null}
+      <T kind="small" soft>
+        From here on, “I” in the app is you.
+      </T>
     </>
   );
 }
+
+/** "Health, calendar and contacts" */
+const listed = (names: string[]) => {
+  const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return all[0].toUpperCase() + all.slice(1);
+};
 
 export function Reading() {
   const { progress } = useLife();

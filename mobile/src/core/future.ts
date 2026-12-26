@@ -27,6 +27,7 @@ import { bestAndLowest, moodSaid, moodsOf, type Moods } from './moods.ts';
 import { inCare, namesGone } from './thisday.ts';
 import { addMonths, endWith, quiet, STALE } from './today.ts';
 import { MIN_DAYS } from './well.ts';
+import { keepsComing } from './willit.ts';
 import * as ru from './words.ts';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -967,6 +968,9 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const none = russian ? `Поездка${time} пока не записана.` : `No trip is written down${time} yet.`;
     const plan = soon ? (soon.month ?? soon.from) : year !== null ? String(year) : addDays(life.today, 1);
     const before = tripsBefore(life, russian);
+    // "Where will I go next?", with no month and no year: the place that keeps coming up, and its page says how often I went to one
+    const [place] = (!soon && year === null && life.pages?.places()) || [];
+    if (place) return { kind: 'answer', say: [none, before, keepsComing(place, russian)].filter(Boolean).join(' '), from: 'data', lines: [], rest: [], sure: true, plan, open: 'wanted' };
     return before ? { kind: 'answer', say: `${none} ${before}`, from: 'trips', lines: [], rest: [], sure: true, plan } : { kind: 'unknown', why: none, rest: [], sure: true, plan };
   }
 

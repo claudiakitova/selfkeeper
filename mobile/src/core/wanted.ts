@@ -259,11 +259,11 @@ export function wantedLine(places: WantedPlace[], of: (name: string) => Decided)
 // ---------- Irene's ----------
 
 const PAST: [from: string, months: number, query: string][] = [
-  ['2019-07', 3, 'train berlin krakow'], ['2019-08', 1, 'flights to copenhagen'], ['2019-11', 1, 'weekend in hamburg'], ['2020-01', 3, 'ferry to tallinn'], ['2020-02', 1, 'flights to marseille'], ['2020-06', 3, 'copenhagen by train'], ['2020-09', 1, 'hotel in ljubljana'],
+  ['2019-07', 3, 'train berlin krakow'], ['2019-08', 1, 'flights to copenhagen'], ['2019-11', 1, 'weekend in hamburg'], ['2020-01', 1, 'ferry to tallinn'], ['2020-02', 1, 'flights to marseille'], ['2020-06', 1, 'copenhagen by train'], ['2020-09', 1, 'hotel in ljubljana'],
   ['2020-12', 1, 'night train to vienna'], ['2021-02', 1, 'cabin near bergen'], ['2021-05', 3, 'lisbon in august weather'], ['2021-06', 1, 'flights to naples'], ['2021-11', 1, 'christmas market dresden hotel'], ['2022-04', 3, 'lisbon where to stay'],
   ['2022-05', 1, 'flights to athens'], ['2022-10', 3, 'reykjavik flights'], ['2022-12', 1, 'istanbul weather in may'], ['2023-02', 3, 'istanbul hotel near the water'], ['2023-03', 1, 'flights to palermo'], ['2023-08', 1, 'hotel in ghent'],
-  ['2023-09', 3, 'edinburgh in winter'], ['2023-10', 1, 'flights to seville'], ['2024-01', 1, 'train to budapest'], ['2024-03', 3, 'flights to marrakesh'], ['2024-05', 1, 'things to do in riga'], ['2024-08', 1, 'flights to dubrovnik'], ['2024-11', 1, 'hotel in prague old town'],
-  ['2025-01', 3, 'tokyo cherry blossom weather'], ['2025-02', 1, 'flights to osaka'], ['2025-06', 1, 'hotel in antwerp'], ['2025-08', 3, 'flights to bilbao'], ['2025-10', 1, 'train to warsaw'], ['2025-12', 1, 'flights to valencia'],
+  ['2023-09', 1, 'edinburgh in winter'], ['2023-10', 1, 'flights to seville'], ['2024-01', 1, 'train to budapest'], ['2024-03', 1, 'flights to marrakesh'], ['2024-05', 1, 'things to do in riga'], ['2024-08', 1, 'flights to dubrovnik'], ['2024-11', 1, 'hotel in prague old town'],
+  ['2025-01', 3, 'tokyo cherry blossom weather'], ['2025-02', 1, 'flights to osaka'], ['2025-06', 1, 'hotel in antwerp'], ['2025-08', 1, 'flights to bilbao'], ['2025-10', 1, 'train to warsaw'], ['2025-12', 1, 'flights to valencia'],
 ];
 const NOW: [ago: number, query: string, times: number][] = [
   [2, 'flights berlin lisbon', 2], [1, 'lisbon in may weather', 1], [0, 'apartment in lisbon alfama', 1], [2, 'ferry helsinki tallinn', 1], [1, 'tallinn old town hotel', 1], [1, 'kyoto in april weather', 1], [0, 'flights to kyoto', 1], [0, 'pottery studios in kyoto', 1],

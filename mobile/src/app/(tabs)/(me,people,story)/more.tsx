@@ -320,12 +320,11 @@ export default function More() {
         {sample ? (
           <>
             <T kind="small">
-              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with my photos, or with a file I downloaded.'} Irene stays here to look at, in Settings.`}
+              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with what I already have.'} Irene stays here to look at, in Settings.`}
             </T>
             {/* the one button that works here, so it's the one that stands out */}
             <Button
               title={ownLife ? 'Back to my own life' : 'Start with my own data'}
-              icon={canReadPhotos && !ownLife ? 'camera' : undefined}
               onPress={startMyOwn}
               disabled={!canReadPhotos && !canAddFiles && !ownLife}
             />
@@ -347,6 +346,9 @@ export default function More() {
         )}
       </Card>
 
+      {/* before the first service: one tap and no file, where WhatsApp takes four steps */}
+      <FromThisPhone photos={false} />
+
       {nextSource ? (
         <>
           <Label>Next step</Label>
@@ -357,8 +359,6 @@ export default function More() {
       {addFile}
 
       {another}
-
-      <FromThisPhone photos={false} />
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>

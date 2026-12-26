@@ -410,7 +410,7 @@ export function nextDay(month: string, day: string, today: string): string | nul
 
 const SHARES: [number, string, string][] = [
   [1 / 4, 'a quarter', 'one time in four'], [1 / 3, 'a third', 'one time in three'], [2 / 5, 'two in five', 'two times in five'], [1 / 2, 'half', 'half the time'],
-  [3 / 5, 'three in five', 'three times in five'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'],
+  [3 / 5, 'three in five', 'three times in five'], [2 / 3, 'two thirds', 'two times in three'], [3 / 4, 'three quarters', 'three times in four'], [4 / 5, 'four in five', 'four times in five'],
 ];
 const nearest = (r: number) => SHARES.reduce((best, one) => (Math.abs(one[0] - r) < Math.abs(best[0] - r) ? one : best));
 

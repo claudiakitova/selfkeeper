@@ -143,7 +143,7 @@ type Value = {
   startWithSample: () => Promise<void>;
   /** whether something of my own is here already, also while I look at the made-up life */
   ownLife: boolean;
-  /** from the made-up life to mine: back to what is here, or to a new one that begins with my photos */
+  /** from the made-up life to mine: back to what is here, or to Where to start */
   startMyOwn: () => Promise<void>;
   readAgain: () => Promise<void>;
   /** null when nothing was picked */
@@ -706,11 +706,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   // photos, a file, what came from the phone itself, or anything I typed
   const ownLife = settings.photos || !!downloads.length || !!mineFiles.read.size || !!mineFiles.people.size || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
   const startMyOwn = useCallback(async () => {
-    // a no to my photos still leads to my own life, which opens empty with the other ways to begin: nothing happening
-    // at all would leave me in somebody else's
-    if (!ownLife && canReadPhotos && ['all', 'limited'].includes(await askForPhotos())) await startWithPhotos();
-    else await startWithDownloads();
-  }, [ownLife, startWithDownloads, startWithPhotos]);
+    if (ownLife) await startWithDownloads();
+    else setMode('welcome');
+  }, [ownLife, startWithDownloads]);
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
   const words = sample ? sampleWords : myWords;
