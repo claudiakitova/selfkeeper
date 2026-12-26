@@ -80,5 +80,13 @@ export const setChangesOff = (ids: readonly string[], off: boolean): [key: strin
 /** Whether I took it off, whatever has changed since: Settings names it, with the way there. */
 export const tookChangesOff = (mine: Mine): boolean => marked(mine, CHANGES);
 
+// ---------- "Same person?", on People ----------
+
+const SAME = mineKey.upNot('people', 'same');
+/** "Hide this section": the question whether two names are one person isn't under My people anymore. It waits, closed, at the end of
+ * People, with the way back; what I answered and skipped stays as it is. */
+export const sameOff = (mine: Mine): boolean => marked(mine, SAME);
+export const setSameOff = (off: boolean): [key: string, words: string | null] => [SAME, off ? 'yes' : null];
+
 /** The marks here, for what is worked out again only when one of them changes (thisday.ts: marksOf). */
 export const upMarks = (mine: Mine): [key: string, words: string][] => saidUnder(mine, 'up:').map(([rest, words]) => [`up:${rest}`, words]);

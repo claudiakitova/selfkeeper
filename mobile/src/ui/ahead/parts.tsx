@@ -50,7 +50,7 @@ export function Said({ children }: { children: string }) {
 }
 
 /** Says it aloud too, for who doesn't see it come. */
-function useSaid(words: string) {
+export function useSaid(words: string) {
   useEffect(() => AccessibilityInfo.announceForAccessibility(words), [words]);
 }
 

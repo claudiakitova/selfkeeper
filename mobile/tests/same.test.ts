@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { sameOff, setSameOff } from '../src/core/comesup.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine, wayBack } from '../src/core/mine.ts';
 import { alsoCalled, isClose, isGone, isOff, isQuiet, offPeople, phoneOf, whoIs } from '../src/core/people.ts';
@@ -11,7 +12,6 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
   alreadyNamed,
-  askedByItself,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -443,11 +443,21 @@ test('one first name on a service is the same first name, also among many of the
   assert.deepEqual(likelyPairs([...crowd, person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
 });
 
-test('with one pair skipped nothing is asked by itself, and the rest is counted', () => {
-  assert.equal(askedByItself({}), true);
-  assert.equal(askedByItself({ [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' }), false);
+test('Skip hides one pair and the next one is asked about, and what is left is counted', () => {
+  const two = [{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }];
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  assert.deepEqual(oneQuestion(sameSuggestions(two, {}, '2026-12-26')), { keep: 'Leo Hart', join: ['Leo H.'] });
+  assert.deepEqual(oneQuestion(sameSuggestions(two, skipped, '2026-12-26')), { keep: 'Anna Berg', join: ['anna.berg.design'] });
+  assert.equal(sameOff(skipped), false, 'the section stays');
   assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
   assert.equal(questionsIn([]), 0);
+});
+
+test('hiding the section keeps what I answered, and it comes back as it was', () => {
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  const hidden = withMine(skipped, ...setSameOff(true));
+  assert.deepEqual([sameOff({}), sameOff(hidden)], [false, true]);
+  assert.deepEqual(withMine(hidden, ...setSameOff(false)), skipped);
 });
 
 test('one name in two alphabets, the last name first, and Mom in two languages are asked about', () => {

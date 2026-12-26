@@ -673,10 +673,6 @@ const SKIPPED = 'sameskip:';
 /** "Skip" to a pair: I'm not sure, or don't want to see it. Never asked again, and nothing is said about whether they are one person. */
 export const skipKey = (a: string, b: string): string => `${SKIPPED}${notSameKey(a, b).slice(NOT_SAME.length)}`;
 
-/** "Skip" puts the whole question away: with one pair skipped it no longer stands under My people. The other pairs wait at the end of
- * People, where I open them myself. */
-export const askedByItself = (mine: Mine): boolean => !Object.keys(mine).some((key) => key.startsWith(SKIPPED) && marked(mine, key));
-
 const LATER_DAYS = 30;
 /** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
 export const laterKey = (a: string, b: string): string => `samelater:${notSameKey(a, b).slice(NOT_SAME.length)}`;
