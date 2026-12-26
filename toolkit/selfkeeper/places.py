@@ -260,6 +260,23 @@ def homes(days_by_place, told=(), through=""):
     return dict(sorted(result.items()))
 
 
+PASSED = 3  # photos
+
+
+def places_of(visits, mine=None):
+    """The places of one trip, in the order I came to them, and after them those I only passed through, like an airport on
+    the way: one day, a photo or three, in a country where I stopped nowhere else. A trip is named after its first places,
+    and Doha isn't where I went."""
+    places = list(dict.fromkeys(visit["place"] for visit in visits))
+    brief = {place for place in places
+             if all(visit["start"] == visit["end"] and visit["photos"] <= PASSED for visit in visits if visit["place"] == place)}
+    country = {place: country_of(place, mine) for place in places}
+    passed = [place for place in places if place in brief and country[place]
+              and all(country[other] != country[place] for other in places if other != place)]
+    stayed = [place for place in places if place not in passed]
+    return stayed + passed if any(place not in brief for place in stayed) else places  # only when the rest is more than that
+
+
 def trips(days_by_place, told_homes=(), notes=(), told_trips=(), mine=None):
     """Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.
     notes: (day, text) of your own; one that falls inside a trip describes it.
@@ -282,7 +299,7 @@ def trips(days_by_place, told_homes=(), notes=(), told_trips=(), mine=None):
         else:
             journeys.append({"start": visit["start"], "end": visit["end"], "visits": [visit]})
     for journey in journeys:
-        places = list(dict.fromkeys(visit["place"] for visit in journey["visits"]))
+        places = places_of(journey["visits"], mine)
         countries = list(dict.fromkeys(filter(None, (country_of(place, mine) for place in places))))
         journey.update(places=places, countries=countries, photos=sum(visit["photos"] for visit in journey["visits"]),
                        days=(date.fromisoformat(journey["end"]) - date.fromisoformat(journey["start"])).days + 1,

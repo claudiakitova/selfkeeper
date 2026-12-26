@@ -649,6 +649,18 @@ class Places(unittest.TestCase):
         self.assertEqual(selfkeeper.span("2021-08-28", "2021-09-03"), "Aug 28 – Sep 3, 2021")
         self.assertEqual(selfkeeper.span("2021-08-13", "2021-08-21"), "Aug 13–21, 2021")
 
+    def test_an_airport_on_the_way_names_no_trip(self):
+        """As in places.test.ts."""
+        berlin = {f"2021-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 17)}
+        def there(away):
+            return [t["places"] for t in places.trips({"Berlin": berlin} | away)]
+        stay = {f"2021-04-{d:02d}": 4 for d in range(6, 13)}
+        self.assertEqual(there({"Doha": {"2021-04-05": 2}, "Phuket": stay}), [["Phuket", "Doha"]])
+        self.assertEqual(there({"Doha": {"2021-04-05": 1, "2021-04-13": 2}, "Phuket": stay}), [["Phuket", "Doha"]])
+        self.assertEqual(there({"Doha": {"2021-04-05": 9}, "Phuket": stay}), [["Doha", "Phuket"]])  # I looked around
+        self.assertEqual(there({"Lisbon": {"2021-04-05": 1}, "Porto": stay}), [["Lisbon", "Porto"]])  # the same country
+        self.assertEqual(there({"Doha": {"2021-04-05": 1}, "Vienna": {"2021-04-06": 2}}), [["Doha", "Vienna"]])  # nothing says which was the trip
+
     def test_home_month_by_month(self):
         berlin = {f"{y}-{m:02d}-{d:02d}": 1 for y in (2020, 2021) for m in range(1, 13) for d in (3, 17)}
         located = {"Berlin": {day: n for day, n in berlin.items() if not "2021-03" <= day < "2021-06"},
