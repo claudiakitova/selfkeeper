@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { aboutLines, BEGINS, canAdd, draftAbout, firstEmpty, isGuess, ownWordsShown, readOwnWords, shortLine, wroteOf, type AboutLine, type Drafts, type OwnWord, type Slot } from '../../core/about.ts';
+import { aboutLines, BEGINS, canAdd, draftAbout, firstEmpty, hiddenSlots, isGuess, ownWordsShown, readOwnWords, shortLine, wroteOf, type AboutLine, type Drafts, type OwnWord, type Slot } from '../../core/about.ts';
 import { marked } from '../../core/mine.ts';
 import { notThisQuoteKey } from '../../core/think.ts';
 import { goTo } from '../go';
@@ -44,7 +44,7 @@ export function MyLines({ naming }: { naming: ReactNode }) {
   const { mine } = useLife();
   const { drafts, lines } = useAbout();
   const [all, setAll] = useState(false);
-  const folds = lines.length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
+  const folds = lines.length + hiddenSlots(mine).length >= FIRST; // three lines are enough to begin with: the rest, and an empty one, are a tap away
   const empty = firstEmpty(drafts, mine);
   const onlyAdd = lines.length <= FIRST; // nothing more is known: the tap adds a line, and unfolds nothing
   return (

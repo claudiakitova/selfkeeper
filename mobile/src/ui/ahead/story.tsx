@@ -2,6 +2,7 @@
 // rows of one card. The years are the heart of that page, so there are at most four of them, and none when there is nothing to say:
 // the offer to name a first story stands under the years, and so does the way back to what I let rest. A story with a hard name never stands here (core/retold.ts: onlyHere).
 
+import { changesOff } from '../../core/comesup.ts';
 import { againLine, BIG_LINE, doneThemes, markOf, oneQuiet, quietTitle, REST, RESTING } from '../../core/quiet.ts';
 import { hasWords, rowWords } from '../../core/retold.ts';
 import { CHANGED, inShort } from '../../core/shifted.ts';
@@ -21,7 +22,7 @@ export function LookingBack() {
   const mark = quiet ? markOf(mine, quiet, today) : null;
 
   const rows: Line[] = [];
-  if (found?.length) rows.push({ key: 'shifted', title: CHANGED, detail: inShort(found), open: () => goTo('/shifted') });
+  if (found?.length && !changesOff(mine, found.map(({ id }) => id))) rows.push({ key: 'shifted', title: CHANGED, detail: inShort(found), open: () => goTo('/shifted') });
   if (quiet && mark) {
     const detail = mark.state === 'again' ? againLine(mark.day!) : mark.state === 'done' ? RESTING : BIG_LINE;
     rows.push({ key: 'quiet', title: quietTitle(quiet, today), detail, open: () => goTo({ pathname: '/quiet/[theme]', params: { theme: quiet.theme.id } }) });

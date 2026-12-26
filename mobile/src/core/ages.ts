@@ -3,13 +3,13 @@
 // "Grandpa turned 90" tells, together with the day of their birthday (coming.ts). When neither does, the question goes on to
 // the lines about them (known.ts). Nothing is counted on for someone who has died. Phone-only.
 
-import { placeAsked, tellable, tidy, trips, wrote, type TripTold } from './again.ts';
-import { careHidden, type Marks } from './ask.ts';
+import { placeAsked, sameName, tellable, tidy, trips, wrote, type TripTold } from './again.ts';
+import { careHidden, type Entry, type Marks } from './ask.ts';
 import type { Sure } from './coming.ts';
-import { addDays, joined, MONTH_NAMES, monthTitle } from './dates.ts';
+import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
-import { formsOf, them } from './whose.ts';
+import { formsOf, saysBorn, them } from './whose.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
 
@@ -63,6 +63,45 @@ export function theirAge(question: string, life: LeadLife, marks: Marks, named: 
   return answered(russian ? `${shown}: сейчас ${many(turns - 1)}, ${later}.` : `${who} is ${turns - 1}, and ${later}.`);
 }
 
+const BIRTH_WORDS = /(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})/iu;
+/** The line of mine that says they were born, dated that day: "Oskar was born", also when I ask about «Оскару». */
+function birthLine(life: LeadLife, name: string): Entry | undefined {
+  const who = them([name], true, 'dat');
+  const says = (text: string) => saysBorn(text, who) || [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].some(([word]) => sameName(word, name) && saysBorn(text, them([word])));
+  return life.found.find((entry) => wrote(entry) && entry.day.length === 10 && entry.day <= life.today && BIRTH_WORDS.test(entry.text) && says(entry.text) && tellable(life, entry.text) && !life.over?.(entry.day, entry.text));
+}
+
+/** The same from a line of mine that says when they were born. */
+export function ageFromBirth(question: string, life: LeadLife, marks: Marks, named: () => string | null): Reply | null {
+  const said = question.trim().replace(/[\s?!.…]+$/u, '').replace(/’/gu, "'").replace(/ (?:right now|exactly)$/iu, '');
+  const asked = ASKED.map((pattern) => pattern.exec(said)?.groups).find(Boolean);
+  if (!asked || NOBODY.test(asked.who) || /'s(?: |$)/u.test(asked.who)) return null;
+  const name = named();
+  if (name && (marks.gone.has(name) || marks.quiet.has(name))) return null;
+  const russian = ru.isCyrillic(question);
+  const line = birthLine(life, name ?? asked.who);
+  if (!line) return null;
+  const born = Number(line.day.slice(0, 4));
+  const now = Number(life.today.slice(0, 4));
+  const who = name ? firstOf(name) : asked.who.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+  const years = (n: number) => `${n} ${ru.plural(n, 'год', 'года', 'лет')}`;
+  const day = russian ? ru.date(when(line.day)) : when(line.day);
+  const tell = (text: string): Reply => ({ kind: 'answer', say: text, from: 'mine', lines: [line], rest: [], sure: true });
+  const year = asked.n ? born + Number(asked.n) : Number(/(?:19|20)\d\d/u.exec(said)?.[0]) || (/next\s+year|следующем/iu.test(said) ? now + 1 : /last\s+year|прошлом/iu.test(said) ? now - 1 : null);
+  if (year !== null) {
+    const age = year - born;
+    if (age < 0 || age > 110) return null;
+    if (!age) return tell(russian ? `Дата рождения: ${day}.` : `${who} was born on ${day}.`);
+    const over = `${year}${line.day.slice(4)}` <= life.today;
+    return tell(russian ? `В ${year} году ${over ? 'исполнилось' : 'исполнится'} ${years(age)}. Дата рождения: ${day}.` : `${who} was born on ${day}, and ${over ? 'turned' : 'turns'} ${age} in ${year}.`);
+  }
+  if (/^(?:was|did|было|исполнилось)$/iu.test(asked.time ?? '')) return null;
+  const months = (now - born) * 12 + Number(life.today.slice(5, 7)) - Number(line.day.slice(5, 7)) - (life.today.slice(8) < line.day.slice(8) ? 1 : 0);
+  if (months < 1) return tell(russian ? `Дата рождения: ${day}.` : `${who} was born on ${day}.`);
+  const old = months >= 24 ? (russian ? years(Math.floor(months / 12)) : `${Math.floor(months / 12)}`) : russian ? `${months} ${ru.plural(months, 'месяц', 'месяца', 'месяцев')}` : `${months} month${months === 1 ? '' : 's'} old`;
+  return tell(russian ? `Сейчас ${old}. Дата рождения: ${day}.` : `${who} was born on ${day}, and is ${old} now.`);
+}
+
 const GO = '(?:went|were|was|traveled|travelled|flew|visited|drove|took (?:him|her|them)|go|got|came)';
 const AT_TRIP = [
   /^how old (?:was|were) (?:my )?(?<who>\p{L}[\p{L}' -]*?) (?:when|the (?:first |last )?time|as) (?:we|i|they|he|she|\p{L}+(?: and i)?) (?:all |both |first |last )*GO (?:(?:together|on (?:a|our|the|my) (?:trip|vacation|holiday)) )?(?:to |in |at )?(?<where>.+?)(?: together)?$/u,
@@ -89,8 +128,11 @@ export function ageOnTrip(question: string, life: LeadLife, marks: Marks, named:
   const none = (why: string): Reply => ({ kind: 'unknown', why, rest: [], sure: true });
   const who = name ? firstOf(name) : asked.who.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
   const shown = ru.personRu(who).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
-  const next = name && (marks.gone.has(name) || marks.quiet.has(name)) ? undefined : life.coming(life.today, addDays(life.today, 366))
-    .find((one): one is Sure & { born: number; day: string } => one.birthday && !!one.born && !!one.day && (name ? one.person === name : casefold(one.who ?? '') === casefold(asked.who)));
+  const apart_ = !!name && (marks.gone.has(name) || marks.quiet.has(name));
+  const birth = apart_ ? undefined : birthLine(life, name ?? asked.who)?.day;
+  const next = apart_ ? undefined : life.coming(life.today, addDays(life.today, 366))
+    .find((one): one is Sure & { born: number; day: string } => one.birthday && !!one.born && !!one.day && (name ? one.person === name : casefold(one.who ?? '') === casefold(asked.who)))
+    ?? (birth ? { born: Number(birth.slice(0, 4)), day: birth, why: '' } : undefined);
   if (!next) return none(russian ? `${shown}: год рождения здесь не записан, поэтому возраст не посчитать.` : `The year ${who} was born isn’t here, so I can’t count that yet.`);
   if (!there.length) return none(russian ? 'Такой поездки здесь нет, поэтому возраст не посчитать.' : 'That trip isn’t here, so I can’t count that.');
   // of several trips there, the ones my own lines from those days name them on
@@ -99,6 +141,7 @@ export function ageOnTrip(question: string, life: LeadLife, marks: Marks, named:
   const both = there.length > 1 ? there.filter(withThem) : there;
   const those = (both.length ? both : there).slice(0, 3).reverse(); // the oldest first
   const age = (day: string) => Number(day.slice(0, 4)) - next.born - (day.slice(4) < next.day.slice(4) ? 1 : 0);
+  if (those.every(({ start }) => age(start) < 0)) return none(russian ? `Это было раньше: дата рождения ${birth ? ru.date(when(birth)) : next.born}.` : `${who} was born later, ${birth ? `on ${when(birth)}` : `in ${next.born}`}.`);
   if (those.some(({ start }) => age(start) < 0)) return null;
   const at = ({ start, places }: TripTold) => (russian ? `${age(start)} ${ru.plural(age(start), 'год', 'года', 'лет')} (${places.slice(0, 2).map(ru.placeRu).join(', ')}, ${ru.MONTHS[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)})` : `${age(start)} in ${monthTitle(start.slice(0, 7))}`);
   return { kind: 'answer', say: russian ? `${shown}: ${ru.inWords(those.map(at))}.` : `${who} was ${joined(those.map(at))}.${next.why ? ` ${next.why}` : ''}`, from: 'data', lines: those.map(({ entry }) => entry).reverse(), rest: [], sure: true, apart: true };

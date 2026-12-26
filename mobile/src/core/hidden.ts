@@ -6,7 +6,7 @@
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
 
 import { ASKS, hiddenKey, hiddenSlots } from './about.ts';
-import { datesOff, daysOff, setDayOff } from './comesup.ts';
+import { datesOff, daysOff, setDayOff, tookChangesOff } from './comesup.ts';
 import { count, when } from './dates.ts';
 import { takenOut } from './good.ts';
 import { mineKey, saidUnder, thingsOf, type Mine } from './mine.ts';
@@ -15,6 +15,7 @@ import { askKey, questionById, type AskLife } from './questions.ts';
 import { doneThemes, unmark } from './quiet.ts';
 import { notSuggested } from './silence.ts';
 import { shorten } from './story.ts';
+import { CHANGED } from './shifted.ts';
 import { quotesOut } from './think.ts';
 import { NOT_KNOWN } from './undated.ts';
 
@@ -38,6 +39,7 @@ export function hiddenElsewhere(mine: Mine): Elsewhere[] {
     ...(good ? [{ key: 'good', title: 'Something good', detail: `${count(good, 'thing')} I took out`, to: '/good' }] : []),
     ...(lines ? [{ key: 'think', title: 'How I think', detail: `${count(lines, 'line')} I took out`, to: '/think' }] : []),
     ...(places ? [{ key: 'countries', title: 'Countries and towns', detail: `${count(places, 'name')} I took off`, to: '/countries' }] : []),
+    ...(tookChangesOff(mine) ? [{ key: 'changes', title: CHANGED, detail: 'Not on My story', to: '/shifted' }] : []),
     ...(titles ? [{ key: 'undated', title: 'Shows and books without a date', detail: `${count(titles, 'title')} I don’t remember`, to: '/undated' }] : []),
   ];
 }

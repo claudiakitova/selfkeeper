@@ -263,12 +263,18 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   // a hard word in a line of mine from those weeks keeps that line back, not the job
   const work = jobs(life).flatMap((job) => { const all = job.lines.filter(open); return all.length ? [{ ...job, lines: all }] : []; });
   const title = /(?<!\p{L})(?:been|was|as|am) (?:an? )?((?:\p{L}+ )?\p{L}+)$/u.exec(`${kind === 'span' ? 'was ' : ''}${about}`)?.[1];
+  // "since I quit coffee": my own line with every word of it says so, and no job I left does. I asked for it, so it may be told
+  if (kind === 'since' && AT_WORK.test(about) && !working_(about)) {
+    const all = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) || AT_WORK.test(stem));
+    const said = all.length > 1 ? life.found.filter((entry) => wrote(entry) && entry.day.length >= 7 && entry.day <= life.today).filter(({ text }) => all.every((stem) => words(text.split(': ')[0]).includes(stem))) : [];
+    if (said.length) return line(said.sort((a, b) => (day1(a.day) < day1(b.day) ? 1 : -1))[0]);
+  }
   // "the bookshop" is the job whose first day my own line tells: "Started at the bookshop"
   const itsWords = AT_WORK.test(about) ? [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !OF_WORK.has(stem)) : [];
   const company = work.find(({ at }) => at !== undefined && namesIt(about, at))
-    ?? (itsWords.length > 0 && itsWords.length < 4 ? work.find(({ at, lines: all }) => at !== undefined && itsWords.every((stem) => all.some(({ text }) => words(text).includes(stem)))) : undefined)
+    ?? (itsWords.length > 0 && itsWords.length < 4 ? work.find(({ at, lines: all }) => at !== undefined && itsWords.every((stem) => all.some(({ text }) => words(text.split(/[.!?:]\s/u)[0]).includes(stem)))) : undefined)
     ?? (kind === 'span' && title ? work.find(({ lines: all }) => all.some((entry) => entry.kind === 'LinkedIn' && words(title).length > 0 && words(title).every((stem) => words(entry.text.replace(/ at .+$/u, '')).includes(stem)))) : undefined);
-  const working = /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
+  const working = working_(about);
   if (company?.at) {
     // LinkedIn writes a line for each title: the newest "Left" is the one, and one from the month the newest title began is the older title's
     const again = work.some((one) => one !== company && one.at === company.at);
@@ -343,6 +349,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
 }
 
+const working_ = (about: string) => /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
 const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|наконец) )*(?:started|began|adopted|got|bought|rented|brought|joined|took up|signed up|picked up|завел\p{L}*|завёл|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}* на)(?!\p{L})/iu;
 /** What I rented I got, but that doesn't say that I bought it, or began to play it. */
 const RENTED = /(?<!\p{L})rented(?!\p{L})/iu;

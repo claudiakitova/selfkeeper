@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { offNow, readPeople } from '../src/core/ahead-people.ts';
 import { hiddenDates, sureDates } from '../src/core/coming.ts';
-import { COMES_UP, comesUp, dateId, dateKey, dateOff, datesOff, dayOff, daysOff, fromCalendar, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
+import { changesOff, COMES_UP, comesUp, dateId, dateKey, dateOff, datesOff, dayOff, daysOff, fromCalendar, setChangesOff, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
 import { hiddenElsewhere, hiddenThings } from '../src/core/hidden.ts';
 import { letGo } from '../src/core/letgo.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -190,4 +190,15 @@ test('Ask knows where things are stopped, and where what I hid is', () => {
   assert.match(letGo('Удали Лео', life.people, {})?.say ?? '', /Take Leo off People/);
   for (const said of ['Не показывай мне Лео', 'Скрой Лео']) assert.equal(letGo(said, life.people, {})?.person, 'Leo Hart', said);
   for (const said of ["Delete Daniel's birthday", 'Delete everything', 'Удали запись про Анну', 'Remove the tag']) assert.equal(letGo(said, life.people, {}), null, said);
+});
+
+test('what changed: off My story until something else has changed, with the way back in Settings', () => {
+  const now = ['searches:german', 'asked'];
+  assert.equal(changesOff({}, now), false);
+  const off = withMine({}, ...setChangesOff(now, true));
+  assert.equal(changesOff(off, now), true);
+  assert.equal(changesOff(off, ['asked']), true); // one fewer is nothing new
+  assert.equal(changesOff(off, [...now, 'music:new']), false);
+  assert.deepEqual(hiddenElsewhere(off).map(({ title, to }) => [title, to]), [['What changed while I wasn’t looking', '/shifted']]);
+  assert.deepEqual(withMine(off, ...setChangesOff(now, false)), {});
 });

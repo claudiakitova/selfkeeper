@@ -6,6 +6,7 @@ import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { changesOff, setChangesOff } from '../../../core/comesup.ts';
 import type { Note } from '../../../core/life.ts';
 import { marked, mineKey } from '../../../core/mine.ts';
 import { CHANGED, goesUntil, lastYear, noteOf, oneFrom, type Shift } from '../../../core/shifted.ts';
@@ -24,6 +25,8 @@ export default function Shifted() {
   const [just, setJust] = useState<string[]>([]); // said a moment ago to be wrong: the way back stands in its place
   // the made-up life ended a while ago, and says so where it began
   const until = found?.length && source !== 'sample' ? goesUntil(found, files, day) : '';
+  const ids = (found ?? []).map(({ id }) => id);
+  const off = changesOff(mine, ids);
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'What changed' }} />
@@ -45,6 +48,16 @@ export default function Shifted() {
           <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one.</T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
+      ) : null}
+      {ids.length ? (
+        <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+          {off ? (
+            <T kind="small" soft>
+              This isn’t on My story now. It comes back there when something else has changed.
+            </T>
+          ) : null}
+          <Button title={off ? 'Show it on My story again' : 'Take this off My story'} kind="quiet" onPress={() => setMine(...setChangesOff(ids, !off))} />
+        </View>
       ) : null}
       {until ? (
         <T kind="small" soft>

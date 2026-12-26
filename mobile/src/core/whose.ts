@@ -154,6 +154,24 @@ const AFTER_LOST = /^(?:today|yesterday|to|last|this|on|in|too|when|after|at|and
 /** Whether a line says that they died: "Dad died", "Dad's funeral", "we lost Dad", «папа умер», «похороны дяди Коли». */
 export const saysDied = (text: string, who: Them): boolean => deathIn(text)?.(who) ?? false;
 
+/** A line with the name after a family word left out: "Grandma Rosa died" says that Grandma died, when I ask of no other. The name stays
+ * after somebody else's ("Leo's grandma Rosa") and when it isn't one ("Grandma Died"). */
+export function withoutTheName(text: string, who: Them): string {
+  return text.replace(/(?<![\p{L}'’])(\p{L}+)\s+(\p{Lu}\p{Ll}+)(?=(?:['’]s)?(?:[\s,.!?:;]|$))/gu, (all, kin: string, name: string) =>
+    CASES.some((one) => who[one].has(fold(kin))) && !DEATHS.some((word) => word.startsWith(name.toLowerCase())) && !TIME_WORDS.test(name.toLowerCase()) ? kin : all);
+}
+
+/** The day a line of mine gives for their birth: "Oskar was born", «Оскар родился», "Our son Oskar was born". */
+export function saysBorn(text: string, who: Them): boolean {
+  if (!/(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})/iu.test(text)) return false;
+  return pieces(text).some((clause) => {
+    if (UNREAL.test(clause)) return false;
+    const t = tokens(clause);
+    return t.some((one, i) => (one.w === 'born' ? /^(?:was|is|got)$/u.test(t[i - 1]?.w ?? '') && !t[i - 2]?.own && isThem(t, i - 2, 'nom', who)
+      : /^родил(?:ся|ась)$/u.test(one.w) && ((!!t[i - 1] && isThem(t, i - 1, 'nom', who)) || (!!t[i + 1] && isThem(t, i + 1, 'nom', who)))));
+  });
+}
+
 /** The same for a line that is asked about many people: it is taken apart once. Null when it tells of no death. */
 export function deathIn(text: string): ((who: Them) => boolean) | null {
   const low = text.toLowerCase();

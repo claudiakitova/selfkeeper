@@ -167,16 +167,20 @@ function WishCard({ one, onHappened, onGone, onAgain, onRisky, onOut }: { one: W
   const [rewrites, setRewrites] = useState(false);
   const over = one.done !== null || one.gone !== null;
   const asks = writes || (!one.step && !one.apart && !over);
+  // while I put the words right, nothing else in the card asks to be pressed
+  if (rewrites)
+    return (
+      <Card>
+        <T kind="small" soft>{`I wrote it on ${dateIn(one.on, today)}`}</T>
+        <Rewrite typing={`wish:${one.id}:text`} field="wish" label="A big thing I want" words={one.text} onClose={() => setRewrites(false)} onKeep={(words, risky) => (put(one.id, [['text', words], ...(risky ? [RISKY] : [])]), risky ? onRisky() : undefined)} />
+      </Card>
+    );
   return (
     <Card>
       <T kind="small" soft>{`I wrote it on ${dateIn(one.on, today)}`}</T>
-      {rewrites ? (
-        <Rewrite typing={`wish:${one.id}:text`} field="wish" label="A big thing I want" words={one.text} onClose={() => setRewrites(false)} onKeep={(words, risky) => (put(one.id, [['text', words], ...(risky ? [RISKY] : [])]), risky ? onRisky() : undefined)} />
-      ) : (
-        <T kind="heading" header>
-          {one.text}
-        </T>
-      )}
+      <T kind="heading" header>
+        {one.text}
+      </T>
       {asks ? (
         <>
           <T kind="subheading">My first step</T>
@@ -216,7 +220,7 @@ function WishCard({ one, onHappened, onGone, onAgain, onRisky, onOut }: { one: W
         {over || !one.away ? null : <Button title="It happened" label={`It happened: ${one.text}`} kind="quiet" onPress={onHappened} />}
         {over || one.away ? null : <Button title="I’m letting it go" kind="quiet" onPress={onGone} />}
         {over ? <Button title={one.done ? 'It hasn’t happened' : 'I want it again'} label={`${one.done ? 'It hasn’t happened' : 'I want it again'}: ${one.text}`} kind="quiet" onPress={onAgain} /> : null}
-        {rewrites ? null : <Button title="Change the words" label={`Change the words: ${one.text}`} kind="quiet" onPress={() => setRewrites(true)} />}
+        <Button title="Change the words" label={`Change the words: ${one.text}`} kind="quiet" onPress={() => setRewrites(true)} />
         <RemoveIt what={one.text} onPress={onOut} />
       </Small>
     </Card>

@@ -294,18 +294,24 @@ function ChoreCard({
   const [not, setNot] = useState(false);
   const [rewrites, setRewrites] = useState(false);
   const runs = one.running !== null;
+  // while I put the words right, nothing else in the card asks to be pressed
+  if (rewrites && onWords)
+    return (
+      <Card>
+        <T kind="small" soft>
+          {sinceWords(one, today)}
+        </T>
+        <Rewrite typing={`chore:${one.id}:text`} field="chore" label="Something on my list" words={one.text} onClose={() => setRewrites(false)} onKeep={onWords} />
+      </Card>
+    );
   return (
     <Card>
       <T kind="small" soft>
         {sinceWords(one, today)}
       </T>
-      {rewrites && onWords ? (
-        <Rewrite typing={`chore:${one.id}:text`} field="chore" label="Something on my list" words={one.text} onClose={() => setRewrites(false)} onKeep={onWords} />
-      ) : (
-        <T kind="heading" header>
-          {one.text}
-        </T>
-      )}
+      <T kind="heading" header>
+        {one.text}
+      </T>
       {before ? (
         <T kind="small" soft>
           {before}
@@ -332,7 +338,7 @@ function ChoreCard({
           {runs ? <Button title="Stop for now" kind="plain" onPress={onStop} /> : <Button title="Not today" kind="plain" onPress={() => setNot(true)} />}
           {runs ? null : <Button title="It’s done" kind="quiet" onPress={onDone} />}
           {onShow ? <Button title="Show it on Me again" kind="quiet" onPress={onShow} /> : null}
-          {runs || rewrites || !onWords ? null : (
+          {runs || !onWords ? null : (
             <Small>
               <Button title="Change the words" label={`Change the words: ${one.text}`} kind="quiet" onPress={() => setRewrites(true)} />
               {onOut ? <RemoveIt what={one.text} onPress={onOut} /> : null}

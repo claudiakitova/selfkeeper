@@ -56,7 +56,7 @@ export default function People() {
   const found = useMemo(() => searchPeople(life?.people ?? [], query, order, mine), [life, query, order, mine]);
   // "In touch most" only when it isn't the same people as the first rows of Everyone, sorted by messages whatever the
   // order chosen: before, sorting A to Z made the block appear
-  const inTouch = useMemo(() => showInTouch((recent?.people ?? []).map(([name]) => name), life?.people ?? []), [recent, life]);
+  const inTouch = useMemo(() => showInTouch((recent?.people ?? []).map(([name]) => name), stillInTouch(life?.people ?? [], (person) => person.name, mine)), [recent, life, mine]);
   // the same people as on Me, my choice and the app's guess
   const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
   const guess = guessWords(ofMine);

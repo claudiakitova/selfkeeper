@@ -70,6 +70,29 @@ export function notMyAddress(question: string, reply: Reply): Reply | null {
   return { kind: 'unknown', why: isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true };
 }
 
+/** "When was our wedding?" is not answered with "Anna's wedding in Potsdam", nor «когда была моя свадьба?» with «свадьба Ани». */
+const OUR_WEDDING = /(?<!\p{L})(?:my|our|мо[яей]+|наш[ае]й?|у нас|у меня)(?!\p{L}).*(?:wedding|свадьб)/iu;
+const THEIR_WEDDING = /\p{Lu}\p{L}*(?:'s|s') (?:\p{L}+ )?wedding|wedding of (?!me|us)\p{Lu}|[Сс]вадьб\p{L}* (?:у )?\p{Lu}/u;
+export function notMyWedding(question: string, reply: Reply): Reply | null {
+  if (reply.kind !== 'answer' || !OUR_WEDDING.test(question) || !THEIR_WEDDING.test(reply.say.replace(/[’‘`]/gu, "'")) || /(?<!\p{L})(?:my|our|мо[яей]+|наш[ае]й?) (?:own )?(?:wedding|свадьб)/iu.test(reply.say)) return null;
+  return { kind: 'unknown', why: isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: reply.lines };
+}
+
+/** "What did I do when I was 14?", «Где я жила в 14 лет?» as the year I turned that old, when I said when I was born. */
+const AT_AGE = /^((?:what|where|who|how|did|was) .+?),? (?:when i was|at(?: the)? age(?: of)?|at) (\d{1,2})(?: years? old)?$/iu;
+const AT_AGE_RU = /^((?:что|где|куда|кем|с кем|как|чем) .+?),? (?:в (\d{1,2}) (?:лет|года?)|когда мне было (\d{1,2})(?: (?:лет|года?))?)$/iu;
+export function atMyAge(question: string, born: string | null, today: string): { asks: string | null; say: string } | null {
+  const q = question.trim().replace(/[?.!\s]+$/u, '');
+  const russian = isCyrillic(q);
+  const asked = (russian ? AT_AGE_RU : AT_AGE).exec(q);
+  const age = Number(asked?.[2] ?? asked?.[3] ?? NaN);
+  if (!asked || !born || !(age > 0) || (!russian && / at \d+$/iu.test(q) && !/ (?:do|live|work|happen(?:ed)?|happened)[^\d]* at \d+$/iu.test(q))) return null;
+  const year = String(Number(born) + age);
+  // what is still to come can't be told, and isn't guessed
+  if (year > today.slice(0, 4)) return { asks: null, say: russian ? `Это ещё впереди: мне исполнится ${age} в ${year} году.` : `That is still to come: I turn ${age} in ${year}.` };
+  return { asks: russian ? `${asked[1]} в ${year} году?` : `${asked[1]} in ${year}?`, say: russian ? `Мне исполнилось ${age} в ${year} году.` : `I turned ${age} in ${year}.` };
+}
+
 // ---------- the same in other words ----------
 
 /** What I may have written for what I ask: a note says "broke up", "lost", "fought", and the question "break up", "lose", "fight". */
@@ -81,12 +104,18 @@ const DID = new RegExp(`^((?:when|where|why|who|what|how) did )((?:\\S+ and i|i 
 const KIN = '(?:husband|wife|boyfriend|girlfriend|partner|son|daughter|brother|sister|mom|mum|mother|dad|father|grandma|grandmother|grandpa|grandfather|uncle|aunt|cousin|nephew|niece|boss|best friend|cat|dog)';
 const AS_WHO: Record<string, string> = { мужа: 'муж', парня: 'парень', сына: 'сын', брата: 'брат', отца: 'отец', начальника: 'начальник', кота: 'кот', пса: 'пёс', жену: 'жена', девушку: 'девушка', дочь: 'дочь', дочку: 'дочка', сестру: 'сестра', маму: 'мама', тетю: 'тётя', начальницу: 'начальница', кошку: 'кошка', собаку: 'собака' };
 
+// my own wedding, never somebody else's: "Anna's wedding" is left as it is
+const WED = /^(?:(?:when|what day) (?:was|is) )?(?:(?:my|our|the) )?(?:own )?wedding(?: day| date)?$|^when did (?:i|we) (?:marry|wed)(?: \S+)?$|^(?:my|our) marriage$/iu;
+const WED_RU = /^(?:когда )?(?:(?:был[аи]?|у (?:меня|нас)(?: был[аи]?)?|моя|наша) )*свадьба(?: (?:моя|наша|был[аи]?|у (?:меня|нас)))*$|^когда (?:я |мы )?(?:поженились|женился|вышла замуж|расписал\p{L}+)(?: (?:я|мы))?$/iu;
+const WEDDINGS_RU = ['Когда мы поженились?', 'Когда я вышла замуж?', 'Когда я женился?', 'Когда была наша свадьба?'];
+
 /** Other ways to ask the same, tried when nothing was found. */
 export function otherWords(question: string): string[] {
   const q = question.trim().replace(/[?.!\s]+$/u, '').replace(/[’‘`]/gu, "'");
   const low = q.toLowerCase().replace(/ё/gu, 'е');
   const out: string[] = [];
   if (isCyrillic(q)) {
+    if (WED_RU.test(low)) out.push(...WEDDINGS_RU.filter((one) => one.toLowerCase() !== `${low}?`), 'When did I get married?');
     const kin = /^(?:а )?(?:как|кого) (?:зовут|звать) (?:мо(?:его|ю)|нашего|нашу) (\p{L}+)$/u.exec(low)?.[1];
     if (kin && AS_WHO[kin]) out.push(`Кто ${/[ая]$|^дочь$/u.test(AS_WHO[kin]) ? 'моя' : 'мой'} ${AS_WHO[kin]}?`);
     if (/(?<!\p{L})поссорил/u.test(low)) out.push(q.replace(/поссорил/iu, 'поругал'));
@@ -94,6 +123,7 @@ export function otherWords(question: string): string[] {
     if (/^(?:у меня есть|есть ли у меня|какая у меня) аллерги/u.test(low)) out.push('На что у меня аллергия?');
     return out;
   }
+  if (WED.test(q)) out.push('When did I get married?', 'When did we get married?');
   const named = new RegExp(`^(?:what is|what's|whats|tell me) my (${KIN})'?s? (?:name|called)$`, 'iu').exec(q) ?? new RegExp(`^what is my (${KIN}) called$`, 'iu').exec(q);
   if (named) out.push(`Who is my ${named[1].toLowerCase()}?`);
   if (/^(?:am i allergic(?: to (?:anything|something|any .+))?|do i have (?:any |an )?allerg(?:y|ies)|(?:what are )?my allergies)$/iu.test(q)) out.push('What am I allergic to?');
@@ -103,6 +133,10 @@ export function otherWords(question: string): string[] {
   if (/\bargue(?: with)?\b/iu.test(had)) out.push(...['fight', 'quarrel'].map((word) => `${had.replace(/\bargue\b/iu, word)}?`));
   const apart = /^when did (?:i break up with (\S+)|(\S+) and i break up|i and (\S+) break up)$/iu.exec(q);
   if (apart) out.push(`${apart[1] ?? apart[2] ?? apart[3]} and I broke up when?`);
+  // "When did the dishwasher break?" and "The dishwasher broke"
+  const its = new RegExp(`^((?:when|where|why|how) did )((?:the|my|our) [\\p{L} ]+? )(${Object.keys(PAST).join('|')})(?!\\p{L})(.*)$`, 'iu').exec(q);
+  if (its) out.push(`${its[1]}${its[2]}${PAST[its[3].toLowerCase()]}${its[4]}?`);
+  for (const [one, other] of [[/\bapartment\b/iu, 'flat'], [/\bflat\b/iu, 'apartment'], [/\blicence\b/iu, 'license'], [/\blicense\b/iu, 'licence'], [/\bpass(?:ed)? my driving (?:test|exam)\b/iu, 'get my driving license'], [/\bget my (?:driving |driver'?s )?licen[cs]e\b/iu, 'pass my driving test']] as const) if (one.test(q)) out.push(`${q.replace(one, other)}?`);
   const did = DID.exec(q);
   if (did) out.push(`${did[1]}${did[2]}${PAST[did[3].toLowerCase()]}${did[4]}?`);
   return [...new Set(out)].filter((one) => one.toLowerCase() !== question.toLowerCase());

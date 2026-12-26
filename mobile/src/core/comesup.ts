@@ -6,7 +6,7 @@
 
 import { when } from './dates.ts';
 import { markOf } from './markof.ts';
-import { marked, mineKey, saidUnder, type Mine } from './mine.ts';
+import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
 
 /** In the order the page has them. */
 export const COMES_UP = ['memories', 'dates', 'people', 'card', 'questions'] as const;
@@ -67,6 +67,18 @@ export function datesOff(mine: Mine, texts: ReadonlyMap<string, string> = new Ma
 }
 /** What I hid that came from the phone's calendar: with "Turn off and take it out" its marks go too. */
 export const fromCalendar = (mine: Mine): string[] => saidUnder(mine, 'up:not:date:').flatMap(([id, words]) => (words.startsWith('calendar') ? [mineKey.upNot('date', id)] : []));
+
+// ---------- what changed, on My story ----------
+
+const CHANGES = mineKey.upNot('story', 'changes');
+/** Whether the row about what changed is off My story: I took it off, and nothing new has changed since. `ids`: the changes there are now. */
+export const changesOff = (mine: Mine, ids: readonly string[]): boolean => {
+  const seen = said(mine, CHANGES)?.split(' ');
+  return !!seen && ids.every((id) => seen.includes(id));
+};
+export const setChangesOff = (ids: readonly string[], off: boolean): [key: string, words: string | null] => [CHANGES, off ? ids.join(' ') : null];
+/** Whether I took it off, whatever has changed since: Settings names it, with the way there. */
+export const tookChangesOff = (mine: Mine): boolean => marked(mine, CHANGES);
 
 /** The marks here, for what is worked out again only when one of them changes (thisday.ts: marksOf). */
 export const upMarks = (mine: Mine): [key: string, words: string][] => saidUnder(mine, 'up:').map(([rest, words]) => [`up:${rest}`, words]);

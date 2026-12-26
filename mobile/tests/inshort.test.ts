@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import type { Entry } from '../src/core/ask.ts';
 import { inFull, livedThere, movesTold, otherWords } from '../src/core/inshort.ts';
+import { saysBorn, saysDied, them, withoutTheName } from '../src/core/whose.ts';
 import { typedOut } from '../src/core/hasty.ts';
 import { everydayTold } from '../src/core/noanswer.ts';
 import { mentions } from '../src/core/person.ts';
@@ -69,6 +70,14 @@ test('the same in other words finds what my note says', async () => {
   assert.equal(movesTold('When did I move?', [{ place: 'Berlin', from: '2019-01' }]), null);
 });
 
+test('my wedding, in whatever words I ask, and never somebody else’s', async () => {
+  const ours = small({ people: ['Leo Hart'], notes: [['2017-06-17', 'Leo and I got married', '']] });
+  for (const question of ['wedding', 'When was our wedding?', 'When did I marry Leo?', 'Когда мы поженились?', 'свадьба']) assert.match(say(await ours(question)), /Leo and I got married/u, question);
+  const theirs = small({ people: ['Anna Berg'], notes: [['2018-06-17', "Anna's wedding in Potsdam", '']] });
+  for (const question of ['When was our wedding?', 'When did I get married?', 'Когда мы поженились?']) assert.equal((await theirs(question)).kind, 'unknown', question);
+  assert.match(say(await theirs("When was Anna's wedding?")), /Potsdam/u);
+});
+
 test('only the trips to the place I ask about stand under the answer, and my address is mine', async () => {
   const been = await irene()('Have I been to Portugal?');
   assert.ok(been.kind === 'answer' && been.lines.length === 1 && been.lines.every(({ text }) => /Portugal/u.test(text)) && been.rest.some(({ text }) => /Poland/u.test(text)));
@@ -84,4 +93,28 @@ test('a name is found in every Russian case, and a family word in small letters 
   assert.deepEqual(found('Мама', 'Подарок маме', 'Мамонт в музее', 'День рождения мамы Лео', 'звонила его мама'), ['Подарок маме']);
   assert.deepEqual(found('Mom', "Dinner at mom's", "Leo's mom called", 'moment of peace', 'Mom called'), ["Dinner at mom's", 'Mom called']);
   assert.deepEqual(found('Will', 'I will go', 'Will came'), ['Will came']);
+});
+
+test('my own notes answer: a death by the family word, an age from a birth, a month’s note, what I quit, and the year I was that old', async () => {
+  const ask = small({ people: ['Leo Hart', 'Mom'], said: [['2024-08-10', 'Leo Hart', 'Leo Hart', 'see you on Sunday']], notes: [
+    ['1994-05-01', 'I was born in Potsdam', ''], ['2008-09-01', 'Started school in Berlin', ''], ['2018-03-02', 'Grandma Rosa died', 'She was 91.'], ['2022-10-05', 'Oskar was born', 'At 4 in the morning.'],
+    ['2019-03-02', 'First day at the bookshop. Smells like paper and coffee.', ''], ['2023-01-20', 'Got my driving license', ''], ['2024-08', 'Two weeks at the lake with Anna', ''], ['2025-11-11', 'Quit coffee', ''], ['2026-03-03', 'Bought the flat on Linden street', ''], ['2026-12-20', 'The dishwasher broke', ''],
+  ] });
+  for (const [question, found] of [
+    ['When did my grandma die?', /Grandma Rosa died/u], ['When did Grandma Rosa die?', /Grandma Rosa died/u], ['Когда умерла бабушка?', /Grandma Rosa died/u],
+    ['How old is Oskar?', /^Oskar was born on Oct 5, 2022, and is 4 now\.$/u], ['How old was Oskar in 2025?', /turned 3 in 2025/u], ['How old will Oskar be in 2030?', /turns 8 in 2030/u], ['Сколько лет Оскару?', /^Сейчас 4 года\./u],
+    ['What did I do in August 2024?', /Two weeks at the lake/u], ['How long since I quit coffee?', /^One year and one month, since November 11, 2025/u],
+    ['When did the dishwasher break?', /dishwasher broke/u], ['When did I buy my apartment?', /Linden street/u], ['When did I get my driving licence?', /driving license/u], ['When did I pass my driving test?', /driving license/u],
+    ['What did I do when I was 14?', /^I turned 14 in 2008\. .*Started school/u], ['Что я делала в 14 лет?', /^Мне исполнилось 14 в 2008 году\. .*Started school/u], ['What did I do when I was 40?', /^\? That is still to come: I turn 40 in 2034\.$/u],
+    ['When did Mom die?', /^\? Nothing here says that Mom passed away/u], ['How old is my son?', /^\? Nothing here says how old my son is\.$/u], ['How long since I quit smoking?', /^\? Nothing here says so\.$/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), found, question);
+});
+
+test('a family word with a name after it is still somebody else’s when a line says so', () => {
+  const grandma = them(['grandma']);
+  assert.equal(saysDied(withoutTheName('Grandma Rosa died', grandma), grandma), true);
+  assert.equal(saysDied(withoutTheName('Бабушка Роза умерла', grandma), grandma), true);
+  for (const line of ["Leo's grandma Rosa died", "Grandma Rosa's cat died", 'Grandma Rosa came and the car died']) assert.equal(saysDied(withoutTheName(line, grandma), grandma), false, line);
+  assert.equal(saysBorn("Oskar's sister was born", them(['Oskar'])), false);
+  assert.equal(saysBorn('Оскар родился', them(['Оскар'])), true);
 });

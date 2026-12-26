@@ -20,7 +20,7 @@ import { casefold } from './text.ts';
 import { letRest } from './themes.ts';
 import { mayMention, namesGone } from './thisday.ts';
 import { undatedItems } from './undated.ts';
-import { ageSaid, chatSaysDied, DEATH_WORDS, formsOf, MEETING_WORDS, saysDied, saysMet, them, type Them } from './whose.ts';
+import { ageSaid, chatSaysDied, DEATH_WORDS, formsOf, MEETING_WORDS, saysDied, saysMet, them, withoutTheName, type Them } from './whose.ts';
 import * as ru from './words.ts';
 
 /** What known.ts needs from lead.ts: how a line is said, my own lines, and the lines that name someone. */
@@ -181,7 +181,9 @@ function caught(patterns: RegExp[], given: string): string | null {
 }
 
 /** A name as a sentence says it: a family word with a capital ("Mom"), "my cat" as it is, a full name by its first. */
-const plainName = (typed: string) => (/^(?:my|the)\s/iu.test(typed) ? typed.toLocaleLowerCase() : capital(typed));
+/** "my son" isn't called Son, as Mom is called Mom. */
+const NOT_A_NAME = /^(?:son|daughter|child|baby|kid|brother|sister|husband|wife|partner|boyfriend|girlfriend|cousin|nephew|niece|cat|dog|boss|friend)$/iu;
+const plainName = (typed: string) => (NOT_A_NAME.test(typed) ? `my ${typed.toLocaleLowerCase()}` : /^(?:my|the)\s/iu.test(typed) ? typed.toLocaleLowerCase() : capital(typed));
 
 /** My name, who I am, how old I am and what I may have forgotten: none of them needs a search of my life, so none makes
  * one (asked.ts asks here first). `own` gives my own lines, for the one that reads them. */
@@ -301,6 +303,9 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     const other = !evidence && !name && !theirs && names.length && kinOf(kin) ? them([kin]) : null;
     const inIt = (text: string, word: string) => { const said = new Set(ru.fold(text).split(/[^\p{L}\p{N}]+/u)); return formsOf(them([word])).some((form) => said.has(ru.fold(form))); };
     const under = other ? tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, other) && !ofAnother(entry.text, kin) && names.every((word) => inIt(entry.text, word))) : undefined;
+    // "When did Grandma die?" and my note "Grandma Rosa died": nobody else in my chats is called that
+    const alone = !evidence && !under && !name && !theirs && !names.length && who_ && kinOf(kin) ? tools.has(DEATH_WORDS).find((entry) => saysDied(withoutTheName(entry.text, who_), who_)) : undefined;
+    if (alone) return answered(tools.phrase(alone, russian), 'mine', [], []);
     if (under) return answered(tools.phrase(under, russian), 'mine', [], []);
     if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
     if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);
@@ -314,7 +319,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   }
 
   // ---------- how old someone is ----------
-  const old = caught(OLD, text);
+  // "how old was Oskar in 2025": the last word caught may be "in"
+  const old = caught(OLD, text)?.replace(/\s+(?:in|on|at|when|by|now|today|then)$/iu, '') ?? null;
   if (old && tools.people < 2) {
     const gone = name ? (marks.gone.get(name) ?? null) : null;
     const who = name ? firstOf(name) : plainName(old);
