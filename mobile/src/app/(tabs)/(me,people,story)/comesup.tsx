@@ -67,13 +67,13 @@ export default function WhatComesUp() {
             const now = back.find((each) => each.one.key === one.key);
             const last = i === shown.length - 1;
             return now ? (
-              <RemovedRow key={one.key} title={`${one.title} is back.`} detail="" last={last} onUndo={() => (keep(now.was), setBack(back.filter((each) => each !== now)))} />
+              <RemovedRow key={one.key} title={one.done ?? `${one.title} is back.`} detail="" last={last} onUndo={() => (keep(now.was), setBack(back.filter((each) => each !== now)))} />
             ) : (
               <BackRow
                 key={one.key}
                 title={one.title}
                 detail={one.detail}
-                back="Bring it back"
+                back={one.tap ?? 'Bring it back'}
                 last={last}
                 onPress={() => {
                   setBack([...back, { one, was: one.back.map(([key]) => [key, mine[key] ?? null]) }]);

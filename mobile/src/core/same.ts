@@ -679,6 +679,17 @@ const SKIPPED = 'sameskip:';
 /** "Skip" to a pair: I'm not sure, or don't want to see it. Never asked again, and nothing is said about whether they are one person. */
 export const skipKey = (a: string, b: string): string => `${SKIPPED}${notSameKey(a, b).slice(NOT_SAME.length)}`;
 
+/** The marks of the pairs I skipped, without those I have joined by hand since: Settings has them in one row, to be asked again. */
+export function skippedPairs(mine: Mine): string[] {
+  const to = joins(mine);
+  const kept = (name: string) => to.get(name) ?? name;
+  return Object.keys(mine).filter((key) => {
+    if (!key.startsWith(SKIPPED) || !marked(mine, key)) return false;
+    const [a, b] = key.slice(SKIPPED.length).split('\n');
+    return kept(a) !== kept(b);
+  });
+}
+
 const LATER_DAYS = 30;
 /** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
 export const laterKey = (a: string, b: string): string => `samelater:${notSameKey(a, b).slice(NOT_SAME.length)}`;

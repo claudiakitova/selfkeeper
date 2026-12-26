@@ -14,6 +14,7 @@ import { meCard } from '../src/core/me-ahead.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { askLife, homesNotAsked, putOff, pickQuestion, questionById, TIRED_DAYS, undoPutOff } from '../src/core/questions.ts';
+import { joining, skipKey } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { hideWriting, silentToday, type Know } from '../src/core/silence.ts';
 import { aboutTheApp } from '../src/core/theapp.ts';
@@ -160,6 +161,15 @@ test('the question about two names, hidden on People, is first in the list, and 
   const [first, second] = hiddenThings(mine, askLife(life, []));
   assert.deepEqual([first.title, second.title], ['The question “Same person?”', 'Leo Hart']);
   assert.equal(sameOff(keep(mine, first.back)), false);
+});
+
+test('the pairs I skipped are one row, without those I joined since, and can be asked about again', () => {
+  const mine = keep({}, [[skipKey('Leo Hart', 'Leo H.'), '2027-01-02'], [skipKey('Anna Berg', 'anna.berg.design'), '2027-01-02']]);
+  const [row, ...rest] = hiddenThings(mine, askLife(life, []));
+  assert.deepEqual([row.title, row.detail, rest.length], ['Names I skipped', '2 pairs that “Same person?” doesn’t ask about', 0]);
+  assert.deepEqual(keep(mine, row.back), {});
+  const joined = keep(mine, joining(mine, 'Leo H.', 'Leo Hart'));
+  assert.equal(hiddenThings(joined, askLife(life, []))[0].detail, '1 pair that “Same person?” doesn’t ask about');
 });
 
 test('a memory I hid is known by how it begins, and pages with a list of their own are named', () => {
