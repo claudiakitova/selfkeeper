@@ -34,6 +34,7 @@ import {
   skipKey,
   suggestWords,
   takeApart,
+  worthAsking,
 } from '../../core/same.ts';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, T } from '../kit';
@@ -355,15 +356,15 @@ function Side({ person, stacked }: { person: Person; stacked: boolean }) {
 /**
  * On People, under My people: "Same person?" about one person at a time, with every name spelled the same on one card:
  * "Yes, the same", "No" and, when I'm not sure or don't want to see them, "Skip". Neither is asked again; on a person's page I
- * can still join them (SamePerson). Nothing is joined without my tap. Shows
- * nothing when there is nobody to ask about.
+ * can still join them (SamePerson). Names with only one or two messages aren't asked about. Nothing is joined without my
+ * tap. Shows nothing when there is nobody to ask about.
  */
 export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
   const { mine, setMine, today } = useLife();
   // the pairs are worked out once per life; what I said is only a filter over them
   const pairs = pairsOf(life);
   const byName = useMemo(() => new Map(life.people.map((p) => [p.name, p] as const)), [life]);
-  const question = useMemo(() => oneQuestion(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join))), [pairs, mine, today, byName]);
+  const question = useMemo(() => oneQuestion(worthAsking(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join)), (name) => byName.get(name)?.messages ?? 0)), [pairs, mine, today, byName]);
   if (!question) return null;
   const { keep, join } = question;
   const people = [keep, ...join].map((name) => byName.get(name) as Person);

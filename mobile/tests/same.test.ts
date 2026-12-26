@@ -39,6 +39,7 @@ import {
   sameSuggestions,
   joinWords,
   suggestWords,
+  worthAsking,
   sameText,
   withMaybeGone,
 } from '../src/core/same.ts';
@@ -180,6 +181,19 @@ test('one person with several names is one question, and one answer settles it',
   // two bare first names are never put together with a third
   assert.deepEqual(oneQuestion(likelyPairs([person('Anna Berg', 9), person('Anna', 3)])), { keep: 'Anna Berg', join: ['Anna'] });
   assert.equal(oneQuestion([]), null);
+});
+
+test('a name with only one or two messages is not asked about, unless its card is asked anyway', () => {
+  const people = [person('Leo Hart', 900), person('Leo H.', 2), person('Sofia Lind', 40), person('Sofia', 3), person('Anna Berg', 1), person('aberg', 1)];
+  const count = (list: Person[]) => (name: string) => list.find((p) => p.name === name)?.messages ?? 0;
+  const pairs = likelyPairs(people);
+  assert.equal(pairs.length, 3);
+  assert.deepEqual(worthAsking(pairs, count(people)), [{ keep: 'Sofia Lind', join: 'Sofia' }]);
+  // spelled the same as a name I am asked about: on that card too, so one answer settles both
+  const more = [person('Leo', 900), person('Leo HART', 2), person('Instagram · Leo Hart', 90)];
+  const question = oneQuestion(worthAsking(sameSuggestions(likelyPairs(more), {}, '2026-12-25'), count(more)));
+  assert.deepEqual([question?.keep, [...(question?.join ?? [])].sort()], ['Leo', ['Instagram · Leo Hart', 'Leo HART']]);
+  assert.deepEqual(worthAsking([], () => 0), []);
 });
 
 test('a No holds after one of the two is joined to a third name', () => {

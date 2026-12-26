@@ -643,11 +643,26 @@ export const laterKey = (a: string, b: string): string => `samelater:${notSameKe
 export function oneQuestion(ask: Maybe[]): { keep: string; join: string[] } | null {
   const first = ask[0];
   if (!first) return null;
-  const spelled = (name: string) => nameWords(name.replace(SERVICE, ''));
-  const words = spelled(first.join);
-  if (words.length < 2) return { keep: first.keep, join: [first.join] };
-  const same = ask.filter((pair) => pair.keep === first.keep && spelled(pair.join).join(' ') === words.join(' '));
-  return { keep: first.keep, join: same.map((pair) => pair.join) };
+  const card = cardOf(first);
+  return { keep: first.keep, join: ask.filter((pair) => cardOf(pair) === card).map((pair) => pair.join) };
+}
+
+/** Pairs with the same words here are one question. */
+function cardOf({ keep, join }: Maybe): string {
+  const words = nameWords(join.replace(SERVICE, ''));
+  return `${keep}\n${words.length < 2 ? join : words.join(' ')}`;
+}
+
+/** So many messages a name has before People asks whether it is somebody else too. */
+const ENOUGH = 3;
+/**
+ * The pairs worth a question on People: a name with only one or two messages isn't asked about, unless it is spelled the
+ * same as one on a card that is asked anyway. On a person's page I can still join them. `messages` is how many a name has.
+ */
+export function worthAsking(ask: Maybe[], messages: (name: string) => number): Maybe[] {
+  const enough = (name: string) => messages(name) >= ENOUGH;
+  const cards = new Set(ask.filter((pair) => enough(pair.keep) && enough(pair.join)).map(cardOf));
+  return ask.filter((pair) => cards.has(cardOf(pair)));
 }
 
 /** What to write when all the names of a question are one person: each joined in turn (joining), the later ones knowing
