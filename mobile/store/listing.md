@@ -28,11 +28,11 @@ Add a chat, and you can ask about people. "What did Grandpa write to me?" shows 
 
 IN THE APP
 • Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong. Under them, a button to ask, and this week in another year beside your line about today.
-• Today: this day in your other years, birthdays coming up, and someone you haven't written to in a while. With Calendar, Reminders and Apple Health on, also what's next and how you slept.
-• My 2027: birthdays, how long it has been since you met someone, moved or took a trip, your plans and your calendar, with the days left until the nearest one. Photos with places, a few notes or a longer chat with a friend are enough for the first dates.
-• My story: your years, as numbers filled with your photos, and a page for every trip.
-• People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply, and you send it yourself.
-• I'm having a hard day: a quiet page in large type with your people, one of them a tap away if you typed in their number or have it in Contacts, and a note you left yourself on a better day. Emergency numbers and crisis lines are there too.
+• Ahead of me: write down what you dread, and it stays closed until the day after, then asks how it really was. Big things you want, each with one small first step. Places that keep coming up in your searches. Chores, with a clock for how long they really take.
+• My 2027: birthdays, how long it has been since you met someone, moved or took a trip, your plans and your calendar.
+• My story: your years, as numbers filled with your photos, a page for every trip, what changed slowly while you weren't looking, and the stories you keep telling.
+• People: a page for each person, with kind things they wrote to you. It shows who you haven't written to in a long while, and plans that never got a day. If you don't know what to write back, it finds how you answered a message like that before. On iPhones with Apple Intelligence it can draft the reply. You send everything yourself.
+• I'm having a hard day: a quiet page in large type with your people, a note you left yourself on a better day, emergency numbers and crisis lines.
 
 WHAT YOU ADD, AND HOW LONG IT TAKES
 Photos are enough to start. A photo gives a place only if the camera saved one.
@@ -68,29 +68,32 @@ Primary: Lifestyle. Secondary: Photo & Video.
 
 ## What's new (version 0.2.1)
 
-There are three tabs now: Me, My story and People. Me shows who you are in a few lines, a button to ask, and a small notebook: this week in another year on one page, a line about today on the other. What was in Today is behind a row on Me.
+There are three tabs now: Me, My story and People.
 
-My story shows your years as numbers filled with your own photos. Next year is an outline, and it opens the dates you already know.
+Me has a new part, Ahead of me. Write down something you dread, and it stays closed until the day after. Then it asks once how it really was. Write down a big thing you want, with one small first step. See which places keep coming up in your searches and posts. Say whether you expect to move, and see how it went for other people who said the same. Chores have a list of their own, with a clock for how long they really take. If you turned on Reminders, the ones without a date now wait there too.
+
+People shows who you haven't written to in a long time, with the last thing you wrote to each other, and plans you both said yes to that never got a day. You choose where your words go and press send yourself. Anyone can be taken off the list, and when two names may be one person, you can skip the question for good.
+
+My story shows your years as numbers filled with your own photos. Above them is what changed slowly over the years, a big theme that has gone quiet, and the stories you keep telling, once you give them a name.
 
 On iOS 27, new messages and notes can come in by themselves: the shortcut has an automation now, and once it is on, it runs whenever you open Selfkeeper.
 
-Ask answers more of the plain questions: "What was the last message in Book club?", "What does Grandpa write most?", "What did Leo and I write first?", "What day is it?" When you ask for a date to come and nothing here knows one, it says so before it tells you about the last time. "Will Leo and I still be writing?" no longer gets a percentage. It says in how many of the last twelve months you wrote.
-
-If something can't wait, like a heart attack, the emergency numbers come first. Someone who has died, or someone you call your ex, is no longer offered as a person to write to.
+Ask answers many more plain questions: "What does Grandpa write most?", "What did Leo and I write first?", "What did I search for?" If something can't wait, like a heart attack, the emergency numbers come first. On a hard day, one button opens a short message to someone close, ready to send. It also knows what is on your list, what you want and what you're dreading. Someone who has died, or someone you parted from, is no longer offered as a person to write to.
 
 ## Screenshots, in this order
 
-Each has its line above the phone. All of them show Irene's made-up life.
+Each has its line above the phone. All of them show Irene's made-up life on January 19, 2027.
 
 1. Me: Reclaim your digital self
 2. Ask, "What did Grandpa write to me?": Ask what anyone wrote to you
 3. My 2027: See what's coming in your 2027
-4. Add to my digital self: Bring in your messages and notes
-5. Ask, "When did I meet Leo?": Ask when you met someone
-6. Grandpa's page: Keep what your people wrote to you
+4. What changed: See what changed slowly over the years
+5. After a long silence: Write to someone after a long silence
+6. What am I dreading?: What you dreaded, and how it really went
 7. My story: Your years, back to your first photo
-8. The Lisbon trip: Every trip gets its own page
-9. A hard day: A quiet page for a hard day
+8. Grandpa's page: Keep what your people wrote to you
+9. Add to my digital self: Bring in your messages and notes
+10. A hard day: A quiet page for a hard day
 
 ## Header picture
 
