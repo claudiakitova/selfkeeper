@@ -48,6 +48,12 @@ const OF_SOMEBODY_RU = /^(?:(?:а|и|но|теперь|сегодня|иногд
 
 /** A question typed with no question mark. */
 const QUESTION = /^(?:(?:and|so|but|hey|ok|а|и|но|ну) )*(?:who|whom|whose|what|when|where|why|how|which|did|do|does|is|are|am|was|were|have|has|had|can|could|will|would|should|may|кто|кого|кому|с кем|о чем|что|чего|когда|где|куда|откуда|почему|зачем|сколько|как|как(?:ой|ая|ое|ие|ую|ого)|чей|чья|чье|чьи|есть ли|\p{L}+ ли)(?!\p{L}|')|(?<!\p{L})(?:сколько(?!\p{L})|(?:когда|где|куда|кто|почему|какой|какая)$)/u;
+/** The same with a day said first: "Saturday what did I do", «в субботу что было», «вчера у меня было что нибудь». "Today someone left" and
+ * «сегодня что то грустно» tell. */
+const DAY_THEN_QUESTION = any([
+  "^(?:(?:and|so|but|ok) )*(?:(?:on|last|this|this past) )*(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|yesterday|today|last night|last week(?:end)?|this week(?:end)?)(?: (?:morning|afternoon|evening|night))? (?:what|who|whom|where|how (?:many|much|long))(?:'s|s)? (?:did|do|was|were|am|is|are|have|happened|i|we)(?!\\p{L}|')",
+  '^(?:(?:а|и|ну) )*(?:(?:(?:во?|на) )?(?:(?:прошл|эт)\\p{L}{1,3} )?(?:воскресень[ея]|понедельник|вторник|сред[уа]|четверг|пятниц[уа]|суббот[уа]|выходны[ех]|неделе)|вчера|позавчера|сегодня)(?: (?:утром|днем|вечером|ночью))? (?:у меня )?(?:(?:что|кто|где|куда|кому|с кем|чем|сколько)(?: (?:я|мы|у меня|со мной))? (?:был[аои]?|есть|дела\\p{L}+|писал[аи]?|ходил[аи]?|ездил[аи]?|происходило|случилось|произошло|прошл[аои]|прошел|шагов)(?!\\p{L})|был[ои] (?:что|какие))(?!\\p{L})',
+]);
 const TIME = "(?:19|20)\\d\\d|(?:january|february|march|april|june|july|august|september|october|november|december)(?!\\p{L})|(?:in|of|since|last|this) may(?!\\p{L})|(?:январ|феврал|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр)\\p{L}*|март(?:а|е|у)?(?!\\p{L})|(?<=(?:в|с|до|к|этого|прошлого) )ма(?:е|я)(?!\\p{L})";
 const ASKED = '(?:year|month|day|week|date|time|age|city|town|country|place|job|name|number|order|season)s?';
 /** Words that ask, though no question mark says so and the sentence begins like a told one: a question word after its preposition
@@ -75,7 +81,7 @@ const asksForSomething = (said: string, russian: boolean): boolean => (russian ?
 /** A sentence about me or somebody, and no search. */
 function isTold(question: string, russian: boolean): boolean {
   const said = plain(question);
-  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || asksForSomething(said, russian)) return false;
+  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || DAY_THEN_QUESTION.test(said) || asksForSomething(said, russian)) return false;
   if (russian ? SEARCH_RU.test(said) || (NOUN_FIRST_RU.test(said) && !SAYS_RU.test(said)) : SEARCH.test(said) || (NOUN_FIRST.test(said) && !SAYS.test(said))) return false;
   return tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said);
 }

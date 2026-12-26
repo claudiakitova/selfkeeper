@@ -95,8 +95,8 @@ function written(what: string, life: LeadLife): LeadLife['found'][number] | unde
 /** What I wrote down for today, asked for as something ahead. */
 const isToday = (line: LeadLife['found'][number], russian: boolean): Reply => ({ kind: 'answer', say: russian ? `Это запланировано на сегодня: «${clip(line.text, 24)}».` : `It is planned for today: “${clip(line.text, 24)}”.`, from: line.kind === 'calendar' ? 'calendar' : 'mine', lines: [line], rest: [], sure: true });
 
-const TURNS = [/^(?:my )?(?<who>\p{L}[\p{L}' -]*?) (?:turns?|will turn|is|will be|gets|becomes) (?<n>\d{1,3})(?: years old)?$/u, /^(?:(?:того|тех пор),? (?:как|когда) )?(?:мо(?:ей|ему) )?(?<who>\p{L}[\p{L} -]*?) (?:исполнится|будет|исполняется) (?<n>\d{1,3})(?: (?:год|года|лет))?$/u];
-/** "until Grandpa turns 94": the birthday it is on, when I know the year they were born. */
+const TURNS = [/^(?:my )?(?<who>\p{L}[\p{L}' -]*?) (?:turns?|will turn|is|will be|gets|becomes) (?<n>\d{1,3})(?: years old)?$/u, /^(?:my )?(?<who>\p{L}[\p{L} -]*?)(?:'s|'|s)? (?<n>\d{1,3})(?:st|nd|rd|th) (?:birthday|b-?day)$/u, /^(?<n>\d{1,3})(?:[ -]?(?:ти|и|х))?[ -]?лети[яюе] (?:мо(?:ей|его) )?(?<who>\p{L}[\p{L} -]*?)$/u, /^(?<n>\d{1,3})(?:[ -]?(?:го|ого))? дн(?:я|ю) рождения (?:мо(?:ей|его) )?(?<who>\p{L}[\p{L} -]*?)$/u, /^(?:(?:того|тех пор),? (?:как|когда) )?(?:мо(?:ей|ему) )?(?<who>\p{L}[\p{L} -]*?) (?:исполнится|будет|исполняется) (?<n>\d{1,3})(?: (?:год|года|лет))?$/u];
+/** "until Grandpa turns 94", "until Grandpa's 94th birthday": the birthday it is on, when I know the year they were born. */
 function turning(what: string, life: LeadLife): string | null {
   const asked = TURNS.map((one) => one.exec(what)?.groups).find(Boolean);
   if (!asked) return null;
