@@ -55,7 +55,7 @@ const ON_RU = ['воскресенье', 'понедельник', 'вторни
 /** Only a weekday is typed: "what about Saturday?", "and on Saturday", «а в субботу?». */
 const ONLY_WEEKDAY = [
   new RegExp(`^\\s*(?:(?:and|but|ok|okay|so|then)[ ,]+)*(?:(?:what|how) about[ ,]+)?(?:(?:on|for|this) )*(${WEEKDAYS.join('|')})[\\s?!.…]*$`, 'iu'),
-  new RegExp(`^\\s*(?:(?:а|и|ну)[ ,]+)*(?:(?:что )?насч[её]т )?(?:(?:во?|на) )?(?:эт\\p{L}{1,3} )?(${WEEKDAYS_RU.join('|')})\\p{L}{0,2}[\\s?!.…]*$`, 'iu'),
+  new RegExp(`^\\s*(?:(?:а|и|ну)[ ,]+)*(?:(?:что )?насч[её]т )?(?:(?:во?|на) )?(?:эт\\p{L}{1,3} )?(${WEEKDAYS_RU.join('|')})\\p{L}{0,2}(?: что)?[\\s?!.…]*$`, 'iu'),
 ];
 /** The one day a question is about. */
 const ITS_DAY = [

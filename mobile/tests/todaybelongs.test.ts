@@ -107,7 +107,8 @@ test('whether it is somebody’s birthday today', async () => {
   await each(irene(), [
     ["Is it Anna's birthday today?", 'No, Anna’s birthday is on March 13.'], ['Сегодня день рождения мамы?', 'Нет. Мама: день рождения 9 мая.'],
     ['Is it my birthday today?', /^\? My own birthday isn’t in my data\./u],
-    ['Whose birthday is it today?', /^The next birthdays are/u],
+    ['Whose birthday is it today?', "No birthday is written down here for today. Anna's birthday is on March 13. Mom's birthday is on May 9."],
+    ['кого сегодня поздравить', /^На сегодня дней рождения здесь не записано\. 13 марта/u],
   ]);
 });
 

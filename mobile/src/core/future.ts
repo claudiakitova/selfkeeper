@@ -16,6 +16,7 @@ import { saidDates, type Sure } from './coming.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, thousands, when } from './dates.ts';
 import { joinedRu, myBirthYear, NOT_YET as NOT_YET_SAID } from './known.ts';
 import { hurts } from './gentle.ts';
+import { birthdaysOn } from './hadbirthday.ts';
 import { isEx } from './kin.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import type { Person } from './life.ts';
@@ -164,8 +165,8 @@ const OF_MINE = /^(?:(?:and|so|but|ok)\s+)*(?:what|which|who|whom|where|when|why
 // ---------- a day, a week or a month ahead ----------
 
 /** `month` is the month a guess can be about, and `part` says the time asked about is longer than that. `eve`: New Year's Eve
- * and January 1, which have guesses of their own. */
-export type Soon = { from: string; until: string; en: string; ru: string; month: string | null; part?: true; eve?: true };
+ * and January 1, which have guesses of their own. `days`: a week, a weekend or a month, still a time ahead on its last day. */
+export type Soon = { from: string; until: string; en: string; ru: string; month: string | null; part?: true; eve?: true; days?: true };
 const MONTH_IN = new RegExp(`\\b(?:in|for|this|next|of) (${MONTH_NAMES.join('|').toLowerCase()})\\b|(?<![а-яё])(?:в|на|за) (${ru.IN_MONTHS.join('|')}|${ru.MONTHS.join('|')})(?![а-яё])`, 'u');
 const nextMonth = (month: string) => (month.endsWith('-12') ? `${Number(month.slice(0, 4)) + 1}-01` : `${month.slice(0, 5)}${String(Number(month.slice(5)) + 1).padStart(2, '0')}`);
 
@@ -212,7 +213,7 @@ function monthsFrom(first: string, n: number, today: string, en: string, russian
   while (all.length < n) all.push(nextMonth(all[all.length - 1]));
   const until = addDays(`${nextMonth(all[n - 1])}-01`, -1);
   if (until < today) return null;
-  return { from: `${first}-01` > today ? `${first}-01` : today, until, en, ru: russian, month: all.find((month) => month > today.slice(0, 7)) ?? all[n - 1], part: true };
+  return { from: `${first}-01` > today ? `${first}-01` : today, until, en, ru: russian, month: all.find((month) => month > today.slice(0, 7)) ?? all[n - 1], part: true, days: true };
 }
 
 /** The time ahead a question names when it is longer than a month and shorter than a year: a season, the next few months, half
@@ -257,12 +258,12 @@ export function soonAsked(q: string, today: string): Soon | null {
   if (/\bweekend\b|выходн/u.test(q)) {
     const later = /\bnext weekend\b|следующ/u.test(q);
     const saturday = 5 - weekday + (later ? 7 : 0);
-    return { from: addDays(today, Math.max(0, saturday)), until: addDays(today, saturday + 1), en: later ? 'next weekend' : 'this weekend', ru: later ? 'следующие выходные' : 'выходные', month: null };
+    return { from: addDays(today, Math.max(0, saturday)), until: addDays(today, saturday + 1), en: later ? 'next weekend' : 'this weekend', ru: later ? 'следующие выходные' : 'выходные', month: null, days: true };
   }
-  if (/\bnext week\b|следующ[а-яё]* недел/u.test(q)) return { from: addDays(today, 7 - weekday), until: addDays(today, 13 - weekday), en: 'next week', ru: 'следующую неделю', month: null };
-  if (/\b(?:this|my) week\b|(?:эт[а-яё]*|мо[а-яё]*|у меня) недел/u.test(q)) return { from: today, until: addDays(today, 6 - weekday), en: 'this week', ru: 'эту неделю', month: null };
+  if (/\bnext week\b|следующ[а-яё]* недел/u.test(q)) return { from: addDays(today, 7 - weekday), until: addDays(today, 13 - weekday), en: 'next week', ru: 'следующую неделю', month: null, days: true };
+  if (/\b(?:this|my) week\b|(?:эт[а-яё]*|мо[а-яё]*|у меня) недел/u.test(q)) return { from: today, until: addDays(today, 6 - weekday), en: 'this week', ru: 'эту неделю', month: null, days: true };
   const now = today.slice(0, 7);
-  const whole = (month: string): Soon => ({ from: month === now ? today : `${month}-01`, until: addDays(`${nextMonth(month)}-01`, -1), en: monthTitle(month), ru: `${ru.MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month });
+  const whole = (month: string): Soon => ({ from: month === now ? today : `${month}-01`, until: addDays(`${nextMonth(month)}-01`, -1), en: monthTitle(month), ru: `${ru.MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month, days: true });
   if (NEW_YEAR.test(q)) return { from: `${today.slice(0, 4)}-12-31`, until: `${Number(today.slice(0, 4)) + 1}-01-01`, en: "New Year's Eve", ru: 'Новый год', month: null, eve: true };
   const longer = longerAsked(q, today);
   if (longer) return longer;
@@ -311,7 +312,7 @@ export const planned = (life: LeadLife, year: number | null, soon: Soon | null =
 export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
   // today belongs to this week, this month and this year
-  const [now, only] = [soon ? soon.from <= life.today && life.today <= soon.until : year === Number(life.today.slice(0, 4)), soon?.from === life.today && soon.until === life.today];
+  const [now, only] = [soon ? soon.from <= life.today && life.today <= soon.until : year === Number(life.today.slice(0, 4)), soon?.from === life.today && soon.until === life.today && !soon.days];
   const all = life.found
     .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (now && e.day === life.today)) && within(e.day))
     .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text));
@@ -382,7 +383,11 @@ function aboutEve(guesses: Guess[], life: LeadLife, russian: boolean): { say: st
 }
 
 /** The dates of a time ahead that I already know, in sentences, "" when there are none. */
-const known = (life: LeadLife, from: string, until: string, russian: boolean): string => saidDates(life.coming?.(from, until) ?? [], russian, { near: 2 });
+function known(life: LeadLife, from: string, until: string, russian: boolean): string {
+  const dates = life.coming?.(from, until) ?? [];
+  if (dates.length && from === life.today && until === from && dates.every(({ kind }) => kind === 'birthday')) return birthdaysOn(dates, russian);
+  return saidDates(dates, russian, { near: 2 });
+}
 const WRITTEN = (russian: boolean, soon: Soon | null = null) => (russian ? `Вот что записано на ${soon ? soon.ru : 'потом'}.` : `This is what I wrote down for ${soon ? soon.en : 'later'}.`);
 /** What I wrote down for later, and first what is for today or for this month: "Today: “The exhibition with Mom”." */
 function writtenAhead(lines: Entry[], today: string, russian: boolean, soon: Soon | null = null): string {
@@ -729,7 +734,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const year = plans ? yearAsked(q, life.today) : yearMeant(q, life.today);
   const predicts = PREDICTS.test(q);
   const soon = soonAsked(q, life.today);
-  const on = soon !== null && soon.until > life.today && onThen(q);
+  const on = soon !== null && (soon.until > life.today || !!soon.days) && onThen(q); // on a Sunday "this week" is only today, and still ahead
   const like = soon !== null && (asksTime(q) || (ONLY_A_MONTH.test(q) && soon.month !== null && soon.month > life.today.slice(0, 7))) && !/\bi (?:be )?do(?:ing)?\b|(?<![а-яё])дел(?:аю|ать)(?![а-яё])/u.test(q); // what that time will be like; what I'll do in it is a plan of mine first
   const comesBack = COMES_BACK.test(q) && (FUTURE.test(q) || russian);
   const dates = DATES.test(q);

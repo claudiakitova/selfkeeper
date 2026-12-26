@@ -21,7 +21,7 @@ const IS_IT = [
   [new RegExp(`^(?:is|was) (?:it|this)(?: really)? (?<who>\\p{L}[\\p{L}' -]*?)(?:'s|')? ${BDAY}(?: ${DAY})?$`, 'u'), new RegExp(`^(?:is|was) ${DAY} (?<who>\\p{L}[\\p{L}' -]*?)(?:'s|')? ${BDAY}$`, 'u'), new RegExp(`^(?:is|was) (?<who>\\p{L}[\\p{L}' -]*?)(?:'s|')? ${BDAY} ${DAY}$`, 'u')],
   [new RegExp(`^${DAY_RU} (?:ли )?(?:был |будет )?день рождения (?:у )?(?<who>\\p{L}[\\p{L} -]*?)$`, 'u'), new RegExp(`^(?:у )?(?<who>\\p{L}[\\p{L} -]*?) ${DAY_RU} (?:был |будет )?день рождения$`, 'u'), new RegExp(`^день рождения (?:у )?(?<who>\\p{L}[\\p{L} -]*?) ${DAY_RU}$`, 'u'), new RegExp(`^${DAY_RU} у (?<who>\\p{L}[\\p{L} -]*?) (?:был |будет )?день рождения$`, 'u')],
 ];
-const NOBODY = /^(?:a|an|the|any\p{L}*|some\p{L}*|whose|your|his|her|their|our|not|next|last|кого|кого-то|чей|чье-то|чей-то|его|ее|их|твой|ваш|наш|не)(?:\s|$)|(?:^|\s)(?:and|и|or|или)\s/u;
+const NOBODY = /^(?:there|a|an|the|any\p{L}*|some\p{L}*|whose|your|his|her|their|our|not|next|last|кого|кого-то|чей|чье-то|чей-то|его|ее|их|твой|ваш|наш|не)(?:\s|$)|(?:^|\s)(?:and|и|or|или)\s/u;
 const ME = /^(?:my|мой|меня)$/u;
 
 const monthDay = (day: string, russian: boolean) => (russian ? `${Number(day.slice(-2))} ${ru.OF_MONTHS[Number(day.slice(-5, -3)) - 1]}` : `${MONTH_NAMES[Number(day.slice(-5, -3)) - 1]} ${Number(day.slice(-2))}`);
@@ -79,9 +79,36 @@ function isItTheirs(q: string, life: LeadLife, named: () => string | null, isGon
   return { kind: 'answer', say, from: 'data', lines: [], rest: [], sure: true, apart: true };
 }
 
+/** "Today is Anna’s birthday." */
+export function birthdaysOn(its: Sure[], russian: boolean, later = false): string {
+  const names = its.map(({ person, who, text }) => (who === 'me' ? (russian ? 'мой' : 'my') : russian ? ru.personRu(person ? firstOf(person) : (who ?? text)) : person || who ? `${person ? firstOf(person) : who}’s` : ''));
+  if (names.some((name) => !name)) return saidDates(its, russian);
+  return russian ? `${later ? 'Завтра' : 'Сегодня'} день рождения: ${ru.inWords(names)}.` : `${later ? 'Tomorrow' : 'Today'} is ${joined(names)} birthday.`;
+}
+/** "Is it someone's birthday today?", "whose birthday is it tomorrow", «кого сегодня поздравить»: every word is one of these. */
+const ANYBODY = [
+  new Set("is are it there who whose who's anyone anybody someone somebody anyone's anybody's someone's somebody's has have having got celebrates celebrating any a some birthday birthdays b-day b-days bday bdays do does should can must i we to wish congratulate happy today tomorrow".split(' ')),
+  new Set('чей чья чьи чье то нибудь кто кого кому у есть ли какие какой день дни дня днем рождения рождение др именинник именинники мне нам я надо нужно можно с поздравить поздравлять поздравляю поздравляем сегодня завтра'.split(' ')),
+];
+function anybodys(q: string, life: LeadLife, isGone: (name: string) => boolean, russian: boolean): Reply | null {
+  const words = q.replace(russian ? /-/gu : /,/gu, ' ').split(/\s+/u);
+  if (!life.coming || !words.every((word) => ANYBODY[+russian].has(word)) || !words.some((word) => /^(?:b-?days?|birthdays?|congratulate|рождени[ея]|др|именинник\p{L}?|поздрав\p{L}+)$/u.test(word))) return null;
+  const which = words.filter((word) => /^(?:today|tomorrow|сегодня|завтра)$/u.test(word));
+  if (which.length !== 1) return null;
+  const later = /^(?:tomorrow|завтра)$/u.test(which[0]);
+  const day = addDays(life.today, +later);
+  const birthdays = (from: string, until: string) => life.coming!(from, until).filter(({ kind, person }) => kind === 'birthday' && !(person && isGone(person)));
+  const its = birthdays(day, day);
+  const reply = (say: string): Reply => ({ kind: 'answer', say, from: 'data', lines: [], rest: [], sure: true, apart: true });
+  if (its.length) return reply(birthdaysOn(its, russian, later));
+  const near = saidDates(birthdays(addDays(day, 1), addDays(day, 365)), russian, { most: 2, next: true, more: false });
+  const none = russian ? `На ${later ? 'завтра' : 'сегодня'} дней рождения здесь не записано.` : `No birthday is written down here for ${later ? 'tomorrow' : 'today'}.`;
+  return near ? reply(`${none} ${near}`) : null;
+}
+
 export function hadBirthday(question: string, life: LeadLife, named: () => string | null, isGone: (name: string) => boolean): Reply | null {
   const q = tidy(question);
   const russian = ru.isCyrillic(question);
   if (q.length > 90) return null;
-  return thoseThatWere(q, life, russian) ?? isItTheirs(q, life, named, isGone, russian);
+  return thoseThatWere(q, life, russian) ?? anybodys(q, life, isGone, russian) ?? isItTheirs(q, life, named, isGone, russian);
 }

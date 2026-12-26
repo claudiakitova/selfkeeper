@@ -58,6 +58,7 @@ import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
 import { CANT_ANSWER, beyondData } from './noanswer.ts';
+import { plansThen } from './dayfirst.ts';
 import { inOrder, sameWords } from './samewords.ts';
 import { aboutSearches } from './searched.ts';
 import { aboutSelf, toolsOf, warm } from './self.ts';
@@ -350,10 +351,10 @@ function whoIs(question: string, at: LeadLife): string {
   const person = who ? about(who, at).person : null;
   return person ? (ru.isCyrillic(question) ? `Расскажи про ${who}` : `Who is ${who}?`) : question;
 }
-/** "What am I doing today?", «Что у меня сегодня?» on a day I have a plan for: "What are my plans for today?" */
+/** "What am I doing today?", «Что у меня сегодня?» on a day I have a plan for, or somebody's birthday: "What are my plans for today?" */
 const TODAY_NOW = /^\W*(?:(?:so|and|but|well|hey)\s+)*(?:what(?:['’]?s|\s+is|\s+am\s+i|\s+are\s+we|\s+do\s+(?:i|we)\s+have)(?:\s+(?:doing|on|up|up\s+to|planned|going\s+on|happening|to\s+do|there|for\s+me|the\s+plan|my\s+plan))*(?:\s+for)?\s+(?:today|tonight)|(?:do\s+i\s+have\s+|is\s+there\s+)?anything\s+(?:on\s+|planned\s+|to\s+do\s+)?(?:for\s+)?(?:today|tonight))[\s?.!]*$/iu;
 const TODAY_NOW_RU = /^\W*(?:(?:а|и|ну|так)\s+)*(?:что\s+(?:(?:у\s+меня|у\s+нас|мне|там|я)\s+)*(?:(?:есть|запланировано|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать)\s+)?(?:на\s+)?сегодня(?:\s+(?:у\s+меня|запланировано|по\s+плану|в\s+планах|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать|есть))*|чем\s+я\s+(?:сегодня\s+)?(?:занимаюсь|занята?)(?:\s+сегодня)?|какие\s+(?:у\s+меня\s+)?дела\s+(?:на\s+)?сегодня)[\s?.!]*$/iu;
-const todayNow = (question: string, at: LeadLife) => (TODAY_NOW.test(question) || TODAY_NOW_RU.test(question)) && at.found.some(({ plan, day }) => plan && day === at.today) ? (ru.isCyrillic(question) ? 'Какие у меня планы на сегодня?' : 'What are my plans for today?') : question;
+const todayNow = (question: string, at: LeadLife) => (TODAY_NOW.test(question) || TODAY_NOW_RU.test(question)) && (at.found.some(({ plan, day }) => plan && day === at.today) || !!at.coming?.(at.today, at.today).some(({ kind }) => kind === 'birthday')) ? (ru.isCyrillic(question) ? 'Какие у меня планы на сегодня?' : 'What are my plans for today?') : question;
 const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(todayNow(question, at)), at)), at).replace(BUSY_RU, (_, one: string | undefined, other: string | undefined) => `Какие у меня планы на ${one ?? other}?`).replace(BOTH_DAYS, 'What are my plans for this weekend?').replace(BOTH_DAYS_RU, 'Какие у меня планы на эти выходные?').replace(FREE, 'What are my plans for ').replace(FREE_ON_RU, 'Что у меня в ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
@@ -664,6 +665,9 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  // "Saturday what do I have", «в среду что»: the day first, and not after "What did I do on Friday?"
+  const plans = plansThen(question, at.today);
+  if (plans && !(before && goesOnFrom(question, before, at.today, (text) => about(text, at)))) return searched(plans, at);
   const asked = await searched(question, at, before);
   if (asked.reply.kind === 'held' && asked.reply.who) return searched(ru.isCyrillic(question) ? `Кто такой ${asked.reply.who}?` : `Who is ${asked.reply.who}?`, at);
   // something told, or a question of blame or worth, that nothing here answers: that, and who to write to
