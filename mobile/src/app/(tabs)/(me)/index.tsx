@@ -70,7 +70,7 @@ export default function Me() {
     if (!life) return undefined;
     const wait = setTimeout(() => {
       const soon = upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null;
-      setNear({ key, soon, ending: yearEnd(life, words, today, (id) => photos.get(id))?.year ?? null });
+      setNear({ key, soon, ending: yearEnd(life, files, words, today, (id) => photos.get(id))?.year ?? null });
     }, 50);
     return () => clearTimeout(wait);
   }, [life, today, files, photos, words, key]);

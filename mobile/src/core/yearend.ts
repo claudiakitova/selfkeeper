@@ -5,7 +5,9 @@
 import { leadOf, yearCover, type PhotoOf } from './story.ts';
 import type { Life } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
+import { diedLately } from './over.ts';
 import { outOfTouch } from './people.ts';
+import type { FileLife } from './readers.ts';
 
 /** The year on everyone's mind: from Dec 27 the one that ends, until Jan 3 the one that has ended. Null on other days. */
 export function endingYear(today: string): string | null {
@@ -23,14 +25,20 @@ export function kindYear(mine: Mine, year: string): boolean {
   });
 }
 
+const MONTHS = 3; // with something of mine in them
+const QUARTERS = ['12-31', '09-30', '06-30', '03-31'];
+/** Whether someone died in that year by a line of mine, also when I marked nobody. */
+export const deathIn = (life: Life, files: Pick<FileLife, 'replies' | 'said'>, mine: Mine, year: string): boolean => QUARTERS.some((end) => diedLately({ life, files, mine, today: `${year}-${end}` }));
 export type YearEnd = { year: string; next: string; line: string; photoId: string | null };
 
 /** The card on Today from Dec 30 to Jan 10, or null. Its line names nobody I keep out of Today and no group. */
-export function yearEnd(life: Pick<Life, 'years' | 'months' | 'homes'>, mine: Mine, today: string, photoOf: PhotoOf): YearEnd | null {
+export function yearEnd(life: Life, files: Pick<FileLife, 'replies' | 'said'>, mine: Mine, today: string, photoOf: PhotoOf): YearEnd | null {
   const day = today.slice(5);
   const key = day >= '12-30' ? today.slice(0, 4) : day <= '01-10' ? String(Number(today.slice(0, 4)) - 1) : null;
   const year = key ? life.years.find((one) => one.year === key) : undefined;
-  if (!key || !year || !kindYear(mine, key)) return null;
+  // a few days of January, when my copies end there, aren't my year
+  if (!key || !year || year.months.filter(({ talk, music, photos, trips }) => talk.length || music.length || photos || trips.length).length < MONTHS || !kindYear(mine, key)) return null;
+  if (deathIn(life, files, mine, key)) return null;
   const months = year.months.map((month) => ({ ...month, talk: month.talk.filter(([name]) => !name.endsWith(' (group)') && !name.startsWith('an unknown ') && !outOfTouch(mine, name)) }));
   const line = leadOf(months, life.homes);
   // one sentence ("At home in Berlin.") isn't a year

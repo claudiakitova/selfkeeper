@@ -106,6 +106,8 @@ type Value = {
   today: string;
   photos: Map<string, PhotoRecord>;
   notes: Note[];
+  /** with the plans these pages wrote whose day is over, and nobody said yet whether they happened (core/planned.ts) */
+  everyNote: Note[];
   homes: Home[];
   downloads: Download[];
   me: string[];
@@ -854,7 +856,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     towns,
     today,
     photos: photoMap,
-    notes,
+    notes: livedNotes,
+    everyNote: notes,
     homes,
     downloads,
     me: settings.me,

@@ -22,7 +22,7 @@ import { saidOfMe, usesEmoji } from './self.ts';
 import { asPair, type Pair } from './twin.ts';
 import { undatedItems } from './undated.ts';
 import { clearest, moodMonths, ranked, well, withMarks } from './well.ts';
-import { endingYear, kindYear } from './yearend.ts';
+import { deathIn, endingYear, kindYear } from './yearend.ts';
 
 export type OfferFrom = { life: Life; files: FileLife; notes: Note[]; mine: Mine; today: string };
 
@@ -155,12 +155,12 @@ function theYear({ life, files, mine, today }: OfferFrom): Offer[] {
   const top = [...with_].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const changed = `What changed in ${key}?`;
   const differs = () => {
-    if (!kindYear(mine, key) || !kindYear(mine, String(Number(key) - 1))) return false;
+    if (!kindYear(mine, key) || !kindYear(mine, String(Number(key) - 1)) || deathIn(life, files, mine, key)) return false;
     const told = whatChanged(changed, { found: [], pairs: [], mine, today, people: life.people, months: life.months, homes: life.homes, chatsFrom: chatStarts(files, life.people) }, marksOf(mine));
     return told?.kind === 'answer' && !told.say.includes('not much changed');
   };
   return [
-    { question: `What was my ${key} like?`, good: () => kindYear(mine, key) && year.line !== '' && !top.some(([name]) => outOfTouch(mine, name)) },
+    { question: `What was my ${key} like?`, good: () => kindYear(mine, key) && !deathIn(life, files, mine, key) && year.line !== '' && !top.some(([name]) => outOfTouch(mine, name)) },
     ...(dayNumber(today) % 2 ? [] : [{ question: changed, good: differs }]),
   ];
 }

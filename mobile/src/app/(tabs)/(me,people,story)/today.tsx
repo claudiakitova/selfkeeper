@@ -55,7 +55,7 @@ export default function Today() {
     return () => clearTimeout(wait);
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
-  const ending = useMemo(() => (life ? yearEnd(life, marks, today, (id) => photos.get(id)) : null), [life, marks, today, photos]);
+  const ending = useMemo(() => (life ? yearEnd(life, files, marks, today, (id) => photos.get(id)) : null), [life, files, marks, today, photos]);
   const years = useMemo(() => (life && ready ? yearLines(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
   const week = useMemo(() => (life && ready ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
 
