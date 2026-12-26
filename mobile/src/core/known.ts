@@ -302,7 +302,7 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     const [kin, ...names] = lost.replace(/^(?:my|the)\s+/iu, '').split(/\s+/);
     const other = !evidence && !name && !theirs && names.length && kinOf(kin) ? them([kin]) : null;
     const inIt = (text: string, word: string) => { const said = new Set(ru.fold(text).split(/[^\p{L}\p{N}]+/u)); return formsOf(them([word])).some((form) => said.has(ru.fold(form))); };
-    const under = other ? tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, other) && !ofAnother(entry.text, kin) && names.every((word) => inIt(entry.text, word))) : undefined;
+    const under = other ? tools.has(DEATH_WORDS).find((entry) => (saysDied(entry.text, other) || saysDied(withoutTheName(entry.text, other), other)) && !ofAnother(entry.text, kin) && names.every((word) => inIt(entry.text, word))) : undefined;
     // "When did Grandma die?" and my note "Grandma Rosa died": nobody else in my chats is called that
     const alone = !evidence && !under && !name && !theirs && !names.length && who_ && kinOf(kin) ? tools.has(DEATH_WORDS).find((entry) => saysDied(withoutTheName(entry.text, who_), who_)) : undefined;
     if (alone) return answered(tools.phrase(alone, russian), 'mine', [], []);

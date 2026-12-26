@@ -1131,7 +1131,7 @@ function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, ask
   const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? ofMonth ?? best ?? (all ? null : whole.entries[0]) : null);
   // the dates aren't said twice
   const then = !none ? start : /^\p{Lu}/u.test(from.en) ? { en: 'In those days', ru: 'В те дни' } : null;
-  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(phrase(line, russian))].filter(Boolean).join(' ');
+  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(upper(phrase(line, russian)))].filter(Boolean).join(' ');
   const lines = linesOf(whole, line ?? null);
   return { kind: 'answer', say: say || (russian ? `За ${from.ru} здесь есть только страницы дней.` : `The days of ${from.en} have their own pages here.`), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(month ? { see: month } : say ? {} : { day: whole.day }) };
 }

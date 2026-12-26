@@ -5,7 +5,7 @@
 
 import { placeAsked } from './again.ts';
 import type { Entry } from './ask.ts';
-import { joined } from './dates.ts';
+import { dayNumber, joined } from './dates.ts';
 import type { Reply } from './lead.ts';
 import { inWords, isCyrillic, placeIn, placeRu, plural } from './words.ts';
 
@@ -93,6 +93,28 @@ export function atMyAge(question: string, born: string | null, today: string): {
   return { asks: russian ? `${asked[1]} в ${year} году?` : `${asked[1]} in ${year}?`, say: russian ? `Мне исполнилось ${age} в ${year} году.` : `I turned ${age} in ${year}.` };
 }
 
+const DAYS: [RegExp, RegExp][] = [
+  [/(?<!\p{L})(?:christmas|xmas|рождеств\p{L}*)(?!\p{L})/iu, /(?<!\p{L})(?:christmas|xmas|рождеств\p{L}*)(?!\p{L})/iu],
+  [/(?<!\p{L})(?:new year(?:['’]?s)?|нов\p{L}+ год\p{L}*)(?!\p{L})/iu, /(?<!\p{L})(?:new year(?:['’]?s)?|нов\p{L}+ год\p{L}*)(?!\p{L})/iu],
+  [/(?<!\p{L})(?:easter|пасх\p{L}*)(?!\p{L})/iu, /(?<!\p{L})(?:easter|пасх\p{L}*)(?!\p{L})/iu],
+  [/(?<!\p{L})halloween(?!\p{L})/iu, /(?<!\p{L})halloween(?!\p{L})/iu],
+  [/(?<!\p{L})thanksgiving(?!\p{L})/iu, /(?<!\p{L})thanksgiving(?!\p{L})/iu],
+];
+const NEAR = 4; // days: Christmas at Mom's may be written down on the 24th, or on the 27th
+/** "Where did I spend Christmas 2025?": my note of the 24th that names Christmas belongs to the answer about the 25th. `tell` says a line
+ * with its date; `may` is false for a line of a time in care. */
+export function withHoliday(question: string, reply: Reply, found: Entry[], tell: (entry: Entry) => string, may: (entry: Entry) => boolean): Reply {
+  if (reply.kind !== 'answer' || !reply.day || reply.day.length !== 10) return reply;
+  const named = DAYS.find(([asks]) => asks.test(question))?.[1];
+  if (!named) return reply;
+  const at = dayNumber(reply.day);
+  const line = found.find((entry) => (entry.kind === 'my note' || entry.kind === 'my line' || entry.kind === 'diary') && entry.day.length === 10 && Math.abs(dayNumber(entry.day) - at) <= NEAR && named.test(entry.text) && may(entry));
+  if (!line || reply.say.includes(line.text.slice(0, 40))) return reply;
+  const none = /^(?:No photo|This phone keeps no|Ни одно фото|Моих сообщений)/u.test(reply.say);
+  const said = `${tell(line).replace(/(?<![.!?…”»])$/u, '.')}`;
+  return { ...reply, say: none ? said : `${said} ${reply.say}`, lines: reply.lines.filter((entry) => entry !== line) };
+}
+
 // ---------- the same in other words ----------
 
 /** What I may have written for what I ask: a note says "broke up", "lost", "fought", and the question "break up", "lose", "fight". */
@@ -115,6 +137,8 @@ export function otherWords(question: string): string[] {
   const low = q.toLowerCase().replace(/ё/gu, 'е');
   const out: string[] = [];
   if (isCyrillic(q)) {
+    const put = /^куда (?:я |мы )?(?:положил[аи]?|дел[аи]?|убрал[аи]?|спрятал[аи]?|засунул[аи]?)(?: я)? (.+)$/iu.exec(q);
+    if (put) out.push(`Где ${put[1]}?`);
     if (WED_RU.test(low)) out.push(...WEDDINGS_RU.filter((one) => one.toLowerCase() !== `${low}?`), 'When did I get married?');
     const kin = /^(?:а )?(?:как|кого) (?:зовут|звать) (?:мо(?:его|ю)|нашего|нашу) (\p{L}+)$/u.exec(low)?.[1];
     if (kin && AS_WHO[kin]) out.push(`Кто ${/[ая]$|^дочь$/u.test(AS_WHO[kin]) ? 'моя' : 'мой'} ${AS_WHO[kin]}?`);
@@ -123,7 +147,7 @@ export function otherWords(question: string): string[] {
     if (/^(?:у меня есть|есть ли у меня|какая у меня) аллерги/u.test(low)) out.push('На что у меня аллергия?');
     return out;
   }
-  if (WED.test(q)) out.push('When did I get married?', 'When did we get married?');
+  if (WED.test(q) || /^when did (?:i|we) get married$/iu.test(q)) out.push('When did I get married?', 'When did we get married?', ...WEDDINGS_RU);
   const named = new RegExp(`^(?:what is|what's|whats|tell me) my (${KIN})'?s? (?:name|called)$`, 'iu').exec(q) ?? new RegExp(`^what is my (${KIN}) called$`, 'iu').exec(q);
   if (named) out.push(`Who is my ${named[1].toLowerCase()}?`);
   if (/^(?:am i allergic(?: to (?:anything|something|any .+))?|do i have (?:any |an )?allerg(?:y|ies)|(?:what are )?my allergies)$/iu.test(q)) out.push('What am I allergic to?');
@@ -137,6 +161,19 @@ export function otherWords(question: string): string[] {
   const its = new RegExp(`^((?:when|where|why|how) did )((?:the|my|our) [\\p{L} ]+? )(${Object.keys(PAST).join('|')})(?!\\p{L})(.*)$`, 'iu').exec(q);
   if (its) out.push(`${its[1]}${its[2]}${PAST[its[3].toLowerCase()]}${its[4]}?`);
   for (const [one, other] of [[/\bapartment\b/iu, 'flat'], [/\bflat\b/iu, 'apartment'], [/\blicence\b/iu, 'license'], [/\blicense\b/iu, 'licence'], [/\bpass(?:ed)? my driving (?:test|exam)\b/iu, 'get my driving license'], [/\bget my (?:driving |driver'?s )?licen[cs]e\b/iu, 'pass my driving test']] as const) if (one.test(q)) out.push(`${q.replace(one, other)}?`);
+  const put = /^where (?:did|do|have) (?:i|we) (?:last )?(?:put|leave|left|keep|kept|hide|hidden|store) (.+)$/iu.exec(q);
+  if (put) out.push(`Where is ${put[1]}?`);
+  const paid = /^how much (?:did (?:i|we) (?:pay|spend) (?:for|on)|did) (.+?)(?: cost(?: me| us)?)?$/iu.exec(q);
+  if (paid) out.push(`How much was ${paid[1]}?`);
+  // "Did I find my wallet?": the day I did says so
+  const once = /^did (i|we) (?:ever )?((?:find|buy|sell|get|send|pay|plant|finish|pass|lose|break|book|sign|return|fix|repair|paint|build|win)\b(?!.*\b(?:him|her|them|you)\b).*)$/iu.exec(q);
+  if (once) {
+    const when = `When did ${once[1].toLowerCase() === 'i' ? 'I' : 'we'} ${once[2]}`;
+    const past = DID.exec(when);
+    out.push(`${when}?`, ...(past ? [`${past[1]}${past[2]}${PAST[past[3].toLowerCase()]}${past[4]}?`] : []));
+  }
+  const asked = /^(when|where|how) did (\S+) propose(?: to me)?$/iu.exec(q) ?? /^(when|where|how) did (we|i|me and \S+|\S+ and i) get engaged$/iu.exec(q);
+  if (asked) out.push(...(/^(?:we|i|me and|.+ and i$)/iu.test(asked[2]) ? [] : [`${asked[1]} did ${asked[2]} ask me to marry?`]), `${asked[1]} did we get engaged?`, `Who asked me to marry?`);
   const did = DID.exec(q);
   if (did) out.push(`${did[1]}${did[2]}${PAST[did[3].toLowerCase()]}${did[4]}?`);
   return [...new Set(out)].filter((one) => one.toLowerCase() !== question.toLowerCase());

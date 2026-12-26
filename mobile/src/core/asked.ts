@@ -80,7 +80,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
-import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere } from './inshort.ts';
+import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
 import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
@@ -789,7 +789,12 @@ async function foundFirst(question: string, at: LeadLife, before?: string): Prom
   if (asked.reply.kind === 'unknown') {
     for (const other of otherWords(typedOut(question, at.people))) {
       const found = await searched(other, at);
-      if (found.reply.kind === 'answer') return found;
+      if (found.reply.kind !== 'answer') continue;
+      if (ru.isCyrillic(other) === ru.isCyrillic(question)) return found;
+      // asked in the other language: the same line, said in mine
+      const { reply } = found;
+      const line = at.found.find((entry) => entry.text.length > 3 && reply.say.includes(entry.text.slice(0, 40)));
+      if (line) return { ...found, reply: { ...reply, say: phrase(line, ru.isCyrillic(question)) } };
     }
   }
   if (asked.reply.kind === 'held' && asked.reply.who) return searched(ru.isCyrillic(question) ? `Кто такой ${asked.reply.who}?` : `Who is ${asked.reply.who}?`, at);
@@ -843,10 +848,12 @@ const LIVED_WITH = /(?<!\p{L})(?:moved in with|living with|live with|married|с�
 /** "What was my last day at Lumen?", "When did I last change jobs?", «Когда я ушла с работы?»: the last day of it, or that I left. */
 const LAST_DAY = /^\W*(?:what|when)\s+(?:was|is)\s+my\s+last\s+(?:work(?:ing)?\s+)?day\s+(?:at|of|in|with|on)\s+(?:the\s+)?(.{2,40}?)\W*$|^[^\p{L}]*когда\s+(?:у\s+меня\s+)?(?:был\s+)?(?:мой\s+)?последний\s+(?:рабочий\s+)?день\s+(?:в|на)\s+(.{2,40}?)[^\p{L}]*$/iu;
 const LEFT_WORK = /^\W*(?:when\s+did\s+i\s+(?:(?:last|most\s+recently)\s+)?(?:change|switch|leave|quit|lose|stop\s+(?:working\s+)?(?:at|for)?|finish\s+at|get\s+fired\s+from|get\s+laid\s+off\s+from)\s+(?:my\s+)?(.{2,40}?)|where\s+did\s+i\s+(?:last\s+work|work\s+(?:last|before)))(?:\s+(?:last|most\s+recently))?\W*$|^[^\p{L}]*(?:когда\s+я\s+(?:последний\s+раз\s+)?(?:уш(?:ла|[её]л)|уволил(?:ась|ся)|сменила?|потеряла?|меняла?)\s+(?:с\s+|из\s+)?(.{2,40}?)|где\s+я\s+(?:последний\s+раз\s+)?работала?\s+(?:последний\s+раз|раньше))[^\p{L}]*$/iu;
+/** The same without saying where: "When did I quit?", «Когда я уволилась?» */
+const LEFT_IT = /^\W*when\s+did\s+i\s+(?:quit|resign|get\s+(?:fired|laid\s+off|sacked))\W*$|^[^\p{L}]*когда\s+я\s+уволил(?:ась|ся)[^\p{L}]*$/iu;
 const ANY_WORK = /^(?:(?:my|the|a|this|that|last)\s+)*(?:jobs?|work|career|position|office|company)$|^(?:(?:мо\p{L}+|свою|эту|последн\p{L}+)\s+)*работ\p{L}+$/iu;
 async function leftWork(question: string, at: LeadLife): Promise<Awaited<ReturnType<typeof searched>> | null> {
   const day = LAST_DAY.exec(question);
-  const left = day ?? LEFT_WORK.exec(question);
+  const left = day ?? LEFT_WORK.exec(question) ?? LEFT_IT.exec(question);
   if (!left) return null;
   const where = (left[1] ?? left[2] ?? '').replace(/^the\s+/iu, '').trim();
   const russian = ru.isCyrillic(question);
@@ -1045,7 +1052,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
   // the note is called what I typed, not by the names in my chats
   const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? aboutMyCountries(meant, at.countries) ?? aboutMyCountries(question, at.countries) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? hadBirthday(meant, at, person, (name) => marks.gone.has(name) || outOfTouch(marks, name) || maybeGone(at.mine, name)) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? ageFromBirth(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
-  if (reply) return { meant, matches: { kind: 'nothing' }, reply };
+  if (reply) return { meant, matches: { kind: 'nothing' }, reply: withHoliday(meant, reply, at.found, (entry) => phrase(entry, ru.isCyrillic(meant)), (entry) => !inCare(at.mine, entry.day) && !careHidden(marks, meant, at.today)?.(entry)) };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);
   const said_ = lead(matches, meant, at, marks);
   const first = (notMine(meant, said_, at) ? null : ageThen(meant, said_, at)) ?? noneAhead(meant, said_, at) ?? saysNoPlace(meant, said_, at.people.map(({ name }) => name)) ?? notMyAddress(meant, said_) ?? notMyWedding(meant, said_) ?? tripsThere(meant, withHome(said_, at.countries));

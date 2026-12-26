@@ -118,3 +118,14 @@ test('a family word with a name after it is still somebody else’s when a line 
   assert.equal(saysBorn("Oskar's sister was born", them(['Oskar'])), false);
   assert.equal(saysBorn('Оскар родился', them(['Оскар'])), true);
 });
+
+test('where I put a thing, what it cost, who asked me to marry them, and Christmas written down the day before', async () => {
+  const ask = small({ people: ['Leo Hart', 'Mom'], notes: [
+    ['2026-09-10', 'The passport is in the blue folder', ''], ['2026-11-02', 'Leo asked me to marry him', 'On the bridge.'], ['2026-05-30', 'Lost my wallet on the train', ''], ['2026-05-31', 'Found my wallet', 'A man named Viktor brought it.'],
+    ['2026-03-03', 'Bought a bike', 'Green, 120 euros.'], ['2025-12-24', 'Christmas at Mom’s', 'Everyone was there.'], ['2025-12-25', 'Slept till noon', ''],
+  ] });
+  for (const [question, found] of [
+    ['Where did I put my passport?', /blue folder/u], ['Where do I keep my passport?', /blue folder/u], ['When did Leo propose?', /On the bridge/u], ['When did we get engaged?', /On the bridge/u], ['Did I find my wallet?', /Viktor/u],
+    ['How much did I pay for the bike?', /120 euros/u], ['How much did the bike cost?', /120 euros/u], ['What did I do on Christmas 2025?', /Christmas at Mom’s.*Slept till noon/u], ['Did I buy a car?', /^\? Nothing here says so\.$/u],
+  ] as [string, RegExp][]) assert.match(say(await ask(question)), found, question);
+});
