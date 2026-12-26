@@ -659,6 +659,7 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const asked = await searched(question, at, before);
+  if (asked.reply.kind === 'held' && asked.reply.who) return searched(ru.isCyrillic(question) ? `Кто такой ${asked.reply.who}?` : `Who is ${asked.reply.who}?`, at);
   // something told, or a question of blame or worth, that nothing here answers: that, and who to write to
   if ((asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) || !beyondData(question, asked.reply.kind === 'unknown' ? asked.reply.why : null)) return asked;
   return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), note: null, say: CANT_ANSWER[ru.isCyrillic(question) ? 'ru' : 'en'] } };

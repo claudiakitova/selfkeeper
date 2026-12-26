@@ -115,3 +115,16 @@ test('someone a line of mine says left me: none of their kind words, they are no
   // and nobody else's answer changes
   assert.deepEqual(await ask('I miss Anna'), { ...(await irene()('I miss Anna')), writeTo: (await ask('I miss Anna') as { writeTo: string[] }).writeTo });
 });
+
+test('the name of someone who left me, typed alone, brings what is here about them and no kind words', async () => {
+  const left = irene({ 'maybegone:Leo Hart': 'over' });
+  for (const name of ['Leo', 'leo hart', 'Leo?', 'Лео']) {
+    const reply = await left(name);
+    assert.equal(reply.kind, 'answer', name);
+    assert.match(say(reply), /1[, \u00a0]321/, name);
+  }
+  for (const [ask, name] of [[irene(), 'Leo'], [left, 'Mom'], [irene({ 'maybegone:Mom': 'died' }), 'Mom']] as const) {
+    const reply = await ask(name);
+    assert.ok(reply.kind === 'held' && reply.quote, name);
+  }
+});
