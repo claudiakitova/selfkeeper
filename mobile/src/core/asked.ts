@@ -402,6 +402,34 @@ async function thatTime(question: string, first: Reply, at: LeadLife, marks: Mar
 
 /** "I miss Grandpa", «скучаю по дедушке»: whom, in the words typed. */
 const I_MISS = /^\s*(?:(?:why\s+do\s+)?i\s+(?:(?:really|just|so|still|do|already)\s+)*miss|(?:почему\s+)?(?:я\s+)?(?:(?:очень|так|сильно|просто|уже|безумно)\s+)*скучаю(?:\s+(?:по|за|без))?|(?:мне\s+)?(?:(?:очень|так|сильно)\s+)*не\s+хватает)\s+(?:(?:my|our|мо\p{L}+|сво\p{L}+|наш\p{L}+)\s+)?(\p{L}[\p{L}' -]{1,30}?)(?:\s+(?:so\s+much|a\s+lot|very\s+much|today|now|every\s+day|очень|сильно|сегодня|безумно))*[\s.!?…]*$/iu;
+/** "Today is the anniversary of Dad's death", "Five years since Mom died", «Сегодня пять лет, как не стало папы»: whom. The day itself is
+ * told, not asked, so it gets what "I miss Dad" gets, when somebody's loss is known here. */
+const THEIR_DAY = (() => {
+  const who = "(?:(?:my|our)\\s+)?(\\p{L}[\\p{L}'’ -]{1,30}?)";
+  const whoRu = '(?:(?:мо|наш)\\p{L}+\\s+)?(\\p{L}[\\p{L} -]{1,30}?)';
+  const died = '(?:died|passed(?:\\s+away)?|is\\s+gone|has\\s+been\\s+gone|left\\s+us)';
+  const years = "(?:it(?:['’]?s|\\s+is|\\s+has)?\\s+(?:been\\s+)?)?(?:exactly\\s+|already\\s+)?[\\p{L}\\p{N}-]+\\s+(?:years?|months?|weeks?|days?)";
+  const yearsRu = '(?:уже\\s+|ровно\\s+)*(?:[\\p{L}\\p{N}-]+\\s+)?(?:год|года|лет|месяц|месяца|месяцев|недел[юия]|недель|день|дня|дней)';
+  const start = "^\\s*(?:(?:today|tomorrow|yesterday|this\\s+week|сегодня|завтра|вчера)(?:['’]s|\\s+is|\\s+was|\\s+marks|\\s+it['’]?s)?[\\s,]+)?(?:it['’]?s\\s+)?";
+  const end = '(?:\\s+(?:today|tomorrow|now|ago\\s+today|сегодня|назад))*[\\s.!…]*$';
+  const says = [
+    `(?:the\\s+)?(?:[\\p{N}\\p{L}]+\\s+)?anniversary\\s+of\\s+${who}(?:['’]s?)?\\s+(?:death|passing|funeral)`,
+    `(?:the\\s+)?(?:day|anniversary)\\s+(?:that\\s+|when\\s+)?${who}\\s+${died}`,
+    `${years}(?:\\s+(?:today|now|ago))*,?\\s+(?:since|that)?\\s*${who}(?:\\s+${died}|['’]s\\s+(?:death|passing))`,
+    `${who}\\s+(?:died|passed\\s+away)\\s+(?:exactly\\s+)?[\\p{L}\\p{N}-]+\\s+(?:years?|months?|weeks?)\\s+ago`,
+    `${years}\\s+without\\s+${who}`,
+    `(?:[\\p{L}\\p{N}-]+\\s+)?(?:годовщина|день|лет\\s+со\\s+дня|года?\\s+со\\s+дня)\\s+смерти\\s+${whoRu}`,
+    `${yearsRu},?\\s+(?:как|с\\s+тех\\s+пор,?\\s+как)\\s+(?:умер(?:ла|ли)?|не\\s+стало|нет|уш(?:ла|[её]л))\\s+${whoRu}`,
+    `${yearsRu},?\\s+как\\s+${whoRu}\\s+(?:умер(?:ла|ли)?|не\\s+стало|нет(?:\\s+с\\s+нами)?|уш(?:ла|[её]л))`,
+    `${whoRu}\\s+(?:нет(?:\\s+с\\s+нами)?|не\\s+стало|умер(?:ла)?)\\s+${yearsRu}`,
+    `${yearsRu}\\s+без\\s+${whoRu}`,
+  ];
+  return says.map((one) => new RegExp(`${start}${one}${end}`, 'iu'));
+})();
+const theirDay = (question: string): string | null => {
+  for (const one of THEIR_DAY) { const found = one.exec(question)?.[1]; if (found) return found.replace(/['’]s$/u, ''); }
+  return null;
+};
 const SOMEBODY = /^(?:him|her|them|you|someone|somebody|ним|нему|ней|ним|него|не[её]|них|тебе|тебя|его|е[её]|их|теб[ея]|вам|вас|кем-то)$/iu;
 
 /** "Why did Anna stop writing to me?", "Is Anna mad at me?", «Почему Аня не пишет?»: my chats know when, not why. */
@@ -751,7 +779,8 @@ async function searched(question: string, at: LeadLife, before?: string): Promis
     if (person && !gone) return { meant: question, matches: { kind: 'nothing' }, reply: theirPage(person, reach.how, at, ru.isCyrillic(question)) };
     if (!person && !gone && kinOf(reach.who)) return { meant: question, matches: { kind: 'nothing' }, reply: nobodyHere(reach.who, ru.isCyrillic(question)) };
   }
-  const missed = without ?? I_MISS.exec(question)?.[1];
+  const day = theirDay(question);
+  const missed = without ?? I_MISS.exec(question)?.[1] ?? (day && !SOMEBODY.test(day) && (await lostNow(day, question, at)) ? day : undefined);
   if (missed) {
     // someone I miss: what they get when I type only their name, their own kind words
     if (SOMEBODY.test(missed)) return { meant: question, matches: { kind: 'nothing' }, reply: heavyDay(question, at, marksOf(at.mine)) };

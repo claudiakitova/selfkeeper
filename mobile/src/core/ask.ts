@@ -299,6 +299,9 @@ for (const [group, kinds] of [
 ] as [string, string[]][]) {
   for (const word of group.split(' ')) HINTS.set(stem(word), kinds);
 }
+/** Such a word that my own lines say too: «Уволили из "Лазури"» answers «Когда меня уволили?» better than a list of jobs. */
+const SAID_TOO = new Set([stem('уволили')]);
+const isHint = (stemmed: string) => HINTS.has(stemmed) && !SAID_TOO.has(stemmed);
 // Left out on purpose, though they often say how someone felt: "down", "low", "well", "fine", "okay" and "doing" are too
 // common in other senses ("wrote down", "did the trip go well", "okay, when did I...", "what was I doing in 2021"),
 // "rested" becomes "rest" ("the rest of the year"), and "cycle" becomes "cycl", which "cycling" shares.
@@ -1553,7 +1556,7 @@ function read(question: string, today?: string): Reading {
     word = ONE_WORD.get(word) ?? word;
     const stemmed = stem(word);
     if (SAD.has(stemmed) || HAPPY.has(stemmed)) feelings.add(stemmed);
-    if (!MONTH_WORDS.has(stemmed) && !HINTS.has(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
+    if (!MONTH_WORDS.has(stemmed) && !isHint(stemmed) && !SELECTORS.has(stemmed) && [...stemmed].length > 1) {
       if (AFTER_IN.test(left.slice(0, match.index))) afterIn.add(own.length);
       own.push(stemmed);
       typed.push(word);
@@ -1563,7 +1566,7 @@ function read(question: string, today?: string): Reading {
     let word = casefold(found);
     if (STOP.has(word) || /^\p{Nd}+$/u.test(word)) continue;
     word = ONE_WORD.get(word) ?? word;
-    if (!MONTH_WORDS.has(stem(word)) && !HINTS.has(stem(word))) {
+    if (!MONTH_WORDS.has(stem(word)) && !isHint(stem(word))) {
       own.push(stem(word));
       typed.push(word);
     }

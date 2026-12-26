@@ -33,6 +33,15 @@ class Think(unittest.TestCase):
         self.assertEqual([why["text"] for why in mind["choices"][2]["why"]],
                          ["Quit my job: I need more time for drawing.", "Я решила уйти, потому что устала."])
 
+    def test_a_step_in_russian(self):
+        """As a noun, or with "we" before it (as in think.test.ts)."""
+        def titles(line):
+            return [choice["text"] for choice in think.thinking([entry("2024-02-02", "my note", line)])["choices"]]
+        for line in ("Переезд в Тбилиси", "Мы переехали в Белград", "Взяли кошку Варежку: Серая", "Завели собаку", "Я уволилась", "Поженились"):
+            self.assertEqual(titles(line), [line])
+        for line in ("Переезд: список коробок", "Взяла такси", "Завела будильник", "Аня переехала в Берлин"):
+            self.assertEqual(titles(line), [], line)
+
     def test_a_job_that_was_taken_away_is_no_choice_of_mine(self):
         for line in ("Lost my job.", "We were laid off today", "They closed the studio", "Меня уволили", "Мы попали под сокращение"):
             mind = think.thinking([entry("2026-10-02", "my note", line), entry("2026-10", "LinkedIn", "Left Lumen Studio"), entry("2022-03", "LinkedIn", "Left Studio Kran")])

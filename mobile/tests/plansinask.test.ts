@@ -51,7 +51,7 @@ test('a plan is never told as something that happened', async () => {
   await each(on('2027-01-08'), [
     ['When was I at the exhibition?', 'It is planned for Saturday, January 9, 2027: “The exhibition with Mom”.'],
     ['When did I go to Tallinn?', 'It is planned for February 2027: “A trip to Tallinn”.'],
-    ['Когда я была у стоматолога?', '9 января 2027 года, через 1 день: «Стоматолог в полдень».'],
+    ['Когда я была у стоматолога?', 'Это запланировано на 9 января 2027 года: «Стоматолог в полдень».'],
   ]);
   await each(on('2027-01-09', [SNOW]), [
     ['When was I at the exhibition?', 'It is planned for today: “The exhibition with Mom”.'], ['Was I at the exhibition?', 'It is planned for today: “The exhibition with Mom”.'], ['Did I go to the exhibition with Mom?', 'It is planned for today: “The exhibition with Mom”.'],

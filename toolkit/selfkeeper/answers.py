@@ -79,7 +79,7 @@ def month_of(number_):
 
 def in_words(items):
     """"A", "A and B", "A, B and C"."""
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    return "".join(items) if len(items) < 2 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def count(n, word, many=None):
@@ -231,6 +231,12 @@ def trips(found):
         out.append({"record": record, "places": where.split(", "), "countries": countries.split(", ") if countries else [],
                     "dates": said.group(2).replace(" – ", " to ").replace("–", " to "), "span": said.group(2), "days": int(said.group(3))})
     return out
+
+
+def last_day(trip):
+    """The last day of a trip: one from April 30 to May 6 is where I was in May too."""
+    start = trip["record"]["day"]
+    return (date.fromisoformat(start) + timedelta(days=trip["days"] - 1)).isoformat() if len(start) == 10 else start
 
 
 def trip_said(trip):
@@ -834,7 +840,7 @@ for _canon, _words in (("Mom", "mom mum mommy mother мама мамочка м�
         FAMILY[_word] = _canon
 NOT_A_NAME = {"me", "to", "you", "everyone", "all", "guys", "dear", "my", "love", "darling", "friend", "friends", "мне", "тебя", "всех",
               "дорогой", "дорогая"}
-BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "hbd", "turned", "was born", "родил", "рожден", "юбиле", "др", "днюх", "исполн")
+BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "hbd", "turned", "was born", "родил", "рожден", "юбиле", "др", "д.р", "д. р", "д/р", "днюх", "исполн", "🎂")
 _LETTERS = r"[^\W\d_](?:[^\W\d_]|-)*"  # a word of letters and hyphens, as \p{L}[\p{L}-]* on the phone
 _NAME = r"(" + _LETTERS + r"(?:\s+" + _LETTERS + r")?)"
 _WHOLE_NAME = r"((?:[od]['’])?" + _LETTERS + r"\.?(?:\s+(?:[od]['’])?" + _LETTERS + r"\.?){0,2})"  # "Simon B.", "Mary Ann O'Neil"
@@ -863,6 +869,12 @@ NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s
 _TITLE = r"(?:birthday|b-?day|день\s+рождения|др)"
 TITLED_BIRTHDAY = (re.compile(r"^[\W\d_]*" + _TITLE + r"\s*[:—–-]\s*" + _WHOLE_NAME + r"\s*(?:$|[(,])", re.IGNORECASE),
                    re.compile(r"^[\W\d_]*" + _WHOLE_NAME + r"\s*(?:[:—–,]|\s-|\()\s*" + _TITLE + r"\)?[\W\d_]*$", re.IGNORECASE))
+# the other ways a calendar writes it: «Д.р. Насти», «д/р», «Днюха Насти». «Юбилей Насти» counts for someone I know, not for a theater
+SHORT_FOR_BIRTHDAY = re.compile(r"(?<![^\W\d_])(?:д\.\s?р\.?|д/р\.?|днюх[аи])(?![^\W\d_])", re.IGNORECASE)
+JUBILEE = re.compile(r"^[\W\d_]*юбилей\s+(?:у\s+)?(" + _LETTERS + r")(?:\s+(" + _LETTERS + r"))?[\W\d_]*$", re.IGNORECASE)
+# the name first, with nothing between: «Настя ДР», «у Насти день рождения», «Настин день рождения», "Leo Hart birthday"; or a cake and a name
+NAME_FIRST = re.compile(r"^[\W\d_]*(?:у\s+)?" + _WHOLE_NAME + r"\s+" + _TITLE + r"[\W\d_]*$", re.IGNORECASE)
+CAKE = re.compile(r"^\s*(?:🎂\s*" + _WHOLE_NAME + r"|" + _WHOLE_NAME + r"\s*🎂)\s*$", re.IGNORECASE)
 TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
 TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
 NTH = re.compile(r"^\s*" + _NAME + r"['’]s\s+\d+(?:st|nd|rd|th)(?!\w)", re.IGNORECASE)
@@ -1016,12 +1028,31 @@ def last_names(written):
     return [written] + [written.removesuffix(old) + new if written.endswith(old) else written for old, new in ends] + [nominative(written)]
 
 
+def title_name(said, known):
+    """Who a name in a title is, when I know them: «Настя», «Насти», «Насти Лисицыной», «Настин»."""
+    first, *rest = said.split()
+    relation = family(said) or (None if rest else family(first))
+    if relation:
+        return relation
+    if not capitalized(said):
+        return None
+    if known(said):
+        return said
+    own = re.match(r"([^\W\d_]{2,})ин$", first)  # «Настин» is Настя's, «Машин» is Маша's
+    firsts = [own.group(1) + "я", own.group(1) + "а"] if own and not rest else [nominative(first)]
+    names = [f"{one} {last}" for one in firsts for last in last_names(" ".join(rest))] if rest else firsts
+    return next(filter(known, names), None)
+
+
 def birthday_in(record, known):
     """Whose birthday one line tells, as (who, how), or None. `known(name)` says whether a name is a person I talk to:
     "X turned 90" is a birthday only for them or a family word. how is "named", "wished", "turned" or "mine"."""
     text = record["text"]
     if record["kind"] not in BIRTHDAY_KINDS or len(record["day"]) != 10 or not maybe_birthday(text):
         return None
+    titled_kind = trust(record["kind"]) == 0
+    if titled_kind:
+        text = SHORT_FOR_BIRTHDAY.sub("ДР", text)
     mine = MY_BIRTHDAY.match(text)
     if mine:
         return None if ANOTHER_DAY.match(text[mine.end():]) else ("me", "mine")
@@ -1036,7 +1067,7 @@ def birthday_in(record, known):
             return family(name), "named"
         if capitalized(name):
             return name, "named"
-    for pattern in TITLED_BIRTHDAY if trust(record["kind"]) == 0 else ():
+    for pattern in TITLED_BIRTHDAY if titled_kind else ():
         titled = pattern.match(text)
         if titled:
             name = " ".join(titled.group(1).split())
@@ -1044,6 +1075,13 @@ def birthday_in(record, known):
                 return family(name), "named"
             if capitalized(name) and known(name):
                 return name, "named"
+    if titled_kind:
+        first, cake, jubilee = NAME_FIRST.match(text), CAKE.match(text), JUBILEE.match(text)
+        said = (first.group(1) if first else cake.group(1) or cake.group(2) if cake
+                else " ".join(filter(None, [jubilee.group(1), jubilee.group(2) if jubilee.group(2) and jubilee.group(2)[0].isupper() else None])) if jubilee else None)
+        who = title_name(said, known) if said else None
+        if who:
+            return who, "named"
     if MY_DAY.match(text):
         return "me", "turned"
     said = NAMED_BIRTHDAY_RU.search(text)
@@ -2588,15 +2626,14 @@ YEAR_TALK = {"what", "which", "year", "years", "month", "months", "date", "dates
 def place_to(name):
     """"to" a place in Russian: "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио"."""
     said = ru.place_ru(name)
-    if " " in said or "-" in said or not ru.is_cyrillic(said):
-        return f"в {said}"
-    if said.endswith("ия"):
-        return f"в {said[:-1]}ю"
-    if said.endswith("а"):
-        return f"в {said[:-1]}у"
-    if said.endswith("я"):
-        return f"в {said[:-1]}ю"
-    return f"в {said}"
+    at = re.match(r"(?:во|на)(?= )", ru.place_in(name) or "")  # «на Бали», «во Францию»
+    at = at.group() if at else "в"
+    if not ru.is_cyrillic(said) or said.isupper():
+        return f"{at} {said}"
+    start, dash, end = ("", "", said) if " " in said else said.rpartition("-")  # of «Коста-Рика» only the end changes
+    return f"{at} {start}{dash}" + " ".join(
+        word if word in ("Папуа", "Самоа", "Никарагуа", "Антигуа", "Тонга") else word[:-2] + "ую" if word.endswith("ая")
+        else word[:-1] + "у" if word.endswith("а") else word[:-1] + "ю" if word.endswith("я") else word for word in end.split(" "))
 
 
 def times_said(n):
@@ -2688,7 +2725,7 @@ def where_trips(found, reading):
     time = in_time(reading, found)
     if not time:
         return None
-    every = [trip for trip in trips(found) if overlaps(trip["record"], time[1], time[2])]
+    every = [trip for trip in trips(found) if overlaps(trip["record"], time[1], time[2]) or overlaps({"day": last_day(trip)}, time[1], time[2])]
     if every:
         if russian:
             what = "поездка" if len(every) == 1 else "поездки"
@@ -2769,8 +2806,11 @@ def how_many_people(found, reading):
 
 def when_moved(found, reading):
     """"When did I move to Lisbon?": the months my homes there begin."""
-    text = reading["text"]
-    if reading.get("russian") or not re.search(r"\bwhen\b", text) or not re.search(r"\bi\s+(?:first\s+)?(?:move|moved)\s+(?:back\s+)?to\b", text):
+    text, russian = reading["text"], reading.get("russian")
+    if russian:
+        if not re.search(B + r"когда(?!\w)(?:.*\s)?(?:переехал[аи]?|переезжал[аи]?|перебрал(?:ась|ся|ись))\s+(?:обратно\s+|снова\s+)?(?:во?|на)(?!\w)", text):
+            return None
+    elif not re.search(r"\bwhen\b", text) or not re.search(r"\b(?:i|we)\s+(?:first\s+)?(?:move|moved)\s+(?:back\s+)?to\b", text):
         return None
     runs = []
     for record in found:
@@ -2778,10 +2818,20 @@ def when_moved(found, reading):
         if said:
             runs.append((month_from(said.group(2)), said.group(1), record))
     runs.sort(key=lambda run: run[0])
-    there = [run for run in runs if ru.plain(run[1].casefold()) in ru.plain(text)]
+    asked = ru.plain(text)
+    there = [run for run in runs if ru.plain(run[1].casefold()) in asked
+             or (russian and any(ru.plain(place_to(name).casefold()) in asked for name in ru.town_spellings(run[1])))]
     if not there:
         return None
     first, place, record = there[0]
+    if russian:
+        months, every = [ru.in_month(run[0]) for run in there], [run[2] for run in there]
+        if there[0] is runs[0]:
+            begins = f"Мои данные начинаются {months[0]}, и мой дом уже был {ru.place_in(place) or f'в {place}'}."
+            return begins + (f" И снова {ru.in_words(months[1:])}." if months[1:] else ""), every
+        verb = past(reading, "Я переехала", "Я переехал")
+        said = f"{verb} {place_to(place)} {months[0]}" if verb else f"Мой переезд {place_to(place)}: {months[0]}"
+        return said + (f", и снова {ru.in_words(months[1:])}" if months[1:] else "") + ".", every
     later = in_words([month_said(run[0]) for run in there[1:]])
     every = [run[2] for run in there]
     if there[0] is runs[0]:
@@ -3239,7 +3289,8 @@ def whole_time(found, reading):
     if time is False:
         return None
     if time is None:
-        if not MY_YEAR.search(asked):
+        # "what was my best year" asks which one: this one is no answer to that
+        if not MY_YEAR.search(asked) or ((YEAR_ASKED_RU if russian else YEAR_ASKED).search(asked) and (RANKED_RU if russian else RANKED).search(asked)):
             return None
         year = reading["today"] // 12 - (reading["today"] % 12 < 2)
         time = (str(year), year * 12, year * 12 + 11)
@@ -3710,7 +3761,7 @@ def compare_ru(found, reading):
 
 
 SHAPES_RU = EITHER + (compare_ru, which_year_ru, who_ru, with_person_ru, first_or_last_ru, trip_ru, how_many_ru, mood_ru, trend_ru,
-                     when_note)
+                     when_moved, when_note)
 
 
 def summarize(found, reading):

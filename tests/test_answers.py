@@ -850,6 +850,40 @@ class Answers(unittest.TestCase):
             self.assertIsNone(who(text), text)
         self.assertIsNone(who("Leo Hart: birthday", "Facebook post"))
 
+    def test_a_calendar_puts_the_name_first(self):
+        """With no sign between, and the short ways to write it (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов", "Настя", "Маша"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Настя ДР", "Настя"),
+                ("Настя др", "Настя"),
+                ("Насти др", "Настя"),
+                ("Настя день рождения", "Настя"),
+                ("Насти день рождения", "Настя"),
+                ("у Насти день рождения", "Настя"),
+                ("Настин день рождения", "Настя"),
+                ("Машин др", "Маша"),
+                ("Мамин день рождения", "Mom"),
+                ("Папа ДР", "Dad"),
+                ("Д.р. Насти", "Настя"),
+                ("д/р Насти", "Настя"),
+                ("Днюха Насти", "Настя"),
+                ("Юбилей Насти", "Настя"),
+                ("Юбилей мамы", "Mom"),
+                ("🎂 Настя", "Настя"),
+                ("Настя 🎂", "Настя"),
+                ("Саша Заречнов ДР", "Саша Заречнов"),
+                ("Саши Заречнова день рождения", "Саша Заречнов"),
+                ("🎂 Leo Hart", "Leo Hart"),
+                ("Leo Hart birthday", "Leo Hart"),
+                ("Leo Hart bday", "Leo Hart"),
+                ("Mom birthday", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Юбилей Театра", "Юбилей театра", "Office birthday", "Подарок на др", "🎂 заказать торт", "Купить торт на день рождения", "Магазин день рождения", "Рим 2 др"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart birthday", "Facebook post"))
+
     def test_a_note_that_only_names_someone_does_not_say_when(self):
         """"Met Leo: At Anna's birthday party" is not when I met Anna."""
         note = {"day": "2020-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}

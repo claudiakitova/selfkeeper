@@ -14,8 +14,8 @@ const end = `(?!${W})`;
 
 /** A note that starts with a step I took: "Started at the bookshop", "Moved in with Leo". */
 const STEP = new RegExp(
-  `^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
-    `переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)${end}`,
+  `^(?:(?:я|мы)\\s+)?(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
+    `переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|(?:взял[аи]?|зав[её]л|завел[аи]) (?:${W}+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)${W}*)${end}`,
   'iu',
 );
 

@@ -14,7 +14,7 @@
 // Russian gets its sentence in Russian, from the same shapes said in Russian words (SHAPES_RU).
 
 import type { Entry, Time } from './ask.ts';
-import { count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
+import { addDays, count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
 import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, nominative, type BirthdayLine, type Found } from './birthdays.ts';
 import { bestAndLowest, daysByMood, moodSaid, moodsOf, moodsWithin, together, type Moods } from './moods.ts';
@@ -271,6 +271,9 @@ function trips(found: Entry[]): Trip[] {
   }
   return out;
 }
+
+/** The last day of a trip: one from April 30 to May 6 is where I was in May too. */
+const lastDay = ({ entry, days }: Trip): string => (entry.day.length === 10 ? addDays(entry.day, days - 1) : entry.day);
 
 /** "to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days". */
 function tripSaid(trip: Trip): string {
@@ -2416,11 +2419,11 @@ const YEAR_TALK = new Set(['what', 'which', 'year', 'years', 'month', 'months', 
 /** "to" a place in Russian (answers.py: place_to): "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио". */
 function placeTo(name: string): string {
   const said = ru.placeRu(name);
-  if (said.includes(' ') || said.includes('-') || !ru.isCyrillic(said)) return `в ${said}`;
-  if (said.endsWith('ия')) return `в ${said.slice(0, -1)}ю`;
-  if (said.endsWith('а')) return `в ${said.slice(0, -1)}у`;
-  if (said.endsWith('я')) return `в ${said.slice(0, -1)}ю`;
-  return `в ${said}`;
+  const at = /^(?:во|на)(?= )/u.exec(ru.placeIn(name) ?? '')?.[0] ?? 'в'; // «на Бали», «во Францию»
+  if (!ru.isCyrillic(said) || said === said.toUpperCase()) return `${at} ${said}`;
+  const each = (word: string) => /^(?:Папуа|Самоа|Никарагуа|Антигуа|Тонга)$/u.test(word) ? word : word.endsWith('ая') ? `${word.slice(0, -2)}ую` : word.endsWith('а') ? `${word.slice(0, -1)}у` : word.endsWith('я') ? `${word.slice(0, -1)}ю` : word;
+  const dash = said.includes(' ') ? 0 : said.lastIndexOf('-') + 1; // of «Коста-Рика» only the end changes
+  return `${at} ${said.slice(0, dash)}${said.slice(dash).split(' ').map(each).join(' ')}`;
 }
 
 /** "once", "twice", "3 times". */
@@ -2492,7 +2495,7 @@ const whereTrips: Shape = (found, reading) => {
   if ((russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK)).length) return null;
   const time = inTime(reading, found);
   if (!time) return null;
-  const every = trips(found).filter((trip) => overlaps(trip.entry, time[1], time[2]));
+  const every = trips(found).filter((trip) => overlaps(trip.entry, time[1], time[2]) || overlaps({ ...trip.entry, day: lastDay(trip) }, time[1], time[2]));
   if (every.length) {
     const records = every.map((trip) => trip.entry);
     if (russian) {
@@ -2578,11 +2581,21 @@ const howManyPeople: Shape = (found, reading) => {
 /** "When did I move to Lisbon?": the months my homes there begin. */
 const whenMoved: Shape = (found, reading) => {
   const { text } = reading;
-  if (reading.russian || !has('\\bwhen\\b', text) || !has('\\bi\\s+(?:first\\s+)?(?:move|moved)\\s+(?:back\\s+)?to\\b', text)) return null;
+  const russian = Boolean(reading.russian);
+  if (russian ? !hasR(`${RB}когда(?!${L})(?:.*\\s)?(?:переехал[аи]?|переезжал[аи]?|перебрал(?:ась|ся|ись))\\s+(?:обратно\\s+|снова\\s+)?(?:во?|на)(?!${L})`, text)
+    : !has('\\bwhen\\b', text) || !has('\\b(?:i|we)\\s+(?:first\\s+)?(?:move|moved)\\s+(?:back\\s+)?to\\b', text)) return null;
   const runs = found.filter((entry) => entry.kind === 'home').flatMap((entry) => { const said = HOME.exec(entry.text); return said ? [{ place: said[1], first: monthFrom(said[2]) as number, entry }] : []; }).sort((a, b) => a.first - b.first);
-  const there = runs.filter(({ place }) => ru.plain(text).includes(ru.plain(casefold(place))));
+  const asked = ru.plain(text);
+  const there = runs.filter(({ place }) => asked.includes(ru.plain(casefold(place))) || (russian && ru.townSpellings(place).some((name) => asked.includes(ru.plain(casefold(placeTo(name)))))));
   if (!there.length) return null;
   const [one] = there;
+  if (russian) {
+    const [months, begins] = [there.map(({ first }) => ru.inMonth(first)), `Мои данные начинаются ${ru.inMonth(one.first)}, и мой дом уже был ${ru.placeIn(one.place) ?? `в ${one.place}`}.`];
+    const verb = past(reading, 'Я переехала', 'Я переехал');
+    const moved = (every: string[]) => (verb ? `${verb} ${placeTo(one.place)} ${every[0]}` : `Мой переезд ${placeTo(one.place)}: ${every[0]}`) + (every.length > 1 ? `, и снова ${ru.inWords(every.slice(1))}` : '') + '.';
+    if (one !== runs[0]) return { text: moved(months), records: there.map(({ entry }) => entry) };
+    return { text: there.length === 1 ? begins : `${begins} И снова ${ru.inWords(months.slice(1))}.`, records: there.map(({ entry }) => entry) };
+  }
   if (one === runs[0]) return there.length === 1 ? { text: `My data begins in ${monthSaid(one.first)}, when ${one.place} was already my home.`, records: [one.entry] } : { text: `I moved back to ${one.place} in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}. It was my home already when my data begins, in ${monthSaid(one.first)}.`, records: there.map(({ entry }) => entry) };
   return { text: `I moved to ${one.place} in ${monthSaid(one.first)}${there.length > 1 ? `, and again in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}` : ''}.`, records: there.map(({ entry }) => entry) };
 };
@@ -3005,7 +3018,8 @@ const wholeTime: Shape = (found, reading) => {
   let time = inTime(reading, found);
   if (time === false) return null;
   if (time === null) {
-    if (!has(MY_YEAR, asked)) return null;
+    // "what was my best year" asks which one: this one is no answer to that
+    if (!has(MY_YEAR, asked) || (russian ? hasR(YEAR_ASKED_RU, asked) && hasR(RANKED_RU, asked) : has(YEAR_ASKED, asked) && has(RANKED, asked))) return null;
     const year = Math.floor(reading.today / 12) - (reading.today % 12 < 2 ? 1 : 0);
     time = [String(year), year * 12, year * 12 + 11];
   }
@@ -3427,7 +3441,7 @@ const compareRu: Shape = (found, reading) => {
   return { text: said.join(' '), records: backing };
 };
 
-const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu, whenNote];
+const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu, whenMoved, whenNote];
 
 /** The summary of the first shape that fits, or null (answers.py: summarize). `found` are the records without chat
  * lines; `reading` is how ask.ts read the question. "How many trips did I take in 2021 and 2022?" gets a sentence for

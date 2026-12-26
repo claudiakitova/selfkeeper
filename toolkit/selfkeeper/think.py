@@ -25,8 +25,9 @@ except ImportError:  # run as a script from this folder
 VOICE = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note")
 
 # a note that starts with a step I took: "Started at the bookshop", "Moved in with Leo"
-STEP = re.compile(r"^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|"
-                  r"переехал|переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)\b", re.IGNORECASE)
+STEP = re.compile(r"^(?:(?:я|мы)\s+)?(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|"
+                  r"переехал|переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|"
+                  r"(?:взял[аи]?|зав[её]л|завел[аи]) (?:\w+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)\w*)\b", re.IGNORECASE)
 
 # a sentence where I say I chose something: "I decided to stay", "я решила уйти"
 CHOSE = re.compile(r"\b(?:i|we)\s+(?:(?:finally|just|have|had)\s+)?(?:decided|chose|quit|resigned|said yes|said no|accepted|"

@@ -120,6 +120,52 @@ def line(record):
     return ask.line(record)
 
 
+# a life with moves, a trip over the end of a month and a job lost, said in Russian (russian.test.ts: MOVES, the same)
+MOVES = [{"day": day, "kind": kind, "text": text} for day, kind, text in (
+    ("2010-01", "home", "Home in Tver, Jan 2010 to Jul 2012"),
+    ("2012-08", "home", "Home in Saint Petersburg, Aug 2012 to Mar 2022"),
+    ("2022-04", "home", "Home in Tbilisi, Apr 2022 to Aug 2024"),
+    ("2024-09", "home", "Home in Saint Petersburg, Sep 2024 to Dec 2026"),
+    ("2017-09", "LinkedIn", "Started as Designer at Studio North"),
+    ("2019-01", "LinkedIn", "Left Studio North"),
+    ("2018-04-30", "trip", "Trip to Paris (France), Apr 30 – May 6, 2018, 7 days, 51 photos"),
+    ("2018-05", "photos", "40 photos, taken in Paris (40)"),
+    ("2023-02-01", "trip", "Trip to Bali (Indonesia), Feb 1–12, 2023, 12 days, 80 photos"),
+    ("2026-11-03", "my note", "Уволили из «Севера»: Закрыли весь отдел."),
+)]
+SAID_MOVES = {
+    "когда я переехала в Тбилиси": "Я переехала в Тбилиси в апреле 2022 года.",
+    "когда я переехал в Питер": "Я переехал в Санкт-Петербург в августе 2012 года, и снова в сентябре 2024 года.",
+    "когда мы переехали в Тбилиси": "Мой переезд в Тбилиси: в апреле 2022 года.",
+    "когда я переехала в Тверь": "Мои данные начинаются в январе 2010 года, и мой дом уже был в Твери.",
+    "when did we move to Tbilisi": "I moved to Tbilisi in April 2022.",
+    "где я жила в 2015": "В 2015 году я жила в Санкт-Петербурге.",
+    "где я была в мае 2018": "В мае 2018 у меня была поездка: Париж (Франция), 30 апреля – 6 мая 2018, 7 дней.",
+    "where was I in May 2018": "In May 2018 I went to Paris (France), Apr 30 to May 6, 2018, 7 days.",
+    "какой был мой лучший год": None,
+    "какой был худший год": None,
+    "what was my best year": None,
+    "когда меня уволили": "3 ноября 2026, из моей заметки: «Уволили из «Севера»: Закрыли весь отдел».",
+}
+PLACE_IN = {
+    "Saint Petersburg": "в Санкт-Петербурге",
+    "New York": "в Нью-Йорке",
+    "Nizhny Novgorod": "в Нижнем Новгороде",
+    "France": "во Франции",
+    "Bali": "на Бали",
+    "Israel": "в Израиле",
+    "Athens": "в Афинах",
+    "South Africa": "в ЮАР",
+    "Rostov-on-Don": "в Ростове-на-Дону",
+    "Alanya": "в Аланье",
+    "Выборг": "в Выборге",
+    "Старый Оскол": "в Старом Осколе",
+    "Горки Ленинские": None,
+    "Cascais": "в Кашкайше",
+    "Nowhere": None,
+}
+
+
 class Stems(unittest.TestCase):
     def test_case_forms_share_a_stem(self):
         self.assertGreaterEqual(sum(len(group.split()) for group in russian_life.FORMS), 60)
@@ -151,6 +197,7 @@ class Stems(unittest.TestCase):
         self.assertEqual(re.search(r"export const NAMES_TEXT = `(.*?)`;", typed, re.S).group(1), words.NAMES_TEXT)
         self.assertEqual(re.search(r"export const PLACES_TEXT = `(.*?)`;", typed, re.S).group(1), words.PLACES_TEXT)
         self.assertEqual(re.search(r"export const TOWN_NAMES_TEXT = `(.*?)`;", typed, re.S).group(1), words.TOWN_NAMES_TEXT)
+        self.assertEqual(re.search(r"const PLACES_IN_TEXT = `(.*?)`;", typed, re.S).group(1), words.PLACES_IN_TEXT)
         self.assertGreaterEqual(len(words.PLACES), 400)  # every country and about 280 cities
 
     def test_names_across_alphabets(self):
@@ -253,6 +300,15 @@ class RussianLife(unittest.TestCase):
         self.assertEqual(ask.summary(FOUND, "когда я была в Японии", TODAY)["text"], "Я была в Японии 5–18 апреля 2025.")
         for question in ("Лео", "недавно", "что я делала на Новый год"):
             self.assertIsNone(ask.summary(FOUND, question, TODAY), question)
+
+    def test_when_i_moved_and_a_month_a_trip_ended_in(self):
+        for question, said in SAID_MOVES.items():
+            found = ask.summary(MOVES, question, TODAY)
+            self.assertEqual(found and found["text"], said, question)
+
+    def test_a_place_after_in(self):
+        for name, said in PLACE_IN.items():
+            self.assertEqual(words.place_in(name), said, name)
 
     def test_the_answer_in_russian(self):
         shown = ask.answer(FOUND, "с кем я больше всего общалась в 2022 году", today=TODAY)

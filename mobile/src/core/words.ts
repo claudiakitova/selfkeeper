@@ -513,7 +513,7 @@ export const PLACES_TEXT = `
 Стамбул = Istanbul
 Анкара = Ankara
 Анталья, Анталия = Antalya
-Алания = Alanya
+Аланья, Алания = Alanya
 Бодрум = Bodrum
 Измир = İzmir, Izmir
 Краков = Kraków, Krakow
@@ -1116,17 +1116,60 @@ const RUSSIAN_PLACE = (() => {
 /** A place inside a Russian sentence: its Russian name when the place table has it, else as the records write it. */
 export const placeRu = (name: string) => RUSSIAN_PLACE.get(name.toLowerCase()) ?? name;
 
-/** "in" a place in Russian, for a name of one word (words.py: place_in): "Japan" → "в Японии", "Lisbon" → "в
- * Лиссабоне", "Tokyo" → "в Токио"; null when the name is longer or the place table doesn't have it. */
+/** "in" the places that don't follow the rules of placeIn (words.py: PLACES_IN_TEXT): islands take «на», «Израиль» and
+ * «Базель» are masculine, «Афины» are many. */
+const PLACES_IN_TEXT = `
+Багамы: на Багамах; Барбадос: на Барбадосе; Бермуды: на Бермудах; Кипр: на Кипре; Куба: на Кубе; Мальта: на Мальте; Мадагаскар: на Мадагаскаре
+Мальдивы: на Мальдивах; Маврикий: на Маврикии; Сейшелы: на Сейшелах; Филиппины: на Филиппинах; Тайвань: на Тайване; Ямайка: на Ямайке; Гаити: на Гаити
+Фиджи: на Фиджи; Бали: на Бали; Шри-Ланка: на Шри-Ланке; Кюрасао: на Кюрасао; Аруба: на Арубе; Гренада: на Гренаде; Самоа: на Самоа; Палау: на Палау
+Коморы: на Коморах; Тувалу: на Тувалу; Вануату: на Вануату; Кирибати: на Кирибати; Науру: на Науру; Тонга: на Тонга; Доминика: на Доминике; Гуам: на Гуаме
+Сент-Люсия: на Сент-Люсии; Маршалловы Острова: на Маршалловых Островах; Соломоновы Острова: на Соломоновых Островах; Фарерские острова: на Фарерских островах
+Каймановы острова: на Каймановых островах; Крит: на Крите; Родос: на Родосе; Тенерифе: на Тенерифе; Мадейра: на Мадейре; Сицилия: на Сицилии; Сардиния: на Сардинии
+Корсика: на Корсике; Пхукет: на Пхукете; Ибица: на Ибице; Майорка: на Майорке; Камчатка: на Камчатке; Сахалин: на Сахалине; Кавказ: на Кавказе
+Израиль: в Израиле; Базель: в Базеле; Брюссель: в Брюсселе; Ливерпуль: в Ливерпуле; Марсель: в Марселе; Неаполь: в Неаполе; Монреаль: в Монреале
+Ярославль: в Ярославле; Суздаль: в Суздале; Севастополь: в Севастополе; Симферополь: в Симферополе; Гомель: в Гомеле; Шэньчжэнь: в Шэньчжэне; Пномпень: в Пномпене
+Нидерланды: в Нидерландах; Афины: в Афинах; Салоники: в Салониках; Канны: в Каннах; Черновцы: в Черновцах; Сумы: в Сумах; Львов: во Львове
+Антигуа и Барбуда: на Антигуа и Барбуде; Босния и Герцеговина: в Боснии и Герцеговине; Тринидад и Тобаго: на Тринидаде и Тобаго; Сан-Томе и Принсипи: на Сан-Томе и Принсипи
+Сент-Винсент и Гренадины: на Сент-Винсенте и Гренадинах; Сент-Китс и Невис: на Сент-Китсе и Невисе; Гвинея-Бисау: в Гвинее-Бисау
+Мартиника: на Мартинике; Гваделупа: на Гваделупе; Реюньон: на Реюньоне; Шпицберген: на Шпицбергене; Занзибар: на Занзибаре
+Химки: в Химках; Мытищи: в Мытищах; Люберцы: в Люберцах; Черкассы: в Черкассах; Орёл: в Орле; Орел: в Орле; Елец: в Ельце
+Папуа Новая Гвинея: в Папуа Новой Гвинее; Никарагуа: в Никарагуа; Аланья: в Аланье; Ростов-на-Дону: в Ростове-на-Дону; Набережные Челны: в Набережных Челнах
+`;
+const PLACES_IN = new Map(PLACES_IN_TEXT.split(/[;\n]/).filter((one) => one.trim()).map((one) => one.trim().split(': ') as [string, string]));
+
+/** One word of a place's name as it stands after "in": «Нижний» → «Нижнем», «Аравия» → «Аравии», «Йорк» → «Йорке». */
+function wordIn(word: string): string {
+  if (word === word.toUpperCase()) return word; // США, ЮАР
+  if (/(?:[шжчщ]|н)ий$/u.test(word)) return `${word.slice(0, -2)}ем`;
+  if (/[кгх]ий$|ый$/u.test(word)) return `${word.slice(0, -2)}ом`;
+  if (word.endsWith('ая')) return `${word.slice(0, -2)}ой`;
+  if (/[ыи]е$/u.test(word)) return `${word.slice(0, -1)}х`;
+  if (/(?:ия|ь)$/u.test(word)) return `${word.slice(0, -1)}и`;
+  if (/[аяй]$/u.test(word)) return `${word.slice(0, -1)}е`;
+  if (word.endsWith('ец')) return `${word.slice(0, -2)}це`;
+  return VOWELS.has(word[word.length - 1].toLowerCase()) ? word : `${word}е`; // Токио, Сочи: the same in every case
+}
+
+/** "in" a place in Russian (words.py: place_in): "Japan" → "в Японии", "Lisbon" → "в Лиссабоне", "Tokyo" → "в Токио",
+ * "France" → "во Франции", "Saint Petersburg" → "в Санкт-Петербурге", "Bali" → "на Бали"; null when the place table
+ * doesn't have it and it isn't written in Russian. */
 export function placeIn(name: string): string | null {
-  const said = RUSSIAN_PLACE.get(name.toLowerCase());
-  if (!said || said.includes(' ') || said.includes('-')) return null;
-  if (said.endsWith('ия')) return `в ${said.slice(0, -1)}и`;
-  if (said.endsWith('а') || said.endsWith('я')) return `в ${said.slice(0, -1)}е`;
-  if (said.endsWith('ь')) return `в ${said.slice(0, -1)}и`;
-  if (said.endsWith('й')) return `в ${said.slice(0, -1)}е`;
-  if (VOWELS.has(said[said.length - 1])) return `в ${said}`; // Токио, Сочи: the same in every case
-  return `в ${said}е`;
+  const said = RUSSIAN_PLACE.get(name.toLowerCase()) ?? (/^[А-ЯЁ][а-яё]+(?:[ -][А-Яа-яЁё]+){0,2}$/u.test(name) ? name : null);
+  if (!said) return null;
+  const known = PLACES_IN.get(said);
+  if (known) return known;
+  let inside: string;
+  if (said.includes(' ')) {
+    const before = said.split(' ');
+    const last = before.pop() as string;
+    if (!before.every((word) => /(?:ая|[иы]й|[иы]е)$/u.test(word))) return null; // «Горки Ленинские»: which word changes, and how, isn't told by the ending
+    const many = /[ыи]е$/u.test(before[before.length - 1]) && /[ыи]$/u.test(last); // «Великие Луки»
+    inside = [...before.map(wordIn), many ? `${last.slice(0, -1)}ах` : wordIn(last)].join(' ');
+  } else {
+    const dash = said.lastIndexOf('-') + 1; // of «Нью-Йорк» only the end changes
+    inside = said.slice(0, dash) + wordIn(said.slice(dash));
+  }
+  return `${/^[ВФ][^аеёиоуыэюя]/u.test(said) ? 'во' : 'в'} ${inside}`;
 }
 
 /** Common words of everyday questions (words.py: COMMON). A typo is read as another word only when it is none of these,

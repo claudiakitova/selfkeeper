@@ -146,7 +146,7 @@ const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|sham
 const DEATHS = ['died', 'passed away', 'death', 'funeral', 'memorial', 'burial', 'lost ', 'buried', 'умер', 'скончал', 'погиб', 'похорон', 'не стало', 'смерть', 'поминк'];
 /** The same words whole, for finding such lines by Ask's index (ask.ts: linesWith). */
 export const DEATH_WORDS = 'died passed death funeral memorial burial passing lost buried умер умерла умерли скончался скончалась погиб погибла погибли похороны похорон похоронах похоронили похоронил похоронила стало смерть смерти поминки поминках гибель'.split(' ');
-export const MEETING_WORDS = 'met meet introduced познакомился познакомилась познакомились познакомил познакомила познакомили'.split(' ');
+export const MEETING_WORDS = 'met meet introduced познакомился познакомилась познакомились познакомил познакомила познакомили знакомство знакомства встретил встретила встретили'.split(' ');
 /** Every form of their names, for the same. */
 export const formsOf = (who: Them): string[] => [...new Set([...CASES.flatMap((one) => [...who[one]]), ...who.last])];
 const AFTER_LOST = /^(?:today|yesterday|to|last|this|on|in|too|when|after|at|and|so)$/u;
@@ -248,7 +248,7 @@ const AGAIN = /(?<![\p{L}])(?:again|met\s+up|for\s+(?:a\s+)?(?:coffee|lunch|dinn
 
 /** Whether a line says that I met them: "Met Leo", "Leo and I met", «познакомился с Леной», and not "Met Leo's sister". */
 export function saysMet(text: string, who: Them): boolean {
-  if (!/(?<![\p{L}])(?:met|meet|introduced|познакомил)/iu.test(text)) return false;
+  if (!/(?<![\p{L}])(?:met|meet|introduced|познакомил|знакомств|встретил)/iu.test(text)) return false;
   return pieces(text).some((clause) => {
     if (AGAIN.test(clause) || UNREAL.test(clause)) return false;
     const t = tokens(clause);
@@ -272,7 +272,9 @@ export function saysMet(text: string, who: Them): boolean {
         }
         return false;
       }
-      if (one.w === 'с' || one.w === 'со') return /познакомил/iu.test(clause) && isThem(t, object(t, i), 'ins', who);
+      // «Встретила Илью», and not «встретила Илью с работы»
+      if (/^встретил[аи]?$/u.test(one.w)) return !/(?<!\p{L})(?:с работы|из|после|в аэропорту|на вокзале|случайно)(?!\p{L})/iu.test(clause) && isThem(t, object(t, i), 'acc', who);
+      if (one.w === 'с' || one.w === 'со') return /познакомил|знакомств/iu.test(clause) && isThem(t, object(t, i), 'ins', who);
       return false;
     });
   });

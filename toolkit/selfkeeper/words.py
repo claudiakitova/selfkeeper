@@ -507,7 +507,7 @@ PLACES_TEXT = """
 Стамбул = Istanbul
 Анкара = Ankara
 Анталья, Анталия = Antalya
-Алания = Alanya
+Аланья, Алания = Alanya
 Бодрум = Bodrum
 Измир = İzmir, Izmir
 Краков = Kraków, Krakow
@@ -1082,23 +1082,68 @@ def place_ru(name):
     return RUSSIAN_PLACE.get(name.casefold(), name)
 
 
+# "in" the places that don't follow the rules of place_in: islands take «на», «Израиль» and «Базель» are masculine,
+# «Афины» are many
+PLACES_IN_TEXT = """
+Багамы: на Багамах; Барбадос: на Барбадосе; Бермуды: на Бермудах; Кипр: на Кипре; Куба: на Кубе; Мальта: на Мальте; Мадагаскар: на Мадагаскаре
+Мальдивы: на Мальдивах; Маврикий: на Маврикии; Сейшелы: на Сейшелах; Филиппины: на Филиппинах; Тайвань: на Тайване; Ямайка: на Ямайке; Гаити: на Гаити
+Фиджи: на Фиджи; Бали: на Бали; Шри-Ланка: на Шри-Ланке; Кюрасао: на Кюрасао; Аруба: на Арубе; Гренада: на Гренаде; Самоа: на Самоа; Палау: на Палау
+Коморы: на Коморах; Тувалу: на Тувалу; Вануату: на Вануату; Кирибати: на Кирибати; Науру: на Науру; Тонга: на Тонга; Доминика: на Доминике; Гуам: на Гуаме
+Сент-Люсия: на Сент-Люсии; Маршалловы Острова: на Маршалловых Островах; Соломоновы Острова: на Соломоновых Островах; Фарерские острова: на Фарерских островах
+Каймановы острова: на Каймановых островах; Крит: на Крите; Родос: на Родосе; Тенерифе: на Тенерифе; Мадейра: на Мадейре; Сицилия: на Сицилии; Сардиния: на Сардинии
+Корсика: на Корсике; Пхукет: на Пхукете; Ибица: на Ибице; Майорка: на Майорке; Камчатка: на Камчатке; Сахалин: на Сахалине; Кавказ: на Кавказе
+Израиль: в Израиле; Базель: в Базеле; Брюссель: в Брюсселе; Ливерпуль: в Ливерпуле; Марсель: в Марселе; Неаполь: в Неаполе; Монреаль: в Монреале
+Ярославль: в Ярославле; Суздаль: в Суздале; Севастополь: в Севастополе; Симферополь: в Симферополе; Гомель: в Гомеле; Шэньчжэнь: в Шэньчжэне; Пномпень: в Пномпене
+Нидерланды: в Нидерландах; Афины: в Афинах; Салоники: в Салониках; Канны: в Каннах; Черновцы: в Черновцах; Сумы: в Сумах; Львов: во Львове
+Антигуа и Барбуда: на Антигуа и Барбуде; Босния и Герцеговина: в Боснии и Герцеговине; Тринидад и Тобаго: на Тринидаде и Тобаго; Сан-Томе и Принсипи: на Сан-Томе и Принсипи
+Сент-Винсент и Гренадины: на Сент-Винсенте и Гренадинах; Сент-Китс и Невис: на Сент-Китсе и Невисе; Гвинея-Бисау: в Гвинее-Бисау
+Мартиника: на Мартинике; Гваделупа: на Гваделупе; Реюньон: на Реюньоне; Шпицберген: на Шпицбергене; Занзибар: на Занзибаре
+Химки: в Химках; Мытищи: в Мытищах; Люберцы: в Люберцах; Черкассы: в Черкассах; Орёл: в Орле; Орел: в Орле; Елец: в Ельце
+Папуа Новая Гвинея: в Папуа Новой Гвинее; Никарагуа: в Никарагуа; Аланья: в Аланье; Ростов-на-Дону: в Ростове-на-Дону; Набережные Челны: в Набережных Челнах
+"""
+PLACES_IN = dict(one.strip().split(": ") for one in re.split(r"[;\n]", PLACES_IN_TEXT) if one.strip())
+
+
+def _word_in(word):
+    """One word of a place's name as it stands after "in": «Нижний» → «Нижнем», «Аравия» → «Аравии», «Йорк» → «Йорке»."""
+    if word.isupper():
+        return word  # США, ЮАР
+    if re.search(r"[шжчщ]ий$|ний$", word):
+        return word[:-2] + "ем"
+    if re.search(r"[кгх]ий$|ый$", word):
+        return word[:-2] + "ом"
+    if word.endswith("ая"):
+        return word[:-2] + "ой"
+    if word.endswith(("ые", "ие")):
+        return word[:-1] + "х"
+    if word.endswith(("ия", "ь")):
+        return word[:-1] + "и"
+    if word.endswith(("а", "я", "й")):
+        return word[:-1] + "е"
+    if word.endswith("ец"):
+        return word[:-2] + "це"
+    return word if word[-1].lower() in VOWELS else word + "е"  # Токио, Сочи: the same in every case
+
+
 def place_in(name):
-    """"in" a place in Russian, for a name of one word: "Japan" → "в Японии", "Lisbon" → "в Лиссабоне", "Tokyo" → "в
-    Токио". None when the name is longer or the place table doesn't have it."""
-    said = RUSSIAN_PLACE.get(name.casefold())
-    if not said or " " in said or "-" in said:
+    """"in" a place in Russian: "Japan" → "в Японии", "Lisbon" → "в Лиссабоне", "Tokyo" → "в Токио", "France" → "во Франции",
+    "Saint Petersburg" → "в Санкт-Петербурге", "Bali" → "на Бали". None when the place table doesn't have it and it isn't
+    written in Russian."""
+    said = RUSSIAN_PLACE.get(name.casefold()) or (name if re.fullmatch(r"[А-ЯЁ][а-яё]+(?:[ -][А-Яа-яЁё]+){0,2}", name) else None)
+    if not said:
         return None
-    if said.endswith("ия"):
-        return f"в {said[:-1]}и"
-    if said.endswith(("а", "я")):
-        return f"в {said[:-1]}е"
-    if said.endswith("ь"):
-        return f"в {said[:-1]}и"
-    if said.endswith("й"):
-        return f"в {said[:-1]}е"
-    if said[-1] in VOWELS:
-        return f"в {said}"  # Токио, Сочи: the same in every case
-    return f"в {said}е"
+    if said in PLACES_IN:
+        return PLACES_IN[said]
+    if " " in said:
+        *before, last = said.split(" ")
+        if not all(re.search(r"(?:ая|[иы]й|[иы]е)$", word) for word in before):
+            return None  # «Горки Ленинские»: which word changes, and how, isn't told by the ending
+        many = before[-1].endswith(("ые", "ие")) and last.endswith(("ы", "и"))  # «Великие Луки»
+        inside = " ".join([*map(_word_in, before), last[:-1] + "ах" if many else _word_in(last)])
+    else:
+        start, dash, last = said.rpartition("-")  # of «Нью-Йорк» only the end changes
+        inside = start + dash + _word_in(last)
+    return ("во " if re.match(r"[ВФ][^аеёиоуыэюя]", said) else "в ") + inside
 
 
 # Common words of everyday questions. A typo is read as another word only when it is none of these, so "what was I

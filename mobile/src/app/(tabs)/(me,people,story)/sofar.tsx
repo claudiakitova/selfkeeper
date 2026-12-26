@@ -80,7 +80,7 @@ export default function SoFar() {
     firsts.push({
       icon: 'message',
       tint: 'people',
-      label: 'Wrote most to',
+      label: 'Wrote most with',
       text: `${sofar.closest.name}, ${count(sofar.closest.messages, 'message')} since ${when(sofar.closest.since)}`,
       open: '/(people)/people',
     });

@@ -277,7 +277,7 @@ const WAS_I_RU = /^\s*(?:(когда)\s+)?(?:я\s+)?(?:(впервые|в пер
 /** A name as it stands after "in" or "visited" in Russian: «Франция», «Франции», «Францию». */
 const cases = (name: string): string[] => {
   const word = ru.placeRu(name);
-  const inside = ru.placeIn(name)?.slice(2);
+  const inside = ru.placeIn(name)?.replace(/^(?:во?|на)\s/u, '');
   return [word, inside ?? '', word.replace(/ия$/u, 'ии'), word.replace(/ь$/u, 'и'), word.replace(/а$/u, 'е'), word.replace(/([бвгджзклмнпрстфхцчшщ])$/u, '$1е'), word.replace(/а$/u, 'у'), word.replace(/я$/u, 'ю')].filter(Boolean).map(fold);
 };
 const timeSaid = (on: string, russian: boolean): string => {

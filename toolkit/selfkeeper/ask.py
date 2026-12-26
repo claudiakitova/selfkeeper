@@ -299,6 +299,8 @@ HINTS = {stem(word): kinds for group, kinds in (  # everyday words that say whic
     ("diary journal дневник дневнике дневника", ("diary",)),
     ("search searched google googled искала искал гуглила гуглил", ("searches",)),
 ) for word in group.split()}
+# such a word that my own lines say too: «Уволили из "Лазури"» answers «Когда меня уволили?» better than a list of jobs
+SAID_TOO = {stem("уволили")}
 # Left out on purpose, though they often say how someone felt: "down", "low", "well", "fine", "okay" and "doing" are
 # too common in other senses ("wrote down", "did the trip go well", "okay, when did I...", "what was I doing in 2021"),
 # "rested" becomes "rest" ("the rest of the year"), and "cycle" becomes "cycl", which "cycling" shares.
@@ -1420,7 +1422,7 @@ def read(question, today=None):
         stemmed = stem(word)
         if stemmed in SAD or stemmed in HAPPY:
             feelings.add(stemmed)
-        if stemmed not in MONTH_WORDS and stemmed not in HINTS and stemmed not in SELECTORS and len(stemmed) > 1:
+        if stemmed not in MONTH_WORDS and (stemmed not in HINTS or stemmed in SAID_TOO) and stemmed not in SELECTORS and len(stemmed) > 1:
             if AFTER_IN.search(rest_[:match.start()]):
                 after_in.add(len(own))
             own.append(stemmed)
@@ -1428,7 +1430,7 @@ def read(question, today=None):
     for word in (found.casefold() for found in WORD.findall(quoted)):
         if word not in STOP and not word.isdigit():
             word = ONE_WORD.get(word, word)
-            if stem(word) not in MONTH_WORDS and stem(word) not in HINTS:
+            if stem(word) not in MONTH_WORDS and (stem(word) not in HINTS or stem(word) in SAID_TOO):
                 own.append(stem(word))
                 typed.append(word)
     upper = {found.casefold() for found in WORD.findall(question) if found[0].isupper()}  # a name may start the question

@@ -25,7 +25,7 @@ import {
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
-import { cyrillic, date, latin, NAMES_TEXT, PLACES, PLACES_TEXT, plural, sameName, thousandsRu } from '../src/core/words.ts';
+import { cyrillic, date, latin, NAMES_TEXT, PLACES, PLACES_TEXT, placeIn, plural, sameName, thousandsRu } from '../src/core/words.ts';
 import { exportEntries, irene2025 } from './walk.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -254,4 +254,58 @@ test('each shape says its sentence in Russian', async () => {
   for (const [question, said] of SAID_IRENE) assert.equal(summary(life, question, TODAY)?.text, said, question);
   assert.equal(summary(found, 'когда я была в Японии', TODAY)?.text, 'Я была в Японии 5–18 апреля 2025.');
   for (const question of ['Лео', 'недавно', 'что я делала на Новый год']) assert.equal(summary(found, question, TODAY), null, question);
+});
+
+/** A life with moves, a trip over the end of a month and a job lost, said in Russian (test_russian.py: MOVES, the same). */
+const MOVES: [string, string, string][] = [
+  ['2010-01', 'home', 'Home in Tver, Jan 2010 to Jul 2012'],
+  ['2012-08', 'home', 'Home in Saint Petersburg, Aug 2012 to Mar 2022'],
+  ['2022-04', 'home', 'Home in Tbilisi, Apr 2022 to Aug 2024'],
+  ['2024-09', 'home', 'Home in Saint Petersburg, Sep 2024 to Dec 2026'],
+  ['2017-09', 'LinkedIn', 'Started as Designer at Studio North'],
+  ['2019-01', 'LinkedIn', 'Left Studio North'],
+  ['2018-04-30', 'trip', 'Trip to Paris (France), Apr 30 – May 6, 2018, 7 days, 51 photos'],
+  ['2018-05', 'photos', '40 photos, taken in Paris (40)'],
+  ['2023-02-01', 'trip', 'Trip to Bali (Indonesia), Feb 1–12, 2023, 12 days, 80 photos'],
+  ['2026-11-03', 'my note', 'Уволили из «Севера»: Закрыли весь отдел.'],
+];
+const SAID_MOVES: [string, string | null][] = [
+  ['когда я переехала в Тбилиси', 'Я переехала в Тбилиси в апреле 2022 года.'],
+  ['когда я переехал в Питер', 'Я переехал в Санкт-Петербург в августе 2012 года, и снова в сентябре 2024 года.'],
+  ['когда мы переехали в Тбилиси', 'Мой переезд в Тбилиси: в апреле 2022 года.'],
+  ['когда я переехала в Тверь', 'Мои данные начинаются в январе 2010 года, и мой дом уже был в Твери.'],
+  ['when did we move to Tbilisi', 'I moved to Tbilisi in April 2022.'],
+  ['где я жила в 2015', 'В 2015 году я жила в Санкт-Петербурге.'],
+  ['где я была в мае 2018', 'В мае 2018 у меня была поездка: Париж (Франция), 30 апреля – 6 мая 2018, 7 дней.'],
+  ['where was I in May 2018', 'In May 2018 I went to Paris (France), Apr 30 to May 6, 2018, 7 days.'],
+  ['какой был мой лучший год', null],
+  ['какой был худший год', null],
+  ['what was my best year', null],
+  ['когда меня уволили', '3 ноября 2026, из моей заметки: «Уволили из «Севера»: Закрыли весь отдел».'],
+];
+const PLACE_IN: [string, string | null][] = [
+  ['Saint Petersburg', 'в Санкт-Петербурге'],
+  ['New York', 'в Нью-Йорке'],
+  ['Nizhny Novgorod', 'в Нижнем Новгороде'],
+  ['France', 'во Франции'],
+  ['Bali', 'на Бали'],
+  ['Israel', 'в Израиле'],
+  ['Athens', 'в Афинах'],
+  ['South Africa', 'в ЮАР'],
+  ['Rostov-on-Don', 'в Ростове-на-Дону'],
+  ['Alanya', 'в Аланье'],
+  ['Выборг', 'в Выборге'],
+  ['Старый Оскол', 'в Старом Осколе'],
+  ['Горки Ленинские', null],
+  ['Cascais', 'в Кашкайше'],
+  ['Nowhere', null],
+];
+
+test('when I moved, where I was in a month a trip ended in, and no year for the best one when nothing says it', () => {
+  const life = MOVES.map(([day, kind, text]): Entry => ({ day, kind, text }));
+  for (const [question, said] of SAID_MOVES) assert.equal(summary(life, question, TODAY)?.text ?? null, said, question);
+});
+
+test('a place after "in"', () => {
+  for (const [name, said] of PLACE_IN) assert.equal(placeIn(name), said, name);
 });

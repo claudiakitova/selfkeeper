@@ -111,6 +111,12 @@ test('a line is found by any of its words, in capitals, in Russian and at both e
   assert.deepEqual(mind.choices.map((one) => one.day), ['2024-02-02']);
 });
 
+test('a step is a step in Russian too, as a noun or with "we" before it (test_think.py has the same)', () => {
+  const titles = (text: string) => thinking([{ day: '2024-02-02', kind: 'my note', text }]).choices.map((one) => one.text);
+  for (const line of ['Переезд в Тбилиси', 'Мы переехали в Белград', 'Взяли кошку Варежку: Серая', 'Завели собаку', 'Я уволилась', 'Поженились']) assert.deepEqual(titles(line), [line]);
+  for (const line of ['Переезд: список коробок', 'Взяла такси', 'Завела будильник', 'Аня переехала в Берлин']) assert.deepEqual(titles(line), [], line);
+});
+
 test('a job that was taken away is no choice of mine (test_think.py has the same)', () => {
   const entry = (day: string, kind: string, text: string): Entry => ({ day, kind, text });
   const titles = (...found: Entry[]) => thinking(found).choices.map((one) => one.text);
