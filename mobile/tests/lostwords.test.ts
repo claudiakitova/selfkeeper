@@ -53,6 +53,7 @@ const PARTED: Record<string, string[]> = {
     'I finally asked Leo to leave.', 'Leo and I are no more', "Leo and I, that's it.", 'It is the end of Leo and me', 'Leo and I are a thing of the past',
     'Leo is with someone else now', 'Leo moved in with another woman', 'Leo ran off with someone else', 'Leo packed his bags and walked out on me',
     'Leo slammed the door and walked out on me', 'Leo took the dog and left me', 'Leo packed up and broke up with me',
+    'I ran away from Leo', 'I filed for divorce from Leo', 'Leo packed while I was at work. He is not coming back.', 'I escaped from Leo with one bag',
   ],
   'Лео': [
     'Лео меня бросил', 'Мы с Лео больше не вместе', 'Я ушла от Лео', 'Лео ушёл от меня', 'Мы с Лео разбежались', 'У нас с Лео всё кончено',
@@ -64,6 +65,7 @@ const PARTED: Record<string, string[]> = {
     'Лео теперь живёт с другой', 'Лео собрал вещи и бросил меня', 'Лео хлопнул дверью и ушёл от меня', 'Лео забрал кота и ушёл к другой',
     'Мы с Лео расстались', 'мы с лео расстались вчера', 'Мы с Лео вчера расстались', 'Мы расстались с Лео', 'Мы с Лео развелись', 'Мы с Лео разошлись',
     'мы с лео больше не вместе',
+    'Я ушла от Лео ночью, с кошкой', 'Сбежала от Лео', 'Подала на развод с Лео',
   ],
   'Аня': [
     'Мы с Аней больше не общаемся', 'Аня со мной больше не разговаривает', 'Я больше не общаюсь с Аней',

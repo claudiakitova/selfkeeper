@@ -59,6 +59,7 @@ const DIED = [
   `${WHO}${JUST} (?:slipped away${END}|slipped away (?:this|last|in|at|on|during|yesterday|today|with)|succumbed|perished|(?:was|got) killed|was murdered|was shot dead|drowned(?! (?:in (?:work|paperwork|emails|debt)|the|his|her|it|out))|overdosed|killed (?:him|her)self|took (?:his|her) own life|hanged (?:him|her)self|(?:took|drew|breathed) (?:his|her) last(?: breath)?${END}|(?:took|drew|breathed) (?:his|her) last(?: breath)? (?:at|in|this|last|on|with)|stopped breathing|left this world)`,
   `${WHO}${JUST} left us(?:${END}| (?:today|yesterday|last|this|forever|too soon|peacefully|in (?:his|her) sleep))`, `${WHO}${JUST} lost (?:his|her|the) (?:long |brave |short )*(?:battle|fight) (?:with|against|to) ${ILLNESS}`, `${WHO}${JUST} (?:went (?:peacefully|quietly|in (?:his|her) sleep|to heaven|to be with (?:god|the lord|jesus|dad|mom))|closed (?:his|her) eyes (?:forever|for good|for the last time)|was laid to rest)`,
   `${WHO}(?: is|'s)(?: now)? (?:with (?:the angels|god|jesus|the lord)|(?:at|in) a better place|no more${END}|brain dead)`, `${WHO} (?:isn't|is not|wasn't|no longer) (?:alive|(?:here )?with us any ?more|among us)`, `${WHO} was pronounced dead`,
+  `can't believe (?:my )?@(?: is|'s) (?:really |actually )?(?:gone|dead)${END}`, `${WHO}(?: is|'s)(?: really| now)* (?:dead${STOP}|gone(?:${STOP}| forever| from us))`, `@'s (?:ashes|coffin|eulogy|obituary)(?!${L})`,
   `(?:couldn't|could not|didn't|failed to|unable to|weren't able to|not able to) (?:save|revive|resuscitate) (?:my |our )?@${END}`, `(?:cancer|covid|the (?:war|fire|flood|virus|disease|stroke)|a (?:heart attack|stroke|drunk driver|car|truck)) (?:took|killed|has taken) (?:my |our )?@(?:${END}| from (?:us|me)| (?:last|this|today|yesterday|in))`, `laid (?:my |our )?@ to rest`,
   `(?:@ and ${L}+|${L}+ and @) are both (?:gone|dead)(?:${END}| now)`,
   `(?:am|are|was|were|been|'m|'re) left without (?:my |our )?@${STOP}`, `(?:have|got) no @ (?:any ?more|now|left)${END}`, `(?:don't|do not) have (?:a |my |our )?@ any ?more${END}`,
@@ -78,7 +79,7 @@ const DIED_IN_RUSSIAN = [
 const [DIED_EN, DIED_RU] = [DIED, DIED_IN_RUSSIAN].map((list) => new RegExp(byStart(list, WHO, `(?<!${L})`), 'u'));
 const ORPHANED = new RegExp(`${ORPHAN}[^.!?]{0,40}?${ONE_BY_ONE}|${ONE_BY_ONE}[^.!?]{0,30}[.!,;] (?:and |so |now |и |а |теперь )*${ORPHAN}`, 'u');
 /** The cheap look before it. */
-const MAY_DIE = /orphan|both|without|have|got|support|machines|ventilator|respirator|сирот|без|отключ|wake|woke|make it|survive|pull through|heart|gave|slipped|succumb|perish|killed|murder|shot|drown|overdos|own life|hanged|last|breath|left|lost|peacefully|quietly|sleep|heaven|to be with|to rest|angels|god|jesus|lord|better place|no more|dead|alive|with us|among us|save|revive|resusc|took|taken|просн|сердц|уш[ел]|спас|откач|довез|живых|свете|нет|стало|мучил|коил|ставил|весил|стрелил|мир|покинул|покончил|дышать|сгорел|разбил|утонул|рак|выжил|пережил|вздох|уби|забрал|унес|потерял|путь/;
+const MAY_DIE = /gone|ashes|coffin|eulogy|obituary|orphan|both|without|have|got|support|machines|ventilator|respirator|сирот|без|отключ|wake|woke|make it|survive|pull through|heart|gave|slipped|succumb|perish|killed|murder|shot|drown|overdos|own life|hanged|last|breath|left|lost|peacefully|quietly|sleep|heaven|to be with|to rest|angels|god|jesus|lord|better place|no more|dead|alive|with us|among us|save|revive|resusc|took|taken|просн|сердц|уш[ел]|спас|откач|довез|живых|свете|нет|стало|мучил|коил|ставил|весил|стрелил|мир|покинул|покончил|дышать|сгорел|разбил|утонул|рак|выжил|пережил|вздох|уби|забрал|унес|потерял|путь/;
 /** It wasn't so, wasn't meant so, or was on a screen. */
 const NOT_SO = new RegExp(`(?<!${L})(?:if|would|could have|almost|nearly|as if|pretend${L}*|imagin${L}*|afraid|scared|fear${L}*|dream${L}*|nightmares?|films?|movies?|books?|novel|episode|season|series|character|game|если|бы|чуть|едва|словно|будто|боюсь|боял${L}*|представ${L}+|приснил${L}*|снил${L}*|сон|фильм${L}*|сериал${L}*|книг${L}*|кино|сери[ияю]|роман${L}*|игр[аеыу]|персонаж${L}*|геро${L}+)(?!${L})`, 'u');
 /** Who doesn't make it to dinner is late. */
@@ -116,9 +117,12 @@ const SURE = [
   `(?<!${L})(?:I|i)(?:'ve|'m| have| am)?(?: (?:just|finally|really|actually))* (?:left|leaving) ${NAME}${WHEN}`, `(?<!${L})(?:I|i)(?:'ve| have)?(?: (?:just|finally))* told ${NAME} (?:that )?(?:it(?:'s| is| was)|we(?:'re| are| were)) (?:all )?(?:over|done|through|finished)${END}`,
   `(?<!${L})(?:(?:[Ee]nded|[Bb]roke off) (?:it|things) with|[Dd]umped|(?:[Ii]t's|[Ii]t is|[Ii]'m) (?:all )?(?:over|done|through|finished) with) ${NAME}${WHEN}`,
   `${NAME}${NOW} (?:left me for|broke up with me|walked out on me|leaving me|done with me${END})`, `${NAME} (?:doesn't|does not|didn't) (?:love me|want to be with me|want me)(?: any ?more)?${WHEN}`, `${NAME}${NOW} stopped loving me`,
-  `${NAME} and (?:I|i|me)${NOW} (?:no more${END}|a thing of the past)`, `(?<!${L})end of (?:me and ${NAME}|${NAME} and me)${END}`,
+  `${NAME} and (?:I|i|me)${NOW} (?:no more${END}|a thing of the past)`, `(?<!${L})(?:I|i)(?:'ve| have)?(?: (?:just|finally))* (?:ran away|escaped|fled|got away)(?: from)? ${NAME}(?:${WHEN}|,? with (?:one|a|my|our|the|only|just|nothing|two)(?!${L}))`, `(?<!${L})(?:[Ff]iled|[Ff]iling) for (?:a )?divorce (?:from|against) ${NAME}`,
+  `(?<!${L})end of (?:me and ${NAME}|${NAME} and me)${END}`,
 ];
 const SURE_IN_RUSSIAN = [
+  `(?<!${L})(?:[Сс]бежал|[Уу]бежал)[аи]? от ${NAME}(?:${WHEN}| ночью|,? с (?:одной|одним|детьми|кошк|котом|собак))`, `(?<!${L})(?:[Пп]одал[аи]?|[Пп]одаю) на развод со? ${NAME}`,
+  `(?<!${L})[Уу]ш(?:ла|[её]л) от ${NAME}(?: (?:ночью|вчера|сегодня|утром|вечером))*,? (?:с (?:кошк|кот|собак|реб|дет|сын|доч|малыш|вещ|чемодан|сумк|одн)|в ч[её]м (?:был|сто)|к маме|и (?:больше )?не вернусь)`,
   `(?<!${L})[Мм]ы (?:со?|и) ${NAME}${NOW} (?:не (?:вместе|пара|муж|жив[её]м вместе|встречаемся)${WHEN}|разбежались|разъехались|решили (?:разойтись|расстаться|разъехаться|развестись|разбежаться|пожить отдельно))`, `${NAME} и я${NOW} (?:не (?:вместе|пара)${WHEN}|разбежались|разъехались|расстались)`,
   `(?<!${L})(?:[Уу] (?:нас|меня) со?|[Мм]ежду мной и) ${NAME}${NOW} вс[её]${NOW} (?:кончено|закончено|закончилось|кончилось)`, `(?<!${L})[Сс]о? ${NAME}${NOW} (?:покончено|вс[её] (?:кончено|закончено|закончилось))`,
   `${NAME}${NOW} меня${NOW} (?:бросил[аи]?|разлюбил[аи]?|не любит(?! ${L}+ть)|выгнал[аи]?)(?! (?:в|на|из|со?) (?:вод|снег|бассейн|магазин)${L}*)`, `${NAME}${NOW} (?:бросил[аи]? меня|разлюбил[аи]? меня|не любит меня(?! ${L}+ть)|уш(?:[её]л|ла) от меня${AS_A_GUEST}|уходит от меня|от меня${NOW} уш(?:[её]л|ла) к ${ANOTHER})`, `${NAME} (?:сказал[аи]?|призна(?:лся|лась)|говорит),? что${NOW} (?:меня${NOW} не любит|не любит меня)`,
@@ -127,6 +131,8 @@ const SURE_IN_RUSSIAN = [
 ];
 /** "Leo took the dog and left me". */
 const AFTER_ALL = [`${NAME} ${AND_THEN} (?:walked out on me|broke up with me|left me${WHEN}|бросил[аи]? меня|меня бросил[аи]?|уш(?:[её]л|ла) (?:от меня${AS_A_GUEST}|к ${ANOTHER}))`];
+/** "Leo packed while I was at work. He is not coming back." */
+const NOT_BACK = [`${NAME}(?!'s)[^.!?;]{0,70}[.!?;,]+ (?:(?:[Hh]e|[Ss]he)(?:(?:'s| is) (?:not|never) coming back| isn't coming back)|(?:[Оо]н|[Оо]на) (?:уже |больше )*не верн[её]тся)${END}`];
 /** What a guest, a friend or a son does too: only of the one I live with, or of someone close who went silent then. */
 const LIKELY = [
   `${NAME}${NOW} (?:(?:ended (?:it|things)|broke (?:it|things) off)(?:${WHEN}| (?:with me|between us|over the phone|by text))|walked out${WHEN}|left for (?:another|someone|somebody) ${L}+|(?:met|found|seeing) (?:someone|somebody) else|filed for divorce|packed (?:his|her) (?:bags|things|stuff)(?: and (?:left|walked out|moved out|went))?${END}|wants (?:a divorce|out${END}|to (?:break up|split up|separate|end it)|(?:us )?to (?:just )?be (?:just )?friends))`,
@@ -155,9 +161,9 @@ const SILENT_IN_RUSSIAN = [
 ];
 /** «Лео ушёл.» and nothing more: to the store, as a rule. */
 const MAYBE_IN_RUSSIAN = [`${NAME}${NOW} уш(?:[её]л|ла)${STOP}`];
-const [SURE_EN, AFTER_ALL_RE, LIKELY_EN, SILENT_EN, SURE_RU, LIKELY_RU, SILENT_RU, MAYBE_RU] = [SURE, AFTER_ALL, LIKELY, SILENT, SURE_IN_RUSSIAN, LIKELY_IN_RUSSIAN, SILENT_IN_RUSSIAN, MAYBE_IN_RUSSIAN].map((list) => new RegExp(byStart(list, `${NAME}${NOW}`, NAME, `(?<!${L})`), 'gu'));
+const [SURE_EN, AFTER_ALL_RE, NOT_BACK_RE, LIKELY_EN, SILENT_EN, SURE_RU, LIKELY_RU, SILENT_RU, MAYBE_RU] = [SURE, AFTER_ALL, NOT_BACK, LIKELY, SILENT, SURE_IN_RUSSIAN, LIKELY_IN_RUSSIAN, SILENT_IN_RUSSIAN, MAYBE_IN_RUSSIAN].map((list) => new RegExp(byStart(list, `${NAME}${NOW}`, NAME, `(?<!${L})`), 'gu'));
 /** The words they are made of, for a long text. */
-const PLACES = /(?:^|[^a-zа-яё])(?:(?:called it|ways|over|history|through|finished|done|ended|broke|decided|together|a couple|an item|married|seeing|dating|living|left|leaving|dumped|walked|love me|loving me|want|kicked|threw|filed|packed|someone|somebody|another|things|stuff|clothes|asked|told|no more|the past|end of|that's it|talk|talking|speak|speaking|spoken|in touch)(?![a-z])|ex(?![a-z])|вместе|пара |муж|жив[её]м|встреча|встретил|разбежал|разъехал|решили|расста|разойтись|конч|бросил|любит|любил|выгнал|уш[её]л|ушла|ухо[дж]|бывш|порвал|собрал|съехал|развод|нашел|нашёл|нашла|друг|вс[её](?![а-яё])|забрал|вывез|попросил|велел|выставил|общ[ае]|разговар)/gi;
+const PLACES = /(?:^|[^a-zа-яё])(?:(?:called it|ways|over|history|through|finished|done|ended|broke|decided|together|a couple|an item|married|seeing|dating|living|left|leaving|dumped|walked|love me|loving me|want|kicked|threw|filed|packed|someone|somebody|another|things|stuff|clothes|asked|told|no more|the past|end of|that's it|talk|talking|speak|speaking|spoken|in touch|ran away|fled|escaped|got away|coming back)(?![a-z])|ex(?![a-z])|вместе|пара |муж|жив[её]м|встреча|встретил|разбежал|разъехал|решили|расста|разойтись|конч|бросил|любит|любил|выгнал|уш[её]л|ушла|ухо[дж]|бывш|порвал|собрал|съехал|развод|нашел|нашёл|нашла|друг|вс[её](?![а-яё])|забрал|вывез|попросил|велел|выставил|общ[ае]|разговар|сбежал|убежал|верн[её]тся)/gi;
 
 export type PartedFrom = [first: string, last?: string];
 const named = (parts: string[], words: RegExp): PartedFrom[] => parts.flatMap((text) => [...text.matchAll(words)].map((found) => found.slice(1).filter((one) => one !== undefined) as PartedFrom));
@@ -173,6 +179,7 @@ export function partedSo(text: string): { sure: PartedFrom[]; likely: PartedFrom
     likely: [
       ...named(having(/ended|broke|walked|left (?:for|with)|else|filed|packed|wants|kicked|threw|things|stuff|clothes|bags|belongings|[Aa]sked|[Tt]old|[Tt]hat|another/, inEnglish), LIKELY_EN),
       ...named(having(/[Вв]с[её](?!\p{L})|забрал|вывез|собрал|[Пп]опросил|[Вв]елел|[Вв]ыставил|[Уу]ш[её]л|[Уу]шла|[Уу]хожу|ъехал|друг|[Бб]росил|[Вв]ыгнал|развод|развести|хочет|предложил/u, inRussian), LIKELY_RU),
+      ...named(having(/coming back|не верн[её]тся/), NOT_BACK_RE),
     ],
     silent: quiet.length ? [...named(quiet, SILENT_EN), ...named(quiet, SILENT_RU)] : [],
     maybe: named(having(/уш[её]л|ушла/, inRussian), MAYBE_RU),

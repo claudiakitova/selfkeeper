@@ -60,3 +60,19 @@ test('an answer that says more than nothing stays, and so does a question that d
   for (const question of ['Why do I love Lisbon?', 'Does he love me?', 'Did I waste the ticket?', 'Did I sleep enough?', 'Why did I move to Berlin?', 'Was I in Rome?', 'Did I hurt my knee in 2020?', 'Who came to my party?', 'Он меня любит?', 'Почему я поехала в Лиссабон?', 'Я была в Риме?', 'Когда я была у врача?', 'Сколько я сплю?', 'Мне писала Аня?'])
     assert.equal(beyondData(question, NOTHING), false, question);
 });
+
+test('a question without its question mark, or left open for the answer, is no sentence I tell', async () => {
+  const open = [
+    'was i bad in january 2025', 'we moved in together when', 'i lived with leo since', 'i live in', 'stories i tell', 'my cat is called', "my cat's name is", 'i started the cello when', 'my birthday is on', 'things i learned',
+    'in what year did i get the cat', 'in which cities have i been', 'since when do i know leo', 'i moved to berlin in', 'I may have gone to Rome in 2021', 'i lived in krakow until what year', 'people i know', 'we went skiing in january',
+    'в каких городах я была', 'в каком году я взяла кота', 'с какого года я живу в берлине', 'с каких пор я знаю лео', 'кем я работала в 2022', 'работаю в lumen с какого года', 'я живу в', 'мою кошку зовут', 'насколько часто я пишу ане',
+    'истории, которые я рассказываю', 'до какого года я жила в риме', 'про что я писала лео', 'мы с лео познакомились когда', 'я начала играть в мае', 'лео о чем мы говорили', 'ане что я писала', 'ане когда я писала', 'давно мы дружим с аней', 'месяцы, когда я больше всего писала ане', 'я больше пишу ане или маме', 'мы с анной берг', 'i searched for cello', 'i was in krakow twice', 'i listened to radiohead',
+  ];
+  assert.deepEqual(open.filter((one) => beyondData(one, NOTHING)), []);
+  const ask = irene();
+  assert.match(((await ask('работаю в lumen с какого года')) as { say: string }).say, /2024/);
+  assert.match(((await ask('my cat is called')) as { say: string }).say, /Pixel/);
+  // the same words in a sentence I tell
+  const told = ['I have nothing to look forward to', 'I cry when I hear that song', 'I think about what he said every night', 'I hate the house I live in', 'Я ни с кем не разговариваю', 'В какой-то момент я перестала плакать', 'Чем я это заслужила?', 'Я плачу, когда слышу эту песню', 'Things I never said to him keep me awake', 'I was in love with him', 'I went to bed alone again', 'День, когда я его потеряла, не отпускает', 'Мне больно, что я ему не сказала'];
+  assert.deepEqual(told.filter((one) => !beyondData(one, NOTHING)), []);
+});

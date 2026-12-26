@@ -63,7 +63,7 @@ test('never a year that could hurt, and nobody I keep out', () => {
     assert.ok(!todaysQuestions({ ...at, mine }).some((question) => question.includes('2025')), JSON.stringify(mine));
   }
   // nobody marked, but a note of mine tells of it
-  // the card names people and counts, so only a death keeps it away; the question's answer shows lines of mine, so any hard one does
+  // the card names people and counts, so only a death or somebody who hurt me keeps it away; the question's answer shows lines of mine, so any hard one does
   for (const [date, title, there, asked] of [
     ['2025-04-02', 'Grandpa died', false, false],
     ['2025-11-20', 'Mom’s funeral', false, false],
@@ -73,7 +73,10 @@ test('never a year that could hurt, and nobody I keep out', () => {
     ['2025-04-02', 'The scan was bad. It is cancer. Surgery in January.', true, false],
     ['2025-04-02', 'Lost my job', true, false],
     ['2025-04-02', 'Dad had a stroke', true, false],
-    ['2025-04-02', 'He hit me. I told everyone I fell.', true, false],
+    ['2025-04-02', 'He hit me. I told everyone I fell.', false, false],
+    ['2025-04-02', 'Leo hit me again', false, false],
+    ['2025-04-02', 'Лео меня ударил', false, false],
+    ['2019-04-02', 'Leo hit me again', true, true],
     ['2025-04-02', 'Leo left me', true, false],
     ['2025-04-02', 'Лео ушёл от меня', true, false],
     ['2025-04-02', 'Planted tomatoes on the balcony', true, true],
@@ -82,6 +85,11 @@ test('never a year that could hurt, and nobody I keep out', () => {
     assert.equal(!!yearEnd(told, files, {}, '2025-12-31', photoOf), there, title);
     assert.equal(todaysQuestions({ ...at, life: told, mine: {} }).some((question) => question.includes('2025')), asked, title);
   }
+  // told only in a chat, where it may be a game: the card stays and names no one
+  const [[, chat]] = files.replies;
+  const said: typeof files = Object.assign(Object.create(Object.getPrototypeOf(files)), files, { replies: [...files.replies, ['2025-04-02', chat, '', 'He hit me again. I told everyone I fell.']] });
+  const told = yearEnd(buildLife(photos, [], [], towns, said), said, {}, '2025-12-31', photoOf);
+  assert.ok(told && /^At home in Berlin\. /.test(told.line) && !told.line.includes('Talked most'), told?.line);
   // someone who died years ago, or whom I keep out of Today, isn't named, and the year still is told
   const names = /Talked most with (.*?)\. /.exec(`${end('2025-12-31')?.line} `)?.[1].split(/, | and /) as string[];
   assert.equal(names.length, 3);

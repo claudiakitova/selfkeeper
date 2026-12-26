@@ -48,10 +48,34 @@ const OF_SOMEBODY_RU = /^(?:(?:а|и|но|теперь|сегодня|иногд
 
 /** A question typed with no question mark. */
 const QUESTION = /^(?:(?:and|so|but|hey|ok|а|и|но|ну) )*(?:who|whom|whose|what|when|where|why|how|which|did|do|does|is|are|am|was|were|have|has|had|can|could|will|would|should|may|кто|кого|кому|с кем|о чем|что|чего|когда|где|куда|откуда|почему|зачем|сколько|как|как(?:ой|ая|ое|ие|ую|ого)|чей|чья|чье|чьи|есть ли|\p{L}+ ли)(?!\p{L}|')|(?<!\p{L})(?:сколько(?!\p{L})|(?:когда|где|куда|кто|почему|какой|какая)$)/u;
+const TIME = "(?:19|20)\\d\\d|(?:january|february|march|april|june|july|august|september|october|november|december)(?!\\p{L})|(?:in|of|since|last|this) may(?!\\p{L})|(?:январ|феврал|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр)\\p{L}*|март(?:а|е|у)?(?!\\p{L})|(?<=(?:в|с|до|к|этого|прошлого) )ма(?:е|я)(?!\\p{L})";
+const ASKED = '(?:year|month|day|week|date|time|age|city|town|country|place|job|name|number|order|season)s?';
+/** Words that ask, though no question mark says so and the sentence begins like a told one: a question word after its preposition
+ * ("since when do I know Leo", «в каких городах я была», «работаю в Lumen с какого года»), a sentence left open for its answer ("we
+ * moved in together when", "my cat is called"), or a month or a year, which only my data has. */
+const ASKS = any([
+  '^(?:in|on|at|since|from|until|till|by|for|to|with|about|of|during|after|before) (?:what|which|when|whom|who|where|how (?:many|much|long))(?!\\p{L})', `(?<!\\p{L})(?:in|on|at|since|from|until|till|by|during) (?:what|which) ${ASKED}(?!\\p{L})`,
+  '(?<!\\p{L})(?:when|since|since when|called|named|which year|what year)$', "(?:name|birthday|favou?rite \\S+|number|address|job|age)(?:'s)? (?:is|was)(?: on| in| at)?$", '^(?:\\S+ and )?(?:i|we)(?: \\S+){1,3} (?:in|on|at|from)$',
+  '^(?:the |my |all )*(?:stories|things|words|jokes|songs|recipes|names|people|friends) (?:that )?(?:i|we) (?:tell|told|learn(?:ed|t)|like|love|do|did|wrote|made|cook|sing|use|know|see|saw|met)(?: (?:most|often|the most|a lot))?$',
+  // what my data holds, said in a few words: "I searched for cello", "I was in Krakow twice"
+  '^i (?:searched for|googled|listened to|watched|read|drove to|flew to|went to|visited|travell?ed to|was in|have been (?:in|to)|ve been (?:in|to)) (?!(?:love|pain|shock|tears|trouble|hospital|bed|therapy|rehab|court|jail|prison|him|her|them)(?!\\p{L}))\\S+(?: \\S+)?(?: (?:once|twice|again))?$',
+  `(?<!\\p{L})(?:${TIME})`,
+]);
+const ASKS_RU = any([
+  '^(?:кем|чем|насколько|скольк\\p{L}*|котор\\p{L}+|(?:про|на|за|через) что)(?!\\p{L})',
+  '(?<!(?:^|\\s)(?:не|ни) )(?<!\\p{L})(?:в|во|на|с|со|из|от|до|к|по|о|об|за|у|для|про|при|через|под) (?:как(?:ой|ом|ого|ому|их|им|ими|ие|ую|ая)(?! (?:то|нибудь|либо)(?!\\p{L}))|скольк\\p{L}+|кем|чем|ком|кого|чего|когда)(?!\\p{L}| (?:то|нибудь|либо)(?!\\p{L}))',
+  '(?<!\\p{L})(?:когда|зовут|называется|с какого|сколько)$', '^\\S+(?: \\S+)? (?:что|когда|где|куда|сколько|как часто)(?: (?:я|мы|раз))* \\p{L}+(?:л|ла|ли)(?: \\S+)?$', '^давно (?:ли )?(?:я|мы) ', '^(?:месяц\\p{L}*|год\\p{L}*|дн\\p{L}+) (?:когда|в котор\\p{L}+) (?:я|мы) (?:больше|чаще|реже|меньше)', '(?<!\\p{L})(?:больше|чаще|меньше|реже) .*(?<!\\p{L})или(?!\\p{L})', '^мы с \\S+(?: \\S+)?$', '^(?:\\S+ и )?(?:я|мы)(?: \\S+){1,3} (?:в|на|с|из)$', '^(?:мои |все )*(?:истории|вещи|слова|шутки|песни|рецепты|люди|друзья) котор\\p{L}+ (?:я|мы) \\p{L}+(?: чаще всего| часто)?$',
+  `(?<!\\p{L})(?:${TIME})`,
+]);
+const OF_A_TIME = new RegExp(`(?<!\\p{L})(?:${TIME})`, 'u');
+/** "Not a soul to talk to" and "I don't know with whom" ask nothing. */
+const ASKS_NOTHING = /(?<!\p{L})(?:не знаю|не понимаю|все равно|неважно|don't know|dont know|no idea)(?!\p{L})/u;
+const asksForSomething = (said: string, russian: boolean): boolean => (russian ? ASKS_RU : ASKS).test(said) && !ASKS_NOTHING.test(said);
+
 /** A sentence about me or somebody, and no search. */
 function isTold(question: string, russian: boolean): boolean {
   const said = plain(question);
-  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said)) return false;
+  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || asksForSomething(said, russian)) return false;
   if (russian ? SEARCH_RU.test(said) || (NOUN_FIRST_RU.test(said) && !SAYS_RU.test(said)) : SEARCH.test(said) || (NOUN_FIRST.test(said) && !SAYS.test(said))) return false;
   return tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said);
 }
@@ -97,5 +121,5 @@ const SAYS_WHAT_IS_MISSING = /^(?:[^.]*(?:messages|calls) aren’t here|[^.]*(?:
 /** Whether nothing of mine could answer it: a sentence that tells and asks nothing, or a question of blame or worth that got `why`. */
 export function beyondData(question: string, why: string | null): boolean {
   const russian = ru.isCyrillic(question);
-  return (isTold(question, russian) && !(why !== null && SAYS_WHAT_IS_MISSING.test(why))) || (why !== null && SAYS_LITTLE.test(why) && (russian ? OF_WORTH_RU : OF_WORTH).test(plain(question)));
+  return (isTold(question, russian) && !(why !== null && SAYS_WHAT_IS_MISSING.test(why))) || (why !== null && SAYS_LITTLE.test(why) && (russian ? OF_WORTH_RU : OF_WORTH).test(plain(question)) && !OF_A_TIME.test(plain(question)));
 }
