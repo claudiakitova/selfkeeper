@@ -65,6 +65,15 @@ export function T({
   );
 }
 
+/** What says that somebody here is made up: in italics, so that it isn't read as a line of my own. */
+export function MadeUp({ kind = 'small', children }: { kind?: Kind; children: ReactNode }) {
+  return (
+    <T kind={kind} soft style={{ fontStyle: 'italic' }}>
+      {children}
+    </T>
+  );
+}
+
 /**
  * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
  * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's

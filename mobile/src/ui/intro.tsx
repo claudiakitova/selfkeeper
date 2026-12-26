@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { staysWords } from '../core/me.ts';
 import { byWait } from '../core/sources.ts';
 import { android } from './device';
-import { Button, Icon, IconTile, T, Thumb, type IconName } from './kit';
+import { Button, Icon, type IconName, IconTile, MadeUp, T, Thumb } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
 
 /** Three made-up photos as prints on a table, over the reading of my photos (start.tsx). `size` is a print's
@@ -113,9 +113,9 @@ function Reclaim() {
       <Top title="Reclaim your digital self">
         Companies use what they know about you to predict what you&apos;ll do next. Take a copy back, and the predictions are for you.
       </Top>
-      <T kind="tiny" soft style={{ marginTop: 4 }}>
-        An example: Irene Brooks, who is made up
-      </T>
+      <View style={{ marginTop: 4 }}>
+        <MadeUp kind="tiny">An example: Irene Brooks, who is made up</MadeUp>
+      </View>
       <View style={{ gap: 12 }}>
         <View style={row}>
           <Slip icon="camera" from="Photos" words="Lisbon, August 2021" turn={-2} />
@@ -184,9 +184,7 @@ function Asked() {
       <Top title="Ask it about your life">
         It answers from your own photos, messages and notes. If the answer isn&apos;t there, it says it doesn&apos;t know.
       </Top>
-      <T kind="tiny" soft>
-        In the app, “I” is you. Here it&apos;s Irene.
-      </T>
+      <MadeUp kind="tiny">In the app, “I” is you. Here it&apos;s Irene.</MadeUp>
       <Talk when="About the past" ask="When did I meet Leo?" answer="On March 14, 2021, at Anna's birthday party." from="from my own words" />
       <Talk when="About now" ask="Who am I losing touch with?" answer="Maybe Daniel. We last wrote in June 2024." from="counted from my data" />
       <Talk
@@ -346,9 +344,7 @@ function InTime() {
         Selfkeeper puts your life together on your phone, from what you already have. It remembers what was, knows who you are now, and
         shows what&apos;s coming.
       </Top>
-      <T kind="tiny" soft>
-        An example: Irene Brooks, who is made up
-      </T>
+      <MadeUp kind="tiny">An example: Irene Brooks, who is made up</MadeUp>
       <View>
         <Moment icon="past" tint="time" when="March 14, 2021" words="Irene met Leo" small="At Anna's birthday party. Irene wrote it down back then." />
         <Moment icon="trip" tint="trip" when="August 2021" words="Nine days in Lisbon" small="Found from the day and place of the photos." />

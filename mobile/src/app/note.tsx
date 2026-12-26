@@ -18,7 +18,7 @@ import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { HelpAfter, useNeedsHelp } from '../ui/ask/HelpAfter';
 import { goTo } from '../ui/go';
-import { Button, Icon, Screen, T } from '../ui/kit';
+import { Button, Icon, MadeUp, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
 import { Problem } from '../ui/story/when';
@@ -220,7 +220,7 @@ export default function NoteEditor() {
           {say.about}
         </T>
         {/* on the first evening I may write something true here, and look for it later */}
-        {source === 'sample' ? <T kind="small">{`This is the life of ${SAMPLE_PERSON}, who is made up. What I write here goes away when the app closes.`}</T> : null}
+        {source === 'sample' ? <MadeUp>{`This is the life of ${SAMPLE_PERSON}, who is made up. What you write here goes away when the app closes.`}</MadeUp> : null}
         {kept ? (
           <View style={[styles.kept, { backgroundColor: c.note }]}>
             <T kind="small" style={{ flex: 1, minWidth: 160 }}>

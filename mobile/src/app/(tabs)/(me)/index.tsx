@@ -24,7 +24,7 @@ import { undatedLine } from '../../../core/undated.ts';
 import { yearEnd } from '../../../core/yearend.ts';
 import { AheadOfMe } from '../../../ui/ahead/me';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Icon, MadeUp, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { EmptyLine, MyLines } from '../../../ui/me/about';
 import { useNewer } from '../../../ui/me/newer';
@@ -135,9 +135,7 @@ export default function Me() {
           It&apos;s my digital self
         </T>
         {sample ? (
-          <T kind="small" soft>
-            {SAMPLE_WORDS}
-          </T>
+          <MadeUp>{SAMPLE_WORDS}</MadeUp>
         ) : null}
       </View>
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
