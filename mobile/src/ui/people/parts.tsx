@@ -404,8 +404,10 @@ function useMyPeople() {
   };
 }
 
+/** The letters of a word that fit beside the two buttons on a small phone. */
+const BESIDE_BUTTONS = 8;
 /** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
- * is under the name, or "Grandpa" has no room and breaks. */
+ * is under the name, or "Grandpa" has no room and breaks, and so it is under a name with a long word in it. */
 export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void; onNo: (person: Person) => void }) {
   const { mine } = useLife();
   const { add, takeOff } = useMyPeople();
@@ -413,11 +415,12 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
   const { person, chosen } = one;
   const name = chatName(person);
   const line = ofMineLine(one, mine, personRowLine(person));
+  const under = stacked || (!chosen && name.split(/[\s-]+/u).some((word) => [...word].length > BESIDE_BUTTONS));
   return (
     <View
       style={[
         { marginLeft: 16, paddingRight: 16, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line },
-        stacked ? { alignItems: 'flex-start', paddingBottom: chosen ? 0 : 14 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        under ? { alignItems: 'flex-start', paddingBottom: chosen ? 0 : 14 } : { flexDirection: 'row', alignItems: 'center', gap: 12 },
       ]}
     >
       <Pressable
@@ -425,7 +428,7 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
         accessibilityLabel={`${name}, ${line}`}
         accessibilityHint="Opens a page about them"
         onPress={() => goTo({ pathname: '/person/[name]', params: { name: person.name } })}
-        style={({ pressed }) => [stacked ? { alignSelf: 'stretch' } : { flex: 1 }, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 }]}
+        style={({ pressed }) => [under ? { alignSelf: 'stretch' } : { flex: 1 }, { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 12, opacity: pressed ? 0.75 : 1 }]}
       >
         {stacked ? null : <Avatar name={name} size={40} />}
         <View style={{ flex: 1, gap: 2 }}>
@@ -437,7 +440,7 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
         {chosen ? <Icon name="chevron" size={14} color={c.faint} /> : null}
       </Pressable>
       {chosen ? null : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: under && !stacked ? 52 : 0 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Keep ${name} among my people`}
