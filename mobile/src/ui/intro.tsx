@@ -202,10 +202,10 @@ function Predicts({ full = false }: { full?: boolean }) {
   return (
     <>
       <Top title="What it predicts">It counts how things went in your life before. The numbers here are an example from a made-up life.</Top>
-      <Point icon="trip" tint="trip" title="Where will I go next?" share={[4, 5, '4 in 5 times']}>
+      <Point icon="trip" tint="trip" title="Where will I go next?" share={[4, 5, '4 of 5 times']}>
         A place you keep looking up, and how often places like that became a trip.
       </Point>
-      <Point icon="star" tint="note" title="Will my wishes come true?" share={[3, 5, '3 in 5 wishes']}>
+      <Point icon="star" tint="note" title="Will my wishes come true?" share={[3, 5, '3 of 5 wishes']}>
         How many of your big wishes came true within two years.
       </Point>
       <Point icon="mood" tint="mood" title="Will it be as bad as I think?" share={[6, 9, '6 of 9 times']}>

@@ -41,7 +41,7 @@ test("Irene's counts are the ones on her pages, and the page says that they are 
   assert.ok(words.includes(`share={[${count?.yes}, ${count?.all}, '${count?.yes} of ${count?.all} times']}`));
   const came = cameTrue(wishes(mine, TODAY, apart), TODAY);
   assert.match(came ? cameTrueWords(came) : '', /^About three in five/u);
-  assert.ok(words.includes("share={[3, 5, '3 in 5 wishes']}"));
+  assert.ok(words.includes("share={[3, 5, '3 of 5 wishes']}"));
   const first = timesNow(readPeople({ life: { people: [] }, files: { said: [], replies: [], talk: new Map() }, mine, ends: null, today: TODAY, sample: true } as never));
   assert.ok(words.includes(`share={[${first.sameDay}, ${first.times.length}, '${first.sameDay} of ${first.times.length} times']}`));
   const done = underAnHour(chores(mine, [], TODAY, apart));
