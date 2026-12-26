@@ -14,7 +14,7 @@ import { kinOf, kinWords } from './kin.ts';
 import { clip, OWN, type LeadLife, type Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { maybeGone } from './same.ts';
-import { upper } from './theday.ts';
+import { leftIn, upper } from './theday.ts';
 import { deathIn, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -74,7 +74,7 @@ export function comingWith(question: string, life: LeadLife, marks: Marks, named
 }
 
 const UNTIL = re('(?:so )?how (?:long|soon|far|many (?:more )?(?:days|weeks|months)|much (?:longer|time))(?: (?:is it|is there|are there|are left|are|left|do (?:i|we) have(?: left)?|to go|there|away))* (?:until|till|til|before) (?<what>.+)');
-const UNTIL_RU = [re('(?:сколько|как долго)(?: (?:еще|осталось|дней|дня|недель|месяцев|времени|ждать))* до (?<what>.+)'), re('через сколько (?:(?:дней|времени) )?(?<what>.+)')];
+const UNTIL_RU = [re('(?:сколько|как долго)(?: (?:еще|осталось|дней|дня|недель|недели|месяцев|месяца|времени|ждать))* до (?<what>.+)'), re('через сколько (?:(?:дней|недель|месяцев|времени) )?(?<what>.+)')];
 /** "When am I moving?", "When is my trip?", «Когда у меня переезд?»: only when I wrote a day down for it that is still to come. */
 const WHEN = re("when(?:(?: am i| are we| do (?:i|we))| is| are|'s) (?<what>.+)");
 const WHEN_RU = re('когда (?:(?:у меня|у нас|мой|моя|мое|мои|наш|наша|наше|мне|я|мы|будет|следующ\\p{L}+) )+(?<what>.+)');
@@ -87,8 +87,13 @@ const SEASONS: [RegExp, month: string][] = [[/^(?:the )?spring$|^весн\p{L}$/
 function written(what: string, life: LeadLife): LeadLife['found'][number] | undefined {
   const stems = words(what).filter((stem) => !SMALL.has(stem));
   if (!stems.length || stems.length > 5) return undefined;
-  return ahead(life).find(({ text, day }) => { const said = new Set(words(text)); return day.length === 10 && day > life.today && stems.every((stem) => said.has(stem)); });
+  const its = ({ text, day }: LeadLife['found'][number]) => { const said = new Set(words(text)); return day.length === 10 && day >= life.today && stems.every((stem) => said.has(stem)); };
+  // or a note kept today for today
+  return ahead(life).find(its) ?? ahead(life, null, { from: life.today, until: life.today, en: '', ru: '', month: null }).find(its);
 }
+
+/** What I wrote down for today, asked for as something ahead. */
+const isToday = (line: LeadLife['found'][number], russian: boolean): Reply => ({ kind: 'answer', say: russian ? `Это запланировано на сегодня: «${clip(line.text, 24)}».` : `It is planned for today: “${clip(line.text, 24)}”.`, from: line.kind === 'calendar' ? 'calendar' : 'mine', lines: [line], rest: [], sure: true });
 
 /** "How long until I move?": counted to a line I wrote down for later. Birthdays and holidays are counted before this (theday.ts). */
 export function untilThat(question: string, life: LeadLife): Reply | null {
@@ -102,14 +107,15 @@ export function untilThat(question: string, life: LeadLife): Reply | null {
     if (!line) return null;
     const left = dayNumber(line.day) - dayNumber(life.today);
     const said = clip(line.text, 24);
+    if (!left) return isToday(line, russian);
     const say = russian ? `${upper(ru.dayLabel(line.day))}, через ${ru.thousandsRu(left)} ${ru.plural(left, 'день', 'дня', 'дней')}: «${said}».` : `On ${longDate(line.day)}, in ${count(left, 'day')}: “${said}”.`;
     return { kind: 'answer', say, from: line.kind === 'calendar' ? 'calendar' : 'mine', lines: [line], rest: [], sure: true, plan: line.day };
   }
   if (!what || NOT_A_DATE.test(what)) return null;
   const { today } = life;
   const told = (day: string, line: LeadLife['found'][number] | null): Reply => {
-    const left = dayNumber(day) - dayNumber(today);
-    const days = russian ? `${ru.thousandsRu(left)} ${ru.plural(left, 'день', 'дня', 'дней')}` : count(left, 'day');
+    if (line && day === today) return isToday(line, russian);
+    const days = leftIn(today, day, question)[russian ? 'ru' : 'en'];
     const said = line ? clip(line.text, 24) : null;
     return { kind: 'answer', say: russian ? `Осталось: ${days}, до ${ru.dayLabel(day)}${said ? `: «${said}»` : ''}.` : `${days} until ${longDate(day)}${said ? `: “${said}”` : ''}.`, from: line ? (line.kind === 'calendar' ? 'calendar' : 'mine') : 'counted', lines: line ? [line] : [], rest: [], sure: true, plan: day };
   };

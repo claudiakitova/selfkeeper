@@ -7,17 +7,17 @@ import { test } from 'node:test';
 import { each, irene, ireneWithPages, none, say, small } from './small.ts';
 
 const OPENS: [question: string, page: string, says: RegExp][] = [
-  ['What am I dreading?', 'dread', /^One is closed until January 14\. What I wrote stays closed until then\.$/u],
-  ['what am i dreading most', 'dread', /^One is closed until January 14/u],
-  ['Do I dread anything?', 'dread', /^One is closed/u],
+  ['What am I dreading?', 'dread', /^One is open again\. One more is closed until January 14\.$/u],
+  ['what am i dreading most', 'dread', /^One is open again\. One more is closed until January 14/u],
+  ['Do I dread anything?', 'dread', /^One is open again/u],
   ['What am I afraid of?', 'dread', /closed until January 14/u],
-  ['чего я жду со страхом', 'dread', /^Одно закрыто до 14 января\./u],
+  ['чего я жду со страхом', 'dread', /^Одно открылось\. Ещё одно закрыто до 14 января\.$/u],
   ['Чего я боюсь?', 'dread', /закрыто до 14 января/u],
   ['How many of my dreads went better than I thought?', 'dread', /^Of 9 things I dreaded, 6 went better than I wrote\.$/u],
   ['What is on my list?', 'waiting', /^4 things wait on my list, the longest first: “Sew two buttons on the blue coat”, “Find the receipts for the studio”, “Frame the Kyoto drawing” and “Bigger pot for the fig tree”\.$/u],
   ["what's on my to-do list", 'waiting', /^4 things wait/u],
   ['What am I putting off?', 'waiting', /^4 things wait/u],
-  ['Что у меня в списке?', 'waiting', /^В списке 4 дела, первым то, что ждёт дольше: «Sew two buttons/u],
+  ['Что у меня в списке?', 'waiting', /^В списке 4 дела \(сначала то, что ждёт дольше\): «Sew two buttons/u],
   ['Какие дела меня ждут?', 'waiting', /^В списке 4 дела/u],
   ['What do I want most?', 'wishes', /^The big things I want, the latest first: “A garden of my own”, “See the northern lights”, “Learn to sail” and 5 more\.$/u],
   ['What do I want?', 'wishes', /^The big things I want/u],

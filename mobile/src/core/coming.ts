@@ -467,10 +467,11 @@ export function mostOf(dates: Sure[], most = 6): Sure[] {
 
 /** Some of the dates as sentences, in the order they come, and how many more there are: "Anna's birthday is on March 13. On
  * March 14 it's six years since I met Leo. And 9 more dates." They are the ones that matter most, or, asked what is `next`,
- * the nearest ones. With `more` off nothing is said of the others. Empty when there are none. */
-export function saidDates(dates: Sure[], russian: boolean, { most = 4, next = false, more = true } = {}): string {
+ * the nearest ones; the first `near` of them are said too, beside the ones that matter most: a list of this year that begins in the
+ * middle of March and leaves out two dates before it looks wrong. With `more` off nothing is said of the others. Empty when there are none. */
+export function saidDates(dates: Sure[], russian: boolean, { most = 4, next = false, more = true, near = 0 } = {}): string {
   if (!dates.length) return '';
-  const some = next ? new Set(dates.slice(0, most)) : telling(dates, most);
+  const some = next ? new Set(dates.slice(0, most)) : new Set([...dates.slice(0, near), ...telling(dates, most)]);
   const first = dates.filter((one) => some.has(one));
   const words = first.map((one) => `${capital(russian ? sentenceRu(one) : sentence(one))}.`).join(' ');
   const others = dates.length - first.length;

@@ -138,8 +138,14 @@ function dreadSaid(all: Dread[], today: string, russian: boolean): string | null
   const until = (one: Dread) => day(one.opens, today, russian);
   if (closed.length) {
     const same = closed.every(({ opens }) => opens === closed[0].opens);
-    if (closed.length === 1) return russian ? `Одно закрыто до ${until(closed[0])}. До этого дня мои слова об этом остаются закрытыми.` : `One is closed until ${until(closed[0])}. What I wrote stays closed until then.`;
-    return russian ? `Закрыто: ${closed.length}, ${same ? 'все' : 'первое'} до ${until(closed[0])}. До своего дня мои слова остаются закрытыми.`
+    // the one that opened comes first, as on Me: "One is open again"
+    if (askedToday(all, today)) {
+      const n = closed.length;
+      const first = n > 1 && !same;
+      return russian ? `Одно открылось. Ещё ${n === 1 ? 'одно закрыто' : `закрыто: ${n}, ${first ? 'первое' : 'все'}`} до ${until(closed[0])}.` : `One is open again. ${n === 1 ? 'One more is' : `${n} more are`} closed${first ? ', the first' : ''} until ${until(closed[0])}.`;
+    }
+    if (closed.length === 1) return russian ? `Одно закрыто до ${until(closed[0])}. До этого дня написанное не откроется.` : `One is closed until ${until(closed[0])}. What I wrote stays closed until then.`;
+    return russian ? `Закрыто: ${closed.length}, ${same ? 'все' : 'первое'} до ${until(closed[0])}. До своего дня написанное не откроется.`
       : `${closed.length} are closed, ${same ? 'all' : 'the first'} until ${until(closed[0])}. What I wrote stays closed until then.`;
   }
   if (!all.length) return null;
@@ -163,7 +169,7 @@ function listSaid(all: Chore[], mine: Mine, today: string, russian: boolean): st
   }
   const n = waits.length;
   const list = texts.length ? named(texts, n, russian) : '';
-  if (russian) return `${first}В списке ${n} ${ru.plural(n, 'дело', 'дела', 'дел')}${list ? `${n > 1 ? ', первым то, что ждёт дольше' : ''}: ${list}` : ''}.`;
+  if (russian) return `${first}В списке ${n} ${ru.plural(n, 'дело', 'дела', 'дел')}${list ? `${n > 1 ? ' (сначала то, что ждёт дольше)' : ''}: ${list}` : ''}.`;
   return `${first}${n === 1 ? 'One thing waits' : `${n} things wait`} on my list${list ? `${n > 1 ? ', the longest first' : ''}: ${list}` : ''}.`;
 }
 

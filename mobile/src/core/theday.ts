@@ -13,6 +13,7 @@ import { apartFromCare, CARE_IS_IN, careHidden, datesIn, gender, monthNumber, ou
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
+import { addMonths } from './today.ts';
 import { longDate, realDay, type DayView } from './day.ts';
 import { asksPlans, FUTURE, planned, soonAsked } from './future.ts';
 import { CHAT, naming, personAsked, phrase, type LeadLife, type Reply } from './lead.ts';
@@ -210,10 +211,13 @@ function saturdayBy(day: string, side: 'before' | 'after' | 'of'): string {
   return addDays(day, weekday ? 6 - weekday : -1);
 }
 
+/** «Сколько недель до Нового года?» names no week: the day is looked for as in «сколько дней до». */
+const inDays = (said: string): string => said.replace(/^((?:а )?(?:через )?сколько (?:(?:ещё|еще|осталось) )*)(?:недел[ьяи]|месяц(?:ев|а)?)(?= )/u, '$1дней');
+
 /** The day or days a question is about, or null. `born` is the birthday the question names, as "06-03" or "1994-06-03", and `theirs` is
  * what it's called when it isn't mine. */
 export function dayAsked(question: string, today: string, born: string | null = null, theirs: Say | null = null): DayAsked | null {
-  const said = plainly(question);
+  const said = inDays(plainly(question));
   const now = Number(today.slice(0, 4));
   const cut = (text: string, found: RegExpExecArray) => `${text.slice(0, found.index)} ${text.slice(found.index + found[0].length)}`;
   const one = (day: string | null, found: RegExpExecArray, plain = false): DayAsked =>
@@ -461,9 +465,9 @@ message messages messaged photo photos picture pictures pics take took taken lif
 const SAYING = new Set('say said tell told ask asked answer answered reply replied send sent call together сказал сказала сказали написал написала ответил ответила спросил спросила вместе'.split(' '));
 const COMING = new Set(
   `will i'll we'll won't gonna going plan plans planned calendar schedule agenda next coming happens like probably likely у буду будем будет будут план планы планах планов запланировано записано
-календаре есть ли собираюсь собираемся отмечать праздновать встречать делать напишет провести следующий следующее следующую`.split(/\s+/),
+календаре есть ли собираюсь собираемся отмечать праздновать встречать делать напишет провести следующий следующее следующую куда иду идем идём еду едем пойду пойдем пойдём лечу летим going where`.split(/\s+/),
 );
-const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what's (?:on|up|planned)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у меня|собира(?:юсь|емся))(?![\p{L}])/u;
+const TO_COME = /(?<![\p{L}'])(?:am i|are we|do (?:i|we) have|what(?:'s| is) (?:on|up|planned|happening|going on)|(?:what|how)(?:'s| is| does) my (?:day|week|weekend)(?: (?:today|tomorrow))? (?:look(?:s|ing)?(?: like)?|like)|как(?:ая|ой|ие) у меня (?:неделя|день|выходные)|как выглядит мо[а-я]+ (?:неделя|день)|plans?|planned|is there (?:anything|something))(?![\p{L}])|(?<![\p{L}])(?:план[а-я]*|запланирован[а-я]*|есть ли|что у (?:меня|нас)|собира(?:юсь|емся)|куда (?:(?:я|мы) )?(?:иду|ид[её]м|еду|едем|пойду|пойд[её]м|лечу|летим)|что (?:там )?(?:(?:в|на) )?(?:эт(?:у|от) )?во? (?:эт(?:у|от) )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)(?=[\s?!.]*$))(?![\p{L}])/u;
 const POSTED = /(?<![\p{L}])(?:post(?:ed)?|share(?:d)?|запостил[а]?|выложил[а]?|постил[а]?)(?![\p{L}])/u;
 /** Whom I wrote with, not whom I met: "Who did I talk to on Christmas?" */
 const WROTE_WITH = /(?<![\p{L}])(?:wr(?:ite|ote|iting)|text(?:ed)?|messag(?:e|es|ed)|chat(?:ted)?|talk(?:ed|ing)?|писал[аи]?|переписывал(?:ся|ась|ись)|общал(?:ся|ась|ись)|пишу|переписываюсь|общаюсь)(?![\p{L}])/u;
@@ -1304,7 +1308,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
     const them = someone && callThem(life, [someone])[0];
     return { kind: 'unknown', why: russian ? (them ? ru.noBirthday(them) : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
   }
-  const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
+  const calendar = asked && (daysUntil(inDays(said), asked, someone, life.today, russian, question) ?? dateOf(said, asked, someone, life.today, russian));
   // a calendar knows it, not my data, unless it is somebody's birthday
   if (calendar) return { kind: 'answer', say: calendar, from: born ? 'counted' : 'app', lines: [], rest: [], sure: true };
   if (asked?.next && (asked.week || asked.weekend)) return weekToCome(asked, asksPlans(said), someone, life, marks, named, russian);
@@ -1371,14 +1375,29 @@ function dateOf(said: string, asked: DayAsked, someone: string | null, today: st
 }
 
 /** "How many days until New Year?", «Сколько дней до моего дня рождения?» */
-const UNTIL = /^(?:and |so )?(?:how (?:many (?:more )?days|long|far|soon)(?: (?:is it|are|there|do i have|left|away|is there|to go))*(?: (?:until|till|til|to|before|is))|(?:а )?(?:сколько|через сколько)(?: (?:ещё|еще|осталось|дней|дня|времени))* (?:до|будет))(?![\p{L}])/u;
-function daysUntil(said: string, asked: DayAsked, someone: string | null, today: string, russian: boolean): string | null {
+const UNTIL = /^(?:and |so )?(?:how (?:many (?:more )?(?:full |whole )?(?:days|weeks|months)|long|far|soon)(?: (?:is it|are|there|do i have|left|away|is there|to go))*(?: (?:until|till|til|to|before|is))|(?:а )?(?:сколько|через сколько)(?: (?:ещё|еще|осталось|дней|дня|времени|недел[ьяи]|месяц(?:ев|а)?))* (?:до|будет))(?![\p{L}])/u;
+/** "15 weeks and 4 days" from one day to a later one, when a question asks in weeks or months; else the days alone. */
+export function leftIn(from: string, to: string, question: string): { en: string; ru: string } {
+  const days = dayNumber(to) - dayNumber(from);
+  const said = (n: number, unit: string, forms: [string, string, string]) => ({ en: count(n, unit), ru: `${ru.thousandsRu(n)} ${ru.plural(n, ...forms)}` });
+  const both = (big: { en: string; ru: string }, rest: number) => (rest ? { en: `${big.en} and ${count(rest, 'day')}`, ru: `${big.ru} и ${said(rest, 'day', DAYS_RU).ru}` } : big);
+  if (/\bmonths?\b|(?<!\p{L})месяц/iu.test(question)) {
+    let n = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+    if (addMonths(from, n) > to) n -= 1;
+    if (n > 0) return both(said(n, 'month', ['месяц', 'месяца', 'месяцев']), dayNumber(to) - dayNumber(addMonths(from, n)));
+  }
+  if (/\bweeks?\b|(?<!\p{L})недел/iu.test(question) && days >= 7) return both(said(Math.floor(days / 7), 'week', ['неделя', 'недели', 'недель']), days % 7);
+  return said(days, 'day', DAYS_RU);
+}
+const DAYS_RU: [string, string, string] = ['день', 'дня', 'дней'];
+function daysUntil(said: string, asked: DayAsked, someone: string | null, today: string, russian: boolean, question: string): string | null {
   const day = dayOfIt(asked, today);
   if (!day || !UNTIL.test(said) || whoElse(asked.rest.replace(UNTIL, ' '), someone, () => null, COMING) !== '') return null;
   const left = dayNumber(day) - dayNumber(today);
-  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name && !/\d/u.test(asked.name.ru) ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
+  const long = leftIn(today, day, question);
+  if (russian) return left ? `Осталось${/^(?:.*\D)?1 (?:день|неделя|месяц)(?!\p{L})/u.test(long.ru) ? ':' : ''} ${long.ru}. ${asked.name && !/\d/u.test(asked.name.ru) ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
   const called = asked.name && !/\d/u.test(asked.name.en) ? asked.name.en : null;
-  return left ? `${count(left, 'day')} until ${called ? `${called}, ${longDate(day)}` : longDate(day)}.` : `${called ? upper(called) : longDate(day)} is today.`;
+  return left ? `${long.en} until ${called ? `${called}, ${longDate(day)}` : longDate(day)}.` : `${called ? upper(called) : longDate(day)} is today.`;
 }
 
 /** How often I wrote with someone on a day: "In 1 of the last 5 years here I wrote with Anna on Christmas.", or when I last did. */

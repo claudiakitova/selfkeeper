@@ -16,7 +16,7 @@
 import type { Entry, Time } from './ask.ts';
 import { count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
-import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, nominative, type BirthdayLine, type Found } from './birthdays.ts';
 import { bestAndLowest, daysByMood, moodSaid, moodsOf, moodsWithin, together, type Moods } from './moods.ts';
 import * as ru from './words.ts';
 
@@ -885,12 +885,17 @@ function birthdays(found: Entry[], chats: Entry[] = []): Birthday[] {
 
 type LineOf = BirthdayLine & { entry: Entry };
 
-/** My own lines in chats that may greet someone. */
+/** My own lines in chats that may greet someone, looked for once in the same chats. */
+const GREETINGS = new WeakMap<Entry[], LineOf[]>();
 function greetings(chats: Entry[]): LineOf[] {
-  return chats.flatMap((entry) => {
+  const had = GREETINGS.get(chats);
+  if (had) return had;
+  const out = chats.flatMap((entry): LineOf[] => {
     const mine = maybeBirthday(entry.text) ? myWordsIn(entry) : null;
     return mine ? [{ day: entry.day, kind: 'chat', text: mine.words, person: mine.person, entry }] : [];
   });
+  GREETINGS.set(chats, out);
+  return out;
 }
 
 /** The day I wished someone a happy birthday just once, or on another day each time: maybe their birthday. The newest. */
@@ -912,8 +917,10 @@ function whoIs(who: string): Set<string> {
 /** The birthdays told of a person, the calendar's first. */
 function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday[] {
   const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
+  // «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
+  const full = new Set([...said].flatMap((word) => [...whoIs(word)]));
   const mine = birthdays(found, chats).filter((each) =>
-    name === 'me' ? each.who === 'me' : each.who !== 'me' && [...whoIs(each.who)].some((word) => said.has(word)));
+    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(casefold(each.who)) || [...whoIs(each.who)].some((word) => said.has(word))));
   return mine.sort(byTrust);
 }
 
@@ -968,6 +975,13 @@ function askedAbout(reading: Reading): string | null {
   return said && !NOBODY.has(said[1]) ? capital(said[1]) : null;
 }
 
+/** Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there. */
+function onlyThere(found: Entry[], reading: Reading): string | null {
+  const said = /рождения\s+(?:у\s+)?(\p{L}[\p{L}-]*)|(?<![\p{L}\p{N}_])у\s+(\p{L}[\p{L}-]*)\s+(?:(?:скоро|будет)\s+)?день\s+рождения/iu.exec(reading.asked ?? reading.text);
+  const who = said ? casefold(nominative(capital(said[1] ?? said[2]))) : null;
+  return who ? birthdays(found, reading.chats).find((each) => casefold(each.who) === who)?.who ?? null : null;
+}
+
 /** The month of the year a question names, whatever year: 2 for March; null when it names none (answers.py: month_named). */
 function monthNamed(asked: string, russian: boolean): number | null {
   const said = (russian ? MONTH_ASKED_RU : MONTH_ASKED_EN).exec(asked);
@@ -994,7 +1008,7 @@ const birthday: Shape = (found, reading) => {
     const theirs = found.find((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && casefold(entry.text).replace(/ /g, '-').includes(inLaw) && maybeBirthday(entry.text));
     return theirs ? null : { text: `My ${inLaw}'s birthday isn't in my data.`, records: [], alone: true };
   }
-  const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading);
+  const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading) ?? (russian ? onlyThere(found, reading) : null);
   // "annas birthday" asks when it is
   const bare = name !== null && !/(?<![\p{L}\p{N}_])(?:what|how|where|who|which|did|do|was|were|had|что|как|где|кто|чем|какой)(?![\p{L}\p{N}_])/u.test(text) && !reading.times.length && !reading.vague
     && !(russian ? leftoverRu(reading, ['день', 'дня', 'рожден'], [name]) : leftover(reading, ['birthday', 'birthdays', 'bday'], [name])).length;
