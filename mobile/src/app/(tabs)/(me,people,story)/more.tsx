@@ -426,14 +426,14 @@ function MyName() {
     <Card>
       <T kind="subheading">My name in chats</T>
       <T kind="small" soft>
-        Selfkeeper usually works out which messages are mine. If it gets it wrong, I write my name as it appears in my chats.
-        Several spellings can go with commas between them.
+        Selfkeeper usually works out which messages are mine, and I can leave this empty. If it gets it wrong, I write my
+        name as it appears in my chats. Several spellings can go with commas between them.
       </T>
       <TextInput
         style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={value}
         onChangeText={setValue}
-        placeholder="My name (I can leave it empty)"
+        placeholder="My name"
         placeholderTextColor={c.soft}
         autoCapitalize="words"
         accessibilityLabel="My name in chats"

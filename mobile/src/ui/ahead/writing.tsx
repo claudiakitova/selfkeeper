@@ -18,7 +18,7 @@ import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
 import { goTo } from '../go';
-import { Button, Card, Group, Icon, Label, Row, T } from '../kit';
+import { Button, Card, Group, Icon, Label, Row, T, useFieldWidth } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useLeftTyped, useTyping } from '../me/typing';
@@ -208,6 +208,7 @@ export function KeptLine({ words }: { words: string | null }) {
 export function DayPick({ value, onChange, none }: { value: string | null; onChange: (day: string | null) => void; none?: { on: boolean; onPress: () => void } }) {
   const { today } = useLife();
   const c = useColors();
+  const wide = useFieldWidth(90);
   const [other, setOther] = useState(false);
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
@@ -235,7 +236,7 @@ export function DayPick({ value, onChange, none }: { value: string | null; onCha
       {other ? (
         <View style={{ gap: 10 }}>
           <TextInput
-            style={[styles.field, { width: 90, backgroundColor: c.field, borderColor: c.soft, color: c.ink }]}
+            style={[styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }, wide]}
             value={day}
             onChangeText={(text) => type(month, text.replace(/\D/g, '').slice(0, 2))}
             keyboardType="number-pad"

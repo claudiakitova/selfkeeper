@@ -313,7 +313,7 @@ function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form
           <Problem words={wrong?.at === 'country' ? wrong.problem : ''} />
         </>
       )}
-      <Field label={country ? 'Town' : 'Town, if I want to add one'} value={form.town} onChange={(words) => change({ town: words })} />
+      <Field label={country ? 'Town' : 'Town, if any'} value={form.town} onChange={(words) => change({ town: words })} />
       <Problem words={wrong?.at === 'town' || (country && wrong?.at === 'country') ? wrong.problem : ''} />
       <T kind="small" soft>
         The first time I was there, if I remember

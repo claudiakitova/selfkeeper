@@ -17,7 +17,7 @@ import { useChores } from '../../../ui/ahead/chores';
 import { DoneLine, HowOften, RemovedRow, removedWords } from '../../../ui/ahead/parts';
 import { InPlace, KeptLine, OnlyMine, OpenRow, RemovedCard, RemoveIt, Rewrite, ShowAll, Small, upTo, useParts, useRemoved, useSpoken, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Row, Screen, T } from '../../../ui/kit';
+import { Button, Card, Group, Row, Screen, T, useFieldWidth } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
@@ -353,6 +353,7 @@ function ChoreCard({
 /** How long it took and how long it had waited, with a way to put the time right. */
 function DoneCard({ one, ran, onMinutes, onUndo }: { one: Chore; ran?: number; onMinutes: (minutes: number) => void; onUndo: () => void }) {
   const c = useColors();
+  const wide = useFieldWidth(110);
   const [asks, setAsks] = useState(ran !== undefined);
   const [typed, setTyped] = useState('');
   const minutes = typedMinutes(typed);
@@ -380,7 +381,7 @@ function DoneCard({ one, ran, onMinutes, onUndo }: { one: Chore; ran?: number; o
         <View style={styles.part}>
           <T kind="small">{ran === undefined ? 'How many minutes did it take?' : `The clock ran for ${minutesWords(Math.floor(ran / 60_000))}. How many minutes was I at it?`}</T>
           <TextInput
-            style={[styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }]}
+            style={[styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }, wide]}
             value={typed}
             onChangeText={(text) => setTyped(text.replace(/\D/g, '').slice(0, 4))}
             keyboardType="number-pad"
@@ -403,5 +404,5 @@ function DoneCard({ one, ran, onMinutes, onUndo }: { one: Chore; ran?: number; o
 const styles = StyleSheet.create({
   part: { gap: 10 },
   clock: { fontVariant: ['tabular-nums'] },
-  field: { width: 110, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, minHeight: 48 },
+  field: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17, minHeight: 48 },
 });

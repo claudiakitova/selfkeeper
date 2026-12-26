@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { changeAnswer, yearProblem, type AskLife, type Question, type Told } from '../../core/questions.ts';
-import { Button, Icon, T } from '../kit';
+import { Button, Icon, T, useFieldWidth } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 
@@ -20,6 +20,7 @@ export function AnswerFields({ question, words, year, onChange, problem }: {
   problem: string | null;
 }) {
   const c = useColors();
+  const wide = useFieldWidth(170);
   const field = [styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }];
   return (
     <>
@@ -35,7 +36,7 @@ export function AnswerFields({ question, words, year, onChange, problem }: {
       />
       {question.askYear ? (
         <TextInput
-          style={[field, { width: 170 }]}
+          style={[field, wide]}
           value={year}
           onChangeText={(v) => onChange(words, v.replace(/\D/g, '').slice(0, 4))}
           keyboardType="number-pad"
