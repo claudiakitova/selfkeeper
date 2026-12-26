@@ -885,12 +885,17 @@ function birthdays(found: Entry[], chats: Entry[] = []): Birthday[] {
 
 type LineOf = BirthdayLine & { entry: Entry };
 
-/** My own lines in chats that may greet someone. */
+/** My own lines in chats that may greet someone, looked for once in the same chats. */
+const GREETINGS = new WeakMap<Entry[], LineOf[]>();
 function greetings(chats: Entry[]): LineOf[] {
-  return chats.flatMap((entry) => {
+  const had = GREETINGS.get(chats);
+  if (had) return had;
+  const out = chats.flatMap((entry): LineOf[] => {
     const mine = maybeBirthday(entry.text) ? myWordsIn(entry) : null;
     return mine ? [{ day: entry.day, kind: 'chat', text: mine.words, person: mine.person, entry }] : [];
   });
+  GREETINGS.set(chats, out);
+  return out;
 }
 
 /** The day I wished someone a happy birthday just once, or on another day each time: maybe their birthday. The newest. */
