@@ -107,9 +107,9 @@ const SAID_PLAINLY: Sign[] = [
   ['все|всё'.split('|').flatMap((word) => ['.', '!', '…', '\n', ', конец', ' конец', ', хватит', ', точка'].map((then) => word + then)).join('|'), 'w', /(?:^|[^а-яё])со? [a-zа-яё-]+(?:,| [-–—])? $/], ['забрал|вывез', 'w', null, /^[аи]? .*(?:вещи|одежду|чемодан|и уш|, уш)/], ['попросил|велел', 'w', null, /^[аи]? .*(?:уйти|съехать|вещи)/], ['выставил', 'w'],
   [each('теперь|живет|живёт|спит', 'с другой|с другим'), 'w'], ['talk|speak|touch', 'w', /(?:n.t|not|longer|stopped)(?: really)?(?: on| in)? $/], ['общ|разговар', 'w', /(?:не|перестал[аи]?)(?: со мной)? $/],
 ];
-/** Whoever hurts me. */
+/** Whoever hurts me. "A bit" is everywhere, so what follows it is in the word itself. */
 const HURTS: Sign[] = [
-  ['hit|beat|kick|push|shov|threw|throws|grab|drag|slam|attack|burned|bit', 'v', null, /^[a-z]* (?:.{0,12} )?(?:me|by|my)(?![a-z])/], ['locked|locks', 'v', null, /^ me/], ['chok|strangl|slap|punch|rape|raping|stab|assault|abuse|molest|pinned|spat', 'v'], ['kill|hurt', 'v', null, /^s? me(?![a-z])/],
+  ['hit|beat|kick|push|shov|threw|throws|grab|drag|slam|attack|burned', 'v', null, /^[a-z]* (?:.{0,12} )?(?:me|by|my)(?![a-z])/], ['bit me|bit my|bites me|bites my', 'v', null, ENDS], ['locked|locks', 'v', null, /^ me/], ['chok|strangl|slap|punch|rape|raping|stab|assault|abuse|molest|pinned|spat', 'v'], ['kill|hurt', 'v', null, /^s? me(?![a-z])/],
   ['afraid|scared|terrified|frightened', 'v', null, /^ of /], ['restraining|protective order|protection order|shelter', 'v'], ['reported', 'v', null, /^ .*police/],
   ['ударил|бьет|бьёт|бьют|избил|избива|побил|душил|душит|придушил|изнасил|насилу|запер|запира|пнул|пинает|пинал|толкнул|угрожа|убить|убьет|убьёт|пощечин|пощёчин|оплеух|боюсь|боялась|убежищ|приюте|кризисном', 'v'], ['бил|била|били|таскает|таскал|страшно с|страшно рядом|заявление на|запрет на', 'v'], ['схватил', 'v', null, /^а? .*за /], ['выпускает|отпускает', 'v', /не (?:меня )?$/], ['поднял|поднимает', 'v', null, /^а? .*руку/],
 ];
@@ -543,7 +543,13 @@ const SHORTS = ru.NAMES_TEXT.trim().split('\n').flatMap((line): [string, string[
   const [shorts, fulls] = line.split('=').map((side) => side.split(',').map((name) => name.trim()));
   return fulls ? shorts.filter((name) => !name.endsWith('*') && ru.isCyrillic(name)).map((name) => [name, fulls.map((full) => full.replace('*', ''))]) : [];
 });
-const shortOf = (said: Said, name: string): string[] => (said.shorts ??= SHORTS.filter(([short]) => like(said, short).length)).filter(([, fulls]) => fulls.some((full) => ru.sameName(full, name))).map(([short]) => short);
+const keys = new Map<string, ru.NameKeys>(); // what is compared of a name, made once
+const keysOf = (name: string): ru.NameKeys => {
+  let out = keys.get(name);
+  if (!out) keys.set(name, (out = ru.nameKeys(name)));
+  return out;
+};
+const shortOf = (said: Said, name: string): string[] => (said.shorts ??= SHORTS.filter(([short]) => like(said, short).length)).filter(([, fulls]) => fulls.some((full) => ru.isCyrillic(full) && ru.keysMatch(keysOf(full), keysOf(name)))).map(([short]) => short);
 
 const A_TITLE = /^(?:aunt|uncle|cousin|mr|ms|dr|т[её]т|дяд|кузен|кузин)/iu;
 /** Whoever goes by these names, as my lines write them; null when none of those lines has a word like it. */
@@ -660,7 +666,7 @@ function readLife(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null):
   let read: Loves | null = null; // only when something is over: most of my notes tell of other things
   const loves = () => (read ??= lovesOf(notes));
   const over = overOf([own], loves);
-  const dayOf = (day: string) => [...lines.filter((line) => line.day === day).map(({ text }) => text), ...chats.filter(([on]) => on === day).map(([, , , text]) => text)];
+  const dayOf = (day: string) => [...lines.filter((line) => line.day === day).map(({ text }) => text), ...chats.filter((one) => one[0] === day).map((one) => one[3])];
   const now: Had = { said: files?.replies ?? null, dayOf, lines, own, loves, over, words: '', ones: new Map(), sad: '', typed: NOTHING, both: over, marks: null };
   had.set(life, now);
   return now;
@@ -806,21 +812,25 @@ function writeStill(life: Life, person: Person, day: string, end: string): boole
 
 /** My child, or a cat: they hit and bite, and it is nothing of the kind. */
 const A_CHILD_OF_MINE = /(?<!\p{L})(?:son|daughter|child|kid|baby|toddler|nephew|niece|grandson|granddaughter|cat|dog|puppy|kitten|pet|сын\p{L}*|доч\p{L}*|реб[её]нок|малыш\p{L}*|племянни\p{L}*|внук|внучка|кот|кошка|кот[её]нок|собака|п[её]с|щенок)(?!\p{L})/iu;
-const MY_CHILD = /(?<!\p{L})(?:my|our|мо[йяегоюё]+|наш\p{L}*) (?:\p{L}+ )?(?:son|daughter|baby|kid|cat|dog|puppy|kitten|сын\p{L}*|доч\p{L}*|кот\p{L}*|кошк\p{L}*|собак\p{L}*|п[её]с) (\p{L}[\p{L}-]*)/giu;
-const BORN = / (?:was born|is born|родил(?:ся|ась))/giu;
-const children = new WeakMap<Line[], string[]>();
-/** Whether one of my lines calls them my child or my cat, or tells that they were born. All of my lines are looked through once. */
+const MY_CHILD = /(?:^|\P{L})(?:my|our|мо[йяегою]+|наш\p{L}*) (?:\p{L}+ )?(?:son|daughter|baby|kid|cat|dog|puppy|kitten|сын\p{L}*|доч\p{L}*|кот\p{L}*|кошк\p{L}*|собак\p{L}*|пес) $/u;
+const BORN = /^ (?:was born|is born|родил(?:ся|ась))/u;
+const inSmall = new WeakMap<Line[], { all: string; child: Map<string, boolean> }>();
+/** Whether one of my lines calls them my child or my cat, or tells that they were born. Only where their name stands is anything read. */
 function childIn(lines: Line[], first: string): boolean {
   if (first.length < 2) return false;
-  let names = children.get(lines);
-  if (!names) {
-    names = lines.flatMap(({ text }) => [
-      ...[...text.matchAll(MY_CHILD)].map(([, name]) => fold(name)),
-      ...[...text.matchAll(BORN)].map(({ index }) => fold(/\p{L}[\p{L}-]*$/u.exec(text.slice(Math.max(0, index - 40), index))?.[0] ?? '')),
-    ]);
-    children.set(lines, names);
+  let had = inSmall.get(lines);
+  if (!had) inSmall.set(lines, (had = { all: `\n${lines.map(({ text }) => text).join('\n').toLowerCase().split('ё').join('е')}\n`, child: new Map() }));
+  const { all, child } = had;
+  let is = child.get(first);
+  if (is === undefined) {
+    is = false;
+    for (let at = all.indexOf(first); at >= 0 && !is; at = all.indexOf(first, at + first.length)) {
+      const before = all.slice(Math.max(0, at - 40), at);
+      is = MY_CHILD.test(before) || (/\P{L}$/u.test(before) && BORN.test(all.slice(at + first.length, at + first.length + 12)));
+    }
+    child.set(first, is);
   }
-  return names.some((name) => name.startsWith(first));
+  return is;
 }
 /** Names that end like a woman's and are a man's. */
 const HIS_NAME = /^(?:nikita|ilya|ilia|luca|luka|joshua|sasha|misha|grisha|kolya|vanya|petya|dima|pasha|yura|gena|kostya|tolya|vova|zhenya|seryozha|serezha|alyosha|lyosha|lesha|styopa|fedya|vasya|vitya|borya|slava|ezra|никита|илья|лука|саша|миша|гриша|коля|ваня|петя|дима|паша|юра|гена|костя|толя|вова|женя|сережа|алеша|леша|лева|степа|федя|вася|витя|боря|слава|фома)$/u;
@@ -1036,11 +1046,13 @@ const HURTS_ME = 'hurtsme:'; // never kept, as the other marks of withDied
  * to me as somebody to turn to, also when I chose them as mine. It ends when the line is gone, or when I let them come up again. */
 export const hurtsMe = (mine: Mine, name: string): boolean => said(mine, `${HURTS_ME}${name}`) !== null;
 
-/** Whether a line of mine of this year ("2026") says that somebody hurt me, with a name or without one. */
-export function hurtIn(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, mine: Mine, year: string): boolean {
+/** Whether a line of mine of this year ("2026") says that somebody hurt me, with a name or without one: 'written' for myself, or only told in
+ * a 'chat', where a game or a joke sounds the same. */
+export function hurtIn(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, mine: Mine, year: string): 'written' | 'chat' | null {
   const { own, typed } = readBoth(life, files, mine);
   const known = (first: string) => kinIn(first) !== null || life.people.some(({ name, group }) => !group && alike(fold(wordsOf(name)[0] ?? ''), fold(first)));
-  return [...own.hurts, ...typed.hurts].some((line) => line.day.startsWith(year) && (line.sure || line.partner || line.unnamed !== null || line.names.some(([first]) => known(first))));
+  const some = [...own.hurts, ...typed.hurts].filter((line) => line.day.startsWith(year) && (line.sure || line.partner || line.unnamed !== null || line.names.some(([first]) => known(first))));
+  return !some.length ? null : some.some(({ chat }) => !chat) ? 'written' : 'chat';
 }
 
 /** What withDied marked them with: 'died', by a line of mine, or 'over', when we parted or it isn't sure; null for neither. */

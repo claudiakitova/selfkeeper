@@ -140,13 +140,14 @@ test('"A hard day" never offers whoever hurts me, not even when I chose them or 
 });
 
 test('hurtIn: a year in which a line of mine says that somebody hurt me, with a name or without', () => {
-  const year = (text: string, of = '2026') => {
-    const { life, files, mine } = lifeWith(text, 'note');
+  const year = (text: string, of = '2026', place: 'note' | 'chat' = 'note') => {
+    const { life, files, mine } = lifeWith(text, place);
     return hurtIn(life, files, mine, of);
   };
-  for (const line of ['He hit me', 'Leo hit me again', 'My husband choked me', 'Он меня ударил', "I'm afraid of Leo"]) assert.equal(year(line), true, line);
-  assert.equal(year('He hit me', '2025'), false);
-  for (const line of ['Reality hit me', "I'm afraid of spiders", 'Leo hit me with a great idea', 'Боюсь темноты', 'Leo beat me at chess']) assert.equal(year(line), false, line);
+  for (const line of ['He hit me', 'Leo hit me again', 'My husband choked me', 'Он меня ударил', "I'm afraid of Leo"]) assert.equal(year(line), 'written', line);
+  assert.equal(year('He hit me', '2026', 'chat'), 'chat');
+  assert.equal(year('He hit me', '2025'), null);
+  for (const line of ['Reality hit me', "I'm afraid of spiders", 'Leo hit me with a great idea', 'Боюсь темноты', 'Leo beat me at chess']) assert.equal(year(line), null, line);
 });
 
 test('a death in a chat, and by a short Russian name', () => {
