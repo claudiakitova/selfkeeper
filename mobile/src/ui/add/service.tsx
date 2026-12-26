@@ -350,7 +350,7 @@ export function InRow({ part, photos, add, then, last }: { part: Part; photos: n
         <View style={[styles.inBody, { borderBottomWidth: last && !open ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
           <View style={{ flex: 1, gap: 1 }}>
             <T>{part.name}</T>
-            <T kind="tiny" soft={!going} lines={1} style={going ? { color: c.accent } : undefined}>
+            <T kind="tiny" soft={!going} lines={2} style={going ? { color: c.accent } : undefined}>
               {going ?? detail}
             </T>
           </View>

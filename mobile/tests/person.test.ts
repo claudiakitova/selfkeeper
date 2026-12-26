@@ -29,6 +29,7 @@ import {
   repliesHeading,
   shortName,
   stacked,
+  wordsFit,
   writeFirst,
   type Birthday,
 } from '../src/core/person.ts';
@@ -220,6 +221,14 @@ test('large text gives a name its own row; a phone at the usual size keeps rows 
   assert.equal(stacked(390, 1.35), true); // Dec 13: "An... 1,24..." at large text
   assert.equal(stacked(390, 2), true);
   assert.equal(stacked(195, 1), true); // a browser zoomed to 200% in a phone-wide window
+});
+
+test('a word of a name that is too long for its place is seen before it breaks', () => {
+  assert.equal(wordsFit(['Leo Hart', 'Grandpa'], 85, 17), true); // beside the two buttons, 390 points wide
+  assert.equal(wordsFit(['Leo Hart', 'Grandpa'], 55, 17), false); // and 360 wide
+  assert.equal(wordsFit(['Oskar Ambervale'], 85, 17), false);
+  assert.equal(wordsFit(['Anna-Maria Berg'], 60, 17), true); // it breaks at the hyphen
+  assert.equal(wordsFit([], 0, 17), true);
 });
 
 test('a heading says its count with the noun, never a bare number', () => {

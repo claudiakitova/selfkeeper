@@ -18,7 +18,7 @@ import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
 import { mineKey } from '../../../core/mine.ts';
-import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
+import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked, wordsFit } from '../../../core/person.ts';
 import { FIRST_PEOPLE, firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople, takenOff } from '../../../core/mypeople.ts';
 import { isGone, numberFor, numberWords, offPeople, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
@@ -28,7 +28,7 @@ import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Fold, FindField, PersonRow } from '../../../ui/me/parts';
-import { MyPersonRow } from '../../../ui/people/parts';
+import { buttonsUnder, MyPersonRow } from '../../../ui/people/parts';
 import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
@@ -74,6 +74,7 @@ export default function People() {
     return () => clearTimeout(handle);
   }, [life, files]);
   const stacked = isStacked(width, fontScale);
+  const under = buttonsUnder(ofMine, width, fontScale);
 
   if (!life?.people.length) {
     return (
@@ -96,6 +97,8 @@ export default function People() {
 
   const byName = new Map(life.people.map((p) => [p.name, p]));
   const close = (recent?.people ?? []).map(([name, n]) => [byName.get(name), n] as const).filter((x): x is readonly [Person, number] => !!x[0]);
+  // three faces side by side; a last name too long for a third of the card, and each gets a row
+  const abreast = !stacked && wordsFit(close.map(([person]) => chatName(person)), (width - 78 - 8 * (close.length - 1)) / Math.max(1, close.length), 15 * fontScale);
   const heading = recent ? latelyHeading(recent.since, recent.until, today) : null;
   const newer = recent?.newer ?? [];
   const drifted = recent?.drifted ?? [];
@@ -117,7 +120,7 @@ export default function People() {
           {inMyWords ? <T kind="small">{`What I wrote on Me: ${inMyWords}`}</T> : null}
           <Group>
             {ofMine.map((one, i) => (
-              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} onAdded={setAdded} onNo={setNotMine} />
+              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} under={under} onAdded={setAdded} onNo={setNotMine} />
             ))}
           </Group>
           {/* asked on a good day, right after I chose them, so the hard day can call */}
@@ -151,7 +154,7 @@ export default function People() {
             {inTouch ? (
               <>
                 <Label>In touch most</Label>
-                <View style={{ flexDirection: stacked ? 'column' : 'row', gap: 8 }}>
+                <View style={{ flexDirection: abreast ? 'row' : 'column', gap: 8 }}>
                   {close.map(([person, n]) => (
                     <Pressable
                       key={person.name}
@@ -159,22 +162,25 @@ export default function People() {
                       accessibilityLabel={`${chatName(person)}, ${count(n, 'message')} ${heading?.old ? 'in those months' : 'lately'}`}
                       onPress={() => open(person.name)}
                       style={({ pressed }) => ({
-                        flex: stacked ? undefined : 1,
-                        alignItems: stacked ? 'flex-start' : 'center',
-                        gap: stacked ? 2 : 6,
+                        flex: abreast ? 1 : undefined,
+                        flexDirection: abreast ? 'column' : 'row',
+                        alignItems: 'center',
+                        gap: abreast ? 6 : 12,
                         minHeight: 44,
                         paddingVertical: 6,
                         borderRadius: 14,
                         backgroundColor: pressed ? c.field : 'transparent',
                       })}
                     >
-                      {stacked ? null : <Avatar name={chatName(person)} size={52} />}
-                      <T kind="small" style={{ fontWeight: '600', textAlign: stacked ? 'left' : 'center' }}>
-                        {chatName(person)}
-                      </T>
-                      <T kind="tiny" soft>
-                        {count(n, 'message')}
-                      </T>
+                      {stacked ? null : <Avatar name={chatName(person)} size={abreast ? 52 : 40} />}
+                      <View style={abreast ? { alignItems: 'center', gap: 6 } : { flex: 1, gap: 2 }}>
+                        <T kind="small" style={{ fontWeight: '600', textAlign: abreast ? 'center' : 'left' }}>
+                          {chatName(person)}
+                        </T>
+                        <T kind="tiny" soft>
+                          {count(n, 'message')}
+                        </T>
+                      </View>
                     </Pressable>
                   ))}
                 </View>
