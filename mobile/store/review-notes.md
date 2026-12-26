@@ -12,7 +12,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "My 2027" (the row 2027 in My story) lists dates already in the person's data with what they wrote back then. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
 >
-> "Ahead of me" on Me, and new rows on People and My story, hold what the person writes down (something they dread, a wish, a chore, whether they expect to move) and count what already happened in their own data. The only numbers from outside are six counts of how many people in a US government survey (NLSY97) had a new address a year or two later. All of it works in the made-up life.
+> "Ahead of me" on Me, and new rows on People and My story, hold what the person writes down (something they dread, a wish, a chore, whether they expect to move) and count what already happened in their own data. The only outside numbers are six counts of who in a US survey (NLSY97) had a new address a year or two later. All of it works in the made-up life.
 >
 > The reply button on a person's page finds how the person answered similar messages. With Apple Intelligence the on-device model drafts one. "Share or copy", and "Write to someone close" on "I'm having a hard day", open the share sheet; the app sends nothing itself.
 >
@@ -26,11 +26,13 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Contacts: names, birthdays and phone numbers, for birthdays and Call buttons.
 >
-> Shortcuts: messages and notes come in only through a shortcut the person adds and allows; the app opens its iCloud link or hands over the same shortcut as a file. It has three actions: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. An iPhone finds 500 messages at a time, so the app opens Shortcuts again for the next 500, until none are missing or the person taps "Stop here".
+> Notifications: "Remind me" on a date or a plan sets a local notification, on the day or up to a month before. The phone asks the first time. No server is involved, and there are no other notifications.
 >
-> These rows are not in the made-up life. To see them without photos: Settings → "Delete everything and start over", "Skip", then "More from this phone".
+> Shortcuts: messages and notes come in only through a shortcut the person adds and allows; the app opens its iCloud link or hands over the same shortcut as a file. It has three actions: "Days of messages" and "Days of notes" say how many days back to look, and "Add to Selfkeeper" keeps the text handed over. An iPhone finds 500 messages at a time, so the app opens Shortcuts again until none are missing or the person taps "Stop here".
 >
-> Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading. Links lead to services' own data-download pages.
+> The made-up life has no such rows. To see them: Settings → "Delete everything and start over", "Skip", then "More from this phone".
+>
+> Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading.
 >
 > Microphone: speech is recognized on the device only, fills the question field, and is neither stored nor sent. Face ID, Touch ID or the passcode is asked for only if the person turns on the lock.
 
