@@ -81,6 +81,20 @@ test('a home from this month or the last has no "as of": it is what I know now',
   assert.equal(homeLine(new Map([['2030-01', 'Mars']]), TODAY), null);
 });
 
+test('after a home I said I left, Me does not say that I live there', () => {
+  const home = (until: string, more: { place: string; from: string; until: string }[] = [], day = '2026-12-05') => {
+    const life = buildLife([], [], [{ id: 'h', place: 'Prague', from: '2005', until }, ...more.map((one, i) => ({ id: `m${i}`, ...one }))], towns, new FileLife());
+    return draftAbout({ life, work: null, mine: {}, today: day }).home?.text;
+  };
+  assert.equal(home('2012'), undefined);
+  assert.equal(home('2012-06'), undefined);
+  assert.equal(home('2026-11'), undefined, 'left last month');
+  assert.equal(home('2026-12'), 'I live in Prague.', 'until this month: it is not over yet');
+  assert.equal(home('2027'), 'I live in Prague.', 'until next year: I still do');
+  assert.equal(home('2012', [{ place: 'Lisbon', from: '2013', until: '' }]), 'I live in Lisbon.');
+  assert.equal(home('2012', [{ place: 'Prague', from: '2010', until: '' }]), 'I live in Prague.', 'I came back, and still live there');
+});
+
 test('a line the data cannot support is not drafted: nothing is guessed', () => {
   const photosOnly = buildLife([], [], [], towns, new FileLife());
   const drafts = draftAbout({ life: photosOnly, work: null, mine: {}, today: TODAY });
