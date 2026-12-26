@@ -25,6 +25,7 @@ import type { Towns } from './places.ts';
 import { heldBack, inMyNotes, lookFor, storiesOf, tellings, timesOf, timesWords, type Story, type Times } from './retold.ts';
 import { silenceWords } from './silence.ts';
 import type { ChatEnds } from './today.ts';
+import { townIndex, townsIn } from './townwords.ts';
 import { decided, sampleSearches, wantedPlaces, type WantedPlace } from './wanted.ts';
 import { cameTrue, cameTrueWords, happened, wanted, wishes, type Wish } from './wishes.ts';
 import * as ru from './words.ts';
@@ -40,6 +41,10 @@ export type MyPages = {
   told: (story: Story) => Times;
   /** the places that keep coming up and that I haven't decided about; null when the towns aren't here */
   places: () => WantedPlace[] | null;
+  /** one of them by its name, also when I decided about it, but not when I took it off the list */
+  comesUp: (name: string) => WantedPlace | null;
+  /** the town these words name, or null */
+  town: (words: string) => string | null;
   /** who waits for a word from me after a long silence: the same one as on People */
   silent: () => OneThing | null;
   /** the times I wrote first after a long silence, as that page counts them; null while there are too few */
@@ -54,6 +59,7 @@ export function myPages({ life, files, mine, today, notes, reminders = [], towns
   const away = awayIn({ life, files, mine, today });
   const once = <T,>(make: () => T) => { let had: { is: T } | null = null; return () => (had ??= { is: make() }).is; };
   const kept = new Map<string, Times>();
+  const coming = once(() => (life && towns ? wantedPlaces({ life, towns, mine, today, more: sample ? sampleSearches(today) : [] }) : null));
   return {
     wishes: once(() => wishes(mine, today, apart, away)),
     dreads: once(() => dreads(mine, today, apart)),
@@ -70,7 +76,12 @@ export function myPages({ life, files, mine, today, notes, reminders = [], towns
       }
       return times;
     },
-    places: once(() => (life && towns ? wantedPlaces({ life, towns, mine, today, more: sample ? sampleSearches(today) : [] }).filter(({ name }) => decided(mine, notes, name, today) === null) : null)),
+    places: () => coming()?.filter(({ name }) => decided(mine, notes, name, today) === null) ?? null,
+    comesUp: (name) => coming()?.find((place) => place.name === name && decided(mine, notes, name, today)?.kind !== 'out') ?? null,
+    town: (text) => {
+      const [found, more] = towns ? townsIn(`trip to ${text}`, townIndex(towns)) : [];
+      return found && !more ? found.name : null;
+    },
     silent: once(() => (life ? writeNow(readPeople({ life, files, mine, ends, today, sample })) : null)),
     wroteFirst: once(() => {
       const times = life && timesNow(readPeople({ life, files, mine, ends, today, sample }));

@@ -14,6 +14,7 @@ import { joined, MONTH_NAMES } from './dates.ts';
 import { better, betterWords } from './dread.ts';
 import type { LeadLife, Page, Reply } from './lead.ts';
 import { askWords, hasNumbers, saidWords, study, thenWords, waiting } from './move.ts';
+import { stayOrGo } from './stayorgo.ts';
 import type { WantedPlace } from './wanted.ts';
 import { cameTrue, cameTrueWords } from './wishes.ts';
 import * as ru from './words.ts';
@@ -48,8 +49,11 @@ const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 export const asksMove = (question: string): boolean => { const q = tidy(question); return MOVE[+ru.isCyrillic(q)].test(q); };
 
 /** What a page says to the question, or null. */
-export function foretold(question: string, { pages, today }: LeadLife): Reply | null {
-  if (!pages || hard(question)) return null;
+export function foretold(question: string, life: LeadLife): Reply | null {
+  const { pages, today } = life;
+  if (hard(question)) return null;
+  const said = stayOrGo(question, life);
+  if (said || !pages) return said;
   const q = tidy(question).replace(/,(?= если)/gu, '');
   const russian = ru.isCyrillic(q);
   const asks = (some: RegExp[]) => some[+russian].exec(q);

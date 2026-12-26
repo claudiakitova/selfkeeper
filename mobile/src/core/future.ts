@@ -24,6 +24,7 @@ import { aboutWhat, backCount, saidThen, stayedThen, type LookedBack } from './l
 import { namedPlainly } from './meant.ts';
 import { mineKey, said } from './mine.ts';
 import { bestAndLowest, moodSaid, moodsOf, type Moods } from './moods.ts';
+import { aboutGoingThere } from './stayorgo.ts';
 import { inCare, namesGone } from './thisday.ts';
 import { addMonths, endWith, quiet, STALE } from './today.ts';
 import { MIN_DAYS } from './well.ts';
@@ -525,7 +526,7 @@ const NOT_KNOWN = (russian: boolean): string => (russian ? 'Этого пока 
 const SILENT = 36; // months: someone who went quiet longer ago isn't being lost now
 
 /** "I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026." Empty when I took none. */
-function tripsBefore(life: LeadLife, russian: boolean): string {
+export function tripsBefore(life: LeadLife, russian: boolean): string {
   const trips = [...(life.months?.values() ?? [])].flatMap((month) => month.trips)
     .filter(({ places, start, end }) => places.length && start <= life.today && !inCare(life.mine, start) && !inCare(life.mine, end))
     .sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -962,6 +963,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
 
   // where I'll go: what I wrote down, or how often I went before. Trips were never guessed better than by chance (tried Dec 23, 2026)
   if (TRAVEL.test(q)) {
+    const there = names ? null : aboutGoingThere(question, life);
+    if (there) return there;
     const lines = tripsAhead(life, year, soon);
     if (lines.length) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
     const time = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;

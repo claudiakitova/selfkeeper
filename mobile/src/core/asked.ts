@@ -83,6 +83,7 @@ import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
 import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
+import { stillPlanned } from './stayorgo.ts';
 import { asksMove, foretold } from './willit.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -708,11 +709,6 @@ function beforeNow(at: LeadLife): LeadLife {
   let past = PAST_LIFE.get(at);
   if (!past) PAST_LIFE.set(at, (past = { ...at, found: at.found.filter((entry) => !isAhead(entry, at.today)) }));
   return past;
-}
-function stillPlanned(plan: Entry, today: string, russian: boolean): Reply {
-  const text = plan.text.replace(/[.…]+$/u, '');
-  const day = plan.day === today ? (russian ? 'сегодня' : 'today') : russian ? (plan.day.length === 10 ? ru.dayLabel(plan.day) : ru.date(when(plan.day))) : plan.day.length === 10 ? longDate(plan.day) : plan.day.length === 7 ? monthTitle(plan.day) : plan.day;
-  return { kind: 'answer', say: russian ? `Это запланировано на ${day}: «${text}».` : `It is planned for ${day}: “${text}”.`, from: 'mine', lines: [], rest: [], sure: true, open: 'ahead' };
 }
 
 /** "When did I start my diary?", "When did I start at Google?": what began. A line about something else that began is no answer. */
