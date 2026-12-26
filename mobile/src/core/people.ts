@@ -64,7 +64,7 @@ export function withEx(mine: Mine): Mine {
 
 /** What to keep when I tick or untick that box, for setMine one by one. */
 export function quietKept(mine: Mine, name: string, on: boolean): [key: string, words: string | null][] {
-  return [[mineKey.personQuiet(name), on ? 'yes' : null], [mineKey.personMayComeUp(name), !on && isEx(whoIs(mine, name) ?? '') ? 'yes' : null]];
+  return [[mineKey.personQuiet(name), on ? 'yes' : null], [mineKey.personMayComeUp(name), !on && (isEx(whoIs(mine, name) ?? '') || maybeGone(mine, name)) ? 'yes' : null]];
 }
 
 /** True when nothing should suggest getting in touch with this person or count at them: they have died, or I keep them
