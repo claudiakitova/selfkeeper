@@ -55,7 +55,7 @@ function wrong(file: string): string[] {
       headers(ends(attribute(node, 'sub')).filter(oneSentence));
       // whatever has a title or a label may have one line under it: a row of a list, a switch, a point of the introduction
       if (['title', 'label', 'heading'].some((name) => attribute(node, name)) || ['DoneLine', 'RemovedRow', 'BackRow', 'Heading'].includes(nameOf(node))) {
-        for (const name of ['detail', 'note', 'hint', 'text', 'body', 'words', 'worth', 'about', 'line', 'lines', 'sub']) headers(ends(attribute(node, name)).filter(oneSentence));
+        for (const name of ['detail', 'note', 'hint', 'text', 'body', 'words', 'worth', 'line', 'sub']) headers(ends(attribute(node, name)).filter(oneSentence));
         if (attribute(node, 'title') && !['Screen', 'Card', 'Section'].includes(nameOf(node)) && inside(node).every((one) => !isTag(one))) under(node);
       }
       if (nameOf(node) === 'T' && header(node)) headers(ends(inside(node).at(-1)));

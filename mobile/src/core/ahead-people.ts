@@ -63,7 +63,7 @@ const MORE: { said: FileLife['said']; replies: FileLife['replies'] } = {
   said: [['2024-06-25', 'Daniel Ross', 'Daniel Ross', 'The bike is fixed! Now I only need a reason to ride it']],
   replies: [
     ['2026-11-12', 'Nina Vogel', 'We really should have coffee one of these days', 'Yes, we should!'],
-    ['2026-11-24', 'Mom', 'There is a new exhibition of old maps. We should see it together', 'Gladly! I love old maps'],
+    ['2026-11-24', 'Grandpa', 'There is a new exhibition of old maps. We should see it together', 'Gladly! I love old maps'],
   ],
 };
 const moreOf = new WeakMap<Given['files'], Given['files']>();

@@ -185,7 +185,7 @@ function Asked() {
         It answers from your own photos, messages and notes. If the answer isn&apos;t there, it says it doesn&apos;t know.
       </Top>
       <T kind="tiny" soft>
-        Questions from Irene, the made-up example
+        In the app, “I” is you. Here it&apos;s Irene.
       </T>
       <Talk when="About the past" ask="When did I meet Leo?" answer="On March 14, 2021, at Anna's birthday party." from="from my own words" />
       <Talk when="About now" ask="Who am I losing touch with?" answer="Maybe Daniel. We last wrote in June 2024." from="counted from my data" />

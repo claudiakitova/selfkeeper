@@ -75,7 +75,7 @@ test('what explains the app says you, and only what is asked or pressed says I',
     assert.ok(plain.length > (name === 'intro.tsx' ? 40 : 3), `${name}: ${plain.length} lines`);
     for (const line of plain) assert.doesNotMatch(line.replaceAll('&apos;', "'"), /(?<![\p{L}'])(?:I|I'm|I've|I'd|my|mine|me)(?![\p{L}])/u, `${name}: ${line}`);
   }
-  assert.match(readFileSync(new URL('../src/app/(tabs)/(me)/index.tsx', import.meta.url), 'utf8'), /name \|\| naming \? null : \([^]*?In the app, “I” is you/u);
+  assert.ok(intro.slice(intro.indexOf('function Asked'), intro.indexOf('function Asked') + 700).includes('In the app, “I” is you. Here it&apos;s Irene.'), 'over the first questions');
 });
 
 test('how long a copy takes is what the list of services says', () => {

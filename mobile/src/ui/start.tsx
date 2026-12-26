@@ -21,7 +21,7 @@ export function Loading() {
 }
 
 /** The first screen: four short pages (intro.tsx), then where to start. They say "you", and the buttons already "my": what comes
- * after them is written as "I", and Me says so until it knows my name.
+ * after them is written as "I", and the second page says so.
  * Someone who was already asked for their photos, hit a problem, or comes from the made-up life opens on Where to start.
  * `onStart` hears which page opens once the tabs are there. */
 export function Welcome({ onStart }: { onStart: (page: Href) => void }) {
