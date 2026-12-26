@@ -1,5 +1,5 @@
 // Everything I hid, as one list with the way back (Settings, "What comes up by itself"): lines about me, people, memories, dates,
-// questions, what is on my list and what I let rest. Each is hidden where it stands, with the page's own button; here they are only
+// questions, what is on my list, what I let rest, and what I said isn't so. Each is hidden where it stands, with the page's own button; here they are only
 // gathered. What was taken out of Something good, How I think and the list of countries has its own place there.
 //
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
@@ -32,6 +32,9 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
   const questions = saidUnder(mine, askKey.never('')).map(([id]): Hidden => ({
     key: `ask ${id}`, title: questionById(id, asks, mine)?.words ?? 'A question', detail: 'I’d rather not say', back: [[askKey.never(id), null]],
   }));
+  const NOT_SO = { home: 'Not my home', trip: 'Not a trip', change: 'A change that isn’t right' } as const;
+  const wrong = (['home', 'trip', 'change'] as const).flatMap((what) =>
+    saidUnder(mine, mineKey.notSo(what, '')).map(([id, text]): Hidden => ({ key: `${what} ${id}`, title: text, detail: NOT_SO[what], back: [[mineKey.notSo(what, id), null]] })));
   return [
     ...hiddenSlots(mine).map((slot): Hidden => ({ key: `about ${slot}`, title: ASKS[slot].title, detail: 'A line on Me', back: [[hiddenKey(slot), null]] })),
     ...people.sort(byName),
@@ -39,6 +42,7 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
     ...plans.map(({ id, title }): Hidden => ({ key: `plan ${id}`, title, detail: 'A plan with no day yet', back: [[mineKey.part('noday', id, 'gone'), null], [mineKey.part('noday', id, 'back'), 'yes']] })),
     ...daysOff(mine).map((day): Hidden => ({ key: `day ${day}`, title: when(day), detail: 'A memory', back: [setDayOff(day, false)] })),
     ...datesOff(mine).map(([key, text]): Hidden => ({ key, title: text, detail: 'A date', back: [[key, null]] })),
+    ...wrong,
     ...questions,
     ...thingsOf(mine, 'chore').filter(({ parts }) => parts.hidden && parts.text && !parts.done && !parts.gone && !parts.apart).map(({ id, parts }): Hidden => ({ key: `chore ${id}`, title: parts.text, detail: 'Still on my list', back: [[mineKey.part('chore', id, 'hidden'), null]] })),
     ...doneThemes(mine).map(({ id, name }): Hidden => ({ key: `theme ${id}`, title: name, detail: 'I let it rest', back: unmark(id) })),

@@ -150,6 +150,7 @@ class Stems(unittest.TestCase):
         typed = (ROOT / "mobile" / "src" / "core" / "words.ts").read_text(encoding="utf-8")
         self.assertEqual(re.search(r"export const NAMES_TEXT = `(.*?)`;", typed, re.S).group(1), words.NAMES_TEXT)
         self.assertEqual(re.search(r"export const PLACES_TEXT = `(.*?)`;", typed, re.S).group(1), words.PLACES_TEXT)
+        self.assertEqual(re.search(r"export const TOWN_NAMES_TEXT = `(.*?)`;", typed, re.S).group(1), words.TOWN_NAMES_TEXT)
         self.assertGreaterEqual(len(words.PLACES), 400)  # every country and about 280 cities
 
     def test_names_across_alphabets(self):

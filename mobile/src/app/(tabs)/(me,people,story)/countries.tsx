@@ -102,7 +102,7 @@ function Page({ life, name }: { life: Life; name: string }) {
           key={open}
           country={open}
           onCancel={name ? () => setAdding(false) : undefined}
-          onSave={(form) => put(addBeen(form, places, mine, today), (now) => `${[now.town, now.country].filter(Boolean).join(', ')} is on my list.`, true)}
+          onSave={(form, sure) => put(addBeen(form, places, mine, today, sure), (now) => `${[now.town, now.country].filter(Boolean).join(', ')} is on my list.`, true)}
         />
       ) : (
         <Button title={name && open ? `Add a town in ${open}` : name ? 'Add a town' : 'Add another'} icon="place" kind="plain" onPress={() => (setDone(null), setAdding(true))} />
@@ -279,7 +279,7 @@ const formOf = (words: string, country: string): BeenForm => {
   }
 };
 
-function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form: BeenForm) => Wrong | null; onCancel?: () => void }) {
+function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form: BeenForm, sure: boolean) => Wrong | null; onCancel?: () => void }) {
   const { source } = useLife();
   const typing = useTyping('countries-typing', country || 'new', '', source === 'sample');
   const [wrong, setWrong] = useState<Wrong | null>(null);
@@ -291,6 +291,11 @@ function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form
   const finish = () => {
     typing.done();
     typing.setWords('');
+  };
+  const save = (sure: boolean) => {
+    const problem = onSave(form, sure);
+    setWrong(problem);
+    if (!problem) finish();
   };
   return (
     <Card>
@@ -315,14 +320,8 @@ function AddForm({ country, onSave, onCancel }: { country: string; onSave: (form
         <YearField label="Year I was first there" value={form.year} onChange={(year) => change({ year })} />
       </MonthRow>
       <Problem words={wrong?.at === 'year' ? wrong.problem : ''} />
-      <Button
-        title="Add it to my list"
-        onPress={() => {
-          const problem = onSave(form);
-          setWrong(problem);
-          if (!problem) finish();
-        }}
-      />
+      <Button title="Add it to my list" onPress={() => save(false)} />
+      {wrong?.sure ? <Button title="It’s a country, add it" kind="outline" onPress={() => save(true)} /> : null}
       {onCancel ? <Button title="Cancel" kind="quiet" onPress={() => (finish(), onCancel())} /> : null}
     </Card>
   );

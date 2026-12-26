@@ -225,7 +225,7 @@ export default function PersonPage() {
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
-        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={birthday ? null : birthdayNote(person.name, life.people, mine)} />
+        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={birthdayNote(person.name, life.people, mine)} />
       )}
 
       {drafts && !gone ? (

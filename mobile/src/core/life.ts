@@ -3,7 +3,7 @@
 // where you were, who you talked to, what you listened to, watched and read, and what you wrote.
 
 import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
-import { fixed1, homes, isTown, trips, type DaysByPlace, type ToldHome, type Towns, type Trip } from './places.ts';
+import { fixed1, homes, isTown, saidTowns, trips, type DaysByPlace, type ToldHome, type Towns, type Trip } from './places.ts';
 import { FileLife, type Counter } from './readers.ts';
 
 /** A photo as the phone's library gives it: when it was taken and, if the phone knew, where. */
@@ -181,7 +181,10 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
 
 export const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
 
-export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife()): Life {
+/** What I said isn't so (mine.ts: notSo): towns that were never my home, and trips that were none, by a day of theirs. */
+export type NotSo = { homes?: readonly string[]; trips?: readonly string[] };
+
+export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife(), notSo: NotSo = {}): Life {
   // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot
   // from a computer counts photos too; in months this phone has photos for, the phone's photos count and the snapshot's don't.
   const phoneMonths = new Set(photos.map((photo) => photo.day.slice(0, 7)));
@@ -234,14 +237,14 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   }
   const notes = [...myNotes, ...fileNotes];
   const noteDays = notes.map((n) => [n.date, n.title] as [string, string]).sort(compareTuples);
-  const told: ToldHome[] = [
-    ...files.toldHomes.map(([place, from, until]) => ({ place, from, until })),
-    ...myHomes.map(({ place, from, until }) => ({ place, from, until })),
-  ];
-  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips) : [];
+  const told: ToldHome[] = saidTowns(
+    [...files.toldHomes.map(([place, from, until]) => ({ place, from, until })), ...myHomes.map(({ place, from, until }) => ({ place, from, until }))],
+    located,
+  );
+  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips, notSo.homes).filter((trip) => !notSo.trips?.some((day) => trip.start <= day && day <= trip.end)) : [];
   // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
   const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
-  const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths));
+  const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths), notSo.homes);
 
   const monthNotes = new Map<string, Note[]>();
   const yearNotes = new Map<string, Note[]>();

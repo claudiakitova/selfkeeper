@@ -663,6 +663,19 @@ class Places(unittest.TestCase):
         located["Oslo"] = {"2022-01-10": 1, "2022-02-10": 1, "2022-02-20": 1}
         self.assertEqual(places.homes(located)["2022-01"], "Oslo")  # two months at the end of the photos: you moved
 
+    def test_a_home_in_my_own_spelling(self):
+        lisbon = {f"{y}-07-{d:02d}": 2 for y in range(2012, 2016) for d in (1, 3, 5)}
+        for at, said in [("Saint Petersburg", "Питер"), ("Saint Petersburg", "Санкт-Петербург"), ("Saint Petersburg", "St. Petersburg"), ("Köln", "Cologne"),
+                         ("Munich", "München"), ("Kyiv", "Kiev"), ("New York City", "NYC"), ("New York City", "New York"), ("Berlin", "Berlin, Germany"), ("Tver", "деревня Заречье")]:
+            days = {f"{y}-{m:02d}-{d:02d}": 2 for y in range(2012, 2016) for m in range(1, 13) for d in (9, 17, 25)}
+            trips = places.trips({at: days, "Lisbon": lisbon}, told_homes=[(said, "2012", "2015")])
+            self.assertEqual([t["places"] for t in trips], [["Lisbon"]] * 4, said)
+        self.assertEqual(places.homes({"Köln": {"2014-05-01": 1}}, [("Cologne", "2014", "2014-02")]), {"2014-01": "Köln", "2014-02": "Köln"})
+        # a few days of holidays are no home
+        away = {"Lisbon": {"2021-08-14": 3, "2021-08-15": 2, "2022-07-03": 1}, "Kyoto": {"2025-04-05": 1, "2025-04-06": 1}}
+        self.assertEqual(places.homes(away), {})
+        self.assertEqual(len(places.trips(away)), 3)
+
     def test_home_covers_its_neighbors(self):
         located = {"Manhattan": {f"2026-{m:02d}-{d:02d}": 1 for m in range(6, 13) for d in (3, 21)},
                    "Brooklyn": {f"2026-{m:02d}-09": 1 for m in range(6, 13)}, "Yonkers": {"2026-07-27": 1},

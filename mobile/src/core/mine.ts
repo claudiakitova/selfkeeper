@@ -27,6 +27,9 @@ export const mineKey = {
   personClose: (name: string) => `person:${name}:close`,
   /** not one of my people, though the app would guess so: "yes" (core/about.ts) */
   personNotClose: (name: string) => `person:${name}:not-close`,
+  /** something the app worked out, and I said it isn't so: a town that was never my home, a trip that was none (by its first day), a
+   * change that isn't right (by its id). My words are how the page said it */
+  notSo: (what: 'home' | 'trip' | 'change', id: string) => `not-so:${what}:${id}`,
   /** words of someone who has died that I let Something good show: "yes" (core/good.ts) */
   personGoodWords: (name: string) => `person:${name}:good-words`,
   /** a chapter's name and what I wrote about it; `from` is the chapter's first month or year */

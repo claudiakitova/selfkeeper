@@ -5,7 +5,7 @@
 //
 // Phone only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 
-import { aboutLines, hiddenKey, myPeopleList, type Drafts, type MyPerson } from './about.ts';
+import { aboutLines, agreed, hiddenKey, myPeopleList, type Drafts, type MyPerson } from './about.ts';
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -128,7 +128,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
   const [first = null, ...others] = people;
 
   const mineHome = said(mine, mineKey.about('home'));
-  const home = marked(mine, hiddenKey('home')) ? null : mineHome ?? drafts.home?.then ?? drafts.home?.text ?? null;
+  const home = marked(mine, hiddenKey('home')) ? null : mineHome ?? (agreed(mine, 'home', drafts.home) ? drafts.home?.text : drafts.home?.then) ?? drafts.home?.text ?? null;
   const lines = aboutLines(drafts, mine)
     .filter((line) => line.mine && (line.slot.startsWith('own-') || (line.slot === 'people' && line.text !== drafts.people?.text)))
     .map((line) => line.text);

@@ -1,12 +1,18 @@
-// Where I lived: what I say, which wins (the phone's my_homes.csv), and Selfkeeper's guess from the photos for the rest.
+// Where I lived: what I say, which wins (the phone's my_homes.csv), and Selfkeeper's guess from the photos for the rest. A guess that is
+// wrong has "Not my home" beside it. A move I wrote about in a note can be added with one tap.
 // /homes?say=1 opens the form at once, at the top: "Say where I lived" is what I tapped.
 
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { newsAbout, wroteOf } from '../../../core/about.ts';
+import { monthTitle, when } from '../../../core/dates.ts';
 import { homeRuns } from '../../../core/life.ts';
+import { mineKey, saidUnder } from '../../../core/mine.ts';
 import { homeForm, homeFormText, homeSaid, type HomeForm } from '../../../core/story.ts';
+import { townAmong } from '../../../core/words.ts';
+import { BackRow } from '../../../ui/ahead/parts';
 import { Button, Card, Chip, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { useTyping } from '../../../ui/me/typing';
@@ -16,7 +22,7 @@ import { MonthRow, Problem, YearField } from '../../../ui/story/when';
 import { useColors } from '../../../ui/theme';
 
 export default function Homes() {
-  const { life, homes, saveHome, deleteHome, source, today } = useLife();
+  const { life, files, notes, homes, saveHome, deleteHome, mine, setMine, source, today } = useLife();
   const { say } = useLocalSearchParams<{ say?: string }>();
   const story = useStory();
   const c = useColors();
@@ -32,6 +38,11 @@ export default function Homes() {
     typing.setWords(homeFormText({ ...form, ...part }));
   };
   const runs = story ? homeRuns(story.life.homes) : [];
+  const said = [...homes.map(({ place }) => place), ...files.toldHomes.map(([place]) => place)];
+  const guessed = (town: string) => !said.some((place) => place === town || townAmong(place, [town]));
+  const never = saidUnder(mine, mineKey.notSo('home', '')).map(([town]) => town);
+  const wrote = useMemo(() => wroteOf(notes, files), [notes, files]);
+  const news = useMemo(() => newsAbout({ life, work: null, wrote, today }).home, [life, wrote, today]);
 
   const finish = () => {
     typing.done();
@@ -92,6 +103,13 @@ export default function Homes() {
           <Button title={homes.length ? 'Add another home' : 'Say where I lived'} kind="plain" onPress={() => setOpen(true)} />
         )}
 
+        {news && !adding ? (
+          <Card>
+            <T>{`${news.day.length === 10 ? 'On' : 'In'} ${when(news.day)} I wrote: “${news.text.replace(/\.$/, '')}.”`}</T>
+            <Button title={`Add ${news.place}${news.day.length >= 7 ? `, from ${monthTitle(news.day.slice(0, 7))}` : ''}`} kind="plain" onPress={() => saveHome({ id: newId(), place: news.place, from: news.day.slice(0, 7), until: '' })} />
+          </Card>
+        ) : null}
+
         {homes.length ? (
           <Card>
             <T kind="subheading">What I said</T>
@@ -125,20 +143,40 @@ export default function Homes() {
           <T kind="subheading">{homes.length ? 'Home, all together' : 'Selfkeeper’s guess'}</T>
           {runs.length ? (
             runs.map((run) => (
-              <T key={`${run.place}${run.from}`}>
-                {run.place}
-                <T kind="small" soft>{`  ${period(run.from, run.until)}`}</T>
-              </T>
+              <View key={`${run.place}${run.from}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, minHeight: 32 }}>
+                <T style={{ flexGrow: 1 }}>
+                  {run.place}
+                  <T kind="small" soft>{`  ${period(run.from, run.until)}`}</T>
+                </T>
+                {guessed(run.place) ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${run.place} is not my home`} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => setMine(mineKey.notSo('home', run.place), run.place)}>
+                    <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+                      Not my home
+                    </T>
+                  </Pressable>
+                ) : null}
+              </View>
             ))
           ) : (
             <T kind="small" soft>
-              No guess yet: it needs photos with places.
+              {never.length ? 'No other guess: my photos don’t show another home.' : 'No guess yet: it needs photos with places from three months or more in one town.'}
             </T>
           )}
           <T kind="tiny" soft>
             The guess is the town my photos keep coming back to, month after month. What I say wins.
           </T>
         </Card>
+
+        {never.length ? (
+          <Card style={{ padding: 0, gap: 0 }}>
+            <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+              <T kind="subheading">Not my home</T>
+            </View>
+            {never.map((town, i) => (
+              <BackRow key={town} title={town} detail="Time there counts as a trip" back="It was my home" last={i === never.length - 1} onPress={() => setMine(mineKey.notSo('home', town), null)} />
+            ))}
+          </Card>
+        ) : null}
       </Screen>
     </>
   );

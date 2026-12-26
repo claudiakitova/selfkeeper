@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
-import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note, type PhotoRecord } from '../core/life.ts';
+import { buildLife, shownNotes, withoutChanged, type Home, type Life, type NotSo, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
@@ -41,7 +41,7 @@ import {
   type Download,
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
-import { withMine, type Mine } from '../core/mine.ts';
+import { mineKey, saidUnder, withMine, type Mine } from '../core/mine.ts';
 import { withDied } from '../core/over.ts';
 import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
@@ -724,9 +724,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
   }, [myWords, myNotes, myHomes]);
 
+  // the towns I said were never my home and the trips that were none, as one text, so that other words of mine don't build my life again
+  const notSo = useMemo(() => JSON.stringify({ homes: saidUnder(words, mineKey.notSo('home', '')).map(([town]) => town), trips: saidUnder(words, mineKey.notSo('trip', '')).map(([day]) => day) }), [words]);
   const life = useMemo(
-    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife) : null),
-    [towns, settings.source, photos, livedNotes, homes, fileLife],
+    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife, JSON.parse(notSo) as NotSo) : null),
+    [towns, settings.source, photos, livedNotes, homes, fileLife, notSo],
   );
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);

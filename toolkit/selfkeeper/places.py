@@ -15,6 +15,11 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
+if __package__:
+    from . import words
+else:
+    import words
+
 GAP_DAYS = 4          # more days than this between two days in one town starts a new visit
 SEARCH_KM = 60        # towns farther than this don't name a location ("near ..." up to NEAR_KM)
 NEAR_KM = 150
@@ -109,12 +114,14 @@ _where = {}
 
 def where(place, mine=None):
     """(lat, lon) of a town by its name, the one I was in (meant) or the biggest town of that name, or else the first town
-    whose name starts with it ("New York" → New York City). None for a name the list doesn't know."""
+    whose name starts with it ("New York" → New York City), or by another name of it ("Cologne" → Köln). None for a name
+    the list doesn't know."""
     town = (mine or {}).get(place) or next(iter(named(place)), None)
     if town:
         return town[1], town[2]
     if place not in _where:
-        start = next((t for t in _towns if t[0].startswith(place + " ")), None)
+        start = next((t for t in _towns if t[0].startswith(place + " ")), None) \
+            or next((town for name in words.town_spellings(place) for town in named(name)), None)
         _where[place] = (start[1], start[2]) if start else None
     return _where[place]
 
@@ -171,6 +178,20 @@ def visits(days_by_place):
 HOME_MAIN = 7
 HOME_SEEN = 5
 MOVE = 9
+# The photos show a home only when they were in one town in three months, or in two with ten days there: a few holidays,
+# and nothing else with a place, are no home.
+HOME_MONTHS = 3
+HOME_DAYS = 10
+
+
+def said_towns(told, days_by_place):
+    """Homes I said, each by the name my photos have for the town: "Питер" and "St Petersburg" are Saint Petersburg,
+    "Cologne" is Köln. The beginning of its name stays as I wrote it: New York, for New York City."""
+    out = []
+    for place, start, end in told:
+        same = words.town_among(place, days_by_place)
+        out.append((place if not same or same.startswith(place + " ") else same, start, end))
+    return out
 
 
 def months_between(first, last):
@@ -218,9 +239,10 @@ def homes(days_by_place, told=(), through=""):
         home[i] = towns[t]
         if not stayed[i][t]:
             t = before[i]
-    result = dict(zip(months, home))
+    lived = any(months_in[town] >= HOME_MONTHS or (months_in[town] == 2 and days_in[town] >= HOME_DAYS) for town in towns)
+    result = dict(zip(months, home)) if lived else {}
     newest = max([through[:7]] + months[-1:])
-    for place, start, end in told:
+    for place, start, end in said_towns(told, days_by_place):
         first = start[:7] if len(start) >= 7 else start + "-01"
         last = end[:7] if len(end) >= 7 else (end + "-12" if end else max(newest, first))
         if len(first) != 7 or not first[:4].isdigit() or not first[5:7].isdigit():
@@ -237,7 +259,11 @@ def trips(days_by_place, told_homes=(), notes=(), told_trips=(), mine=None):
     between them, and the note, if there is one, describes it.
     mine: which town a name means in this life (meant)."""
     home = homes(days_by_place, told_homes)
-    away = [visit for visit in visits(days_by_place) if not near_home(visit["place"], home.get(visit["start"][:7]), mine)]
+    # where a village I said lies isn't known: the town my photos show then is next to it, or all of life there would be trips
+    lost = {place for place in home.values() if place not in days_by_place and where(place, mine) is None}
+    guess = homes(days_by_place) if lost else home
+    away = [visit for visit in visits(days_by_place) for month in [visit["start"][:7]]
+            if not near_home(visit["place"], (guess if home.get(month) in lost else home).get(month), mine)]
     journeys = []
     for visit in away:
         if journeys and ((date.fromisoformat(visit["start"]) - date.fromisoformat(journeys[-1]["end"])).days <= GAP_DAYS

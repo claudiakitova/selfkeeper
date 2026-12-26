@@ -11,8 +11,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { dayOff, setDayOff } from '../../../../core/comesup.ts';
-import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
-import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay, talkDays } from '../../../../core/day.ts';
+import { count, joined, monthTitle, SHORT, when } from '../../../../core/dates.ts';
+import { careToAsk, carriedOpen, dayHeading, dayNumbers, wroteFirstTo, daysWithSomething, dayView, neighbors, realDay, talkDays } from '../../../../core/day.ts';
 import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
 import { DoneLine } from '../../../../ui/ahead/parts';
@@ -46,6 +46,8 @@ export default function DayScreen() {
   const view = useMemo(() => (life && day ? dayView(life, files, day, today, placeOf) : null), [life, files, day, today, placeOf]);
   const days = useMemo(() => (life ? daysWithSomething(life, files, today, mine) : []), [life, files, today, mine]);
   const strangers = useMemo(() => (life && day && view ? strangersBorn(life, mine, day, view.calendar, view.wrote) : []), [life, day, view, mine]);
+  const numbers = useMemo(() => (day ? dayNumbers(files, day) : []), [files, day]);
+  const talked = useMemo(() => (day ? wroteFirstTo(files, day) : []), [files, day]);
   const story = useStory();
   const [openedHere, setOpenedHere] = useState<string[]>([]);
   const opened = carried ? [...openedHere, carried] : openedHere;
@@ -82,7 +84,7 @@ export default function DayScreen() {
         <T soft>{heading.under}</T>
       </View>
 
-      {view.empty && !line ? <T soft>{day === today ? 'Nothing in my records for today yet.' : 'Nothing in my records for this day.'}</T> : null}
+      {view.empty && !line && !numbers.length && !talked.length ? <T soft>{day === today ? 'Nothing in my records for today yet.' : 'Nothing in my records for this day.'}</T> : null}
 
       {line ? (
         <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
@@ -182,6 +184,24 @@ export default function DayScreen() {
               </Fact>
             ),
           )}
+        </DaySection>
+      ) : null}
+
+      {talked.length ? (
+        <DaySection label="In chats">
+          <Fact label="chats" icon="message" tint="people">
+            {`Messages with ${joined(talked.map((name) => name.replace(/ \(group\)$/, '')))}`}
+          </Fact>
+        </DaySection>
+      ) : null}
+
+      {numbers.length ? (
+        <DaySection label="My day in numbers">
+          {numbers.map(({ key, text }) => (
+            <Fact key={key} label={key} icon={key === 'steps' ? 'visited' : key === 'sleep' ? 'moon' : 'mood'} tint={key === 'mood' ? 'mood' : 'time'}>
+              {text}
+            </Fact>
+          ))}
         </DaySection>
       ) : null}
 

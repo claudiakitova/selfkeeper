@@ -492,7 +492,8 @@ export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birt
           </Text>
         ) : null}
       </View>
-      {birthday ? <T kind="small">{birthday}</T> : add ? <QuietLink title={`Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
+      {birthday ? <T kind="small">{birthday}</T> : null}
+      {add ? <QuietLink title={birthday ? 'Change the birthday' : `Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
       {card.met ? <T kind="small">{card.met}</T> : null}
     </Card>
   );

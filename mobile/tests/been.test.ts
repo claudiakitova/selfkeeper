@@ -34,7 +34,8 @@ const fine = (said: Done | Wrong) => {
 };
 const at = (mine: Mine) => placesOf(life, mine);
 const tryAdd = (mine: Mine, form: Partial<BeenForm>) => addBeen({ ...FORM, ...form }, at(mine), mine, TODAY);
-const add = (mine: Mine, form: Partial<BeenForm>) => put(mine, fine(tryAdd(mine, form)).writes);
+// sure: made-up countries are asked about otherwise
+const add = (mine: Mine, form: Partial<BeenForm>) => put(mine, fine(addBeen({ ...FORM, ...form }, at(mine), mine, TODAY, true)).writes);
 const wrong = (mine: Mine, form: Partial<BeenForm>) => {
   const said = tryAdd(mine, form);
   return 'problem' in said ? said : null;
@@ -256,4 +257,18 @@ test('a town whose country nobody knows can get a name alone', () => {
 
 test('the earlier of two times, the month over its year', () => {
   assert.deepEqual([sooner('2015', '2015-06'), sooner('2015-06', '2015'), sooner('', '2015'), sooner('2014', '2015-06'), sooner('2015-07', '2015-06')], ['2015-06', '2015-06', '2015', '2014', '2015-06']);
+});
+
+test('a town where the country belongs is put under its country, and a word nobody knows is asked about', () => {
+  for (const [typed, country] of [['Rome', 'Italy'], ['Рим', 'Italy'], ['Питер', 'Russia'], ['Cologne', 'Germany'], ['prague', 'Czechia']] as const) {
+    const done = fine(tryAdd({}, { country: typed }));
+    assert.equal(done.country, country, typed);
+    assert.ok(done.town, typed);
+  }
+  assert.equal(fine(tryAdd({}, { town: 'Rome' })).country, 'Italy', 'the country can stay empty when the town is known');
+  for (const land of ['Italy', 'Италия', 'франция', 'USA', 'Scotland', 'Singapore', 'Черногория']) assert.equal(fine(tryAdd({}, { country: land })).town, '', land);
+  const wrong = tryAdd({}, { country: 'Narnia' });
+  assert.ok('problem' in wrong && wrong.sure);
+  assert.equal(fine(addBeen({ ...FORM, country: 'Narnia' }, at({}), {}, TODAY, true)).country, 'Narnia');
+  assert.ok('problem' in tryAdd({}, { country: 'Rome', town: 'Ostia' }));
 });

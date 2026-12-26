@@ -260,6 +260,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
       const mine = saidUnder(life.mine, 'about:');
       const typed = slot ? said(life.mine, mineKey.about(slot)) : null;
       if (typed) return answered(sentence(typed), 'mine', [], rest);
+      const news = slot === 'home' || slot === 'work' ? life.me?.news?.[slot] : null;
+      if (news) return answered(tools.phrase({ day: news.day, kind: 'my note', text: news.text }, russian), 'mine', [], rest);
       for (const [, words] of mine) {
         for (const one of words.split(/(?<=[.!?…])\s+|\n+/u)) if (says.test(one) && (!place || IN_A_PLACE.test(one))) return answered(sentence(one), 'mine', [], []);
       }

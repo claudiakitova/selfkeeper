@@ -767,6 +767,124 @@ PLACES_TEXT = """
 
 PLACES = table(PLACES_TEXT)
 
+# Other names of a town, as people write it: the town list's name first. The Russian ones are above.
+TOWN_NAMES_TEXT = """
+Köln = Cologne, Koeln
+Munich = München, Muenchen
+Nuremberg = Nürnberg
+Hannover = Hanover
+Düsseldorf = Duesseldorf
+Frankfurt am Main = Frankfurt
+Vienna = Wien
+Zürich = Zuerich
+Geneva = Genève, Genf
+Bern = Berne
+Basel = Basle, Bâle
+Luzern = Lucerne
+Prague = Praha
+Warsaw = Warszawa
+Kraków = Cracow
+Gdańsk = Danzig
+Rome = Roma
+Florence = Firenze
+Venice = Venezia
+Milan = Milano
+Naples = Napoli
+Turin = Torino
+Genoa = Genova
+Lisbon = Lisboa
+Porto = Oporto
+Sevilla = Seville
+Zaragoza = Saragossa
+Marseille = Marseilles
+Lyon = Lyons
+Dunkirk = Dunkerque
+Brussels = Bruxelles, Brussel
+Antwerp = Antwerpen, Anvers
+Brugge = Bruges
+Gent = Ghent
+The Hague = Den Haag, Hague
+Copenhagen = København
+Gothenburg = Göteborg
+Athens = Athina, Αθήνα
+Thessaloníki = Salonica, Salonika
+Irákleion = Heraklion, Iraklio
+Belgrade = Beograd, Београд
+Bucharest = București
+Moscow = Moskva, Мск
+Saint Petersburg = Sankt-Peterburg, Leningrad, Petrograd, СПб, Ленинград, Петроград
+Yekaterinburg = Ekaterinburg, Екб
+Nizhniy Novgorod = Nizhni Novgorod
+Kyiv = Kiev, Київ
+Lviv = Lvov, Львів
+Odesa = Odessa, Одеса
+Kharkiv = Kharkov, Харків
+Dnipro = Dnepr, Дніпро
+Astana = Nur-Sultan
+Istanbul = Constantinople
+Marrakesh = Marrakech
+Tangier = Tanger
+Mumbai = Bombay
+Kolkata = Calcutta
+Chennai = Madras
+Bengaluru = Bangalore
+Yangon = Rangoon
+Beijing = Peking
+Ho Chi Minh City = Saigon
+Busan = Pusan
+New York City = New York, NYC, Нью Йорк
+Los Angeles = LA
+San Francisco = SF
+Washington = Washington DC, Washington D.C.
+"""
+
+
+def town_key(name):
+    """A town's name to compare by: no case, accents, dots or hyphens, and "Saint", "St." and "St" as one."""
+    key = re.sub(r"\s+", " ", re.sub(r"[-‐–]", " ", re.sub(r"[.'’]", "", plain(fold(name))))).strip()
+    return re.sub(r"^(?:the|город|г) ", "", re.sub(r"^(?:saint|sankt|sint) ", "st ", key))
+
+
+_same_towns = {}
+
+
+def same_towns(key):
+    """Every name that means the same town, its own among them: "Питер" is Saint Petersburg, "Cologne" is Köln."""
+    if not _same_towns:
+        for left, right in PLACES + table(TOWN_NAMES_TEXT):
+            names = [town_key(name.rstrip("*")) for name in left + right]
+            same = {one for name in names for one in {name} | _same_towns.get(name, set())}
+            for name in same:
+                _same_towns[name] = same
+    return _same_towns.get(key, {key})
+
+
+def town_spellings(typed):
+    """The other names of a town, as they are written: where a town is can be looked up by any of them."""
+    key, out = town_key(typed), []
+    for left, right in PLACES + table(TOWN_NAMES_TEXT):
+        names = [name.rstrip("*") for name in left + right]
+        if any(town_key(name) == key for name in names):
+            out += [name for name in names if name != typed]
+    return out
+
+
+def town_among(typed, known):
+    """The one of `known` that a town I typed is, however I spelled it: "krakow" is Kraków, "Munich, Germany" is Munich."""
+    names = list(known)
+    if typed in names:
+        return typed
+    for said in dict.fromkeys([typed, typed.split(",")[0]]):
+        key = town_key(said)
+        if not key:
+            continue
+        same = same_towns(key)
+        found = next((name for name in names if town_key(name) == key), None) \
+            or (next((name for name in names if town_key(name) in same), None) if len(same) > 1 else None)
+        if found:
+            return found
+    return None
+
 
 def plural(n, one, few, many):
     """The Russian form of a noun for a number: plural(1, "день", "дня", "дней") is "день", 3 is "дня", 5 and 11 are "дней"."""

@@ -12,6 +12,7 @@
 
 import { apartFromCare, askedThen, asking, CARE_LEFT_OUT, careHidden, inRussian, linesWith, monthNumber, stem, timesIn, words, type Answer, type Asking, type Entry, type Marks, type Time } from './ask.ts';
 import { myPeopleList } from './about.ts';
+import type { Wrote } from './newnews.ts';
 import { danger, helpWords, hurtBy, urgent } from './danger.ts';
 import { caredBy, daysOf, touchesCare, type Dated } from './care.ts';
 import { addDays, joined, when } from './dates.ts';
@@ -65,7 +66,7 @@ export type LeadLife = {
   months?: Life['months'];
   homes?: Life['homes'];
   /** my name, the year I was born and the lines about me as Me shows them (`linesRu`: as a Russian question hears them); mine first; `guessed` when what is said of them isn't all typed by me */
-  me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean };
+  me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean; /** a new home and a new job I wrote about, newer than what my data knows */ news?: { home: Wrote | null; work: Wrote | null } };
   /** my books and shows, with a date and without (known.ts: titlesOf) */
   titles?: Titles;
   pairs: Pair[];

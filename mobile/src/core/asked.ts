@@ -2,7 +2,7 @@
 // tests all ask the same way. My life as Ask reads it (lifeToAsk), then the names I use for people (meant.ts), the
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
-import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, type AboutLine, type Slot } from './about.ts';
+import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, wroteOf, type AboutLine, type Slot } from './about.ts';
 import { afterToday, answer, asking, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aboutAgain, tellable } from './again.ts';
@@ -149,7 +149,8 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records: all,
   const firsts = new Map(life.people.map((person) => [person.name, person.first]));
   const own = ownRecords(mine, askLife(life), (one) => firsts.get(one), today, files);
   // what I typed about myself comes before what my data says
-  const drafts = draftAbout({ life, work: files.work, read: files.read, mine, today });
+  const wrote = wroteOf(notes, files);
+  const drafts = draftAbout({ life, work: files.work, read: files.read, wrote, mine, today });
   // a line my data drafted long ago is said with its time: "In August 2025 I lived in Berlin."
   const say = (line: AboutLine) => (line.mine ? line.text : (drafts[line.slot as Slot]?.then ?? line.text));
   const lines = aboutLines(drafts, mine).sort((a, b) => Number(!!b.mine) - Number(!!a.mine));
@@ -221,7 +222,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records: all,
     toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
     talks: (chat) => chatWith(files, chat),
     titles: titlesOf(files, mine),
-    me: { name, born, lines: lines.map(say), linesRu: lines.map((line) => (line.mine ? line.text : (inRussianToo({ ...line, text: say(line) }, life, mine, today) ?? say(line)))), guessed: !lines.slice(0, 3).every((line) => line.mine) },
+    me: { name, born, lines: lines.map(say), linesRu: lines.map((line) => (line.mine ? line.text : (inRussianToo({ ...line, text: say(line) }, life, mine, today) ?? say(line)))), guessed: !lines.slice(0, 3).every((line) => line.mine), news: newsAbout({ life, work: files.work, wrote, today }) },
   };
 }
 

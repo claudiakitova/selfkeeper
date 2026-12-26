@@ -79,6 +79,7 @@ export default function Me() {
   const plan = useMemo(() => (sample ? null : nextPlans(phone.next, time, words, clock).plans[0] ?? null), [sample, phone, time, words]);
   const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length, question: comesUp(mine, 'questions') });
   const { notThis, drop, next } = useNotThis();
+  const [naming, setNaming] = useState(false);
   const { question, tapped } = useReadyQuestion();
   const { copy, old } = useNewer();
   const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited' && checklist.photos?.status !== 'skip');
@@ -114,9 +115,17 @@ export default function Me() {
         </View>
       </View>
       <View style={{ gap: 2 }}>
-        <T kind="title" header>
-          {name ? `I'm ${firstOf(name)}.` : 'This is me'}
-        </T>
+        {name && !naming ? (
+          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${firstOf(name)}.`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
+            <T kind="title">{`I'm ${firstOf(name)}.`}</T>
+          </Pressable>
+        ) : naming ? (
+          <NameLine sample={sample} start={firstOf(name ?? '')} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined, setNaming(false))} />
+        ) : (
+          <T kind="title" header>
+            This is me
+          </T>
+        )}
         <T kind="small" soft>
           It&apos;s my digital self.
         </T>
@@ -127,7 +136,7 @@ export default function Me() {
         ) : null}
       </View>
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
-      <MyLines naming={name ? null : <NameLine sample={sample} onKeep={(typed) => changePrefs({ name: typed })} />} />
+      <MyLines naming={name || naming ? null : <NameLine sample={sample} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined)} />} />
 
       {hasData ? (
         <>
@@ -210,13 +219,14 @@ function HardDay() {
 }
 
 /** My name, typed right here when Selfkeeper doesn't know it; what I typed is kept if I leave before Done. */
-function NameLine({ sample, onKeep }: { sample: boolean; onKeep: (name: string) => void }) {
+/** My name to type: an empty line until I tap it, or, with `start`, the name as it is, open to change. "" keeps what was there. */
+function NameLine({ sample, start, onKeep }: { sample: boolean; start?: string; onKeep: (name: string) => void }) {
   const c = useColors();
-  const [open, setOpen] = useState(false);
-  const { words, setWords, cameBack, done } = useTyping('me-typing', 'name', '', sample);
+  const [open, setOpen] = useState(start !== undefined);
+  const { words, setWords, cameBack, done } = useTyping('me-typing', 'name', start ?? '', sample);
   if (!open && !cameBack) return <EmptyLine words="My name is" onPress={() => setOpen(true)} />;
   const keep = () => {
-    if (words.trim()) onKeep(words.trim());
+    onKeep(words.trim());
     done();
     setOpen(false);
   };

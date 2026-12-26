@@ -12,6 +12,7 @@ import {
   readOwnWords,
   dayInWords,
   draftAbout,
+  yesKey,
   firstEmpty,
   firstNames,
   hiddenKey,
@@ -34,6 +35,7 @@ import {
   withTyping,
   workLine,
 } from '../src/core/about.ts';
+import { when } from '../src/core/dates.ts';
 import { buildLife } from '../src/core/life.ts';
 import { askLife, FIXED, landing } from '../src/core/questions.ts';
 import { marked, mineKey, withMine, type Mine } from '../src/core/mine.ts';
@@ -304,4 +306,26 @@ test('a sentence about something hard is never offered as what matters to me', (
   for (const text of ['I want to disappear.', 'I just want to die.', 'Я хочу исчезнуть', 'I need it to stop hurting, I hate this']) {
     assert.equal(mattersOffer([{ day: '2024-02-11', text }], {}), null, text);
   }
+});
+
+test('a yes goes with the line: when my homes change, it asks again', () => {
+  const drafts = { home: { text: 'I live in Berlin.', source: 'from my homes' } };
+  const mine = { [yesKey('home')]: 'I live in Berlin.' };
+  assert.deepEqual(aboutLines(drafts, mine), [{ slot: 'home', text: 'I live in Berlin.', source: null, mine: true }]);
+  const moved = { home: { text: 'I live in Leipzig.', source: 'from my homes' } };
+  assert.deepEqual(aboutLines(moved, mine), [{ slot: 'home', text: 'I live in Leipzig.', source: 'from my homes', mine: false }]);
+  assert.deepEqual(aboutLines(moved, { ...mine, 'about:home': 'By the sea.' })[0].text, 'By the sea.');
+});
+
+test('what I wrote about a new job and a new home stands before what my data still says', () => {
+  const wrote = (text: string, day = TODAY) => [{ day, text }];
+  const ask = (words: ReturnType<typeof wrote>) => draftAbout({ life, work: files.work, wrote: words, mine: {}, today: TODAY });
+  const before = ask([]);
+  assert.ok(before.work && before.home);
+  assert.equal(ask(wrote('I left Lumen Studio')).work, undefined, 'what I do now isn’t known');
+  assert.deepEqual(ask(wrote('First day at Nordlicht')).work, { text: 'I work at Nordlicht.', source: `from my note of ${when(TODAY)}` });
+  assert.equal(ask(wrote('I moved to Hamburg')).home?.text, 'I live in Hamburg.');
+  assert.deepEqual(ask(wrote('I moved to Potsdam')).home, before.home, 'the next town over is the same home');
+  assert.deepEqual(ask(wrote('I moved to Hamburg', '2016-05-01')).home, before.home, 'from before I came here');
+  assert.deepEqual(ask(wrote('I left Lumen Studio', '2099-01-01')), before, 'a day to come');
 });

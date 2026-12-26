@@ -773,6 +773,118 @@ export const PLACES_TEXT = `
 
 export const PLACES = table(PLACES_TEXT);
 
+/** Other names of a town, as people write it: the town list's name first (words.py: TOWN_NAMES_TEXT). The Russian ones are above. */
+export const TOWN_NAMES_TEXT = `
+Köln = Cologne, Koeln
+Munich = München, Muenchen
+Nuremberg = Nürnberg
+Hannover = Hanover
+Düsseldorf = Duesseldorf
+Frankfurt am Main = Frankfurt
+Vienna = Wien
+Zürich = Zuerich
+Geneva = Genève, Genf
+Bern = Berne
+Basel = Basle, Bâle
+Luzern = Lucerne
+Prague = Praha
+Warsaw = Warszawa
+Kraków = Cracow
+Gdańsk = Danzig
+Rome = Roma
+Florence = Firenze
+Venice = Venezia
+Milan = Milano
+Naples = Napoli
+Turin = Torino
+Genoa = Genova
+Lisbon = Lisboa
+Porto = Oporto
+Sevilla = Seville
+Zaragoza = Saragossa
+Marseille = Marseilles
+Lyon = Lyons
+Dunkirk = Dunkerque
+Brussels = Bruxelles, Brussel
+Antwerp = Antwerpen, Anvers
+Brugge = Bruges
+Gent = Ghent
+The Hague = Den Haag, Hague
+Copenhagen = København
+Gothenburg = Göteborg
+Athens = Athina, Αθήνα
+Thessaloníki = Salonica, Salonika
+Irákleion = Heraklion, Iraklio
+Belgrade = Beograd, Београд
+Bucharest = București
+Moscow = Moskva, Мск
+Saint Petersburg = Sankt-Peterburg, Leningrad, Petrograd, СПб, Ленинград, Петроград
+Yekaterinburg = Ekaterinburg, Екб
+Nizhniy Novgorod = Nizhni Novgorod
+Kyiv = Kiev, Київ
+Lviv = Lvov, Львів
+Odesa = Odessa, Одеса
+Kharkiv = Kharkov, Харків
+Dnipro = Dnepr, Дніпро
+Astana = Nur-Sultan
+Istanbul = Constantinople
+Marrakesh = Marrakech
+Tangier = Tanger
+Mumbai = Bombay
+Kolkata = Calcutta
+Chennai = Madras
+Bengaluru = Bangalore
+Yangon = Rangoon
+Beijing = Peking
+Ho Chi Minh City = Saigon
+Busan = Pusan
+New York City = New York, NYC, Нью Йорк
+Los Angeles = LA
+San Francisco = SF
+Washington = Washington DC, Washington D.C.
+`;
+
+/** A town's name to compare by: no case, accents, dots or hyphens, and "Saint", "St." and "St" as one. */
+export const townKey = (name: string): string =>
+  plain(fold(name)).replace(/[.'’]/gu, '').replace(/[-‐–]/gu, ' ').replace(/\s+/gu, ' ').trim().replace(/^(?:saint|sankt|sint) /u, 'st ').replace(/^(?:the|город|г) /u, '');
+
+let towns: Map<string, Set<string>> | null = null;
+/** Every name that means the same town, its own among them: "Питер" is Saint Petersburg, "Cologne" is Köln. */
+function sameTowns(key: string): Set<string> {
+  if (!towns) {
+    towns = new Map();
+    for (const [left, right] of [...PLACES, ...table(TOWN_NAMES_TEXT)]) {
+      const names = [...left, ...right].map((name) => townKey(name.replace(/\*$/, '')));
+      const all = new Set(names.flatMap((name) => [name, ...(towns?.get(name) ?? [])]));
+      for (const name of all) towns.set(name, all);
+    }
+  }
+  return towns.get(key) ?? new Set([key]);
+}
+
+/** The other names of a town, as they are written: where a town is can be looked up by any of them. */
+export const townSpellings = (typed: string): string[] => {
+  const key = townKey(typed);
+  return [...PLACES, ...table(TOWN_NAMES_TEXT)].flatMap(([left, right]) => {
+    const names = [...left, ...right].map((name) => name.replace(/\*$/, ''));
+    return names.some((name) => townKey(name) === key) ? names.filter((name) => name !== typed) : [];
+  });
+};
+
+/** The one of `known` that a town I typed is, however I spelled it: "krakow" is Kraków, "Munich, Germany" is Munich. */
+export function townAmong(typed: string, known: Iterable<string>): string | undefined {
+  const names = [...known];
+  if (names.includes(typed)) return typed;
+  for (const said of new Set([typed, typed.split(',')[0]])) {
+    const key = townKey(said);
+    if (!key) continue;
+    const same = sameTowns(key);
+    const found = names.find((name) => townKey(name) === key) ?? (same.size > 1 ? names.find((name) => same.has(townKey(name))) : undefined);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** The Russian form of a noun for a number: plural(1, "день", "дня", "дней") is "день", 3 is "дня", 5 and 11 are "дней". */
 export function plural(n: number, one: string, few: string, many: string): string {
   if ([11, 12, 13, 14].includes(n % 100)) return many;

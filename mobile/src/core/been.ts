@@ -48,6 +48,12 @@ function among(typed: string, known: Iterable<string>): string | undefined {
   for (const name of known) if (fold(name) === words || fold(ru.placeRu(name)) === words) return name;
   return undefined;
 }
+/** The one of `known` that is the town I mean: also "Cologne" for Köln and «Питер» for Saint Petersburg. */
+const townOf = (typed: string, known: string[]): string | undefined => among(typed, known) ?? ru.townAmong(typed, known);
+/** Countries people count that the town list has inside another one. */
+const COUNTED = new Set(['scotland', 'england', 'wales', 'northern ireland', 'tibet', 'шотландия', 'англия', 'уэльс', 'северная ирландия', 'тибет']);
+/** The country of a town I typed, or "" when nobody knows such a town. */
+const landOfTown = (typed: string, places: Places): string => [capital(typed), ...ru.townSpellings(typed)].map((name) => places.countryOf(name)).find(Boolean) ?? '';
 const capital = (words: string) => tidy(words).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 /** A country as I typed it: the one on my list, else as the town list has it, else my words. */
 const landNamed = (typed: string, mine: readonly string[], all: readonly string[]): string =>
@@ -165,18 +171,32 @@ function landsBehind(country: string, places: Places, mine: Mine): string[] {
 
 /** A country or a town as I type it: a town and the time may stay empty. */
 export type BeenForm = { country: string; town: string; year: string; month: string };
-export type Wrong = { at: keyof BeenForm; problem: string };
+export type Wrong = { at: keyof BeenForm; problem: string; /** it may be right all the same: I can say so */ sure?: true };
 /** What to write down, and what the place is called then. */
 export type Done = { writes: Writes; country: string; town: string };
 /** The key of a second town of one name: "Cambridge (United States)". */
 const twin = (town: string, country: string) => `${town} (${country})`;
 
-/** What to write down for a country or a town I add, or what is wrong with it. */
-export function addBeen(form: BeenForm, places: Places, mine: Mine, today: string): Done | Wrong {
-  if (!tidy(form.country)) return { at: 'country', problem: 'Write the country.' };
+/** What to write down for a country or a town I add, or what is wrong with it. A town where the country belongs is put under its country;
+ * a word that is neither is asked about, and `sure` says it is a country all the same. */
+export function addBeen(given: BeenForm, places: Places, mine: Mine, today: string, sure = false): Done | Wrong {
   const list = myCountries(places, mine);
   const all = townsIn(places, mine);
-  const raw = landNamed(form.country, [...list.map((one) => one.country), ...all.map((one) => one.country)].filter(Boolean), places.lands);
+  const lands = [...list.map((one) => one.country), ...all.map((one) => one.country)].filter(Boolean);
+  let form = given;
+  if (!tidy(form.country)) {
+    const land = tidy(form.town) ? landOfTown(form.town, places) : '';
+    if (!land) return { at: 'country', problem: 'Write the country.' };
+    form = { ...form, country: land };
+  }
+  const words = fold(form.country);
+  if (!sure && places.lands.length && !among(form.country, [...lands, ...places.lands]) && !ALSO[words] && !COUNTED.has(words)) {
+    const land = landOfTown(form.country, places);
+    if (land && !tidy(form.town)) form = { ...form, country: land, town: form.country };
+    else if (land) return { at: 'country', problem: `${capital(form.country)} is a town in ${land}. Write the country here.` };
+    else if (!tidy(form.town)) return { at: 'country', problem: `I don’t know a country called ${capital(form.country)}. If it’s a town, write its country here and the town below.`, sure: true };
+  }
+  const raw = landNamed(form.country, lands, places.lands);
   const country = said(mine, mineKey.part('land', raw, 'as')) ?? raw;
   const time = timeOf(form, today);
   if ('problem' in time) return time;
@@ -186,7 +206,7 @@ export function addBeen(form: BeenForm, places: Places, mine: Mine, today: strin
     return { country, town: '', writes: there ? firstThere(country, time.on, places, mine) : [[mineKey.part('land', raw, 'add'), 'yes'], ...since('land', raw, time.on)] };
   }
   const here = all.filter((one) => one.country === country);
-  const town = among(form.town, here.map(({ name }) => name)) ?? among(form.town, places.towns.filter((one) => places.countryOf(one) === raw)) ?? capital(form.town);
+  const town = townOf(form.town, here.map(({ name }) => name)) ?? townOf(form.town, places.towns.filter((one) => places.countryOf(one) === raw)) ?? capital(form.town);
   const same = here.filter(({ name }) => name === town);
   if (same.some(({ off }) => !off)) {
     if (!time.on) return { at: 'town', problem: `${town} is on my list already.` };
