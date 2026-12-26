@@ -58,6 +58,9 @@ function readUs(typed: string): Asked | null {
 
 /** «Сколько книг я прочитала?» counts things, and no time: my lines aren't looked through for it. */
 const OF_THINGS = /^сколько (?:книг\p{L}*|фото\p{L}*|снимк\p{L}+|сообщени\p{L}+|раз|шаг\p{L}+|поезд\p{L}+|путешестви\p{L}+|люд\p{L}+|человек|друз\p{L}+|стран\p{L}*|город\p{L}+|фильм\p{L}+|сериал\p{L}+|песен|песни|замет\p{L}+|запис\p{L}+|звонк\p{L}+|пис[её]м|чат\p{L}+|запрос\p{L}+|денег)(?!\p{L})/u;
+/** «Сколько у нас с Лео фотографий», «сколько мы с Лео съели пиццы»: how many of what we have, not how long, unless the words are about time. */
+const SHARED = /^сколько (?:уже )?(?:(?:у нас|мы) со? \S+|(?:со? )?\S+ (?:у нас|и я)) \S/u;
+const IS_TIME = /(?<!\p{L})(?:вместе|знаком\p{L}*|зна(?:ю|ем)|друж\p{L}+|встреча\p{L}+|общаемся|общались|переписываемся|разговариваем|жив[её]м|жили|прожили|в браке|женаты|пар[аыу]|лет|год\p{L}*|месяц\p{L}*|недел\p{L}+|дн\p{L}+|времени|длится|продолжа\p{L}+|ссор\p{L}+|(?:не|раз)\s?(?:вид|обща|говор|разговар)\p{L}+)(?!\p{L})/u;
 function read(q: string): Asked | null {
   const ours = readUs(q);
   if (ours) return ours;
@@ -85,7 +88,7 @@ function read(q: string): Asked | null {
   if (m && /назад/u.test(q)) return { kind: 'since', about: m[2], unit: unitOf(m[1]), ago: true };
   m = at(new RegExp(`^(?:(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)?|${UNIT_RU}) (?:уже )?(?:прош(?:ло|ел|ли|ла) )?(?:уже )?(?:с тех пор,? как|с того дня,? как|с момента,?(?: как)?|со дня|с|со|после) (.+)$`, 'u'));
   if (m && !/^(?:мной|нами|лео|ним|ней)(?!\p{L})/u.test(m[3])) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
-  if (OF_THINGS.test(q)) return null;
+  if (OF_THINGS.test(q) || (SHARED.test(q) && !IS_TIME.test(q))) return null;
   m = at(new RegExp(`^(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)? (?:уже )?(.+)$`, 'u'));
   if (m) return { kind: /(?<!\p{L})(?:перееха|съеха|въеха|познакоми|встрети|завел|взял|купил|устрои|поженил)\p{L}*/u.test(m[2]) ? 'since' : /(?<!\p{L})(?:прожил|проработал|жил|работал|пробыл|был|прослужил|учил)\p{L}*/u.test(m[2]) ? 'span' : 'state', about: m[2], unit: unitOf(m[1]) };
   return null;

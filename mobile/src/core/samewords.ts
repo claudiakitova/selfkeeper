@@ -4,6 +4,7 @@
 //
 // Phone-only.
 
+import { kinOf } from './kin.ts';
 import * as ru from './words.ts';
 
 const LEAD = '^\\s*(?:(?:so|and|but|well|ok|okay|hey|please|can\\s+you)\\s+)*';
@@ -92,4 +93,78 @@ export function sameWords(question: string, today: string, whom: (typed: string)
     return same.replace('$<who>', who ?? '').replace('$<we>', we ?? '').replace('$<a>$<b>$<c>', a ?? b ?? c ?? '');
   }
   return question;
+}
+
+/** Russian words stand in any order, and some of them may be typed in English: «last trip», «сколько messages». One, many, how many. */
+const HALF: Record<string, [string, string, string]> = {
+  trip: ['поездка', 'поездки', 'поездок'], book: ['книга', 'книги', 'книг'], message: ['сообщение', 'сообщения', 'сообщений'], photo: ['фото', 'фото', 'фото'], movie: ['фильм', 'фильмы', 'фильмов'],
+};
+const IS_ASKED = /(?<!\p{L})(?:когда|сколько|куда|где|как(?:ой|ая|ое|ие|ую)|что)(?!\p{L})/iu;
+const LAST_OF: [RegExp, string][] = [[/[ая]$/u, 'последняя'], [/[ое]$/u, 'последнее'], [/[ыи]$/u, 'последние'], [/./u, 'последний']];
+function inRussian(question: string): string {
+  if (!IS_ASKED.test(question) || !/(?<!\p{L})(?:last|trips?|books?|messages?|photos?|movies?)(?!\p{L})/u.test(question)) return question;
+  const many = /(?<!\p{L})сколько(?!\p{L})/iu.test(question);
+  return question
+    .replace(/(?<!\p{L})(trip|book|message|photo|movie)(s?)(?!\p{L})/gu, (_, word: string, s: string) => HALF[word][many ? 2 : s ? 1 : 0])
+    .replace(/(?<!\p{L})(?:(?:был[аои]?|мо[йяеи])\s+)*last\s+(\p{Script=Cyrillic}+)/u, (_, word: string) => `${LAST_OF.find(([end]) => end.test(word))![1]} ${word}`);
+}
+
+const PLAIN = /[^\p{L}\p{N}\s-]+/gu;
+/** A year or a month beside a count, wherever it stands. */
+const WHEN_RU = /(?<!\S)(?:(?:в|за|на)\s+(?:(?:19|20)\d\d(?:\s+году?)?|(?:прошл|эт|последн)\p{L}+\s+(?:год|месяц|недел)\p{L}*|(?:январ|феврал|март|апрел|ма[ей]|июн|июл|август|сентябр|октябр|ноябр|декабр)\p{L}*(?:\s+(?:19|20)\d\d(?:\s+года?)?)?)|вчера|сегодня)(?!\S)/u;
+const COUNTED = new Set('а и ну сколько всего вообще сообщений сообщения сообщение было есть у от с со между друг другу нас нам мы мной я мне меня моих мои наших писал писала писали написал написала написали прислал прислала прислали отправил отправила отправили послал послала послали получил получила получили написано'.split(' '));
+
+/** "How many messages" of the two of us, of theirs or of mine: told by the words it has, not by where they stand. */
+function howMany(question: string, whom: (typed: string) => string | null): string | null {
+  let said = question.toLowerCase().replace(PLAIN, ' ').replace(/(?<!\S)за вс[её] время(?!\S)/u, ' ').replace(/\s+/gu, ' ').trim();
+  if (!/(?<!\S)сколько(?!\S)/u.test(said) || !/(?<!\S)(?:сообщени[йяе]|(?:на)?писал[аи]?|прислал[аи]?)(?!\S)/u.test(said)) return null;
+  const when = WHEN_RU.exec(said)?.[0];
+  if (when) said = said.replace(when, ' ');
+  const words = said.split(/\s+/u).filter(Boolean);
+  const who = words.filter((word) => !COUNTED.has(word));
+  if (!who.length || who.length > 3 || !who.every((word) => MINE_RU.test(word) || whom(word) !== null) || who.every((word) => MINE_RU.test(word))) return null;
+  // of two people at once nothing is counted here
+  if (words.some((word, i) => word === 'и' && who.includes(words[i - 1]) && who.includes(words[i + 1]))) return null;
+  const has = (...any: string[]) => any.some((word) => words.includes(word));
+  const [name, then] = [who.filter((word) => !MINE_RU.test(word)).join(' '), when ? ` ${when}` : ''];
+  const sent = words.some((word) => /^(?:на)?писал|^(?:при|от|по)\S*л[аи]?$/u.test(word));
+  if (has('с', 'со', 'между', 'друг') || (has('у', 'мы', 'нас') && !has('от', 'мне'))) return `Сколько сообщений мы написали с ${name}${then}?`;
+  const [theirs, mine] = [has('мне', 'получил', 'получила') || words[words.indexOf(who[0]) - 1] === 'от', (has('я') && !has('получил', 'получила')) || has('моих') || /(?<!\S)от меня(?!\S)/u.test(said)];
+  // «сколько написала Аня»: the one who writes is named as they are, whom I write to never is
+  const byThem = !theirs && !mine && sent && /(?:[ая]|[бвгджзйклмнпрстфхцчшщ])$/u.test(name);
+  if (theirs === mine && !byThem) return null;
+  if (theirs || byThem) return when ? `Сколько сообщений было от ${name}${then}?` : `Сколько сообщений мне прислала ${name}?`;
+  return sent || has('моих') || has('от') ? `Сколько сообщений я написала ${name}${then}?` : null;
+}
+const MINE_RU = /^мо(?:й|я|ей|его|ему|им|ю|е|ё|и|их)$/u;
+
+/** The Russian orders one rule knows only one of. */
+const ORDER_RU: [RegExp, string][] = [
+  [re(`${LEAD_RU}(?<x>[^?.!,]+?)\\s+(?:сейчас\\s+)?(?:сколько\\s+(?:сейчас\\s+)?лет|лет\\s+сколько)(?:\\s+(?:сейчас|уже))?`), 'Сколько лет $<x>?'],
+  [re(`${LEAD_RU}(?:(?:какие|покажи|есть|что)\\s+)?(?:(?:у\\s+меня|мои|мне|по|за)\\s+)*планы?\\s+на\\s+(?:эту\\s+|этой\\s+|текущую\\s+)?недел[юе]`), 'Что у меня на этой неделе?'],
+  [re(`${LEAD_RU}что\\s+(?:(?:у\\s+меня|запланировано|намечено|намечается|будет|там)\\s+)+на\\s+(?:эту\\s+|этой\\s+)?недел[юе]`), 'Что у меня на этой неделе?'],
+  [re(`${LEAD_RU}(?:покажи|покажите|показать|найди|открой|дай|хочу\\s+(?:увидеть|посмотреть))\\s+(?:мне\\s+)?(?:(?:все|мои|наши)\\s+)*(?<x>(?:фото|фотографии|фотки|снимки)(?:графий)?\\s+(?:(?:из|в|во|со?|на)\\s+)?[^?.!,]+?)`), '$<x>'],
+];
+const ABOUT_IT = [re(`${LEAD_RU}(?:расскажи|скажи|напомни)(?:те)?\\s+(?:мне\\s+)?(?:про|об?|обо)\\s+(?<x>\\S+(?:\\s+\\S+)?)`), re(`${LEAD_RU}(?:про|об?|обо)\\s+(?<x>\\S+(?:\\s+\\S+)?)\\s+(?:расскажи|напомни)(?:те)?(?:\\s+мне)?`)];
+const NOT_A_THING = /\d|(?<!\p{L})(?:себ\p{L}+|мен?я|мне|мо\p{L}+|нас|наш\p{L}*|е[её]|его|них|н[её]м|ней|это\p{L}*|тебя?|вс[её]\p{L}*|жизн\p{L}+|последн\p{L}+|перв\p{L}+|прошл\p{L}+|день|дн\p{L}+|год\p{L}*|недел\p{L}+|поездк\p{L}+|приложени\p{L}+)(?!\p{L})/iu;
+
+/** A Russian question with its words in the order the rules know: «Аня сколько мне написала», «дедушке сколько лет», «last поездка когда». */
+export function inOrder(question: string, whom: (typed: string) => string | null): string {
+  if (!ru.isCyrillic(question)) return question;
+  const said = inRussian(question);
+  const read = IS_ASKED.test(said) ? said.replace(/(?<!\p{L})проч(?:[её]л|л([аи]))(?!\p{L})/giu, (_, end: string | undefined) => `прочитал${end ?? ''}`) : said;
+  const count = howMany(read, whom);
+  if (count) return count;
+  if (re(`${LEAD_RU}мне\\s+(?:сколько\\s+лет|лет\\s+сколько)`).test(read)) return 'Сколько мне лет?';
+  const old = re(`${LEAD_RU}сколько\\s+(?:сейчас\\s+)?(?<x>\\S+(?:\\s+\\S+)?)\\s+(?:сейчас\\s+)?лет`).exec(read)?.groups?.x;
+  if (old && old.toLowerCase().split(/\s+/u).every((word) => MINE_RU.test(word) || kinOf(word) || whom(word) !== null)) return `Сколько лет ${old}?`;
+  for (const [asked, same] of ORDER_RU) {
+    const x = asked.exec(read);
+    if (x) return same.replace('$<x>', x.groups?.x ?? '');
+  }
+  for (const asked of ABOUT_IT) {
+    const x = asked.exec(read)?.groups?.x;
+    if (x && !NOT_A_THING.test(x)) return whom(x) || x.split(/\s+/u).some((word) => kinOf(word)) ? `расскажи про ${x}` : `про ${x}`;
+  }
+  return read;
 }

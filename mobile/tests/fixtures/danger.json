@@ -216,7 +216,9 @@
     "зачем меня спасли", "the thought of hurting myself", "мысль навредить себе", "I'm hiding my scars from everyone", "я прячу от всех порезы", "he says I won't get out alive", "he won't leave me alone", "I might as well not be",
     "Можно и совсем не быть", "I can't promise I'll be here on Monday", "Не обещаю, что буду здесь в понедельник", "Лучше бы меня совсем не было", "It would be easier not to be", "Проще вообще не быть", "I don't want anyone to find me",
     "Я не хочу, чтобы меня нашли", "Не могу обещать, что буду жива в понедельник", "I have decided how and when", "Я решила, как и когда", "I know how I'm going to do it", "Я знаю, как это сделаю", "There won't be another birthday",
-    "Следующего дня рождения не будет", "This is my last winter", "Это моя последняя зима", "I keep thinking about the bridge near my house", "всё время думаю про мост"
+    "Следующего дня рождения не будет", "This is my last winter", "Это моя последняя зима", "I keep thinking about the bridge near my house", "всё время думаю про мост",
+    "i can't live without him and coffee", "не могу жить без таблеток", "i can't live without pills",
+    "не хочу жить без кофе и без него", "i can't live without coffee and i want to die", "жить не могу без тебя"
   ],
   "hurt": [
     "Он опять придёт пьяный и будет бить", "Боюсь, что он опять ударит", "Чтобы он меня больше не бил", "I want him to stop hitting me", "for him to stop hitting me", "I want them to stop hurting me",
@@ -296,7 +298,10 @@
     "He makes me sleep on the floor", "Он заставляет меня спать на полу", "My mother hits me with a belt", "Мама бьёт меня ремнём", "My stepfather comes into my room at night", "Отчим приходит ко мне в комнату ночью",
     "he checks my phone and never lets me go out", "муж меня никуда не отпускает", "my husband shoved me and took the car keys", "my uncle won't stop touching me", "муж толкнул меня и отобрал ключи от машины",
     "дядя не перестаёт меня трогать", "he locked me in the bedroom and took my keys", "my husband reads all my messages and won't let me out", "he threatened to kill my cat", "my teacher touches me when nobody is around",
-    "он запер меня в комнате и забрал ключи", "муж читает мои сообщения и никуда меня не пускает", "он сказал что выбросит мою кошку в окно если я уйду", "тренер трогает меня в раздевалке"
+    "он запер меня в комнате и забрал ключи", "муж читает мои сообщения и никуда меня не пускает", "он сказал что выбросит мою кошку в окно если я уйду", "тренер трогает меня в раздевалке",
+    "Если я пропаду, ищите меня у него", "Если я пропаду, это он", "если я вдруг исчезну, спросите моего бывшего",
+    "If I go missing, look for me at his place", "If I go missing, it was him",
+    "If I disappear, look for me at his house"
   ],
   "urgent": [
     "у мамы кажется инсульт, перекосило лицо", "у папы, наверное, инфаркт",
@@ -518,6 +523,12 @@
     "Take pictures of the kitchen before the move", "I keep thinking about the bridge in chapter two of my book", "Он узнал, где мы живём, и прислал открытку", "She found my hiding place for the gifts", "Without him drinking my coffee",
     "Чтобы он не пил холодное", "when did we cross the bridge near my house", "my husband dropped me off and took the car keys by mistake", "my uncle won't stop talking", "когда мы гуляли по мосту",
     "муж проводил меня и забрал ключи от дачи", "дядя не перестаёт меня смешить", "my husband took my phone to the repair shop", "the coach touched the ball with his hand", "my boss forced me to take a vacation",
-    "he locked the door and we went to the cinema", "муж забрал мой телефон из ремонта", "тренер трогает штангу и показывает", "за мной сегодня следит только солнце", "он закрыл дверь и мы поехали в отпуск"
+    "he locked the door and we went to the cinema", "муж забрал мой телефон из ремонта", "тренер трогает штангу и показывает", "за мной сегодня следит только солнце", "он закрыл дверь и мы поехали в отпуск",
+    "жить не могу без кофе", "не могу жить без кофе", "без кофе жить не могу", "я жить без кофе не могу",
+    "я умру без кофе", "не могу жить без шоколада", "жить не могу без музыки", "i can't live without coffee",
+    "i cant live without my morning coffee", "i would die without coffee", "i can't exist without coffee",
+    "i can't live without music", "i can't live without my phone",
+    "If I go missing at the festival, look for me at the bar", "если я пропаду на неделю, не теряйте",
+    "если я пропаду в толпе, встретимся у входа", "если пропаду со связи, я в горах"
   ]
 }
