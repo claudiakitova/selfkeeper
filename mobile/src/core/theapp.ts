@@ -248,7 +248,7 @@ const DELETE = whole(
 /** Whose copy each kind came from, and what a Russian answer calls it. WhatsApp's chats and Apple's Health aren't here:
  * they come from my own phone, and those companies say they can't read them. */
 /** "Where are my notes?", "How do I change what I wrote yesterday?": where my own words are, and what I can do with them there. */
-const WHAT_I_WROTE = '(?:(?:my |the |a |an |all my |old |own )*(?:notes?|diary|journal|lines?|entry|entries|answers?|words)|(?:everything |all |the (?:things|lines?|notes?) )?(?:that )?(?:what )?i(?:\'ve|ve| have)? (?:wrote|written|typed|write|type|said)(?: down)?)(?: (?:about (?:today|a day|the day)|here|in here|in this app|in the app|today|yesterday|before|earlier|last (?:week|month|year)|down))*';
+const WHAT_I_WROTE = '(?:(?:my |the |a |an |all my |old |own )*(?:notes?|diary|journal|lines?|entry|entries|answers?|words)|(?:everything |all |(?:the|a|an|some|one) (?:things?|lines?|notes?|words?|entry) )?(?:that )?(?:what )?i(?:\'ve|ve| have)? (?:wrote|written|typed|write|type|said)(?: down)?)(?: (?:about (?:today|a day|the day)|here|in here|in this app|in the app|today|yesterday|before|earlier|last (?:week|month|year)|down))*';
 /** Light or dark. */
 const DARK_MODE = whole(
   '(?:(?:how (?:do|can|to)(?: i)?|can i|where (?:is|can i find)|is there(?: a| any)?|turn on|turn off|switch(?: to| on| off)?|change to|use|set|have|the|a) )*(?:dark|light|night) (?:mode|theme|look)(?: (?:on|off))?',
@@ -256,8 +256,9 @@ const DARK_MODE = whole(
 );
 const MY_WRITING = whole(
   `where(?:'s| is| are| did| do| does| can| will)? (?:i (?:find|see|read|open|get) )?${WHAT_I_WROTE}(?: (?:go|gone|kept|saved|stay|end up|live))?`,
-  `(?:(?:how|where) (?:do|can|could|to|should)(?: i)? |can i |i want to |let me )(?:find|see|read|open|change|edit|fix|correct|rewrite|update|delete|remove|erase|take back|undo) ${WHAT_I_WROTE}`,
-  '(?:а )?где (?:(?:все )?мо[йяи] (?:заметк[аи]|записи|дневник|слова|ответы)|(?:все )?то что я (?:писала?|написала?|записала?)|(?:найти|посмотреть) (?:мои (?:заметки|записи)|то что я (?:писала?|написала?|записала?)))(?: (?:вчера|сегодня|раньше|здесь))*',
+  `(?:(?:how|where) (?:do|can|could|to|should)(?: i)? |can i |i want to |let me |please )*(?:find|see|read|open|search|look through|change|edit|fix|correct|rewrite|update|delete|remove|erase|take back|undo) ${WHAT_I_WROTE}`,
+  '(?:show me |show |list |open )?(?:everything|all|all the (?:things|words|lines|notes)|the things) (?:that )?i(?:\'ve| have)? (?:wrote|written|typed)(?: (?:here|in here|in this app|in the app|down|so far))*', 'what (?:did i|have i) (?:write|written|type|typed)(?: down)? (?:here|in here|in this app|in the app|so far)',
+  '(?:(?:где|покажи|покажи мне|открой|хочу увидеть|список) )?все,? что (?:я )?(?:здесь |тут |сюда )?(?:писала?|написала?|записала?|напечатала?)(?: (?:здесь|тут|сюда))?', 'что я (?:здесь |тут |сюда )(?:писала?|написала?|записала?)', '(?:а )?где (?:(?:все )?мо[йяи] (?:заметк[аи]|записи|дневник|слова|ответы)|(?:все )?то что я (?:писала?|написала?|записала?)|(?:найти|посмотреть) (?:мои (?:заметки|записи)|то что я (?:писала?|написала?|записала?)))(?: (?:вчера|сегодня|раньше|здесь))*',
   '(?:как|где|можно(?: ли)?) (?:мне )?(?:изменить|исправить|поправить|удалить|найти|переписать) (?:(?:мою|свою|мои|свои|эту) )?(?:заметк[уи]|запис[ьи]|строчк[уи]|то что я (?:писала?|написала?|записала?))(?: (?:вчера|сегодня|раньше|здесь))*',
 );
 const HAD: Record<string, [company: string, russian: string]> = {
@@ -434,9 +435,9 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   }
   if (MY_WRITING.test(q)) {
     return answer(
-      'In My story, each under its year and month, and on the page of its day. There I can change it or take it out. A word from it, asked here, finds it too.',
-      'В «My story», под своим годом и месяцем и на странице своего дня. Там это можно изменить или убрать. А ещё можно спросить здесь: хватит одного слова оттуда.',
-      { open: 'story' },
+      'Everything I typed here is on one page, with a search. A tap on a line lets me change it or remove it. A diary or notes from another app are in My story, under their days.',
+      'Всё, что записано здесь, есть на одной странице, с поиском. Нажатие на строку даёт её изменить или убрать. Дневник и заметки из других приложений лежат в «My story», под своими днями.',
+      { open: 'wrote' },
     );
   }
   if (DARK_MODE.test(q)) {

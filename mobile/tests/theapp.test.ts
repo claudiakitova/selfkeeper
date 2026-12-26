@@ -118,9 +118,9 @@ test('its languages, and what to do with a wrong answer', () => {
 });
 
 test('where my own words are, and how to change them', () => {
-  for (const question of ['Where are my notes?', 'Where do I find what I wrote?', 'Where is my diary?', 'How do I change what I wrote yesterday?', 'Can I edit a note?', 'How do I delete a note?', 'Where is what I typed?', 'Где мои заметки?', 'Как изменить то, что я написала вчера?']) {
+  for (const question of ['Where are my notes?', 'Where do I find what I wrote?', 'Where is my diary?', 'How do I change what I wrote yesterday?', 'Can I edit a note?', 'How do I delete a note?', 'Where is what I typed?', 'Remove a line I wrote', 'How do I change a note I wrote?', 'Где мои заметки?', 'Как изменить то, что я написала вчера?']) {
     const reply = aboutTheApp(question);
-    assert.ok(reply?.open === 'story' && /My story/.test(reply.say), question);
+    assert.ok(reply?.open === 'wrote' && /on one page, with a search|на одной странице, с поиском/.test(reply.say), question);
   }
   for (const question of ['Where are my notes about Lisbon?', 'my notes', 'What did I write yesterday?', 'Where did I write about Leo?', 'Remove my last note', 'Где мои ключи?', 'Что я написала вчера?']) assert.equal(aboutTheApp(question), null, question);
 });

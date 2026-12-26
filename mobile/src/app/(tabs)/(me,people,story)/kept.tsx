@@ -173,6 +173,7 @@ function WhatITyped() {
           </T>
         ) : null}
       </View>
+      {line ? <Button title="See and change it" icon="note" kind="outline" onPress={() => goTo('/wrote')} /> : null}
       {line ? <Button title="Save it as a file" icon="share" kind="outline" onPress={() => void keep()} disabled={working} /> : null}
       {said ? (
         <View accessibilityLiveRegion="polite">

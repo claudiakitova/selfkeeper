@@ -40,6 +40,7 @@ export default function MyData() {
       <Button title="Add to my digital self" icon="plus" kind="plain" onPress={() => goTo('/more')} />
       {ends ? <DataEnds line={ends} /> : null}
       <Group>
+        <Row icon="note" tint="photo" title="Everything I wrote" detail="My notes, lines and answers, to find, change or remove" onPress={() => goTo('/wrote')} />
         <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => goTo('/kept')} last />
       </Group>
     </Screen>
