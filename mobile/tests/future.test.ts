@@ -9,7 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { outcome } from '../src/core/ahead.ts';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk, toCome } from '../src/core/asked.ts';
-import { afterGuess, asksOneGuess, futureQuestion, futureQuestions, soonAsked, yearAsked, yearMeant } from '../src/core/future.ts';
+import { afterGuess, futureQuestion, futureQuestions, soonAsked, yearAsked, yearMeant } from '../src/core/future.ts';
 import type { Told } from '../src/core/known.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
@@ -17,6 +17,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
+import { each, irene } from './small.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -72,27 +73,27 @@ const FOUR = "On March 14 it's six years since I met Leo. On April 1 it's five y
 const YEAR = `I already know 12 dates in my 2027. ${FOUR}`;
 const MONTHS = `I already know 12 dates in the next twelve months. ${FOUR}`;
 const NEXT = "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo. On April 1 it's five years since I moved in with Leo. And 8 more dates.";
-const GUESSED = "I already know 12 dates in my 2027. The rest is a guess. In 2027 I'll probably still be writing to 5 of the 6 people I write with now. Around July I'll probably write my 3,000th message.";
 
 test('the year ahead, however I ask for it', async () => {
   for (const [say, from, questions] of [
     [YEAR, 'data', ['My 2027', '2027', 'What does 2027 look like for me?', 'How will 2027 go?', 'Show me my 2027', "What's in store for me in 2027?", "What's my 2027 going to look like?", 'What can I expect in 2027?', 'What will change in 2027?', 'What will 2027 bring?']],
     [MONTHS, 'data', ['my future', 'What does my future look like?', 'How will my year go?', 'Tell me about my future', 'What do you think will happen to me?', 'What does the future hold?']],
     [NEXT, 'data', ["What's ahead for me?", "What's next for me?", 'What do I have to look forward to?', 'What am I looking forward to?']],
-    // a guess comes only when I ask for one, and the dates come before it
-    [GUESSED, 'guess', ['Predict my 2027', 'predict my future', 'Predict 2027', 'Predict my year', 'Predict next year', 'Can you predict my future?', 'Guess my 2027', 'What do you predict for 2027?', 'What are your predictions for 2027?']],
+    // this life has too little of what happened before to count (yearahead.test.ts has the one that does): the dates that are sure
+    [MONTHS, 'data', ['predict my future', 'Can you predict my future?', 'Predict my year']],
+    [YEAR, 'data', ['Predict my 2027', 'Predict 2027', 'Predict next year', 'Guess my 2027', 'What do you predict for 2027?', 'What are your predictions for 2027?']],
   ] as const) {
     for (const question of questions) {
       const reply = await ask(question);
-      assert.ok(reply.kind === 'answer' && reply.from === from && reply.open === (from === 'data' ? 'ahead' : undefined), question);
+      assert.ok(reply.kind === 'answer' && reply.from === from && reply.open === 'ahead', question);
       assert.equal(reply.say, say, question);
     }
   }
   for (const [from, starts, questions] of [
     ['data', 'В моём 2027 я уже знаю 12 дат. 14 марта будет 6 лет: «Met Leo». ', ['Мой 2027', 'Каким будет мой 2027?', 'Чего ждать от 2027?']],
-    ['data', 'На ближайшие двенадцать месяцев я уже знаю 12 дат. ', ['Какое у меня будущее?', 'Расскажи о моём будущем']],
+    ['data', 'На ближайшие двенадцать месяцев я уже знаю 12 дат. ', ['Предскажи моё будущее', 'Какое у меня будущее?', 'Расскажи о моём будущем']],
     ['data', '9 марта будет 3 года: «Adopted Pixel the cat». 13 марта день рождения: Anna. ', ['Что меня ждёт?', 'Что дальше?']],
-    ['guess', 'В моём 2027 я уже знаю 12 дат. Остальное только догадка. В 2027 году я, скорее всего, буду переписываться с 5 из 6 людей, с которыми переписываюсь сейчас.', ['Предскажи мой 2027', 'Предскажи моё будущее', 'Прогноз на 2027']],
+    ['data', 'В моём 2027 я уже знаю 12 дат. 14 марта', ['Предскажи мой 2027', 'Прогноз на 2027']],
   ] as const) {
     for (const question of questions) {
       const reply = await ask(question);
@@ -115,31 +116,14 @@ test('words of my own in the question, or a year that is over, are not about the
   assert.ok(over.kind === 'answer' && over.say.startsWith('No more dates in 2027. The next ones are in 2028. '), JSON.stringify(over));
 });
 
-test('one guess at a time, another each time I ask, and what to ask next', async () => {
-  const told: Told = { from: 0, lines: new Set() };
-  const one = asker({}, [], told);
-  const heard: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    const reply = await one(i % 2 ? 'Predict something about me' : 'Make a prediction');
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess' && /^right /.test(reply.fair ?? ''));
-    heard.push(reply.say);
-  }
-  assert.equal(new Set(heard).size, 5, heard.join(' | '));
-  assert.ok(!heard.some((line) => line.includes('%')), heard.join(' | '));
-  assert.ok(heard.includes("In January 2027 I'll probably write fewer messages than in January 2026, when it was 37."));
-  // with every one of them told, it begins again, and what I may have forgotten is not told as heard
-  for (let i = 0; i < 60; i++) assert.ok('say' in (await one('Tell my fortune')));
-  assert.ok([...told.lines].every((line) => line.startsWith('ahead ')));
-  const quiet = await asker({ 'person:Nina Vogel:gone': 'yes' }, [], { from: 0, lines: new Set() })('Predict something else');
-  assert.ok(quiet.kind === 'answer' && !quiet.say.includes('Nina'));
-  assert.ok(asksOneGuess('Predict something about me', '2026-12-23') && asksOneGuess('Предскажи что-нибудь', '2026-12-23') && asksOneGuess('Another prediction', '2026-12-23'));
-  assert.ok(!asksOneGuess('Predict my 2027', '2026-12-23') && !asksOneGuess('Tell me something I forgot', '2026-12-23'));
+test('what to ask next after a guess: only what I have not asked yet', () => {
   const ahead = coming();
-  assert.deepEqual(afterGuess('Make a prediction', ahead, '2026-12-23', ['Make a prediction']), ['Make a prediction', "What's coming in 2027?"]);
-  assert.deepEqual(afterGuess('How many photos will I take?', ahead, '2026-12-23', ['How many photos will I take?']), ["What's coming in 2027?", 'What was my most unusual month?']);
+  assert.deepEqual(afterGuess('Make a prediction', ahead, ['Make a prediction']), ["What's coming in 2027?", 'What was my most unusual month?']);
+  assert.deepEqual(afterGuess('Make a prediction', ahead, ['Make a prediction'], true), ['Will I move?']);
+  assert.deepEqual(afterGuess('How many photos will I take?', ahead, ['How many photos will I take?']), ["What's coming in 2027?", 'What was my most unusual month?']);
   // what was asked before isn't offered again
-  assert.deepEqual(afterGuess('Predict my 2027', ahead, '2026-12-23', ["What's coming in 2027?", 'Predict my 2027']), ['What was my most unusual month?', 'Whose birthday is next?']);
-  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, '2026-12-23', ['Предскажи мой 2027']), ['Что впереди в 2027 году?', 'Какой месяц был самым необычным?']);
+  assert.deepEqual(afterGuess('Predict my 2027', ahead, ["What's coming in 2027?", 'Predict my 2027']), ['What was my most unusual month?', 'Whose birthday is next?']);
+  assert.deepEqual(afterGuess('Предскажи мой 2027', ahead, ['Предскажи мой 2027']), ['Что впереди в 2027 году?', 'Какой месяц был самым необычным?']);
 });
 
 /** A newcomer's life: photos of the phone's own library and steps up to a day, and no chats. */
@@ -237,7 +221,11 @@ test('with too little of my past here it says what a guess takes, never a line f
   const none = await readFiles([], [], towns);
   const life = buildLife(few, [], [], towns, none);
   const at = lifeToAsk({ life, files: none, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: records(none, life, []), pairs: [] });
-  for (const question of ['Predict my 2027', 'Predict something about me', 'Who will I still be writing to in 2027?', 'Who am I losing touch with?', 'Предскажи мой 2027']) {
+  for (const question of ['Predict my 2027', 'Predict something about me']) {
+    const { reply } = await firstAnswer(question, at);
+    assert.ok(reply.kind === 'answer' && reply.say === "On May 14 it's one year since Kraków." && reply.open === 'ahead', JSON.stringify(reply)); // the one date that is sure
+  }
+  for (const question of ['Who will I still be writing to in 2027?', 'Who am I losing touch with?']) {
     const { reply } = await firstAnswer(question, at);
     assert.ok(reply.kind === 'unknown' && reply.more && /three to four years of chats|три-четыре года/.test(reply.why), `${question} ${JSON.stringify(reply).slice(0, 200)}`);
   }
@@ -248,11 +236,11 @@ test('with too little of my past here it says what a guess takes, never a line f
     const { reply } = await firstAnswer(question, nothing);
     assert.ok(reply.kind === 'unknown' && reply.more && reply.plan && reply.why === why, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
   }
-  // all of the photos and nothing else: one guess, and what would tell more
+  // all of the photos and nothing else: the dates
   const whole = buildLife(photos, [], [], towns, none);
   const pictures = lifeToAsk({ life: whole, files: none, notes: [], mine: {}, today: '2026-12-24', name: 'Irene Brooks', records: records(none, whole, []), pairs: [] });
   const { reply } = await firstAnswer('Predict my 2027', pictures);
-  assert.ok(reply.kind === 'answer' && /The rest is a guess\. I'll take at least \d+ photos in 2027\. Chats and steps would tell more\.$/.test(reply.say), JSON.stringify(reply).slice(0, 200));
+  assert.ok(reply.kind === 'answer' && reply.open === 'ahead' && !/photos|messages/.test(reply.say), JSON.stringify(reply).slice(0, 200));
 });
 
 test('no answer puts a number on whether someone stays', async () => {
@@ -270,7 +258,7 @@ test('a name close to a word of the question is not who it asks about', async ()
   const at = lifeToAsk({ life, files, notes: [], mine: {}, today: '2026-12-23', name: 'Irene Brooks', records: found, pairs: said, guessFrom: '2026-12-01' });
   for (const question of ['Make a prediction', 'Give me a guess', 'Make a guess about me']) {
     const { reply } = await firstAnswer(question, at);
-    assert.ok(reply.kind === 'answer' && reply.from === 'guess', question);
+    assert.ok(reply.kind === 'answer' && reply.open === 'ahead' && !reply.say.includes('Маке'), question);
   }
 });
 
@@ -365,10 +353,10 @@ test('what a month will be like, next month or any other', async () => {
 test('a season, the next few months and half a year are told by their dates, and a guess by their first month', async () => {
   const march = "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo.";
   for (const [question, say] of [
-    ['What will this summer be like?', "In June it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais."],
+    ['What will this summer be like?', "On June 3 it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais."],
     ['What will the fall of 2027 be like?', "On September 22 it's 2,000 days since I moved in with Leo. On October 6 it's two years since I started a pottery class."],
     ['What will the next three months be like?', march], ['What do the next months look like?', march], ["What's coming in the next few months?", march],
-    ['Что будет летом?', 'В июне будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет поездке: Лиссабон и Кашкайш.'],
+    ['Что будет летом?', '3 июня будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет поездке: Лиссабон и Кашкайш.'],
   ] as const) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && reply.say === say, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
@@ -406,7 +394,7 @@ test('which dates are coming up: birthdays and anniversaries, which are no guess
   assert.ok(ours.kind === 'answer' && ours.say.includes('Our wedding anniversary is on March 20.'), JSON.stringify(ours).slice(0, 300));
   const many: Note[] = [...wedding, ...['Leo', 'Nina', 'Tom'].map((name, n) => ({ id: name, date: `2025-03-2${n + 2}`, title: `${name}’s birthday`, note: '' }))];
   const march = await asker({}, many)('What will March be like?');
-  assert.ok(march.kind === 'answer' && march.say === "Anna's birthday is on March 13. On March 14 it's six years since I met Leo. Our wedding anniversary is on March 20. Leo's birthday is on March 22. And 3 more dates.", JSON.stringify(march).slice(0, 400));
+  assert.ok(march.kind === 'answer' && march.say === "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo. Our wedding anniversary is on March 20. Leo's birthday is on March 22. And 2 more dates.", JSON.stringify(march).slice(0, 400));
   // no plan is written down, but these are good to know
   for (const [question, why] of [
     ['Any plans for March?', "I haven't written anything down for March 2027. On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo."], ['Any plans for this weekend?', "I haven't written anything down for this weekend."],
@@ -465,7 +453,7 @@ test('what is coming up, the odds with someone, and what is not guessed', async 
   const photo = await ask('Will I take more photos in 2027 than in 2026?');
   assert.ok(photo.kind === 'answer' && /^I can't guess whether it'll be more\. I'll take at least 35 photos in 2027\. In my last twelve months it was \d+\.$/.test(photo.say), JSON.stringify(photo));
   const surprise = await ask('Surprise me with a prediction');
-  assert.ok(surprise.kind === 'answer' && surprise.from === 'guess');
+  assert.ok(surprise.kind === 'answer' && surprise.open === 'ahead');
   // and a book I read is still found, whatever its name says
   const tomorrow = await ask('What is Tomorrow and Tomorrow and Tomorrow about?');
   assert.ok(tomorrow.kind === 'answer' && tomorrow.say.includes('Gabrielle Zevin'), JSON.stringify(tomorrow).slice(0, 200));
@@ -485,7 +473,7 @@ test('from July on both years can be asked about, each by its own dates', async 
   assert.match(await say('What will my 2028 be like?'), /^I already know \d+ dates in my 2028\. .*On March 14 it's seven years since I met Leo\. /);
   const next = await say('Who will I still be writing to next year?');
   assert.match(next, /^I can't know that yet\. In [A-Z][a-z]+ \d{4} I wrote most with /);
-  assert.match(await say('What will my 2029 be like?'), /That is my life today, not a guess/);
+  assert.match(await say('What will my 2029 be like?'), /That is my life (?:today|as of \p{L}+ \d{4}), not a guess/u);
 });
 
 test('a guess says nothing of a month that is over', async () => {
@@ -600,7 +588,7 @@ test('what I wrote down for later comes first, and never from a time in care', a
 test('someone who has died is in no guess, and their birthday is no date to look forward to', async () => {
   for (const mark of ['gone', 'quiet']) {
     const june = await asker({ [`person:Grandpa:${mark}`]: 'yes' })('What will June be like?');
-    assert.ok(june.kind === 'answer' && june.say === "In June it's three years since I started at Lumen Studio.", JSON.stringify(june).slice(0, 200));
+    assert.ok(june.kind === 'answer' && june.say === "On June 3 it's three years since I started at Lumen Studio.", JSON.stringify(june).slice(0, 200));
     const spring = await asker({ [`person:Anna Berg:${mark}`]: 'yes' })('What will spring be like?');
     assert.ok(spring.kind === 'answer' && spring.say.includes("Mom's birthday is on May 9.") && !spring.say.includes('Anna'), JSON.stringify(spring).slice(0, 200));
     const year = await asker({ [`person:Anna Berg:${mark}`]: 'yes', [`person:Leo Hart:${mark}`]: 'yes' })("What's coming in 2027?");
@@ -609,8 +597,9 @@ test('someone who has died is in no guess, and their birthday is no date to look
   const gone = asker({ 'person:Nina Vogel:gone': 'yes' });
   const who = await gone('Who will I still be writing to next year?');
   assert.ok(who.kind === 'answer' && !who.say.includes('Nina'));
-  // no chance and no "not yet" about them, only that our words are here
-  assert.equal(((await gone('Will I still write to Nina next year?')) as { say: string }).say, 'What Nina and I wrote is still here.');
+  // no chance and no "not yet" about them, only that our words are here, with their own (seethem.ts)
+  const still = await gone('Will I still write to Nina next year?');
+  assert.ok(still.kind === 'held' && still.past === 'What Nina and I wrote is still here.' && still.writeTo.length && !still.writeTo.includes('Nina Vogel'), JSON.stringify(still).slice(0, 300));
   assert.equal(((await gone('Мы с Ниной ещё будем переписываться?')) as { say: string }).say, 'Наша переписка с Nina Vogel остаётся здесь.');
 });
 
@@ -650,14 +639,6 @@ test('who the last one of them is, asked back after "5 of the 6 people"', async 
   const russian = await ask('А кто шестой?');
   assert.ok(russian.kind === 'answer' && !russian.say.includes('%') && russian.say.startsWith('Этого пока никто не знает.'));
   for (const question of ["Who's the fifth?", 'Who is the first?', "Who's the 21st?", 'Who is the sixth sister?']) assert.equal((await ask(question)).kind, 'unknown', question);
-});
-
-test('when everybody stays it says all of them, not 5 of the 5', async () => {
-  const all = asker({ 'person:Nina Vogel:gone': 'yes' });
-  const reply = await all('Predict my 2027');
-  assert.ok(reply.kind === 'answer' && reply.say.includes("In 2027 I'll probably still be writing to all 5 people I write with now."), JSON.stringify(reply));
-  const russian = await all('Предскажи мой 2027');
-  assert.ok(russian.kind === 'answer' && russian.say.includes('В 2027 году я, скорее всего, буду переписываться со всеми, с кем переписываюсь сейчас.'), JSON.stringify(russian));
 });
 
 test('who I am losing touch with is counted, never a chance, an introduction or a death', async () => {
@@ -704,12 +685,12 @@ test('how a month will feel is no guess: my mood diary says what it was like bef
   assert.equal(text(await asker({ 'care:2025': 'yes' })('Will January be hard for me?')), "I can't know how I'll feel. In my mood diary January was most often okay in 2023, most often okay in 2024 and most often good in 2026.");
 });
 
-test('"Remind me to" offers a note for that day, and says that nothing here rings', async () => {
+test('"Remind me to" offers a note for that day, and says that my phone can remind me', async () => {
   const flowers = await ask('Remind me to buy flowers for Mom on January 5');
   assert.ok(flowers.kind === 'answer' && flowers.plan === '2027-01-05' && flowers.planned === 'Buy flowers for Mom', JSON.stringify(flowers));
-  assert.equal(flowers.say, "I can write it down for Jan 5, 2027. Selfkeeper sends no reminders, but it will be on Today when that day is near.");
+  assert.equal(flowers.say, "I can write it down for Jan 5, 2027. Under it I choose when my phone reminds me, and it will be on Today when that day is near.");
   const call = await ask('Can you remind me to call Leo tomorrow?');
-  assert.ok(call.kind === 'answer' && call.plan === '2026-12-24' && call.planned === 'Call Leo' && call.say === 'I can write it down for tomorrow. Selfkeeper sends no reminders, but it will be on Today.', JSON.stringify(call));
+  assert.ok(call.kind === 'answer' && call.plan === '2026-12-24' && call.planned === 'Call Leo' && call.say === 'I can write it down for tomorrow. Under it I choose when my phone reminds me, and it will be on Today.', JSON.stringify(call));
   const russian = await ask('Напомни мне позвонить маме завтра');
   assert.ok(russian.kind === 'answer' && russian.plan === '2026-12-24' && russian.planned === 'Позвонить маме', JSON.stringify(russian));
   // "remind me when" and "remind me about our trip" ask to remember
@@ -768,4 +749,12 @@ test('more steps today than yesterday: what is counted so far, and no guess', as
   }
   const none = await ask('Will I walk more today than yesterday?');
   assert.ok(none.kind === 'unknown' && none.why === 'There are no steps here from yesterday, so there is nothing to compare.');
+});
+
+test('where I live is told as of the month my data ends in, in both languages', async () => {
+  await each(irene({}, '2027-01-05'), [
+    ['Where will I live in 2027?', "If everything stays as it is now, in 2027 I'd live in Berlin and work at Lumen Studio, and Anna and I would have written for 8 years. That is my life as of November 2026, not a guess."],
+    ['Где я буду жить в 2027?', 'Если всё останется как сейчас, в 2027 году: дом: Берлин, работа: Lumen Studio, Anna Berg и я на связи 8 лет. Это моя жизнь на ноябрь 2026 года, а не догадка.'],
+    ['Расскажи обо мне', 'Меня зовут Irene Brooks. Дом (ноябрь 2026): Берлин. Близкие: Anna, Leo и дедушка. Работа по LinkedIn (ноябрь 2026): Lumen Studio, senior designer.'],
+  ]);
 });

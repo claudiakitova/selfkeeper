@@ -12,12 +12,18 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { savedByMe } from '../core/planned.ts';
+import { canBefore, dropReminder, remindId, reminderOf, setReminder } from '../core/remind.ts';
+import { SAMPLE_PERSON } from '../core/sample.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
+import { canRemind } from '../data/remind';
 import { forgotten, load, save } from '../data/store';
+import { HelpAfter, useNeedsHelp } from '../ui/ask/HelpAfter';
 import { goTo } from '../ui/go';
-import { Button, Icon, Screen, T } from '../ui/kit';
+import { Button, Icon, MadeUp, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
+import { hourNow, NOTHING_CHOSEN, RemindChoice, type Chosen } from '../ui/me/remind';
 import { Problem } from '../ui/story/when';
 import { useColors } from '../ui/theme';
 
@@ -27,7 +33,7 @@ const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
-  const { life, notes, saveNote, deleteNote, today } = useLife();
+  const { life, notes, saveNote, deleteNote, today, source, mine: said, setMine } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
   const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
@@ -58,6 +64,10 @@ export default function NoteEditor() {
     setDay(next.day);
     setProblem(null); // what was wrong is being fixed
   };
+  // a plan with a day can have a reminder; what I choose here is kept with Save, under the plan's own id
+  const planKey = (id: string) => `plan ${id}`;
+  const [had] = useState(() => (existing ? reminderOf(said, planKey(existing.id)) : null));
+  const [remind, setRemind] = useState<Chosen>(had ?? NOTHING_CHOSEN);
   const [kept, setKept] = useState(false); // the words came back from a draft
   const [saved, setSaved] = useState<string | null>(null); // where the saved note is now: "April 2024"
   const [moved, setMoved] = useState<string | null>(null); // the month or year the note went to, when I changed its date
@@ -128,18 +138,24 @@ export default function NoteEditor() {
     else router.replace('/(story)/story');
   };
 
-  // "Saved" stays a moment, then the screen closes by itself
+  // "Saved" stays a moment, then the screen closes by itself, unless the ways to reach a person now stand on it: only about these days,
+  // a memory from years ago is a memory
+  const says = `${title}\n${text}`;
+  const heavy = useNeedsHelp(says) && (noteDate(year, month, day) ?? '') >= today.slice(0, (noteDate(year, month, day) ?? '').length <= 4 ? 4 : 7);
   useEffect(() => {
     if (!saved) return;
+    if (heavy) return AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     const later = setTimeout(close, SAVED_FOR);
     return () => clearTimeout(later);
-  }, [saved]);
+  }, [saved, heavy]);
 
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
   // a day still to come makes it a plan; while the date is being typed, the one it was opened with counts
   const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today, birthday);
+  const whole = noteDate(year, month, day);
+  const planDay = whole?.length === 10 && !dateProblem(year, month, day, true, today) ? whole : null;
   const done = () => {
     const date = noteDate(birthday ? birthdayYear(month, day, today) : year, month, day);
     // "Leo" is enough for a birthday, and what isn't read as one would never come up
@@ -149,7 +165,10 @@ export default function NoteEditor() {
     const wrong = birthday ? (date?.length === 10 ? null : birthdayProblem(month, day)) : dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
-    saveNote({ ...mine(), date, title: called, note: text.trim() });
+    const own = mine();
+    saveNote(savedByMe(existing, { ...own, date, title: called, note: text.trim() }, today));
+    if (had && existing) keepAll(dropReminder(remindId(planKey(existing.id))));
+    if (canRemind && !birthday && date.length === 10) keepAll(setReminder({ key: planKey(own.id), day: date }, remind.before.filter((one) => canBefore(date, hourNow(today)).includes(one)), remind.shown === true));
     dropDraft();
     // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
     const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);
@@ -157,6 +176,7 @@ export default function NoteEditor() {
     else setSaved(savedWhere(date));
   };
 
+  const keepAll = (words: [key: string, words: string | null][]) => words.forEach(([key, value]) => setMine(key, value));
   const remove = () =>
     Alert.alert('Delete this note?', existing?.title, [
       { text: 'Keep it', style: 'cancel' },
@@ -168,6 +188,7 @@ export default function NoteEditor() {
           dropDraft();
           if (existing?.fromFile) saveNote({ ...mine(), date: existing.date, title: existing.title, note: existing.note, removed: true });
           else if (existing) deleteNote(existing.id);
+          if (existing && had) keepAll(dropReminder(remindId(planKey(existing.id))));
           close();
         },
       },
@@ -185,7 +206,7 @@ export default function NoteEditor() {
         <Done words="Saved" />
         <T kind="subheading">{`This note is now in ${name}`}</T>
         <T kind="small" soft>
-          I changed its date, so it moved from where I opened it.
+          I changed its date, so it moved from where I opened it
         </T>
         <Button title={`Open ${name}`} onPress={open} />
         <Button title="Done" kind="plain" onPress={close} />
@@ -199,6 +220,7 @@ export default function NoteEditor() {
         <Stack.Screen options={{ title: 'Saved' }} />
         <Done words="Saved" />
         <T soft>{say.saved(saved)}</T>
+        {heavy ? <HelpAfter words={says} /> : null}
         <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
@@ -211,6 +233,8 @@ export default function NoteEditor() {
         <T kind="small" soft>
           {say.about}
         </T>
+        {/* on the first evening I may write something true here, and look for it later */}
+        {source === 'sample' ? <MadeUp>{`This is the life of ${SAMPLE_PERSON}, who is made up. What you write here goes away when the app closes.`}</MadeUp> : null}
         {kept ? (
           <View style={[styles.kept, { backgroundColor: c.note }]}>
             <T kind="small" style={{ flex: 1, minWidth: 160 }}>
@@ -276,9 +300,17 @@ export default function NoteEditor() {
           ))}
         </Choices>
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
+        {canRemind && !birthday && planDay && canBefore(planDay, hourNow(today)).length ? (
+          <>
+            <View accessible accessibilityRole="header">
+              <T kind="subheading">Remind me</T>
+            </View>
+            <RemindChoice date={{ text: title.trim() || 'my plan', why: text, day: planDay, birthday: false }} chosen={remind} onChange={setRemind} />
+          </>
+        ) : null}
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
-          I can leave and come back. My words will still be here.
+          {source === 'sample' ? 'I can leave and come back while the app is open.' : 'I can leave and come back. My words will still be here.'}
         </T>
         {existing ? (
           // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting

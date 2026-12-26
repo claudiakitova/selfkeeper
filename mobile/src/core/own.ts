@@ -8,6 +8,7 @@ import { when } from './dates.ts';
 import { homeRuns, type Life, type MonthView, type Note, type Own, type YearView } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
 import { monthsBetween, type ToldHome } from './places.ts';
+import { toCome } from './planned.ts';
 import type { FileLife } from './readers.ts';
 import { saidItems } from './undated.ts';
 
@@ -78,7 +79,7 @@ export type Story = { life: Life; born: Born | null };
 /**
  * My life as My story tells it, up to `today`:
  * - a day with only my line makes its month and its year, and so does a show or a book I gave a time to;
- * - a note for a day to come is a plan: it makes no month, no year and no chapter, and shows once its time has come;
+ * - a note for a day to come is a plan (planned.ts): it makes no month, no year and no chapter, and shows once its time is over;
  * - a year that holds only when I was born is no year of the story; `born` says it instead. It stays a year when the
  *   home I had then goes on past it (Prague, 1982 to 2011), since that home is a chapter of its own;
  * - where I lived ends today: a home I said I still live in runs to this month, one that starts later isn't there yet.
@@ -105,7 +106,7 @@ export function storyOf(life: Life, mine: Mine, own: Own[], told: ToldHome[], to
       touched.add(key.slice(0, 4));
       continue;
     }
-    if (key >= thisMonth && month.notes.some((note) => note.date > today)) month = { ...month, notes: month.notes.filter((note) => note.date <= today) };
+    if (key >= thisMonth && month.notes.some((note) => toCome(note, today))) month = { ...month, notes: month.notes.filter((note) => !toCome(note, today)) };
     const mineThen = mineIn.get(key);
     if (mineThen) month = { ...month, own: mineThen };
     if (month !== was) touched.add(key.slice(0, 4));

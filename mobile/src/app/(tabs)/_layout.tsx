@@ -3,6 +3,7 @@
 // of screens (the folders in brackets), so a year, a month or a person opens inside its tab and the bar stays. Before
 // there's a life to show, the first screen or the photo reading takes the whole screen instead.
 
+import type { Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useState } from 'react';
 
@@ -24,13 +25,29 @@ function useWhereIWas() {
   }, [mode, show]);
 }
 
+/** What I picked on Where to start opens over Me, once the tabs are there. */
+function useStart(): (page: Href) => void {
+  const { mode } = useLife();
+  const [page, setPage] = useState<Href | null>(null);
+  useEffect(() => {
+    if (mode !== 'ready' || !page) return undefined;
+    const wait = setTimeout(() => {
+      setPage(null);
+      goTo(page);
+    }, 0);
+    return () => clearTimeout(wait);
+  }, [mode, page]);
+  return setPage;
+}
+
 export default function TabsLayout() {
   const { mode } = useLife();
   useWhereIWas();
+  const onStart = useStart();
   const c = useColors();
   const [hidden, setHidden] = useState(false); // a screen with its own field at the bottom hides the bar (ui/tabs.tsx)
   if (mode === 'loading') return <Loading />;
-  if (mode === 'welcome') return <Welcome />;
+  if (mode === 'welcome') return <Welcome onStart={onStart} />;
   if (mode === 'reading') return <Reading />;
   return (
     <TabBar.Provider value={setHidden}>

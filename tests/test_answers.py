@@ -131,6 +131,16 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
         self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
 
+    def test_i_live_with_nobody_after_an_end(self):
+        """The day we moved in together answers no question after a later line says they died, or that we parted."""
+        for text in ("Leo died", "Broke up with Leo", "Leo moved out", "Leo's funeral"):
+            later = self.found + [{"day": "2025-08-20", "kind": "my note", "text": text}]
+            said = ask.summary(later, "when did I last see Leo", TODAY)
+            self.assertNotIn("I live with", said["text"] if said else "", text)
+            self.assertNotIn("Moved in", " ".join(record["text"] for record in (said or {}).get("records", [])), text)
+        still = self.found + [{"day": "2025-08-20", "kind": "my note", "text": "Dinner with Leo"}]
+        self.assertTrue(ask.summary(still, "when did I last see Leo", TODAY)["text"].startswith("I live with Leo Hart"))
+
     def test_a_whole_time(self):
         """What a year, a season or a month was like: where I lived, my trips and whom I wrote with most, with my own lines
         from then first behind it. A day, a holiday, a trip or a person is another question."""
@@ -312,6 +322,34 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.best(self.found, "Did I ever go to Brazil?", 30, TODAY), [])
         self.assertEqual(ask.best(self.found, "have I ever been to Peru", 30, TODAY), [])
         self.assertEqual(lines("Have I been to Japan?", 1)[0][:23], "Apr 5, 2025 · trip · Tr")
+
+    def test_my_own_birthday_with_the_age_in_it(self):
+        """The same two lists as on the phone (mobile/tests/birthdays.test.ts)."""
+        def whose(text, kind="my note"):
+            told = answers.birthday_in({"day": "2026-03-08", "kind": kind, "text": text}, lambda name: False)
+            return told[0] if told else None
+        for text in [
+            "My birthday", "my birthday!", "My 34th birthday", "My 34th birthday: Cake on the balcony.", "My 34th bday", "My 1st birthday",
+            "My 40th birthday party", "My thirtieth birthday", "My twenty-first birthday", "Today is my birthday", "My birthday on the boat", "My birthday in Lisbon",
+            "My 34th birthday was lovely", "Мой день рождения", "Мой 34-й день рождения", "мой 34 день рождения: торт на балконе", "Моё 34-летие", "мое 40-летие",
+            "Сегодня мой день рождения", "Мой др", "My 40th", "My 30th!", "my 50th: Everyone came.", "Turned 34 today",
+            "I turned 34 today", "Just turned 30 today!", "I'm 34 today", "I am 34 years old today", "Мне сегодня 34", "Сегодня мне исполнилось 34",
+        ]:
+            self.assertEqual(whose(text), "me", text)
+        for text in [
+            "Mom's 60th birthday", "My mom's 60th birthday", "My cat's 3rd birthday", "My sister's birthday", "Leo's 40th", "My birthday wish list",
+            "My 34th birthday plans", "My birthday is in two weeks", "My birthday is on June 3", "My birthday on Saturday", "My 34th birthday next week", "My 40th day in the new city",
+            "My 40th run", "My 30th: the marathon at last", "My 10th", "My 34th", "My 3rd coffee", "Turned 34 pages",
+            "Turned 34 heads", "Turned the heating on today", "I'm 34 weeks today", "I'm 34 minutes late", "I'm 100% sure", "My 34 favorite songs",
+            "My 2 cents", "Birthday", "Мой день рождения через неделю", "Мой день рождения в субботу", "Мой друг и его день рождения", "Мой 34-й день в новом городе",
+            "Мое 34-е письмо", "Мне сегодня 5 писем пришло", "Мне 34 раза звонили", "День рождения моей мамы",
+        ]:
+            self.assertNotEqual(whose(text), "me", text)
+        self.assertEqual(whose("Mom's 60th birthday"), "Mom")
+        self.assertIsNone(whose("My 40th", "Facebook post"))
+        self.assertEqual(whose("My 34th birthday", "Facebook post"), "me")
+        told = self.found + [{"day": "2026-03-08", "kind": "my note", "text": "My 34th birthday: Cake on the balcony."}]
+        self.assertEqual(ask.summary(told, "when is my birthday", TODAY)["text"], "My birthday is on March 8, from my notes.")
 
     def test_a_greeting_in_a_chat_is_theirs(self):
         """The same rule as on the phone (mobile/tests/birthdays.test.ts)."""
@@ -783,6 +821,11 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.corrected(self.found, "how many calendar events in 2021", TODAY)[1], [])
         self.assertEqual(ask.corrected(self.found, "what did grandma say", TODAY)[1], [])  # not "grandpa"
         self.assertEqual(ask.corrected(self.found, "did i ever go to brazil", TODAY)[1], [])  # nothing is one letter away
+        # a name nobody here has yet is a name, not Malta or Romania misspelled
+        for question in ("When is Marta's birthday?", "when did I meet Marta?", "photos with Milana", "Who is Romana?", "marta birthday", "когда день рождения Марты", "Кто такая Милана?"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY)[1], [], question)
+        self.assertEqual(ask.corrected(self.found, "When did I go to Matla?", TODAY)[1], [("matla", "malta")])
+        self.assertEqual(ask.corrected(self.found, "trip to Romana", TODAY)[1], [("romana", "romania")])
         for question in ("I cheered when Leo sang", "is Leo alive", "это было с дедом", "он такой", "мне нужна мама", "где я рос"):
             self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
 
@@ -799,6 +842,62 @@ class Answers(unittest.TestCase):
             self.assertEqual(who(f"{name}'s birthday"), name)
         for text in ("Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"):
             self.assertIsNone(who(text), text)
+
+    def test_a_calendar_titles_a_birthday_with_the_name_beside_it(self):
+        """And the last name says which Sasha (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Birthday: Leo Hart", "Leo Hart"),
+                ("Leo Hart - Birthday", "Leo Hart"),
+                ("🎂 Leo Hart (birthday)", "Leo Hart"),
+                ("День рождения: Саша Заречнов", "Саша Заречнов"),
+                ("День рождения — Саша Заречнов", "Саша Заречнов"),
+                ("Саша Заречнов — день рождения", "Саша Заречнов"),
+                ("Саша Заречнов: др", "Саша Заречнов"),
+                ("День рождения Саши Заречнова", "Саша Заречнов"),
+                ("День рождения у Саши Заречнова", "Саша Заречнов"),
+                ("День рождения Саши Новиковой", "Саша"),
+                ("День рождения: мама", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Birthday: Dinner", "Birthday - ideas", "Birthday, party at Kim's", "Leo Hart: birthday party plans"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart: birthday", "Facebook post"))
+
+    def test_a_calendar_puts_the_name_first(self):
+        """With no sign between, and the short ways to write it (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов", "Настя", "Маша"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Настя ДР", "Настя"),
+                ("Настя др", "Настя"),
+                ("Насти др", "Настя"),
+                ("Настя день рождения", "Настя"),
+                ("Насти день рождения", "Настя"),
+                ("у Насти день рождения", "Настя"),
+                ("Настин день рождения", "Настя"),
+                ("Машин др", "Маша"),
+                ("Мамин день рождения", "Mom"),
+                ("Папа ДР", "Dad"),
+                ("Д.р. Насти", "Настя"),
+                ("д/р Насти", "Настя"),
+                ("Днюха Насти", "Настя"),
+                ("Юбилей Насти", "Настя"),
+                ("Юбилей мамы", "Mom"),
+                ("🎂 Настя", "Настя"),
+                ("Настя 🎂", "Настя"),
+                ("Саша Заречнов ДР", "Саша Заречнов"),
+                ("Саши Заречнова день рождения", "Саша Заречнов"),
+                ("🎂 Leo Hart", "Leo Hart"),
+                ("Leo Hart birthday", "Leo Hart"),
+                ("Leo Hart bday", "Leo Hart"),
+                ("Mom birthday", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Юбилей Театра", "Юбилей театра", "Office birthday", "Подарок на др", "🎂 заказать торт", "Купить торт на день рождения", "Магазин день рождения", "Рим 2 др"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart birthday", "Facebook post"))
 
     def test_a_note_that_only_names_someone_does_not_say_when(self):
         """"Met Leo: At Anna's birthday party" is not when I met Anna."""

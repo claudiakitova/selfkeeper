@@ -4,12 +4,14 @@
     python demo/make_demo.py
 
 Everything is invented and the same on every run. The exports copy the real formats closely: a Telegram Desktop export,
-a WhatsApp chat, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
+a WhatsApp chat, the text messages of her phone, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
 Timeline export, Facebook posts with Meta's broken text encoding, Instagram posts, and a my_events.csv of her own notes.
 In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from, and comes
 minutes or a few hours later, now and then the next morning (answered).
 Her last year and a bit (NEW: September 2025 to November 2026) was added later, with dice of its own, so that everything
-before it stayed as it was.
+before it stayed as it was. The same goes for what "Looking back" and "Stories I tell" need (LOOKED_UP and after it): six
+years of searches that turn from English to German, more AI chats every year, a cello that went quiet in May 2026, and
+a canoe that got away from her and Anna in 2019. None of it is in her chats, so every count of her messages stays as it was.
 """
 import base64
 import json
@@ -17,6 +19,7 @@ import random
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from xml.etree import ElementTree
 
 OUT = Path(__file__).resolve().parent / "exports"
 RNG = random.Random(42)
@@ -50,7 +53,7 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
             ("It's cold, wear a scarf", "I'm wearing two"), ("How is Grandpa's knee?", "better. he walked to the garden today"),
             ("Send me a photo", "sending one now"), ("Good night, my dear", "good night, Mom ❤️"),
             ("Did you get the package?", "it came today, thank you!"), ("When will I see you?", "next weekend, I'll take the early train"),
-            ("Как ты?", "всё хорошо, мам. позвоню вечером"), ("Спокойной ночи", "спокойной ночи, мам ❤️")],
+            ("How are you?", "all good, Mom. I'll call you tonight"), ("Sleep well", "sleep well, Mom ❤️")],
     "Leo Hart": [("See you at 7?", "yes! I'll bring wine"), ("What do you want for dinner?", "pasta. it's always pasta"),
                  ("Running late, sorry", "no rush, I'm still at the studio"), ("I miss you", "miss you more. home by 8"),
                  ("How was your day?", "long. tell you over dinner"), ("Movie tonight?", "yes, you pick this time"),
@@ -78,10 +81,10 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
 }
 TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
 HOURS = {  # the hours a message of theirs makes sense in; any other message can come at any hour of the day
-    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Спокойной ночи": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
+    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Sleep well": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
     "What do you want for dinner?": (15, 19), "Are you free tonight?": (12, 18), "Did you eat today?": (18, 21), "Running late, sorry": (16, 19),
     "Did you get home ok?": (21, 23), "Did you get home safely?": (19, 22), "Lunch?": (11, 13), "How was your day?": (17, 20),
-    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "Как ты?": (9, 17), "Are you home?": (16, 21),
+    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "How are you?": (9, 17), "Are you home?": (16, 21),
 }
 CAN_WAIT = {  # messages it is natural to answer the next morning
     "Love you, sweetheart", "How are you, sweetheart?", "The tomatoes are ripe", "I found your old drawings", "Come visit soon", "How are you holding up?",
@@ -216,6 +219,9 @@ def telegram():
                 messages.append({"id": 50000 + int(user_id[-1]) * 10000 + len(messages), "type": "message", "date": when.isoformat(),
                                  "date_unixtime": str(int(when.replace(tzinfo=timezone.utc).timestamp())),
                                  "from": ME if mine else name, "from_id": ME_ID if mine else user_id, "text": text})
+        if name == "Leo Hart":
+            text_messages(name, messages)
+            continue
         chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
     chats.append({"name": "Nina Vogel", "type": "personal_chat", "id": 2000008, "messages": now_and_then()})
     group = []
@@ -232,6 +238,19 @@ def telegram():
     path = OUT / "telegram" / "DataExport_2026-12-01" / "result.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
+def text_messages(name, messages):
+    """Her chat with Leo is on her phone, in Messages: a file of the "SMS Backup & Restore" app. The number is one of those kept
+    free for films and books in Berlin, and never reaches the page."""
+    root = ElementTree.Element("smses", count=str(len(messages)))
+    for message in messages:
+        ElementTree.SubElement(root, "sms", address="+493023125014", date=message["date_unixtime"] + "000", type="2" if message["from"] == ME else "1",
+                               body=message["text"], read="1", contact_name=name)
+    path = OUT / "text-messages" / "sms-20261201000000.xml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ElementTree.indent(root)
+    path.write_bytes(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n")
 
 
 def whatsapp():
@@ -334,14 +353,14 @@ def meta(text):
 def social():
     posts = [("2019-03-02", "First day at the bookshop. Smells like paper and coffee."), ("2019-09-02", "Back to school: evening design course, twice a week. I want to make things, not just sell them."),
              ("2019-10-13", "Krakow in the fall is unreal."), ("2020-04-11", "Week four at home. Baking bread like everyone else."),
-             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "С днём рождения, мама! Happy birthday, Mom."),
+             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "Happy birthday, Mom. Thank you for everything."),
              ("2021-08-16", "Lisbon, you have my heart."), ("2022-04-02", "Boxes everywhere. We wanted a home with room for both our desks."),
              ("2023-06-18", "Grandpa turned 90 today. Four generations around one table."), ("2024-03-10", "Meet Pixel. She owns us now."),
              ("2025-04-15", "Two weeks in Japan, and I want to stay forever."),
              ("2025-12-24", "Nine people, one small kitchen, one very interested cat."),
-             ("2026-05-16", "Grandpa found the street he grew up on. The door is still green.")]
+             ("2026-05-16", "Grandpa found the street he grew up on. The door is still green."), *TOLD["Facebook"]]
     facebook = [{"timestamp": int(datetime.fromisoformat(day).replace(hour=12, tzinfo=timezone.utc).timestamp()), "data": [{"post": meta(text)}],
-                 "title": meta("Irene Brooks updated her status.")} for day, text in posts]
+                 "title": meta("Irene Brooks updated her status.")} for day, text in sorted(posts)]
     path = OUT / "facebook-irene" / "your_activity_across_facebook" / "posts" / "your_posts__check_ins__photos_and_videos_1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(facebook, indent=1), encoding="utf-8", newline="\n")  # ASCII escapes, as Meta writes them
@@ -362,7 +381,7 @@ def notes():
                                        "2019-09-02,Started an evening design course,Twice a week after work.\n"
                                        "2020-12-01,First design job,Junior designer at a small studio.\n"
                                        "2021-03-14,Met Leo,At Anna's birthday party.\n"
-                                       "2022-04-01,Moved in with Leo,The flat near the park.\n"
+                                       "2022-04-01,Moved in with Leo,The apartment near the park.\n"
                                        "2023-06-18,Grandpa turned 90,The whole family came.\n"
                                        "2024-03-09,Adopted Pixel the cat,\n"
                                        "2025-04-05,Two weeks in Japan,Tokyo and a day in Kyoto.\n"
@@ -400,7 +419,7 @@ def more():
               ("2022-09-03", "RT @berlinevents: Museum night this Saturday"), ("2023-05-22", "Istanbul ferries are the best commute in the world."),
               ("2024-06-11", "Senior designer! Still can't believe it.")]
     items = [{"tweet": {"created_at": datetime.fromisoformat(day).replace(hour=10, tzinfo=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y"),
-                        "full_text": text, "id_str": str(1000 + index)}} for index, (day, text) in enumerate(tweets)]
+                        "full_text": text, "id_str": str(1000 + index)}} for day, index, text in sorted((day, index, text) for index, (day, text) in enumerate(tweets + CELLO + TOLD["X"]))]
     path = OUT / "twitter-irene" / "data" / "tweets.js"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("window.YTD.tweets.part0 = " + json.dumps(items, indent=1), encoding="utf-8", newline="\n")
@@ -465,12 +484,155 @@ def more():
                     "Corner Books,Bookseller,,Berlin,Mar 2019,Nov 2020\n", encoding="utf-8", newline="\n")
 
 
+# ---------- what My story looks back on: slow changes, a theme that went quiet, a story told again and again ----------
+
+CELLO = [("2024-07-14", "I rented a cello. The neighbors don't know yet."), ("2024-10-27", "Three months of cello, and the cat listens now."),
+         ("2025-03-02", "First whole song on the cello. Slow, but whole."), ("2025-09-21", "Plans for today: the cello, soup, nothing else."),
+         ("2026-03-22", "The cello and I got along today. Nobody upstairs complained."), ("2026-05-08", "The cello needs a new string. The shop by the canal has them."),
+         ("2026-11-27", "First frost. Pixel watched it from the radiator.")]  # the last one has no cello in it: X goes on without it
+TOLD = {"X": [("2019-07-21", "The canoe went down the river without Anna and me today. She says it was my knot."), ("2020-07-19", "One year since the canoe. I still look for it on every river."),
+              ("2021-06-06", "Told Leo about the canoe. He wanted a map."), ("2023-10-08", "The canoe story has ducks in it now. Nobody knows who added them."),
+              ("2024-07-21", "Five years, and the canoe is still out there."), ("2025-10-26", "Told Sofia about the canoe. She didn't believe the ducks."),
+              ("2026-03-08", "Heard the canoe story from somebody who wasn't there. It's better now.")],
+        "Facebook": [("2019-10-27", "Anna told the whole table about the canoe. In her version I was steering."), ("2022-06-26", "Saw a green canoe today and waved, just in case.")]}
+
+GERMAN = {2021: 5, 2022: 12, 2023: 28, 2024: 50, 2025: 70, 2026: 87}  # of a hundred; some say nothing of a language, so the app counts 12, 47 and 84 in 2022, 2024 and 2026
+LOOKED_UP = [  # what she looks up in English and in German; the months it is looked up in, when it has a season; "cat": since Pixel
+    ("weather this week", "wetter diese woche"), ("train to potsdam", "zug nach potsdam"), ("train to leipzig schedule", "zug nach leipzig fahrplan"), ("library opening hours", "öffnungszeiten bibliothek"),
+    ("flea market on sunday", "flohmarkt am sonntag"), ("how to repair a lamp", "lampe reparieren anleitung"), ("candle wax on a tablecloth", "kerzenwachs aus tischdecke entfernen"),
+    ("how to hang a heavy mirror", "schweren spiegel aufhängen wie"), ("descale a kettle with vinegar", "wasserkocher entkalken mit essig"), ("bike tire keeps going flat", "fahrrad ständig platt warum"),
+    ("used bookshelf near me", "gebrauchtes bücherregal in der nähe"), ("how to get a sticker off glass", "aufkleber von glas entfernen"), ("museums open on monday", "museum montag geöffnet"),
+    ("how long do boiled eggs keep", "gekochte eier wie lange haltbar"), ("where to take old paint", "alte farbe wohin bringen"), ("is the post office open on saturday", "post samstag geöffnet"),
+    ("how to fold a fitted sheet", "spannbettlaken falten wie"), ("quiet cafe to work in", "ruhiges café zum arbeiten"), ("print large posters", "große plakate drucken"),
+    ("difference between offset and riso", "unterschied zwischen offset und riso"), ("good paper for posters", "gutes papier für plakate"), ("font for signs easy to read", "schrift für schilder gut lesbar"),
+    ("shades of dark green names", "dunkelgrün welche farbtöne"), ("how to scan old slides", "alte dias einscannen wie"), ("rice and water ratio", "reis wie viel wasser"), ("easy lentil soup", "linsensuppe einfach"),
+    ("potato salad without mayonnaise", "kartoffelsalat ohne mayonnaise"), ("pancakes without eggs", "pfannkuchen ohne ei"), ("what to make with chickpeas", "was kochen mit kichererbsen"),
+    ("bakery open on sunday near me", "bäckerei sonntag geöffnet"), ("walk around the lake how long", "spaziergang um den see wie lange"), ("trains this weekend", "züge am wochenende"),
+    ("day ticket for two", "tageskarte für zwei"), ("how to paint a shelf white", "regal weiß streichen wie"), ("squeaky door what helps", "tür quietscht was hilft"), ("draft from the window", "fenster zieht was hilft"),
+    ("how to clean a wool sweater", "wollpullover waschen wie"), ("oven how to clean without chemicals", "backofen reinigen ohne chemie"), ("what goes in the yellow bin", "was kommt in die gelbe tonne"),
+    ("how to keep basil alive", "basilikum gießen wie oft"), ("quiet dishwasher which one", "leise spülmaschine welche"), ("desk lamp warm light", "schreibtischlampe warmes licht"),
+    ("balcony tomatoes when to plant", "tomaten auf dem balkon pflanzen wann", (3, 4, 5)), ("asparagus soup how to make", "spargelsuppe wie kochen", (4, 5, 6)), ("balcony flowers for shade", "balkonblumen für den schatten", (4, 5)),
+    ("when do the clocks change", "wann ist zeitumstellung", (3, 10)), ("rhubarb crumble how long", "rhabarberkuchen wie lange backen", (4, 5, 6)), ("clear lake near berlin", "klarer see in der nähe", (6, 7, 8)),
+    ("how to keep an apartment cool", "wohnung kühl halten wie", (6, 7, 8)), ("where to pick strawberries", "erdbeeren selbst pflücken wo", (6, 7)), ("ferry schedule wannsee", "fähre wannsee fahrplan", (5, 6, 7, 8, 9)),
+    ("fruit flies what helps", "fruchtfliegen was hilft", (7, 8, 9)), ("outdoor movies tonight", "freiluftkino heute", (6, 7, 8)), ("pumpkin soup without cream", "kürbissuppe ohne sahne", (9, 10, 11)),
+    ("where to find chestnuts", "kastanien sammeln wo", (9, 10)), ("plum cake how long in the oven", "pflaumenkuchen wie lange backen", (8, 9)), ("fall colors when", "wann färben sich die blätter", (9, 10)),
+    ("quiet christmas market", "weihnachtsmarkt wo ist es ruhig", (11, 12)), ("how to dry wet boots", "nasse schuhe trocknen wie", (1, 2, 11, 12)), ("snow this week", "schnee diese woche", (1, 2, 12)),
+    ("gingerbread how long does it keep", "lebkuchen wie lange haltbar", (11, 12)), ("wool socks which are warm", "warme wollsocken welche", (1, 2, 11, 12)), ("cat hair on the sofa", "katzenhaare vom sofa entfernen", "cat"),
+    ("why does my cat sleep on the keyboard", "warum schläft die katze auf der tastatur", "cat"), ("cat grass how to grow", "katzengras selber ziehen", "cat"), ("how high should a scratching post be", "kratzbaum wie hoch", "cat"),
+]
+HOBBIES = [  # what she was into, and the months: the cello stopped in May 2026, half of the others came back a year later
+    ([("2024-07", "2026-05")], [("cello for beginners", "cello für anfänger"), ("cello strings which last", "cello saiten welche"), ("easy cello pieces", "leichte cello stücke"), ("how to hold a cello bow", "cello bogen halten wie"),
+                                ("rent or buy a cello", "cello mieten oder kaufen"), ("how often to tune a cello", "cello stimmen wie oft"), ("practice the cello quietly", "cello leise üben")]),
+    ([("2023-04", "2024-08"), ("2025-09", "2026-01")], [("tennis for beginners", "tennis für anfänger"), ("tennis court near me", "tennis in der nähe"), ("tennis rules in short", "tennis regeln einfach"), ("tennis in the rain", "tennis bei regen")]),
+    ([("2021-03", "2022-06"), ("2023-07", "2023-11")], ["easy ukulele chords", "ukulele strings which", "how to tune a ukulele", "ukulele songs for two", "ukulele used"]),
+    ([("2021-01", "2022-02"), ("2023-04", "2023-08")], ["how often to feed sourdough starter", "sour sourdough why", "sourdough in a small oven", "sourdough crackers", "rye sourdough", "how to store sourdough"]),
+    ([("2021-06", "2022-09"), ("2023-11", "2024-03")], ["chess openings for beginners", "play chess with friends online", "how to use a chess clock", "chess endings with a queen", "small travel chess set"]),
+    ([("2022-01", "2022-11"), ("2023-12", "2024-05")], ["monstera turning yellow", "how often to water a monstera", "repotting when and how", "house plants for a dark corner", "monstera cuttings in water"]),
+    ([("2021-05", "2022-07"), ("2023-09", "2024-01")], ["sewing a cushion cover", "used sewing machine", "sewing pattern for a skirt", "how to sew a button on a coat", "how to sew curtains"]),
+    ([("2021-04", "2022-08"), ("2023-10", "2024-02")], ["calligraphy pens for beginners", "calligraphy alphabet", "hand lettering on a window", "which ink for calligraphy", "hand lettering for a menu"]),
+    ([("2021-01", "2022-04")], ["knitting for beginners", "knitting a scarf how many stitches", "wool yarn near me", "how to fix a dropped stitch knitting", "yarn for a hat"]),
+    ([("2021-01", "2022-01")], ["jigsaw 1000 pieces", "jigsaw mat to roll up", "how to frame a jigsaw", "jigsaw with a map"]),
+    ([("2021-02", "2022-05")], ["used film camera", "how to load a film camera", "darkroom near me", "which camera lens for portraits", "photography books to borrow"]),
+    ([("2021-06", "2022-08")], ["bouldering near me", "bouldering shoes which size", "bouldering for beginners", "climbing gym opening hours"]),
+    ([("2021-02", "2022-03")], ["bird feeder for a balcony", "what to put in a bird feeder", "birdwatching with children", "bird feeder and pigeons"]),
+]
+
+AI_CHATS = {2023: 4, 2024: 14, 2025: 34, 2026: 76}  # started in a year, beside the ones in newer()
+ASKED_AI = """
+Explain kerning to a friend | Soup from what is in the fridge | Fix one German sentence | A walk for a rainy Sunday | Layout for a museum guide
+Questions for a book club | Why bread sinks in the middle | Short bio for a design fair | Order of colors on a tram map | Dinner from chickpeas and lemon
+A riddle for my grandfather | How to thank a client nicely | Which paper for screen printing | Games for eight people in one kitchen | Better words for "modern"
+How ferries keep to the schedule | A polite no in German | Grid for a small poster | Names for a cat shelf | History of the postage stamp
+Two trains or one bus | How long clay has to dry | Shorter text for a sign | A menu for four and one vegetarian | Explain glaze in simple words
+Feedback on a logo in black and white | Weimar in the rain | A speech bubble that is easy to read | Titles for a photo wall | What makes a map readable
+Compare two shades of brick red | Plan for a slow Saturday | Formal or informal in an email | Icons for a library | Checklist for a print shop
+How to center a bowl on the wheel | A bedtime story about a lighthouse | Caption for a poster of a bridge | Why cats knead | Packing list for four days
+Spelling of a street in German | Easy cake for a beginner | Questions for a printer | Reading order on a poster | A toast for a housewarming
+Weather words in German | Old names of colors | How to fold a leaflet in three | Balcony plants that forgive | Translate a recipe
+A crossword clue | Signs for a small bakery | How to number the pages | One headline, five ways | Warm grays
+Explain a pun | A plan for the kitchen shelf | Why old posters fade | What a colophon is | Fonts that look like handwriting
+Museum labels for children | How a kiln works | Alternatives to arrows | Rules of a card game | Dinner in twenty minutes
+Three ideas for a window display | How to pack bowls | Is this comma right | Email about a late delivery | Names for a shade of blue
+A quiz about rivers | What to see from the tram | Text for a thank-you card | Explain margins | How to clean brushes
+A picnic without plates | Paper sizes compared | What rhymes with radiator | Order of a small exhibition | Agenda for a short meeting
+Handles for a mug | Why the ink bleeds | Learn ten words about wood | A postcard in simple German | A better name for a folder
+How to letter a shop window | A game for a long table | Paper planes that fly far | Label for a jar of honey | Explain the golden ratio
+What to look at in an old atlas | Words for quiet | A list for a studio move | Sort these ideas into three | Bread for a picnic
+A caption without a verb | How tram numbers are chosen | Two colors and one paper | Simple origami for a table | A map for eight guests
+Ein Satz für die Einladung | Rezept für zwei statt vier | E-Mail an die Druckerei | Was heißt "Beschnitt" auf Englisch | Text für ein Schild im Hausflur
+Brief an die Hausverwaltung | Ideen für ein Plakat zum Hoffest | Komma vor "und" | Kürzerer Titel für den Flyer | Suppe ohne Zwiebeln
+Spiele für lange Zugfahrten | Schrift für ein Straßenschild | Rätsel für einen Opa | Farben für ein Kinderbuch | Ein Tag in Leipzig
+Pflanzen für den Nordbalkon | Untertitel für die Ausstellung | Ein Reim auf Montag | Glasur in einfachen Worten | Packliste für ein Wochenende
+Wie lange trocknet Ton | Kuchen vom Blech | Wörter aus dem Buchdruck | Höflich absagen | Karte für eine Kollegin
+Was kommt auf ein Lesezeichen | Welche Linien fahren nachts | Ein Name für den Drucker | Regeln für ein Kartenspiel | Kurze Biografie auf Deutsch
+Ein Spiel für acht Personen | Was macht eine gute Karte aus | Wörter für Regen | Ein Schild für den Hof | Teig ohne Hefe
+Mitbringsel aus Berlin | Plan für einen langsamen Sonntag | Falzarten erklärt | Grautöne vergleichen | Beschriftung für Gläser
+"""
+
+
+def looked_up():
+    """Six searches a month from 2021 on, and what she was into then; in English or in German as GERMAN says."""
+    dice, german_dice = random.Random(51), random.Random(10)
+    years, deck, waits = {}, [], {}
+    for year, month in months("2021-01", "2026-11"):
+        here, chosen = f"{year}-{month:02d}", []
+        for hobby, (runs, words) in enumerate(HOBBIES):
+            run = next((run for run in runs if run[0] <= here <= run[1]), None)
+            if not run:
+                continue
+            # not every month, but never two empty ones in a row, and always the first and the last
+            if here in run or waits.get(hobby) or dice.random() < 0.6:
+                chosen.append(dice.choice(words))
+                waits[hobby] = False
+            else:
+                waits[hobby] = True
+        general = 0
+        while general < 6:
+            one = next((one for one in deck if len(one) == 2 or (here > "2024-03" if one[2] == "cat" else month in one[2])), None)
+            if one is None:
+                deck += dice.sample(LOOKED_UP, len(LOOKED_UP))  # all of them again, in another order
+                continue
+            deck.remove(one)
+            if one not in chosen:
+                chosen.append(one)
+                general += 1
+        years.setdefault(year, []).extend((here, one) for one in dice.sample(chosen, len(chosen)))
+    out = []
+    for year, chosen in years.items():
+        both = [index for index, (_, words) in enumerate(chosen) if not isinstance(words, str)]
+        german = set(german_dice.sample(both, round(GERMAN[year] * len(chosen) / 100)))
+        number = {}
+        for index, (here, words) in enumerate(chosen):
+            query = words if isinstance(words, str) else words[index in german]
+            number[here] = number.get(here, 0) + 1
+            out.append({"header": "Search", "title": f"Searched for {query}", "titleUrl": "https://www.google.com/search?q=" + query.replace(" ", "+"),
+                        "time": f"{here}-{2 * number[here]:02d}T18:{20 + number[here]:02d}:00.000Z", "products": ["Search"], "activityControls": ["Web & App Activity"]})
+    return out
+
+
+def asked_ai():
+    """What she started to ask an AI: a few chats in 2023, more than one a week in 2026, the German ones since 2025."""
+    dice = random.Random(52)
+    titles = [title.strip() for line in ASKED_AI.strip().splitlines() for title in line.split(" | ")]
+    first_german = titles.index("Ein Satz für die Einladung")
+    english, german = titles[:first_german], titles[first_german:]
+    out = []
+    for year, many in AI_CHATS.items():
+        for number in range(many):
+            month = 6 + number % 6 if year == 2023 else 1 + number * 11 // many
+            some = german if year == 2025 and number % 4 == 1 or year == 2026 and number % 5 in (1, 3) else english
+            day = dice.randint(20 if (year, month) == (2026, 5) else 1, 28)  # the first weeks of May belong to Krakow
+            out.append((f"{year}-{month:02d}-{day:02d}", some.pop(dice.randrange(len(some)))))
+    return out
+
+
+
 def newer():
     """Searches, AI chats, a time tracker and a mood diary. Their own dice, so the rest of the made-up data stays as it was."""
     dice = random.Random(7)
     searched = {"2021-03": ["birthday gift ideas for a friend", "how to stop overthinking a text"],
                 "2021-08": ["flights berlin lisbon", "pastel de nata recipe", "lisbon tram 28 route", "flights berlin lisbon"],
-                "2022-03": ["flats near the park berlin", "how to split rent fairly", "moving checklist"],
+                "2022-03": ["apartments near the park berlin", "how to split rent fairly", "moving checklist"],
                 "2024-03": ["kitten first week", "is my cat allowed cheese", "cat names"],
                 "2024-06": ["senior designer salary berlin", "how to give notice politely"],
                 "2025-09": ["pottery class berlin beginners", "why does clay crack"],
@@ -478,6 +640,7 @@ def newer():
     activity = [{"header": "Search", "title": f"Searched for {query}", "titleUrl": "https://www.google.com/search?q=" + query.replace(" ", "+"),
                  "time": f"{month}-{3 + 4 * number:02d}T19:{10 + number:02d}:00.000Z", "products": ["Search"], "activityControls": ["Web & App Activity"]}
                 for month, queries in searched.items() for number, query in enumerate(queries)]
+    activity += looked_up()
     path = OUT / "takeout-my-activity" / "Takeout" / "My Activity" / "Search" / "MyActivity.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(activity, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
@@ -486,6 +649,7 @@ def newer():
              ("2024-03-12", "What a new kitten needs"), ("2024-05-20", "Rewrite my portfolio intro"),
              ("2025-01-08", "Plan a week in Japan on a budget"), ("2025-10-13", "Why my bowls crack when they dry"),
              ("2026-04-22", "Easy days in Krakow for a 92-year-old"), ("2026-09-10", "Names for a series of posters")]
+    chats = sorted(chats + asked_ai())
     path = OUT / "chatgpt-irene" / "conversations.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps([{"title": title, "create_time": datetime.fromisoformat(day).replace(hour=18, tzinfo=timezone.utc).timestamp(),

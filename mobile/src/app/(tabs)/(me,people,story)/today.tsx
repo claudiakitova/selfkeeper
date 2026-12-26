@@ -9,20 +9,22 @@ import { View } from 'react-native';
 
 import { fileNotes } from '../../../core/about.ts';
 import { lastNight, nextPlans } from '../../../core/phone.ts';
+import { comesUp } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { askLife, cardToday } from '../../../core/questions.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { anyoneGone, marksOf, memoryWords, quietDays, weekInOtherYears, yearLines } from '../../../core/thisday.ts';
-import { backInTouch, dateLabel, greeting, upcoming, type Coming } from '../../../core/today.ts';
+import { dateLabel, greeting, upcoming, type Coming } from '../../../core/today.ts';
 import { myMessages } from '../../../core/said.ts';
 import { yearEnd } from '../../../core/yearend.ts';
+import { useWaitingThings } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
 import { Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useBegun } from '../../../ui/questions/typing';
 import { Loading } from '../../../ui/start';
 import { ComingUp } from '../../../ui/today/ComingUp';
-import { datesOf } from '../../../ui/today/dates';
+import { datesOf, nearDates } from '../../../ui/today/dates';
 import { Link } from '../../../ui/today/Memory';
 import { Next } from '../../../ui/today/Next';
 import { Quiet } from '../../../ui/today/Quiet';
@@ -54,16 +56,18 @@ export default function Today() {
     return () => clearTimeout(wait);
   }, [life, today, files]);
   const ready = later?.for === today ? later : null;
-  const ending = useMemo(() => (life ? yearEnd(life, marks, today, (id) => photos.get(id)) : null), [life, marks, today, photos]);
-  const years = useMemo(() => (life && ready ? yearLines(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
-  const week = useMemo(() => (life && ready ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, today, placeOf, files, words]);
+  const ending = useMemo(() => (life ? yearEnd(life, files, marks, today, (id) => photos.get(id)) : null), [life, files, marks, today, photos]);
+  const remembers = comesUp(marks, 'memories');
+  const years = useMemo(() => (life && ready && remembers ? yearLines(life, today, placeOf, files.replies, words) : []), [life, ready, remembers, today, placeOf, files, words]);
+  const week = useMemo(() => (life && ready && remembers ? weekInOtherYears(life, today, placeOf, files.replies, words) : []), [life, ready, remembers, today, placeOf, files, words]);
 
-  const soon = useMemo(() => (life && ready ? upcoming(life, today, 2, myMessages(files), files.me, ready.dates, marks) : []), [life, today, files, ready, marks]);
-  const lost = useMemo(() => (life && ready ? backInTouch(life, today, marks, chats, opens) : null), [life, today, ready, marks, chats, opens]);
+  const soon = useMemo(() => (life && ready && comesUp(marks, 'dates') ? upcoming(life, today, 2, myMessages(files), files.me, nearDates(life, today, files), marks) : []), [life, today, files, ready, marks]);
+  // the one People names today, by the same careful rule (core/silence.ts)
+  const lost = useWaitingThings()?.find(({ key }) => key === 'write') ?? null;
   const quiet = useMemo(() => (life && ready ? quietDays(life, today, marks, files.replies, ready.dates, chats) : []), [life, today, marks, files, ready, chats]);
   const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
   const begun = useBegun();
-  const card = useMemo(() => cardToday(asks, mine, today, opens, begun), [asks, mine, today, opens, begun]);
+  const card = useMemo(() => (comesUp(mine, 'questions') ? cardToday(asks, mine, today, opens, begun) : null), [asks, mine, today, opens, begun]);
   // with someone marked gone, the page waits for the birthdays, so a quiet day never shows the ordinary page first
   const waiting = !ready && anyoneGone(marks);
   const next = useMemo(() => (sample ? { plans: [], more: 0 } : nextPlans(phone.next, time, marks, clock)), [sample, phone, time, marks]);
@@ -93,7 +97,7 @@ export default function Today() {
     );
   }
   // someone with a birthday or a plan coming is not also "someone to write to"
-  const person = lost && !soon.some((item) => item.person === lost.name) ? lost : null;
+  const person = lost && !soon.some((item) => item.person === lost.params?.name) ? lost : null;
   return (
     <Screen padTop={false}>
       {top}

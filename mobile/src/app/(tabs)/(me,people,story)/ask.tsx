@@ -28,13 +28,14 @@ import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
-import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { SAMPLE_PERSON, sampleWaiting } from '../../../core/sample.ts';
 import { toTryInRussian } from '../../../core/theapp.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
 import { count, localDay } from '../../../core/dates.ts';
 import { linesFor, pairsFor } from '../../../core/drafting.ts';
 import { calledNames } from '../../../core/people.ts';
 import { draft, first, pairs, type First, type Turn } from '../../../core/twin.ts';
+import { typedPrint } from '../../../core/typed.ts';
 import { undatedFor, undatedLine } from '../../../core/undated.ts';
 import { AboveKeyboard } from '../../../ui/ask/above';
 import { boxWords, messagesToTry, whoCanWrite } from '../../../ui/ask/box.ts';
@@ -48,7 +49,8 @@ import { Thread } from '../../../ui/ask/thread';
 import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
 import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
-import { Chip, Label, T } from '../../../ui/kit';
+import { goTo } from '../../../ui/go';
+import { Button, Chip, Label, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
@@ -87,8 +89,9 @@ export default function Ask() {
 
 function AskPage() {
   const given = useLocalSearchParams<{ q?: string; listen?: string; reply?: string; say?: string; first?: string }>();
-  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens, homes, phone } = useLife();
+  const { life, files, ends, notes, photos, source, me, myNameTyped, mine, setMine, saveNote, opens, homes, towns, phone, saved, typed } = useLife();
   const events = source === 'sample' ? undefined : phone.ahead; // what is still to come in my calendar
+  const waiting = phone.waiting; // the reminders on my phone that wait without a day
   const insets = useSafeAreaInsets();
   useHideTabBar(); // the field at the bottom takes the tab bar's place
 
@@ -106,8 +109,8 @@ function AskPage() {
   const leadLife = useMemo<LeadLife | null>(() => {
     if (!life) return null;
     const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, homes, events, placeOf: (id) => photos.get(id)?.place }), told: TOLD, android };
-  }, [life, files, ends, notes, photos, mine, homes, events, today, replies, source, me, myNameTyped]);
+    return { ...lifeToAsk({ life, files, notes, mine, today, name, records: sharedRecords(files, life, notes), pairs: replies, guessFrom: guessingDay(today, source === 'sample', life.people), ends, homes, events, reminders: source === 'sample' ? sampleWaiting(today) : waiting, towns, sample: source === 'sample', placeOf: (id) => photos.get(id)?.place }), told: TOLD, android, saved: () => ({ on: saved?.on ?? null, fresh: saved?.print !== typedPrint(typed) }) };
+  }, [life, files, ends, notes, photos, mine, homes, events, waiting, towns, today, replies, source, me, myNameTyped, saved, typed]);
   const found = leadLife?.found ?? NONE;
   const tries = useMemo(
     () => {
@@ -132,8 +135,8 @@ function AskPage() {
     [lines, life, marks, mine],
   );
   // who a message can be from, and messages I got to try: never someone who has died or that I keep out of Today
-  const people = useMemo(() => whoCanWrite(replies, marks), [replies, marks]);
-  const received = useMemo(() => messagesToTry(replies, marks), [replies, marks]);
+  const people = useMemo(() => whoCanWrite(replies, marks, mine), [replies, marks, mine]);
+  const received = useMemo(() => messagesToTry(replies, marks, mine), [replies, marks, mine]);
 
   // ---------- the conversation: questions and drafted replies in one thread, in the order they came ----------
   const [text, setText] = useState('');
@@ -207,7 +210,7 @@ function AskPage() {
       const undated = first.kind === 'answer' && first.titles ? [] : undatedFor(files, question, langOf(question) === 'ru', today, mine);
       // a guess about my year ahead: the phone's own AI may say it better, checked against the plain sentence, which is
       // one tap below; without the AI, or when it says anything else, the plain one is the answer (core/lively.ts)
-      if (first.kind === 'answer' && first.from === 'guess' && (await modelStatus()) === 'ready') {
+      if (first.kind === 'answer' && first.from === 'guess' && !first.forecast && (await modelStatus()) === 'ready') {
         show({ writing: true });
         const better = await lively(first.say, writeOnPhone);
         const said = better ? { ...first, say: better, full: first.say, worded: true as const } : first;
@@ -336,13 +339,13 @@ function AskPage() {
       const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.toCome ? futureQuestions(leadLife.toCome(), true) : []) : tries;
       return all.filter((one) => !done.has(one));
     }
-    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), today, asked.map((one) => one.question));
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), asked.map((one) => one.question), Boolean(first.forecast));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);
   // the screen is named for what the box does now
   const mode = drafting ? (writeFirst && !said.length ? 'first' : 'reply') : 'ask';
-  const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening });
+  const words = boxWords({ mode, writes: status === 'ready', person, drafted: said.length, asked: asked.length, listening, large });
   if (!life) return <Loading />;
   const turns = [
     ...asked.map((one) => ({ id: one.id, node: <LifeTurn asked={one} ask={ask} tell={tell} next={one === lastAsked && !said.some((s) => s.id > one.id) ? more : undefined} /> })),
@@ -412,10 +415,17 @@ function AskPage() {
           ) : (
             <>
               {gone ? <T>{`${gone} What we wrote is still here, to ask about.`}</T> : null}
-              <T kind="small" soft>
-                Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what we wrote in my chats and
-                more.
-              </T>
+              {leadLife && !found.length && !undatedLine(files, mine) ? (
+                <>
+                  <T>There is nothing here to look through yet. What I write in Selfkeeper, and the photos and chats I add, can be asked about here.</T>
+                  <Button title="Add to my digital self" icon="download" kind="outline" onPress={() => goTo('/more')} />
+                </>
+              ) : (
+                <T kind="small" soft>
+                  Selfkeeper looks through everything it has on this phone: my notes, posts, photos, chats and
+                  more.
+                </T>
+              )}
               {tries.length ? (
                 <View style={{ gap: 10 }}>
                   <Label>Try asking</Label>

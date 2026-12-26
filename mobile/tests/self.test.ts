@@ -47,7 +47,7 @@ test('who writes more is counted, with one person or with the three I write with
   assert.equal(await ask('How many messages did Leo send me?'), 'Leo wrote me 656 messages, and I wrote 665.');
   assert.equal(await ask('How many messages did I send?'), 'I wrote 2,766 of the 5,498 messages in my chats.');
   assert.equal(await ask('Кто больше пишет?'), 'Смотря с кем. Anna: моих 743 из 1 502. Leo: моих 665 из 1 321. Дедушка: моих 567 из 983.');
-  assert.equal(await ask('Кто чаще пишет, я или Лео?'), 'Почти поровну: из 1 321 сообщений моих 665, а 656 пишет Leo.');
+  assert.equal(await ask('Кто чаще пишет, я или Лео?'), 'Почти поровну: из 1 321 сообщений моих 665, от Leo 656.');
   // one year of it only when this phone has every message of ours; a copy that doesn't tell us apart says nothing
   const every = small([wrote('2025-03-01', 'Mira Vale', 'one', 'two'), wrote('2026-03-01', 'Mira Vale', 'three', 'four')], { people: [person('Mira Vale', 4, 2)] } as Partial<LeadLife>);
   assert.equal(said(self('How many messages did I write to Mira in 2025?', every, 'Mira Vale')), 'In 2025 I wrote Mira 1 message, and Mira wrote me 1.');

@@ -14,9 +14,9 @@
 // Russian gets its sentence in Russian, from the same shapes said in Russian words (SHAPES_RU).
 
 import type { Entry, Time } from './ask.ts';
-import { count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
+import { addDays, count, joined, MONTH_NAMES, SHORT, thousands, when } from './dates.ts';
 import { casefold } from './text.ts';
-import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, type BirthdayLine, type Found } from './birthdays.ts';
+import { birthdayIn, birthdaysIn, byTrust, family, maybeBirthday, nominative, type BirthdayLine, type Found } from './birthdays.ts';
 import { bestAndLowest, daysByMood, moodSaid, moodsOf, moodsWithin, together, type Moods } from './moods.ts';
 import * as ru from './words.ts';
 
@@ -59,6 +59,12 @@ export type Reading = {
    * most and least: by the owner's decision of Dec 21, 2026, "Don't bring X up" only means the app never brings X up
    * by itself, so someone kept out of Today is never left out of an answer to what I asked. */
   leftOut?: (name: string) => boolean;
+  /** The same people by name, also those who have no chat here: a birthday can be anybody's. */
+  out?: string[];
+  /** Whether a line of mine says that somebody died who is only a name in a birthday: phone only. */
+  died?: (who: string, alive: string) => boolean;
+  /** Whether I marked them as gone, or a line of mine says that they died or that we parted: phone only. */
+  lost?: (name: string) => boolean;
   /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */
   gone?: (name: string) => string | null;
   /** Phone-only: true for a record from a year or month I handle with care that the question doesn't name */
@@ -272,6 +278,9 @@ function trips(found: Entry[]): Trip[] {
   return out;
 }
 
+/** The last day of a trip: one from April 30 to May 6 is where I was in May too. */
+const lastDay = ({ entry, days }: Trip): string => (entry.day.length === 10 ? addDays(entry.day, days - 1) : entry.day);
+
 /** "to Tokyo and Kyoto (Japan), Apr 5 to 18, 2025, 14 days". */
 function tripSaid(trip: Trip): string {
   const countries = trip.countries.length ? ` (${joined(trip.countries)})` : '';
@@ -287,7 +296,17 @@ function inTime(reading: Reading, found: Entry[]): Time | null | false {
   return found.some((entry) => overlaps(entry, first, last)) ? reading.times[0] : false;
 }
 
-const wordsOf = (text: string) => new Set((text.match(WORD) ?? []).map(casefold));
+/** The words of names of places as people type them: "krakow" for Kraków (answers.py: place_words). */
+const placeWords = (names: string[]) => new Set(names.flatMap((name) => (name.match(WORD) ?? []).map((word) => ru.plain(casefold(word)))));
+/** The trips to what is left of a question, and the names of it as the records write them: "trip to krakow" is the ones to Kraków, not one
+ * whose note has the word. Null when no trip has all of these words in its places and countries (answers.py: trips_to). */
+function tripsTo(every: Trip[], rest: string[]): { every: Trip[]; named: string[] } | null {
+  const asked = rest.map(ru.plain);
+  const there = every.filter((trip) => { const have = placeWords([...trip.places, ...trip.countries]); return asked.every((word) => have.has(word)); });
+  const named = [...new Set(there.flatMap((trip) => [...trip.places, ...trip.countries]).filter((name) => [...placeWords([name])].some((word) => asked.includes(word))))];
+  const towns = named.filter((name) => there.some(({ places }) => places.includes(name))); // "Reykjavik, Iceland" is one place
+  return named.length ? { every: there, named: towns.length ? towns : named } : null;
+}
 
 // ---------- the shapes ----------
 
@@ -384,6 +403,7 @@ const withPerson: Shape = (found, reading) => {
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   if (!counted.high.get(name)) return noneWith(found, name, [time], [during(time[0])], false);
+  if (!counted.low.get(name)) return null; // a month names only the people I wrote with most: "at least 0" says nothing
   const least = counted.low.get(name) === counted.high.get(name) ? '' : 'at least ';
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
   return {
@@ -412,10 +432,12 @@ const firstOrLast: Shape = (found, reading) => {
 };
 
 /** My first, last, longest or shortest trip, how many trips, and the countries of my trips. */
+const TIME_IN = '\\b(?:first|last|latest)\\s+time\\s+(?:(?:i|we)\\s+(?:was|were|had\\s+been)\\s+)?in\\b|\\bwas\\s+i\\s+first\\s+in\\b';
 const tripShape: Shape = (found, reading) => {
   const { text } = reading;
   const countries = has('\\bcountr(?:y|ies)\\b', text);
-  if (!countries && !reading.kinds.includes('trip') && !has('\\b(?:trips?|journeys?|cities\\s+did\\s+i\\s+visit)\\b', text)) return null;
+  const been = has(TIME_IN, text); // "my first time in Lisbon" is told by my trips
+  if (!countries && !reading.kinds.includes('trip') && !been && !has('\\b(?:trips?|journeys?|cities\\s+did\\s+i\\s+visit)\\b', text)) return null;
   if (!onlyKinds(reading, ['trip']) || reading.people.length) return null;
   const time = inTime(reading, found);
   if (time === false) return null;
@@ -440,7 +462,9 @@ const tripShape: Shape = (found, reading) => {
   }
   // what's left of the question has to be in the trip: "my last trip to Lisbon" (not "my last trip with Leo")
   const rest = leftover(reading, ['trip', 'trips', 'journey', 'journeys', 'visit', 'visited']);
-  if (rest.length) every = every.filter((trip) => rest.every((word) => wordsOf(trip.entry.text).has(word)));
+  const to = rest.length ? tripsTo(every, rest) : null;
+  if (been && !to) return null; // "the first time in years"
+  if (to) every = to.every;
   if (has('\\bhow\\s+many\\b|\\bnumber\\s+of\\b', text)) {
     if (rest.length) return null;
     if (!every.length) return { text: `My records have no trips${label}.`, records: [] };
@@ -448,12 +472,8 @@ const tripShape: Shape = (found, reading) => {
     said += every.length === 1 ? `: ${tripSaid(every[0])}.` : `. The latest was ${tripSaid(every[every.length - 1])}.`;
     return { text: capital(said), records: [...every].reverse().map((trip) => trip.entry) };
   }
-  if (!every.length) return null;
-  if (rest.length) {
-    // "my last trip to Lisbon": the places and countries the question names, as the records write them
-    const named = every.flatMap((trip) => [...trip.places, ...trip.countries].filter((name) => rest.some((word) => wordsOf(name).has(word))));
-    label = ` to ${joined([...new Set(named)])}${label}`;
-  }
+  if (!every.length || (rest.length && !to)) return null;
+  if (to) label = ` to ${joined(to.named)}${label}`;
   for (const [pattern, longest, word] of [['\\blongest\\b', true, 'longest'], ['\\bshortest\\b', false, 'shortest']] as const) {
     if (!has(pattern, text)) continue;
     const days = (longest ? Math.max : Math.min)(...every.map((trip) => trip.days));
@@ -874,12 +894,17 @@ function birthdays(found: Entry[], chats: Entry[] = []): Birthday[] {
 
 type LineOf = BirthdayLine & { entry: Entry };
 
-/** My own lines in chats that may greet someone. */
+/** My own lines in chats that may greet someone, looked for once in the same chats. */
+const GREETINGS = new WeakMap<Entry[], LineOf[]>();
 function greetings(chats: Entry[]): LineOf[] {
-  return chats.flatMap((entry) => {
+  const had = GREETINGS.get(chats);
+  if (had) return had;
+  const out = chats.flatMap((entry): LineOf[] => {
     const mine = maybeBirthday(entry.text) ? myWordsIn(entry) : null;
     return mine ? [{ day: entry.day, kind: 'chat', text: mine.words, person: mine.person, entry }] : [];
   });
+  GREETINGS.set(chats, out);
+  return out;
 }
 
 /** The day I wished someone a happy birthday just once, or on another day each time: maybe their birthday. The newest. */
@@ -901,8 +926,10 @@ function whoIs(who: string): Set<string> {
 /** The birthdays told of a person, the calendar's first. */
 function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday[] {
   const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
+  // «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
+  const full = new Set([...said].flatMap((word) => [...whoIs(word)]));
   const mine = birthdays(found, chats).filter((each) =>
-    name === 'me' ? each.who === 'me' : each.who !== 'me' && [...whoIs(each.who)].some((word) => said.has(word)));
+    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(casefold(each.who)) || [...whoIs(each.who)].some((word) => said.has(word))));
   return mine.sort(byTrust);
 }
 
@@ -917,10 +944,9 @@ export function birthdayTold(found: Entry[], who: string, chats: Entry[]): strin
 function leftOutWords(found: Entry[], reading: Reading): Set<string> {
   const out = new Set<string>();
   if (!reading.leftOut) return out;
-  for (const person of people(found)) {
-    if (!reading.leftOut(person.name)) continue;
-    out.add(casefold(person.name));
-    out.add(casefold(person.name.split(' ')[0]));
+  for (const name of reading.out ?? []) {
+    out.add(casefold(name));
+    out.add(casefold(name.split(' ')[0]));
   }
   return out;
 }
@@ -957,6 +983,13 @@ function askedAbout(reading: Reading): string | null {
   return said && !NOBODY.has(said[1]) ? capital(said[1]) : null;
 }
 
+/** Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there. */
+function onlyThere(found: Entry[], reading: Reading): string | null {
+  const said = /рождения\s+(?:у\s+)?(\p{L}[\p{L}-]*)|(?<![\p{L}\p{N}_])у\s+(\p{L}[\p{L}-]*)\s+(?:(?:скоро|будет)\s+)?день\s+рождения/iu.exec(reading.asked ?? reading.text);
+  const who = said ? casefold(nominative(capital(said[1] ?? said[2]))) : null;
+  return who ? birthdays(found, reading.chats).find((each) => casefold(each.who) === who)?.who ?? null : null;
+}
+
 /** The month of the year a question names, whatever year: 2 for March; null when it names none (answers.py: month_named). */
 function monthNamed(asked: string, russian: boolean): number | null {
   const said = (russian ? MONTH_ASKED_RU : MONTH_ASKED_EN).exec(asked);
@@ -964,9 +997,9 @@ function monthNamed(asked: string, russian: boolean): number | null {
   return russian ? MONTH_STARTS_RU.findIndex((start) => said[1].startsWith(start)) : FULL_MONTHS.findIndex((name) => name.toLowerCase() === said[1]);
 }
 
-const BIRTHDAY_FILLER = `whose who has have born coming come comes next upcoming soon up this week weekend month today tomorrow birthday birthdays
+const BIRTHDAY_FILLER = `whose who has have born coming come comes next upcoming soon ahead up this week weekend month today tomorrow birthday birthdays
   ${MONTH_NAMES.map((name) => name.toLowerCase()).join(' ')}`.split(/\s+/);
-const BIRTHDAY_FILLER_RU = ['чьи', 'чей', 'чья', 'кто', 'кого', 'есть', 'день', 'дня', 'дни', 'дней', 'рожд', 'родил', 'следующ', 'ближайш', 'эт', 'текущ', 'недел', 'месяц', 'скоро', 'будет', 'будут', 'сегодня', 'завтра', 'выходн'];
+const BIRTHDAY_FILLER_RU = ['чьи', 'чей', 'чья', 'кто', 'кого', 'есть', 'день', 'дня', 'дни', 'дней', 'рожд', 'родил', 'следующ', 'ближайш', 'эт', 'текущ', 'недел', 'месяц', 'скоро', 'впереди', 'будет', 'будут', 'сегодня', 'завтра', 'выходн'];
 
 /** When someone's birthday is, from my calendar, notes or posts, whose birthdays come next, and whose are in a month:
  * "whose birthday is in March?", "any birthdays next month?". */
@@ -976,14 +1009,14 @@ const birthday: Shape = (found, reading) => {
   if (!has('\\bbirthdays?\\b|\\bwho\\s+(?:was|were|is)\\s+born\\b', text) && !hasR(`${RB}(?:день|дня|дне|дни|дней)\\s+рождени|${RB}кто\\s+родил`, text)) return null;
   if (reading.people.length > 1) return null;
   const mine = has('\\bmy\\s+birthday\\b|\\bwas\\s+i\\s+born\\b', text) || hasR(`${RB}(?:мой\\s+день\\s+рождени|у\\s+меня\\s+день\\s+рождени|я\\s+родил)`, text);
-  const coming = has('\\b(?:coming|next|upcoming|soon)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|будет)`, text);
+  const coming = has('\\b(?:coming|next|upcoming|soon|ahead)\\b', text) || hasR(`${RB}(?:скоро|ближайш|следующ|впереди|будет)`, text);
   const askedWhen = has('\\bwhen\\b|\\bwhat\\s+(?:day|date)\\b|\\bwhich\\s+day\\b', text) || hasR(`${RB}(?:когда|какого\\s+числа)`, text);
   const inLaw = /(?<![\p{L}])((?:mother|father|sister|brother|son|daughter|mom|dad)[- ]in[- ]law)/u.exec(reading.asked ?? text)?.[1]?.replace(/ /g, '-').replace('mom-', 'mother-').replace('dad-', 'father-');
   if (inLaw) {
     const theirs = found.find((entry) => BIRTHDAY_KINDS.includes(entry.kind) && entry.day.length === 10 && casefold(entry.text).replace(/ /g, '-').includes(inLaw) && maybeBirthday(entry.text));
     return theirs ? null : { text: `My ${inLaw}'s birthday isn't in my data.`, records: [], alone: true };
   }
-  const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading);
+  const name = reading.people.length ? reading.people[0] : mine ? 'me' : askedAbout(reading) ?? (russian ? onlyThere(found, reading) : null);
   // "annas birthday" asks when it is
   const bare = name !== null && !/(?<![\p{L}\p{N}_])(?:what|how|where|who|which|did|do|was|were|had|что|как|где|кто|чем|какой)(?![\p{L}\p{N}_])/u.test(text) && !reading.times.length && !reading.vague
     && !(russian ? leftoverRu(reading, ['день', 'дня', 'рожден'], [name]) : leftover(reading, ['birthday', 'birthdays', 'bday'], [name])).length;
@@ -1001,7 +1034,7 @@ const birthday: Shape = (found, reading) => {
           records: [maybe.entry],
         };
       }
-      return { text: russian ? (ru.declines(name) ? `Дня рождения ${ru.personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true, birthdayOf: name };
+      return { text: russian ? ru.noBirthday(name) : `${capital(whoSaid(name))}'s birthday isn't in my data.`, records: [], alone: true, birthdayOf: name };
     }
     const [first] = told;
     const where = SOURCE.get(first.entry.kind) ?? ['my records', 'моих записей'];
@@ -1034,6 +1067,7 @@ const birthday: Shape = (found, reading) => {
   for (const told of birthdays(found, reading.chats)) {
     if (told.who === 'me') continue;
     if (leftOut.size && [...whoIs(told.who)].some((word) => leftOut.has(word))) continue;
+    if (reading.died?.(told.who, told.entry.kind === 'chat' ? told.entry.day : '')) continue;
     const key = full.get(casefold(told.who)) ?? [...whoIs(told.who)].sort()[0]; // "Anna" of my calendar is Anna Berg of my chats
     const had = eachOne.get(key);
     if (!had || byTrust(told, had) < 0) eachOne.set(key, told);
@@ -1261,7 +1295,13 @@ const whyMoved: Shape = (found, reading) => {
 const homesShape: Shape = (found, reading) => {
   const { text } = reading;
   const russian = Boolean(reading.russian);
-  if (russian) {
+  // "when did I live in Berlin?", "since what year do I live there": the home that is named, and nothing when it never was one
+  const whenThere = russian
+    ? hasR(`${RB}(?:когда|с\\s+какого\\s+(?:года|времени|месяца)|с\\s+каких\\s+пор|в\\s+как(?:ом\\s+году|их\\s+годах|ие\\s+годы))\\s+(?:${L}+\\s+)?(?:я|мы)\\s+(?:${L}+\\s+)?(?:жил[аи]?|живу|жив[её]м)\\s+(?:во?|на)(?!${L})`, text)
+    : has('\\b(?:when|since\\s+what\\s+year|(?:what|which)\\s+(?:years?|months?))\\s+(?:did|do|have|was|were|am|are)\\s+(?:i|we)\\s+(?:\\w+\\s+)?(?:live|lived|living)\\s+in\\b', text);
+  if (whenThere) {
+    // read below, for one place
+  } else if (russian) {
     if (!hasR(`${RB}где\\s+(?:${L}+\\s+){0,2}(?:жил|живу|живет|дом)`, text)) return null;
   } else if (!has('\\bwhere\\b|\\b(?:what|which)\\s+(?:city|town)\\b', text) || !has('\\b(?:live|lived|living|home|homes)\\b', text)) return null;
   if (reading.people.length || reading.vague || reading.times.length > 1) return null;
@@ -1269,6 +1309,10 @@ const homesShape: Shape = (found, reading) => {
   for (const entry of found) {
     const said = entry.kind === 'home' ? HOME.exec(entry.text) : null;
     if (said) runs.push([said[1], monthFrom(said[2]) as number, monthFrom(said[3]) as number, entry]);
+  }
+  if (whenThere) {
+    const asked = ru.plain(text);
+    runs = runs.filter(([place]) => asked.includes(ru.plain(casefold(place))) || (russian && ru.townSpellings(place).some((name) => asked.includes(ru.plain(casefold(ru.placeIn(name) ?? name))))));
   }
   if (!runs.length) return null;
   const end = dataEnd(found, dayOf(reading)) as number;
@@ -1286,7 +1330,7 @@ const homesShape: Shape = (found, reading) => {
     return { text: `${capital(during(time[0]))} I lived in ${places}.`, records: runs.map((run) => run[3]) };
   }
   // "Where do I live?" asks for one home, the one I have now; "Where have I lived?" for all of them
-  if (russian ? hasR(`${RB}живу`, text) : has('\\bdo\\s+(?:i|we)\\s+live\\b', text)) runs = runs.slice(-1);
+  if (!whenThere && (russian ? hasR(`${RB}живу`, text) : has('\\bdo\\s+(?:i|we)\\s+live\\b', text))) runs = runs.slice(-1);
   // "since" reads as "to now": only when my data reaches the month before this one; else it says where my data ends
   const stale = end < reading.today - 1;
   const parts = runs.map(([place, first, last]) => {
@@ -1592,9 +1636,9 @@ const photosInPlace: Shape = (found, reading) => {
   const counting = has('\\bhow\\s+many\\b|\\bnumber\\s+of\\b', text) || hasR(`${RB}сколько`, text);
   const photos = has('\\b(?:photos?|pictures?)\\b', text) || hasR(`${RB}(?:фото|фотк|снимк|снимок)`, text);
   if (!counting || !photos || reading.people.length || reading.times.length || reading.vague) return null;
-  const rest = new Set(russian ? leftoverRu(reading, COUNTED_RU) : leftover(reading, ['photo', 'photos', 'picture', 'pictures', 'take', 'took', 'have', 'has']));
+  const rest = new Set((russian ? leftoverRu(reading, COUNTED_RU) : leftover(reading, ['photo', 'photos', 'picture', 'pictures', 'take', 'took', 'have', 'has'])).map(ru.plain));
   if (!rest.size) return null;
-  const wordsIn = (name: string) => (name.match(WORD) ?? []).map(casefold);
+  const wordsIn = (name: string) => [...placeWords([name])];
   const named = new Set<string>();
   let label: string | null = null;
   for (const trip of trips(found)) {
@@ -1974,8 +2018,8 @@ const talkedOnly = (reading: Reading) =>
   onlyKinds(reading, ['person', 'messages']) &&
   !(reading.russian ? leftoverRu(reading, [...TALK_RU, ...TALKED_RU], reading.people) : leftover(reading, [...CHANGED_WORDS, ...TALKED], reading.people)).length;
 
-/** "мы с мамой", or "Anna Berg и я" for a name that doesn't decline. */
-const weRu = (name: string) => (ru.declines(name) ? `мы с ${ru.personRu(name, 2)}` : `${name} и я`);
+/** A sentence on the two of us: "Мы с мамой написали…", or "Катя Орлова: мы написали…" for a name that doesn't decline. */
+const weRu = (name: string, say: (we: string) => string) => (ru.declines(name) ? capital(say(`мы с ${ru.personRu(name, 2)}`)) : `${name}: ${say('мы').replace(': ', ', ')}`);
 
 /** A month with one person: at least and at most how many messages, and its line. */
 type With = [low: number, high: number, entry: Entry];
@@ -2110,8 +2154,8 @@ const talkedIn: Shape = (found, reading) => {
   if (often && !reading.times.length && begin > time[0]) then = russian ? `с ${ru.OF_MONTHS[begin % 12]} ${Math.floor(begin / 12)} года` : `since ${monthSaid(begin)}`; // we began to write within those months
   const ends = last < span[1] && last < Math.min(time[1], now) + (reading.times.length ? 0 : 1) ? ` ${russian ? ownCopyRu(name, last) : ownCopy(name, last)}` : '';
   if (russian) {
-    const said = `${weRu(name)} написали друг другу ${boundedRu(low, high)} ${then}${each}${sides(reading)}.${ends}`;
-    return { text: often ? capital(said) : `Да, ${said}`, records };
+    const said = weRu(name, (we) => `${we} написали друг другу ${boundedRu(low, high)} ${then}${each}${sides(reading)}.`);
+    return { text: `${often ? said : ru.declines(name) ? `Да, м${said.slice(1)}` : `Да. ${said}`}${ends}`, records };
   }
   const said = `${name} and I wrote ${bounded(low, high)} ${then}${each}${sides(reading)}.${ends}`;
   return { text: often ? said : `Yes, ${said}`, records };
@@ -2191,19 +2235,19 @@ const comparePerson: Shape = (found, reading) => {
   if (outOf) {
     // my chats don't reach one of the two times
     const n = 1 - outOf[0];
-    return { text: russian ? `${outOf[1]} ${capital(labels[n])} ${weRu(name)} написали друг другу ${boundedRu(low[n], high[n])}.` : `${outOf[1]} ${capital(labels[n])} ${name} and I wrote ${bounded(low[n], high[n])} to each other.`, records };
+    return { text: russian ? `${outOf[1]} ${weRu(name, (we) => `${labels[n]} ${we} написали друг другу ${boundedRu(low[n], high[n])}.`)}` : `${outOf[1]} ${capital(labels[n])} ${name} and I wrote ${bounded(low[n], high[n])} to each other.`, records };
   }
   const ends = last < span[1] && (!reading.times.length || last < Math.min(times[1][2], today) - 1) ? ` ${russian ? ownCopyRu(name, last) : ownCopy(name, last)}` : cutShort(found, 'messages', times[1], reading);
   const ongoing = times.map((time) => reading.times.length > 0 && time[2] >= today && !reading.gone?.(name)); // never "so far" of someone who has died
   if (low[0] === high[0] && low[1] === high[1] && low[0] === low[1]) {
-    if (russian) return { text: `${capital(weRu(name))} писали друг другу поровну ${labels[0]} и ${labels[1]}: по ${plenty(low[0], 'сообщению', 'сообщения', 'сообщений')}.${ends}`, records };
+    if (russian) return { text: `${weRu(name, (we) => `${we} писали друг другу поровну ${labels[0]} и ${labels[1]}: по ${plenty(low[0], 'сообщению', 'сообщения', 'сообщений')}.`)}${ends}`, records };
     return { text: `As many messages with ${name} ${labels[0]} as ${labels[1]}: ${thousands(low[0])} each.${ends}`, records };
   }
   const most = low[0] > high[1] ? 0 : low[1] > high[0] ? 1 : null;
   if (most === null) {
     // a month names only the people I wrote with most, so neither number is sure
     const [a, b] = reading.times.length === 2 ? [0, 1] : [1, 0]; // "do I talk to Leo less" is about now
-    if (russian) return { text: `${capital(labels[a])} ${weRu(name)} написали друг другу ${boundedRu(low[a], high[a])}, ${labels[b]} ${boundedRu(low[b], high[b], true, false)}.${ends}`, records };
+    if (russian) return { text: `${weRu(name, (we) => `${labels[a]} ${we} написали друг другу ${boundedRu(low[a], high[a])}, ${labels[b]} ${boundedRu(low[b], high[b], true, false)}.`)}${ends}`, records };
     return { text: `${capital(labels[a])} ${name} and I wrote ${bounded(low[a], high[a])} to each other, and ${labels[b]} ${bounded(low[b], high[b], true, false)}.${ends}`, records };
   }
   const lead = reading.times.length === 2 ? most : 1; // "do I talk to Leo less" is about now
@@ -2212,7 +2256,7 @@ const comparePerson: Shape = (found, reading) => {
   if (russian) {
     const first = `${ongoing[lead] ? (more ? 'уже ' : 'пока ') : ''}${boundedRu(low[lead], high[lead], more)}`;
     const second = `${ongoing[other] ? 'пока ' : ''}${boundedRu(low[other], high[other], !more, !high[lead])}`;
-    return { text: `${capital(weRu(name))} ${more ? 'больше' : 'меньше'} писали друг другу ${labels[lead]}: ${first}, а ${labels[other]} ${second}.${ends}`, records };
+    return { text: `${weRu(name, (we) => `${we} ${more ? 'больше' : 'меньше'} писали друг другу ${labels[lead]}: ${first}, а ${labels[other]} ${second}.`)}${ends}`, records };
   }
   const first = `${bounded(low[lead], high[lead], more)}${ongoing[lead] ? ' so far' : ''}`;
   const second = bounded(low[other], high[other], !more, !high[lead]);
@@ -2298,13 +2342,13 @@ const bestYear: Shape = (found, reading) => {
         const latest = Math.max(...tied);
         if (russian) {
           const each = byYear ? plenty(tied.length, 'год', 'года', 'лет') : plenty(tied.length, 'месяц', 'месяца', 'месяцев');
-          return { text: `Больше всего ${weRu(name)} писали друг другу по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}, и так было ${each}. Последний раз ${byYear ? `в ${latest} году` : ru.during(latest, latest)}.`, records: backing };
+          return { text: `${weRu(name, (we) => `больше всего ${we} писали друг другу по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}, и так было ${each}.`)} Последний раз ${byYear ? `в ${latest} году` : ru.during(latest, latest)}.`, records: backing };
         }
         return { text: `${name} and I wrote most in ${count(tied.length, byYear ? 'year' : 'month')}, ${count(top, 'message')} each. The latest was ${byYear ? latest : monthSaid(latest)}.`, records: backing };
       }
       if (russian) {
         const then = byYear ? `в ${ru.inWords(tied.map(String))} годах` : ru.inWords(tied.map((time) => ru.during(time, time)));
-        return { text: `Больше всего ${weRu(name)} писали друг другу ${then}: по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}.`, records: backing };
+        return { text: weRu(name, (we) => `больше всего ${we} писали друг другу ${then}: по ${plenty(top, 'сообщению', 'сообщения', 'сообщений')}.`), records: backing };
       }
       return { text: `${name} and I wrote most in ${joined(tied.map((time) => (byYear ? String(time) : monthSaid(time))))}: ${count(top, 'message')} each.`, records: backing };
     }
@@ -2313,7 +2357,7 @@ const bestYear: Shape = (found, reading) => {
     if (!chosen.length) return null;
     if (russian) {
       const then = byYear ? `в ${chosen[0]} году` : ru.during(chosen[0], chosen[0]);
-      said = `Больше всего ${weRu(name)} писали друг другу ${then}: ${plenty(lowOf(chosen[0]), 'сообщение', 'сообщения', 'сообщений')}.`;
+      said = weRu(name, (we) => `больше всего ${we} писали друг другу ${then}: ${plenty(lowOf(chosen[0]), 'сообщение', 'сообщения', 'сообщений')}.`);
       rest = chosen.slice(1).map((time) => `${byYear ? time : ru.monthLabel(time)} (${ru.thousandsRu(lowOf(time))})`);
     } else {
       said = `${name} and I wrote most in ${byYear ? chosen[0] : monthSaid(chosen[0])}: ${count(lowOf(chosen[0]), 'message')}.`;
@@ -2391,11 +2435,11 @@ const YEAR_TALK = new Set(['what', 'which', 'year', 'years', 'month', 'months', 
 /** "to" a place in Russian (answers.py: place_to): "Lisbon" → "в Лиссабон", "Japan" → "в Японию", "Tokyo" → "в Токио". */
 function placeTo(name: string): string {
   const said = ru.placeRu(name);
-  if (said.includes(' ') || said.includes('-') || !ru.isCyrillic(said)) return `в ${said}`;
-  if (said.endsWith('ия')) return `в ${said.slice(0, -1)}ю`;
-  if (said.endsWith('а')) return `в ${said.slice(0, -1)}у`;
-  if (said.endsWith('я')) return `в ${said.slice(0, -1)}ю`;
-  return `в ${said}`;
+  const at = /^(?:во|на)(?= )/u.exec(ru.placeIn(name) ?? '')?.[0] ?? 'в'; // «на Бали», «во Францию»
+  if (!ru.isCyrillic(said) || said === said.toUpperCase()) return `${at} ${said}`;
+  const each = (word: string) => /^(?:Папуа|Самоа|Никарагуа|Антигуа|Тонга)$/u.test(word) ? word : word.endsWith('ая') ? `${word.slice(0, -2)}ую` : word.endsWith('а') ? `${word.slice(0, -1)}у` : word.endsWith('я') ? `${word.slice(0, -1)}ю` : word;
+  const dash = said.includes(' ') ? 0 : said.lastIndexOf('-') + 1; // of «Коста-Рика» only the end changes
+  return `${at} ${said.slice(0, dash)}${said.slice(dash).split(' ').map(each).join(' ')}`;
 }
 
 /** "once", "twice", "3 times". */
@@ -2416,17 +2460,12 @@ const atPlace: Shape = (found, reading) => {
   const rest = (russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK)).filter((word) => !whichYear || !YEAR_TALK.has(word));
   if (!(days || counting || askedWhen) || !rest.length || reading.kinds.some((kind) => kind !== 'trip')) return null;
   if (counting && !reading.kinds.includes('trip') && !has('\\b(?:trips?|visit\\w*)\\b', text)) return null;
-  if (has('\\b(?:first|last|latest|longest|shortest)\\b', text) || hasR(`${RB}(?:перв|последн|длинн|коротк)`, text)) return null; // tripShape says those
+  if (has('\\b(?:first|last|latest|longest|shortest)\\b', text) || hasR(`${RB}(?:перв|впервые|последн|длинн|коротк)`, text)) return null; // tripShape says those
   if (reading.times.length > 1) return null;
   const time = reading.times.length === 1 ? reading.times[0] : null;
-  const wordsIn = (names: string[]) => new Set(names.flatMap((name) => (name.match(WORD) ?? []).map(casefold)));
-  const every = trips(found).filter((trip) => {
-    if (time && !inside(trip.entry, time[1], time[2])) return false;
-    const have = wordsIn([...trip.places, ...trip.countries]);
-    return rest.every((word) => have.has(word));
-  });
-  if (!every.length) return null;
-  const named = [...new Set(every.flatMap((trip) => [...trip.places, ...trip.countries]).filter((name) => [...wordsIn([name])].some((word) => rest.includes(word))))];
+  const to = tripsTo(trips(found).filter((trip) => !time || inside(trip.entry, time[1], time[2])), rest);
+  if (!to) return null;
+  const { every, named } = to;
   const label = joined(named);
   const records = every.map((trip) => trip.entry);
   const months = every.map((trip) => monthsOf(trip.entry.day)[0]);
@@ -2472,7 +2511,7 @@ const whereTrips: Shape = (found, reading) => {
   if ((russian ? leftoverRu(reading, PLACE_TALK_RU) : leftover(reading, PLACE_TALK)).length) return null;
   const time = inTime(reading, found);
   if (!time) return null;
-  const every = trips(found).filter((trip) => overlaps(trip.entry, time[1], time[2]));
+  const every = trips(found).filter((trip) => overlaps(trip.entry, time[1], time[2]) || overlaps({ ...trip.entry, day: lastDay(trip) }, time[1], time[2]));
   if (every.length) {
     const records = every.map((trip) => trip.entry);
     if (russian) {
@@ -2558,11 +2597,21 @@ const howManyPeople: Shape = (found, reading) => {
 /** "When did I move to Lisbon?": the months my homes there begin. */
 const whenMoved: Shape = (found, reading) => {
   const { text } = reading;
-  if (reading.russian || !has('\\bwhen\\b', text) || !has('\\bi\\s+(?:first\\s+)?(?:move|moved)\\s+(?:back\\s+)?to\\b', text)) return null;
+  const russian = Boolean(reading.russian);
+  if (russian ? !hasR(`${RB}когда(?!${L})(?:.*\\s)?(?:переехал[аи]?|переезжал[аи]?|перебрал(?:ась|ся|ись))\\s+(?:обратно\\s+|снова\\s+)?(?:во?|на)(?!${L})`, text)
+    : !has('\\bwhen\\b', text) || !has('\\b(?:i|we)\\s+(?:first\\s+)?(?:move|moved)\\s+(?:back\\s+)?to\\b', text)) return null;
   const runs = found.filter((entry) => entry.kind === 'home').flatMap((entry) => { const said = HOME.exec(entry.text); return said ? [{ place: said[1], first: monthFrom(said[2]) as number, entry }] : []; }).sort((a, b) => a.first - b.first);
-  const there = runs.filter(({ place }) => text.includes(casefold(place)));
+  const asked = ru.plain(text);
+  const there = runs.filter(({ place }) => asked.includes(ru.plain(casefold(place))) || (russian && ru.townSpellings(place).some((name) => asked.includes(ru.plain(casefold(placeTo(name)))))));
   if (!there.length) return null;
   const [one] = there;
+  if (russian) {
+    const [months, begins] = [there.map(({ first }) => ru.inMonth(first)), `Мои данные начинаются ${ru.inMonth(one.first)}, и мой дом уже был ${ru.placeIn(one.place) ?? `в ${one.place}`}.`];
+    const verb = past(reading, 'Я переехала', 'Я переехал');
+    const moved = (every: string[]) => (verb ? `${verb} ${placeTo(one.place)} ${every[0]}` : `Мой переезд ${placeTo(one.place)}: ${every[0]}`) + (every.length > 1 ? `, и снова ${ru.inWords(every.slice(1))}` : '') + '.';
+    if (one !== runs[0]) return { text: moved(months), records: there.map(({ entry }) => entry) };
+    return { text: there.length === 1 ? begins : `${begins} И снова ${ru.inWords(months.slice(1))}.`, records: there.map(({ entry }) => entry) };
+  }
   if (one === runs[0]) return there.length === 1 ? { text: `My data begins in ${monthSaid(one.first)}, when ${one.place} was already my home.`, records: [one.entry] } : { text: `I moved back to ${one.place} in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}. It was my home already when my data begins, in ${monthSaid(one.first)}.`, records: there.map(({ entry }) => entry) };
   return { text: `I moved to ${one.place} in ${monthSaid(one.first)}${there.length > 1 ? `, and again in ${joined(there.slice(1).map(({ first }) => monthSaid(first)))}` : ''}.`, records: there.map(({ entry }) => entry) };
 };
@@ -2648,6 +2697,8 @@ const toldOnly: Shape = (found, reading) => {
 };
 
 const LIVE_WITH = /(?<![\p{L}\p{N}_])(?:moved\s+in\s+with|live\s+with|living\s+with|съехал\p{L}*|переехал\p{L}*\s+к|живу\s+с|живём\s+с|живем\s+с)(?![\p{L}\p{N}_])/iu;
+/** A later line of mine with their name that tells of an end: then I don't live with them any more. */
+const ENDED_WITH = /(?<![\p{L}\p{N}_])(?:died|dead|death|passed\s+away|funeral|buried|cremat\p{L}*|broke\s+up|split\s+up|breakup|left\s+me|moved\s+out|divorc\p{L}*|separat\p{L}*|умер\p{L}*|похорон\p{L}*|не\s+стало|погиб\p{L}*|скончал\p{L}*|расстал\p{L}*|разошл\p{L}*|развел\p{L}*|уш(?:ел|ёл|ла)\s+от\s+меня|съехал[аи]?(?!\p{L}))(?![\p{L}\p{N}_])/iu;
 const SAW_EN = "\\bwhen\\b.*\\blast\\b.*\\b(?:see|saw|seen|visit|visited)\\b|\\blast\\s+time\\s+i\\s+(?:saw|visited)\\b|\\bwhen\\s+did\\s+i\\s+(?:last\\s+)?(?:see|visit)\\b";
 const SAW_RU = `${RB}(?:когда\\s+я\\s+(?:в\\s+)?последний\\s+раз\\s+(?:видел|виделась|виделся|был[аи]?\\s+у|навещал)|когда\\s+я\\s+видел${L}*\\s+${L}+\\s+последний)`;
 
@@ -2668,16 +2719,17 @@ const lastSaw: Shape = (found, reading) => {
   const person = people(found).find((one) => one.name === name);
   if (!person) return null;
   const notes = found.filter((entry) => MY_WORDS.includes(entry.kind) && namesIn(entry.text, name));
-  const home = notes.filter((entry) => LIVE_WITH.test(entry.text)).pop();
+  const at = notes.findLastIndex((entry) => LIVE_WITH.test(entry.text) && !ENDED_WITH.test(entry.text));
+  const home = at < 0 || reading.lost?.(name) || notes.slice(at + 1).some((entry) => ENDED_WITH.test(entry.text)) ? undefined : notes[at];
   if (home) {
     const day = when(home.day);
     return {
-      text: russian ? `${ru.declines(name) ? `Я живу с ${ru.personRu(name, 2)}` : `${name} и я живём вместе`}: мы съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
+      text: russian ? ru.declines(name) ? `Я живу с ${ru.personRu(name, 2)}: мы съехались ${ru.date(day)}.` : `${name}: мы живём вместе, съехались ${ru.date(day)}.` : `I live with ${name}: we moved in together on ${day}.`,
       records: [home, person.entry],
     };
   }
   const last = (PERSON.exec(person.entry.text) as RegExpExecArray)[3];
-  const latest = notes[notes.length - 1];
+  const latest = notes.findLast((entry) => !LIVE_WITH.test(entry.text)); // "Moved in with Leo" is no answer to it
   return {
     text: russian
       ? `${ru.declines(name) ? `В моих данных нет нашей последней встречи с ${ru.personRu(name, 2)}.` : `${name}: нашей последней встречи в моих данных нет.`} Последнее сообщение: ${ru.date(last)}.`
@@ -2702,7 +2754,8 @@ const bestFriend: Shape = (found, reading) => {
       return { text: russian ? `По моим словам, ${said[1]}: «${said[2]}».` : `In my own words, ${said[1]} is “${said[2]}.”`, records: [entry] };
     }
   }
-  const most = people(found).filter((one) => isPerson(one.name)).sort((a, b) => b.messages - a.messages)[0];
+  // on the phone nobody who has died, or whose last words with me were a quarrel (asked.ts)
+  const most = people(found).filter((one) => isPerson(one.name) && !reading.leftOut?.(one.name)).sort((a, b) => b.messages - a.messages)[0];
   if (!most) return null;
   return {
     text: russian
@@ -2714,6 +2767,15 @@ const bestFriend: Shape = (found, reading) => {
 
 const STARTED = /^Started as (.+?) at (.+)$/u;
 const LEFT = /^Left (.+)$/u;
+
+/** Whether a question names this place of work, in any form: «в Северной верфи» for «Северная верфь». */
+function namesWork(asked: string, at: string): boolean {
+  const words = (text: string) => ru.plain(casefold(text)).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const typed = words(asked);
+  const like = (one: string, word: string) => one === word || (ru.isCyrillic(word) && word.length >= 4 && one.length >= word.length - 1 && one.length <= word.length + 2 && one.startsWith(word.slice(0, -2)));
+  const named = words(at).filter((word) => word.length > 2);
+  return named.length > 0 && named.every((word) => typed.some((one) => like(one, word)));
+}
 
 /** "Where do I work?": my latest job that LinkedIn doesn't say I left, said as LinkedIn's (I may have left and never
  * closed it there), and the ones before it, newest first. */
@@ -2732,7 +2794,11 @@ const work: Shape = (found, reading) => {
     ? hasR(`${RB}(?:уволил(?:ся|ась)|уш(?:ел|ла)\\s+с\\s+(?:(?:последней|прошлой|старой)\\s+)?работы)(?!${L})`, ru.fold(asked))
     : has('\\b(?:did|have|had)\\s+i\\s+(?:(?:ever|last|just|really|actually)\\s+)*(?:leave|left|quit)\\s+(?:my|the|that)\\s+(?:(?:last|old|previous)\\s+)?job\\b', asked)) &&
     !has('\\bwhy\\b', asked) && !hasR(`${RB}(?:почему|зачем)|${L}{3}.*${RB}когда(?!${L})`, asked);
-  if (!((asks && !reading.times.length) || moved || gone) || reading.people.length) return null;
+  // "when did I work at Studio Kran?", «кем я работал в Северной верфи»: the job there, and never another one
+  const there = russian
+    ? hasR(`${RB}(?:(?:когда|с\\s+какого\\s+года|в\\s+как(?:ом\\s+году|их\\s+годах)|кем)\\s+(?:я\\s+)?работа(?:л|ла|ю)|как(?:ая|ой)\\s+у\\s+меня\\s+(?:была\\s+)?(?:работа|должность))\\s+(?:во?|на)\\s+(?!\\d)`, asked)
+    : has('\\b(?:when|(?:what|which)\\s+years?)\\s+(?:did|have)\\s+i\\s+(?:work|worked)\\s+(?:at|for)\\b|\\bwhat(?:[\'’]?s|\\s+is|\\s+was)\\s+my\\s+(?:job|role|position|title)\\s+at\\b', asked);
+  if (!(there || (asks && !reading.times.length) || moved || gone) || reading.people.length) return null;
   const lines = found.filter((entry) => entry.kind === 'LinkedIn' && (STARTED.test(entry.text) || LEFT.test(entry.text)));
   const jobs: { role: string; at: string; entry: Entry; left: Entry | null }[] = [];
   for (const entry of lines) {
@@ -2745,6 +2811,17 @@ const work: Shape = (found, reading) => {
     }
   }
   if (!jobs.length) return null;
+  if (there) {
+    const some = jobs.filter(({ at }) => namesWork(asked, at));
+    if (!some.length) return null;
+    const list = some[0].entry.list;
+    const said = some.map(({ role, entry, left }) => russian
+      ? `${role}, ${left ? ru.during(monthNumber(entry.day), monthNumber(left.day)) : `с ${ru.OF_MONTHS[monthNumber(entry.day) % 12]} ${entry.day.slice(0, 4)} года`}`
+      : `as ${role} ${left ? `from ${when(entry.day)} to ${when(left.day)}` : `since ${when(entry.day)}`}`);
+    const records = some.flatMap(({ entry, left }) => [entry, ...(left ? [left] : [])]).reverse();
+    if (russian) return { text: `По ${list ? 'моему списку работ' : 'LinkedIn'}, ${some[0].at}: ${said.join('; ')}.`, records };
+    return { text: `${list ? 'My list of jobs says' : 'LinkedIn says'} ${some.at(-1)?.left ? 'I worked' : "I've worked"} at ${some[0].at} ${said.join(', then ')}.`, records };
+  }
   if (gone) {
     const old = jobs.findLast((one) => one.left);
     if (!old) return null;
@@ -2984,7 +3061,8 @@ const wholeTime: Shape = (found, reading) => {
   let time = inTime(reading, found);
   if (time === false) return null;
   if (time === null) {
-    if (!has(MY_YEAR, asked)) return null;
+    // "what was my best year" asks which one: this one is no answer to that
+    if (!has(MY_YEAR, asked) || (russian ? hasR(YEAR_ASKED_RU, asked) && hasR(RANKED_RU, asked) : has(YEAR_ASKED, asked) && has(RANKED, asked))) return null;
     const year = Math.floor(reading.today / 12) - (reading.today % 12 < 2 ? 1 : 0);
     time = [String(year), year * 12, year * 12 + 11];
   }
@@ -3122,15 +3200,16 @@ const withPersonRu: Shape = (found, reading) => {
   if (time === false) return null;
   if (time === null) {
     const person = people(found).find((one) => one.name === name);
-    return person ? { text: `${ru.declines(name) ? `Мы с ${ru.personRu(name, 2)}` : `${name} и я: мы`} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`, records: [person.entry] } : null;
+    return person ? { text: weRu(name, (we) => `${we} написали друг другу ${many(person.messages, ...MESSAGES_RU)}${sides(reading)}.`), records: [person.entry] } : null;
   }
   const counted = messagesBetween(found, time[1], time[2]);
   if (!counted || !counted.low.has(name)) return null;
   if (!counted.high.get(name)) return noneWith(found, name, [time], [saidDuring(time)], true);
+  if (!counted.low.get(name)) return null; // "не меньше 0" says nothing
   const low = counted.low.get(name) as number;
   const number_ = low === counted.high.get(name) ? many(low, ...MESSAGES_RU) : `не меньше ${many(low, 'сообщения', 'сообщений', 'сообщений')}`;
   const theirs = counted.lines.filter((entry) => (items(entry.text) ?? []).some(([said]) => said === name));
-  return { text: `${capital(saidDuring(time))} ${ru.declines(name) ? `мы с ${ru.personRu(name, 2)}` : `${name} и я`} написали друг другу ${number_}${sides(reading)}.`, records: theirs };
+  return { text: weRu(name, (we) => `${saidDuring(time)} ${we} написали друг другу ${number_}${sides(reading)}.`), records: theirs };
 };
 
 const firstOrLastRu: Shape = (found, reading) => {
@@ -3159,10 +3238,11 @@ function tripSaidRu(trip: Trip): string {
 
 const TRIP_WORDS_RU = ['стран', 'поездк', 'поездок', 'путешеств', 'отпуск', 'ездил', 'съездил', 'посетил', 'побывал', 'был', 'летал', 'отдыхал'];
 
+const TIME_IN_RU = `${B}(?:перв${LETTER}*|последн${LETTER}*)\\s+раз\\s+(?:(?:я|мы)\\s+)?(?:был${LETTER}*\\s+)?(?:в|во|на)\\s`;
 const tripRu: Shape = (found, reading) => {
   const { text } = reading;
   const countries = hasRu(`${B}стран`, text);
-  if (!countries && !reading.kinds.includes('trip') && !hasRu(`${B}(?:поездк|поездок|путешеств|отпуск|скольк${LETTER}*\\s+(?:город|мест))`, text)) return null;
+  if (!countries && !reading.kinds.includes('trip') && !hasRu(`${B}(?:поездк|поездок|путешеств|отпуск|скольк${LETTER}*\\s+(?:город|мест))`, text) && !hasRu(TIME_IN_RU, text)) return null;
   if (!onlyKindsRu(reading, ['trip']) || reading.people.length) return null;
   const time = inTime(reading, found);
   if (time === false) return null;
@@ -3189,7 +3269,8 @@ const tripRu: Shape = (found, reading) => {
   }
   // what's left has to be in the trip: "моя последняя поездка в Лиссабон" (read as "lisbon")
   const rest = leftoverRu(reading, TRIP_WORDS_RU);
-  if (rest.length) every = every.filter((trip) => rest.every((word) => wordsOf(trip.entry.text).has(word)));
+  const to = rest.length ? tripsTo(every, rest) : null;
+  if (to) every = to.every;
   if (hasRu(`${B}сколько`, text)) {
     if (rest.length) return null;
     if (!every.length) return { text: opening(time, 'в моих записях нет поездок.'), records: [] };
@@ -3200,12 +3281,8 @@ const tripRu: Shape = (found, reading) => {
       records: [...every].reverse().map((trip) => trip.entry),
     };
   }
-  if (!every.length) return null;
-  let label = '';
-  if (rest.length) {
-    const named = every.flatMap((trip) => [...trip.places, ...trip.countries].filter((name) => rest.some((word) => wordsOf(name).has(word))));
-    label = ` ${ru.inWords([...new Set(named)].map(placeTo))}`;
-  }
+  if (!every.length || (rest.length && !to)) return null;
+  let label = to ? ` ${ru.inWords(to.named.map(placeTo))}` : '';
   if (time) label += ` ${saidDuring(time)}`;
   const picks: [string, boolean, string, string][] = [
     ['(?:длинн|долг|продолжительн)', true, 'Моя самая долгая поездка', 'Мои самые долгие поездки'],
@@ -3407,7 +3484,7 @@ const compareRu: Shape = (found, reading) => {
   return { text: said.join(' '), records: backing };
 };
 
-const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu, whenNote];
+const SHAPES_RU: Shape[] = [...EITHER, compareRu, whichYearRu, whoRu, withPersonRu, firstOrLastRu, tripRu, howManyRu, moodRu, trendRu, whenMoved, whenNote];
 
 /** The summary of the first shape that fits, or null (answers.py: summarize). `found` are the records without chat
  * lines; `reading` is how ask.ts read the question. "How many trips did I take in 2021 and 2022?" gets a sentence for

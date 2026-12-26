@@ -3,6 +3,8 @@
 // guessed. The words come from my notes, diary, posts, comments and Keep notes, the way Ask reads them.
 
 import { monthNumber, sentences, type Entry } from './ask.ts';
+import { when } from './dates.ts';
+import { quoteMark } from './markof.ts';
 import { marked, saidUnder, type Mine } from './mine.ts';
 
 /** Where I speak in my own voice (AI chats are left out: their titles are made by the AI). */
@@ -14,8 +16,17 @@ const end = `(?!${W})`;
 
 /** A note that starts with a step I took: "Started at the bookshop", "Moved in with Leo". */
 const STEP = new RegExp(
-  `^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
-    `переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)${end}`,
+  `^(?:(?:я|мы)\\s+)?(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|переехал|` +
+    `переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|(?:взял[аи]?|зав[её]л|завел[аи]) (?:${W}+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)${W}*)${end}`,
+  'iu',
+);
+
+/** "Moved a shelf", "Bought a kettle", "Left the keys at home", "Started reading": a step in words, and no big choice. */
+const SMALL = new RegExp(
+  `^(?:(?:я|мы)\\s+)?(?:moved\\s+(?:a|an|the|my|our|some|two|three|all|around|furniture|things)${end}(?!.*${start}(?:life|office|abroad|city|country|town)${end})|` +
+    `bought${end}(?!.*${start}(?:first|house|flat|apartment|home|land|plot|car|van|boat|farm|studio|cottage|cabin|garden|business|shop|piano|cello|violin|guitar|ring|tickets?|dog|cat|puppy|kitten|horse|camera|bike|motorbike|motorcycle)${end})|` +
+    `left\\s+(?:the|my|a|an|our)\\s+(?:keys?|umbrella|phone|wallet|bag|hat|scarf|gloves|glasses|coat|charger|lights?|door|window|oven|package|parcel|note|message|tip)${end}|started\\s+(?:reading|watching|cleaning|cooking|raining|snowing|the (?:car|engine|washing|washing machine|dishwasher|oven))${end}|signed\\s+(?:for|the\\s+(?:card|parcel))${end}|` +
+    `купил[аи]?${end}(?!.*${start}(?:перв|дом|квартир|комнат|машин|участ|дач|студи|земл|лодк|пианино|виолончел|скрипк|гитар|кольц|билет|собак|щен|кошк|кот|камер|велосипед|мотоцикл)))`,
   'iu',
 );
 
@@ -26,6 +37,9 @@ const CHOSE = new RegExp(
     `|${start}(?:я|мы)\\s+(?:решил${W}*|выбрал${W}*|уволил${W}*|согласил${W}*|отказал${W}*)`,
   'iu',
 );
+
+/** A job that was taken away is no choice of mine, whatever LinkedIn calls it. */
+const TAKEN = /(?<!\p{L})(?:(?:lost|losing) my (?:job|work|position)|laid off|layoffs?|(?:was|were|got|been) (?:fired|let go|sacked|made redundant)|let me go|closed (?:the|our) (?:studio|office|company|shop|team)|уволили|сократили|потерял\p{L}* работу|попал\p{L}* под сокращени\p{L}*)(?!\p{L})/iu;
 
 /** A sentence where I say what matters to me: "I want to lead projects of my own", "для меня важно". */
 const MATTERS = new RegExp(
@@ -44,6 +58,7 @@ const MATTERS_OR_BECAUSE = [
   'хоч', 'хот', 'нужно', 'люблю', 'верю', 'надеюсь', 'ценю', 'важно', 'горжусь', 'мечтаю', 'скучаю', 'потому что', 'чтобы',
 ];
 const CHOSE_ONE = ['decided', 'chose', 'quit', 'resigned', 'said yes', 'said no', 'accepted', 'turned down', 'gave up', 'handed in', 'решил', 'выбрал', 'уволил', 'согласил', 'отказал'];
+const TAKEN_ONE = ['lost my', 'losing my', 'laid off', 'layoff', 'fired', 'let go', 'let me go', 'sacked', 'redundant', 'closed', 'уволили', 'сократили', 'потерял', 'сокращени'];
 
 /**
  * Which of the lines have one of these pieces in them. All lines are searched as one long text, which a phone does many
@@ -85,7 +100,7 @@ export type Mind = { choices: Choice[]; values: Quote[] };
 
 /**
  * My big choices and what matters to me, oldest first (think.py: thinking). A choice is a step in my notes, a job
- * LinkedIn says I left, or a sentence where I say I chose; its `why` are my own sentences from the month before to the
+ * LinkedIn says I left (unless I wrote around then that I lost it), or a sentence where I say I chose; its `why` are my own sentences from the month before to the
  * month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
  * choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
  * LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
@@ -101,7 +116,7 @@ export function thinking(found: Entry[]): Mind {
     length += text.length + 1;
   }
   const all = low.join('\n');
-  const [telling, choosing] = [having(all, starts, MATTERS_OR_BECAUSE), having(all, starts, CHOSE_ONE)];
+  const [telling, choosing, losing] = [having(all, starts, MATTERS_OR_BECAUSE), having(all, starts, CHOSE_ONE), having(all, starts, TAKEN_ONE)];
   const own: [Entry, string][] = [];
   const mayChoose = new Set<Entry>();
   voiced.forEach((entry, i) => {
@@ -126,10 +141,11 @@ export function thinking(found: Entry[]): Mind {
   });
   type Near = { far: number; other: Entry; sentence: string; n: number };
   const steps: [Entry, Near[]][] = [];
+  const taken = new Set(voiced.filter((entry, i) => losing[i] && entry.day.length >= 7 && TAKEN.test(entry.text)).flatMap((entry) => [-1, 0, 1].map((off) => monthNumber(entry.day) + off)));
   for (const entry of found) {
     const step =
-      (entry.kind === 'my note' && STEP.test(entry.text)) ||
-      (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')) ||
+      (entry.kind === 'my note' && STEP.test(entry.text) && !SMALL.test(entry.text.split('\n')[0])) ||
+      (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !(entry.day.length >= 7 && taken.has(monthNumber(entry.day)))) ||
       (mayChoose.has(entry) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;
     const month = monthNumber(entry.day);
@@ -197,11 +213,18 @@ export function outsideCare(mind: Mind, held: (day: string) => boolean): Mind & 
 // ---------- my word on what shows ----------
 
 const NOT_THIS = 'think-not:';
-/** "Take it out": this line never shows here again. What I wrote stays where I wrote it. The words kept are the line. */
-export const notThisQuoteKey = (quote: Pick<Quote, 'day' | 'text'>) => `${NOT_THIS}${keyOf(quote)}`;
+/** "Take it out": this line never shows here again. What I wrote stays where I wrote it, and only there: the mark can't be read
+ * (markof.ts). */
+export const notThisQuoteKey = (quote: Pick<Quote, 'day' | 'text'>) => `${NOT_THIS}${quoteMark(quote.day, quote.text)}`;
 
-/** The lines I took out, as [the key to clear, the line], the last one first. */
-export const quotesOut = (marks: Mine): [key: string, line: string][] => saidUnder(marks, NOT_THIS).map(([key, line]): [string, string] => [`${NOT_THIS}${key}`, line]).reverse();
+/** The lines I took out, as [the key to clear, the line], the last one first. The line is read from `mind`; when it isn't there any more
+ * only its day is said. */
+export function quotesOut(marks: Mine, mind: Mind | null = null): [key: string, line: string][] {
+  const out = saidUnder(marks, NOT_THIS);
+  if (!out.length) return [];
+  const lines = new Map((mind ? [...mind.values, ...mind.choices.flatMap((choice) => [choice, ...choice.why])] : []).map((quote) => [quoteMark(quote.day, quote.text), quote.text] as const));
+  return out.map(([id]): [string, string] => [`${NOT_THIS}${id}`, lines.get(id) ?? `A line of ${when(id.split('#')[0])}`]).reverse();
+}
 
 /** The same reading without the lines I took out. A choice I took out goes with its reasons; a reason alone goes alone. */
 export function withoutOut<M extends Mind>(mind: M, marks: Mine): M {

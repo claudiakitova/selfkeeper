@@ -66,3 +66,13 @@ test('what I told it myself, in words and with no count', () => {
   assert.equal(toldLine(mine, 3, 1), 'What I told it myself: where I was born, where I lived, who people are to me, notes of my own and answers to its questions.');
   assert.equal(toldLine({ 'person:Leo Hart:quiet': 'yes' }, 0, 0), ''); // a mark isn't something I told it about my life
 });
+
+test('"Not my photos" is an answer: the next step is another one, and nothing says "not yet"', () => {
+  const no = { photos: { status: 'skip' as const, on: '2026-12-26' } };
+  const now = building(new Map([['WhatsApp chats', 1]]), false, no);
+  assert.ok(now.next && now.next.why !== 'photos');
+  assert.equal(inWords(now), 'WhatsApp is in');
+  assert.equal(now.total, SOURCES.length);
+  // once they are in they count again, whatever I said before
+  assert.equal(inWords(building(new Map([['WhatsApp chats', 1]]), true, no)), 'My photos and WhatsApp are in');
+});

@@ -49,7 +49,7 @@ Selfkeeper is not a medical device and does not diagnose, treat, cure, or preven
 
 - App icon (512 × 512): [play/icon-512.png](play/icon-512.png)
 - Feature graphic (1024 × 500): [play/feature-graphic.png](play/feature-graphic.png)
-- Phone screenshots (2 to 8): of the made-up life only, so your own stays out of the store. On an Android phone, tap "Skip", then "Look around a made-up life first", and take Me, Today, My story, a trip, People, an answer and the page for a hard day.
+- Phone screenshots (2 to 8): of the made-up life only, so your own stays out of the store. On an Android phone, tap "Skip", then "Look around a made-up life first", and take Me, My story, a trip, People, Today, an answer and the page for a hard day.
 
 ## Store settings
 
@@ -60,7 +60,7 @@ Selfkeeper is not a medical device and does not diagnose, treat, cure, or preven
 
 ## Release notes (500)
 
-The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day; and nothing is sent anywhere.
+The first version: your life on your phone, from your photos and the copies of your data you add. Three tabs: Me, My story and People; answers to your questions in a short sentence; a page for a hard day; and nothing is sent anywhere.
 
 # Play Console's questions (Policy → App content)
 

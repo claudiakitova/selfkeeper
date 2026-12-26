@@ -12,7 +12,10 @@ import { when } from './dates.ts';
 import { bornYear, typed, withTyping, type Typing } from './about.ts';
 import { homeRuns, type Home, type Life, type Note } from './life.ts';
 import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { kinOf, relationOf } from './kin.ts';
+import { wordOf } from './names.ts';
 import { isGone, isQuiet } from './people.ts';
+import { MAYBE_GONE, maybeGone } from './same.ts';
 import { chapters } from './story.ts';
 
 /** My own keys for what I said to a question besides an answer. All start with "ask:" (the lead may move them to mineKey). */
@@ -21,6 +24,8 @@ export const askKey = {
   on: (id: string) => `ask:on:${id}`,
   /** "Not today": the day I said it; the question comes back LATER_DAYS after */
   later: (id: string) => `ask:later:${id}`,
+  /** how many times I said "Not today" to it */
+  times: (id: string) => `ask:times:${id}`,
   /** "I'd rather not say": "yes"; the question never comes back */
   never: (id: string) => `ask:never:${id}`,
   /** the note of mine and the home my answer became (their ids), so correcting the answer corrects them too */
@@ -28,8 +33,10 @@ export const askKey = {
   home: (id: string) => `ask:home:${id}`,
 };
 
-/** A question I put off comes back after this many days. */
+/** A question I put off comes back after this many days, and one I put off three times only after a few months. */
 export const LATER_DAYS = 7;
+export const TIRED = 3;
+export const TIRED_DAYS = 120;
 /** Years before this age aren't asked about: nobody remembers being two. */
 export const REMEMBER_FROM = 6;
 /** A year with fewer things than this (photos, messages and posts together) and no note of mine has "only a line". */
@@ -240,7 +247,7 @@ export function gapQuestions(a: AskLife, mine: Mine, today = ''): Question[] {
   // is listed here, gently, but the card never asks it by itself (pickQuestion): only when I ask for another question.
   for (const person of a.people.slice(0, PEOPLE)) {
     const name = person.name;
-    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || isQuiet(mine, name)) continue;
+    if (person.messages < TALKED || said(mine, mineKey.personIs(name)) || isQuiet(mine, name) || maybeGone(mine, name)) continue;
     const gone = isGone(mine, name);
     out.push({
       id: `person:${name}`,
@@ -274,7 +281,7 @@ const dayNumber = (day: string) => Math.round(Date.UTC(Number(day.slice(0, 4)), 
 function closed(q: Question, mine: Mine, today: string): boolean {
   if (said(mine, mineKey.answer(q.id)) || said(mine, askKey.never(q.id))) return true;
   const later = said(mine, askKey.later(q.id));
-  return Boolean(later && /^\d{4}-\d\d-\d\d$/.test(later) && dayNumber(today) - dayNumber(later) < LATER_DAYS);
+  return Boolean(later && /^\d{4}-\d\d-\d\d$/.test(later) && dayNumber(today) - dayNumber(later) < (timesPutOff(q.id, mine) >= TIRED ? TIRED_DAYS : LATER_DAYS));
 }
 
 /** How many questions I've answered. */
@@ -331,8 +338,10 @@ export function pickQuestion(a: AskLife, mine: Mine, today: string, turn = 0, be
   return n % 2 === 0 ? (gap() ?? fixedOne()) : (fixedOne() ?? gap());
 }
 
-/** Whether a question is about someone I said has died. */
-export const aboutGone = (q: Question, mine: Mine) => Boolean(q.person && isGone(mine, q.person));
+/** Whether a question is about someone who has died, by a mark or by a line of mine: about a person, or about my parents. */
+export const aboutGone = (q: Question, mine: Mine) =>
+  q.person ? isGone(mine, q.person) || maybeGone(mine, q.person) : q.id === 'parents' && [...saidUnder(mine, 'person:').flatMap(([id]) => /^(.+):gone$/su.exec(id)?.[1] ?? []), ...saidUnder(mine, MAYBE_GONE).flatMap(([name, lost]) => (lost === 'over' ? [] : [name]))].some((name) => PARENTS.has(kinOf(wordOf(name)) ?? relationOf(said(mine, mineKey.personIs(name)) ?? '')?.kin ?? ''));
+const PARENTS = new Set(['Mom', 'Dad']);
 
 /**
  * Another question, when I open the question page and ask for one: the next open one I haven't been shown on this visit
@@ -400,15 +409,26 @@ export function doneWith(id: string, a: AskLife, mine: Mine, today: string): { q
   return { question, outcome: words ? 'answered' : said(mine, askKey.never(id)) ? 'never' : 'later', words };
 }
 
+/** How many times I said "Not today" to a question. */
+export const timesPutOff = (id: string, mine: Mine): number => Number(said(mine, askKey.times(id)) ?? 0) || 0;
+
 /** What "Not today" and "I'd rather not say" keep: [key, words] for setMine. */
-export function putOff(q: Question, today: string, never: boolean): [string, string][] {
-  return [never ? [askKey.never(q.id), 'yes'] : [askKey.later(q.id), today], [askKey.on(q.id), today]];
+export function putOff(q: Question, today: string, never: boolean, mine: Mine = {}): [string, string][] {
+  return [...(never ? [[askKey.never(q.id), 'yes']] : [[askKey.later(q.id), today], [askKey.times(q.id), String(timesPutOff(q.id, mine) + 1)]]) as [string, string][], [askKey.on(q.id), today]];
 }
 
-/** Takes back "Not today" or "I'd rather not say" (a slip of the thumb): the keys to clear. */
-export function undoPutOff(q: Question): string[] {
-  return [askKey.never(q.id), askKey.later(q.id), askKey.on(q.id)];
+/** Takes back "Not today" or "I'd rather not say" (a slip of the thumb). */
+export function undoPutOff(q: Question, mine: Mine = {}): [string, string | null][] {
+  const times = timesPutOff(q.id, mine) - (said(mine, askKey.never(q.id)) ? 0 : 1);
+  return [[askKey.never(q.id), null], [askKey.later(q.id), null], [askKey.times(q.id), times > 0 ? String(times) : null], [askKey.on(q.id), null]];
 }
+
+/** The years I'd rather not say where I lived: My story doesn't ask again ("Say where I lived then"). */
+export const homesNotAsked = (mine: Mine): [from: number, until: number][] =>
+  saidUnder(mine, askKey.never('home:')).flatMap(([years]) => {
+    const [from, until = from] = years.split('-').map(Number);
+    return from && until ? [[from, until]] : [];
+  });
 
 /** A typed year, if it is one: four digits, from 1900 to this year. */
 export function typedYear(year: string, today: string): string | null {

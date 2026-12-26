@@ -11,8 +11,10 @@
 
 import { greeted } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
+import { dayOff } from './comesup.ts';
 import { fine, isOver, type Known, type Sure } from './coming.ts';
 import { addDays, count, joined, span, when } from './dates.ts';
+import { daysBetween } from './jobday.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Life } from './life.ts';
 import { mineKey, said } from './mine.ts';
@@ -24,7 +26,7 @@ import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
 import { shorten } from './story.ts';
 import { casefold } from './text.ts';
-import { inCare, speaksToday } from './thisday.ts';
+import { inCare as caredFor, speaksToday } from './thisday.ts';
 import * as ru from './words.ts';
 
 /** One thing from that time: `by` is who wrote it, null when I did. */
@@ -72,6 +74,9 @@ function index(life: Life): Index {
   indexed.set(life, made);
   return made;
 }
+
+/** Whether a day stays closed here: it is from a time in care, or I hid it (comesup.ts). */
+const inCare = (mine: Known['mine'], day: string): boolean => caredFor(mine, day) || dayOff(mine, day);
 
 /** What I wrote on one day, my own line about it first. None from a time in care. */
 function wordsOn({ life, mine }: Known, day: string): Words[] {
@@ -407,14 +412,15 @@ function lastLike(known: Known, date: Sure): Time | null {
 // ---------- the times and the line ----------
 
 /** The month a job of LinkedIn's or a home I typed began, when that is all a date says. */
-function monthOf({ files, homes = [] }: Known, { kind, key, day, month }: Sure): { from: string; names: string[]; about: RegExp } | null {
+function monthOf({ files, homes = [] }: Known, { kind, key, day, month, from }: Sure): { from: string; names: string[]; about: RegExp } | null {
   const what = key.replace(/^\S+ /u, '').replace(/ \d{4}-\d\d(?:-\d\d)?$/u, '');
   const rest = (day ?? month ?? '').slice(4);
   if (kind === 'home') {
     const home = homes.find((one) => one.place === what && one.from.slice(4) === rest);
     return home ? { from: home.from, names: [home.place], about: A_MOVE } : null;
   }
-  const began_ = [...files.work.values()].flat().find(([at, text]) => at.slice(4, 7) === rest && (text === `Started at ${what}` || (text.startsWith('Started as ') && text.endsWith(` at ${what}`))));
+  // with its first day known, the month LinkedIn has can be the one before or after
+  const began_ = [...files.work.values()].flat().find(([at, text]) => (from ? Math.abs(daysBetween(at.slice(0, 7), from)) <= 45 : at.slice(4, 7) === rest) && (text === `Started at ${what}` || (text.startsWith('Started as ') && text.endsWith(` at ${what}`))));
   const own = wordsIn(what).find((word) => word.length > 2 && !IN_ITS_NAME.has(casefold(word)));
   return began_ ? { from: began_[0].slice(0, 7), names: [own ?? what], about: A_JOB } : null;
 }

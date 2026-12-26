@@ -34,7 +34,7 @@ test('a note about a baby on the way never leads Today', () => {
 test('"my ex" ticks "Keep out of Today", also when I wrote it long ago, and a tick I take off stays off', () => {
   const name = 'Leo Hart';
   const is = (words: string): Mine => ({ [mineKey.personIs(name)]: words });
-  const change = (mine: Mine, on: boolean): Mine => Object.fromEntries(Object.entries({ ...mine, ...Object.fromEntries(quietKept(withEx(mine), name, on)) }).filter(([, words]) => words !== null)) as Mine;
+  const change = (mine: Mine, on: boolean): Mine => Object.fromEntries(Object.entries({ ...mine, ...Object.fromEntries(quietKept(withEx(mine), name, on, '2027-01-05')) }).filter(([, words]) => words !== null)) as Mine;
   for (const words of ['my ex', 'my ex-boyfriend', 'мой бывший', 'бывший муж']) assert.ok(isQuiet(withEx(is(words)), name), words);
   for (const words of ['my boyfriend', 'my friend from school', 'an example to me', 'my ex-boss', 'бывший коллега', 'бывшая соседка']) assert.ok(!isQuiet(withEx(is(words)), name), words);
   // taken off, it stays off, and I can tick it again
@@ -74,7 +74,7 @@ test('"Don\'t show me Leo any more" points to the box on Leo\'s page, never to a
   for (const words of ["Don't show me Leo any more", 'Stop showing me Leo', 'I broke up with Leo', 'Leo and I split up', 'Leo left me', 'Hide Leo', 'Не показывай мне больше Leo', 'Я рассталась с Leo'])
     assert.equal(at(words)?.person, 'Leo Hart', words);
   assert.match(at('Hide Leo')?.say ?? '', /Don’t bring Leo up/);
-  assert.match(at('Hide Leo', { [mineKey.personQuiet('Leo Hart')]: 'yes' })?.say ?? '', /any more/);
+  assert.match(at('Hide Leo', { [mineKey.personQuiet('Leo Hart')]: 'yes' })?.say ?? '', /anymore/);
   // a question, a game, a place, or someone who has died: not this answer
   for (const words of ['When did I break up with Leo?', 'Did Leo and I split up?', 'Leo left me a note', 'Hide and seek with Leo', 'Stop showing me photos of Berlin', 'Stop by at the bakery with Leo'])
     assert.equal(at(words), null, words);

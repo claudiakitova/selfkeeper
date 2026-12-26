@@ -11,8 +11,10 @@ import re
 from collections import Counter
 
 try:  # installed with pip: part of the selfkeeper package
+    from . import words as ru
     from .well import mood_months, ranked
 except ImportError:  # run as a script from this folder
+    import words as ru
     from well import mood_months, ranked
 
 # Mood words with their numbers, as What made me well has them (well.py: WORDS).
@@ -97,7 +99,9 @@ def mood_said(moods, russian=False):
         return f"{'чаще всего' if russian else 'most often'} {top[0]}"
     if len(top) == 2:
         return f"одинаково часто {top[0]} и {top[1]}" if russian else f"as often {top[0]} as {top[1]}"
-    return f"поровну дней: {listed(top, 'и')}" if russian else f"{listed(top, 'and')}, the same number of days each"
+    if russian:
+        return f"по {most} {ru.plural(most, 'дню', 'дня', 'дней')}: {listed(top, 'и')}"
+    return f"{listed(top, 'and')}, {most} day{'' if most == 1 else 's'} each"
 
 
 def days_by_mood(moods, russian=False):

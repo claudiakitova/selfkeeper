@@ -1,6 +1,6 @@
 // Something good: one good thing at a time, the whole screen for it, and a button for the next one. Kind words someone
 // wrote me, a photo of mine, a trip, or a line of my own, and each card says which (core/good.ts). It begins with another
-// card each time I open it. "Not this one" takes a thing out for good; what I took out, and whether the words of someone
+// card each time I open it. "Hide this" takes a thing out for good; what I hid, and whether the words of someone
 // who has died may come up, are in one place at the bottom. The space for the card is as tall as the tallest one, so the
 // buttons stay under my thumb. Nothing to type, no counts. The good things are gathered once, after the screen shows (it
 // reads every reply), and kept while the life is the same; my marks (quiet, care, died) are applied each time.
@@ -11,13 +11,14 @@ import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-
 
 import { firstName } from '../../../core/about.ts';
 import { count, span, when } from '../../../core/dates.ts';
-import { goneWithWords, goneWordsKey, goodKindWords, goodName, goodOrder, goodThings, notThisKey, takenOut, type Good } from '../../../core/good.ts';
+import { goneWithWords, goneWordsKey, goodKindWords, goodOrder, goodThings, notThisKey, takenOut, type Good } from '../../../core/good.ts';
 import type { Life } from '../../../core/life.ts';
 import { theirDaySaid } from '../../../core/theirday.ts';
 import { Button, Group, Label, Row, Screen, T, Thumb } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useOwnWords } from '../../../ui/me/about';
 import { Fold } from '../../../ui/me/parts';
+import { goTo } from '../../../ui/go';
 import { space, useColors } from '../../../ui/theme';
 
 /** What was gathered from a life, kept while that life is the one in use. */
@@ -65,7 +66,8 @@ export default function SomethingGood() {
     return (
       <Screen padTop={false}>
         {title}
-        <T style={BIG}>Nothing here yet.</T>
+        <T style={BIG}>I can write myself a few kind words, for a day like this one.</T>
+        <Button title="Write a note to myself" icon="note" onPress={() => goTo('/self')} />
         <T soft>When my photos or my chats are in, a good one from them shows here, one at a time.</T>
         {choices}
       </Screen>
@@ -82,8 +84,8 @@ export default function SomethingGood() {
   const next = () => setAt(at + 1);
   const notThis = () => {
     // the next card takes this one's place in the order, so the count stays where it is
-    setMine(notThisKey(good), goodName(good));
-    AccessibilityInfo.announceForAccessibility('Taken out. It won’t come up again.');
+    setMine(notThisKey(good), good.day);
+    AccessibilityInfo.announceForAccessibility('Hidden. It won’t come up again.');
     setAt(at % order.length);
   };
 
@@ -120,7 +122,7 @@ export default function SomethingGood() {
         )}
       </View>
       {order.length > 1 ? <Button title="Show me another" onPress={next} /> : null}
-      <Button title="Not this one" kind="quiet" onPress={notThis} />
+      <Button title="Hide this" kind="quiet" onPress={notThis} />
       {choices}
     </Screen>
   );
@@ -130,11 +132,11 @@ export default function SomethingGood() {
  * the kind words of someone who has died may come up. Nothing until there is something to decide. */
 function WhatShows({ goods }: { goods: Good[] }) {
   const { mine, setMine } = useLife();
-  const out = takenOut(mine);
+  const out = useMemo(() => takenOut(mine, goods), [mine, goods]);
   const gone = useMemo(() => goneWithWords(goods, mine), [goods, mine]);
   if (!out.length && !gone.length) return null;
   return (
-    <Fold icon="heart" tint="plain" title="What shows here" detail={out.length ? 'What I took out, to bring back' : 'What I can let in'}>
+    <Fold icon="heart" tint="plain" title="What shows here" detail={out.length ? 'What I hid, to bring back' : 'What I can let in'}>
       {out.length ? (
         <Group>
           {out.map(([key, name], i) => (

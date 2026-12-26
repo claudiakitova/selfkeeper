@@ -170,10 +170,11 @@ def demo_snapshot():
 
 
 def formats():
-    """Every case the toolkit's own format tests check (tests/test_page.py, and the small ones of tests/test_newer.py): the
+    """Every case the toolkit's own format tests check (tests/test_page.py and tests/test_more_sources.py, and the small ones of tests/test_newer.py): the
     files each test writes, and what the toolkit read from them. The tests are run with selfkeeper.build watched, so new tests are picked up by themselves."""
     import unittest
     sys.path.insert(0, str(ROOT / "tests"))
+    import test_more_sources
     import test_newer
     import test_page
     cases, current, real_build = [], [None], selfkeeper.build
@@ -187,7 +188,7 @@ def formats():
 
     selfkeeper.build = watched
     try:
-        for test in (test for tests in (test_page.Formats, test_newer.Small) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
+        for test in (test for tests in (test_page.Formats, test_newer.Small, test_more_sources.Sources) for test in unittest.defaultTestLoader.loadTestsFromTestCase(tests)):
             current[0] = test.id().rsplit(".", 1)[-1]
             result = unittest.TestResult()
             test.run(result)
@@ -342,6 +343,10 @@ QUESTIONS = [
     "How many trips did I take before 2023?", "What did I do before 2021?", "How did I sleep before 2024?", "Did I walk more before 2025 or after 2024?",
     "When did I leave my job?", "Why did I leave my job?", "Why did I quit my job?", "When did I start my new job?", "Когда я ушла с работы?", "Почему я ушла с работы?", "Почему я уволилась?",
     "What did I do before 2010?", "Сколько поездок было до 2023 года?", "Как я спала до 2024 года?", "Куда я ездила до мая 2022 года?",
+    # a town typed without its accents, the first and the last time in one, and a month without a year
+    "How often did I go to Krakow?", "How many times have I been to Krakow?", "When was my last trip to Krakow?", "my first time in Lisbon",
+    "the first time in Istanbul", "my last time in Krakow", "когда я в первый раз была в Лиссабоне", "last book i read", "Where was I in May?",
+    "Did Leo and I write in 2023?", "сколько сообщений с Лео в 2023 году",
 ]
 TODAY = "2026-12-13"  # "last summer" and the like are read as of this day, so the fixtures stay the same
 

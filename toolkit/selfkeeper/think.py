@@ -25,13 +25,25 @@ except ImportError:  # run as a script from this folder
 VOICE = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note")
 
 # a note that starts with a step I took: "Started at the bookshop", "Moved in with Leo"
-STEP = re.compile(r"^(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|"
-                  r"переехал|переехали|ушла|ушёл|ушел|уволилась|уволился|купила|купил|поступила|поступил)\b", re.IGNORECASE)
+STEP = re.compile(r"^(?:(?:я|мы)\s+)?(?:started|moved|left|quit|adopted|married|bought|joined|signed|enrolled|graduated|начала|начал|переехала|"
+                  r"переехал|переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|"
+                  r"(?:взял[аи]?|зав[её]л|завел[аи]) (?:\w+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)\w*)\b", re.IGNORECASE)
+
+# "Moved a shelf", "Bought a kettle", "Left the keys at home", "Started reading": a step in words, and no big choice
+SMALL = re.compile(r"^(?:(?:я|мы)\s+)?(?:moved\s+(?:a|an|the|my|our|some|two|three|all|around|furniture|things)\b(?!.*\b(?:life|office|abroad|city|country|town)\b)|"
+                   r"bought\b(?!.*\b(?:first|house|flat|apartment|home|land|plot|car|van|boat|farm|studio|cottage|cabin|garden|business|shop|piano|cello|violin|guitar|ring|tickets?|dog|cat|puppy|kitten|horse|camera|bike|motorbike|motorcycle)\b)|"
+                   r"left\s+(?:the|my|a|an|our)\s+(?:keys?|umbrella|phone|wallet|bag|hat|scarf|gloves|glasses|coat|charger|lights?|door|window|oven|package|parcel|note|message|tip)\b|started\s+(?:reading|watching|cleaning|cooking|raining|snowing|the (?:car|engine|washing|washing machine|dishwasher|oven))\b|signed\s+(?:for|the\s+(?:card|parcel))\b|"
+                   r"купил[аи]?\b(?!.*\b(?:перв|дом|квартир|комнат|машин|участ|дач|студи|земл|лодк|пианино|виолончел|скрипк|гитар|кольц|билет|собак|щен|кошк|кот|камер|велосипед|мотоцикл)))", re.IGNORECASE)
 
 # a sentence where I say I chose something: "I decided to stay", "я решила уйти"
 CHOSE = re.compile(r"\b(?:i|we)\s+(?:(?:finally|just|have|had)\s+)?(?:decided|chose|quit|resigned|said yes|said no|accepted|"
                    r"turned down|gave up|handed in)\b"
                    r"|\b(?:я|мы)\s+(?:решил\w*|выбрал\w*|уволил\w*|согласил\w*|отказал\w*)", re.IGNORECASE)
+
+# a job that was taken away is no choice of mine, whatever LinkedIn calls it
+TAKEN = re.compile(r"\b(?:(?:lost|losing) my (?:job|work|position)|laid off|layoffs?|(?:was|were|got|been) (?:fired|let go|sacked|made redundant)|"
+                   r"let me go|closed (?:the|our) (?:studio|office|company|shop|team)|уволили|сократили|потерял\w* работу|"
+                   r"попал\w* под сокращени\w*)\b", re.IGNORECASE)
 
 # a sentence where I say what matters to me: "I want to lead projects of my own", "для меня важно"
 MATTERS = re.compile(r"\b(?:i|we)\s+(?:really\s+|still\s+|just\s+)?(?:want|need|love|believe|hope|care about|value|wish|miss)\w*"
@@ -69,8 +81,8 @@ def days_apart(one, other):
 
 def thinking(found):
     """{"choices": [{day, kind, text, why: [quotes]}], "values": [quotes]}, oldest first. A choice is a step in my notes,
-    a job LinkedIn says I left, or a sentence where I say I chose; its "why" are my own sentences from the month before to
-    the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
+    a job LinkedIn says I left (unless I wrote around then that I lost it), or a sentence where I say I chose; its "why" are
+    my own sentences from the month before to the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
     choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
     LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
     sentence in my voice: "I left Studio Kran", not "Left Studio Kran", which reads like a place's name."""
@@ -85,10 +97,13 @@ def thinking(found):
             values.append(quote(other, sentence))
         if len(other["day"]) >= 7 and (matters or mine(sentence, BECAUSE)):
             reasons.setdefault(ask.month_number(other["day"]), []).append((n, other, sentence))
+    taken = {ask.month_number(record["day"]) + off for record in found if record["kind"] in VOICE and len(record["day"]) >= 7
+             and TAKEN.search(record["text"]) for off in (-1, 0, 1)}
     steps = []
     for record in found:
-        step = ((record["kind"] == "my note" and STEP.search(record["text"]))
-                or (record["kind"] == "LinkedIn" and record["text"].startswith("Left "))
+        step = ((record["kind"] == "my note" and STEP.search(record["text"]) and not SMALL.search(record["text"].split("\n")[0]))
+                or (record["kind"] == "LinkedIn" and record["text"].startswith("Left ")
+                    and not (len(record["day"]) >= 7 and ask.month_number(record["day"]) in taken))
                 or (record["kind"] in VOICE and mine(record["text"], CHOSE)))
         if not step or len(record["day"]) < 7:
             continue

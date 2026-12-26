@@ -112,8 +112,8 @@ test('which day a question means', () => {
 
 test('one day is told by what is from that day, never by another day of its month', async () => {
   for (const [question, wanted] of [
-    ['What happened on May 9, 2021?', 'On May 9, 2021 I wrote: С днём рождения, мама! Happy birthday, Mom. I wrote with Mom, Leo and Grandpa.'],
-    ['May 9, 2021', 'On May 9, 2021 I wrote: С днём рождения, мама! Happy birthday, Mom. I wrote with Mom, Leo and Grandpa.'],
+    ['What happened on May 9, 2021?', 'On May 9, 2021 I wrote: Happy birthday, Mom. Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
+    ['May 9, 2021', 'On May 9, 2021 I wrote: Happy birthday, Mom. Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
     ['What did I do on July 20, 2026?', 'On Jul 20, 2026 I was in Berlin, wrote with Anna and took 1 photo.'],
     ['How many photos did I take on July 20, 2026?', 'On Jul 20, 2026 I took 1 photo in Berlin.'],
     ['Where was I on March 14, 2021?', 'No photo from Mar 14, 2021 says where I was. Home was Berlin then.'],
@@ -121,7 +121,7 @@ test('one day is told by what is from that day, never by another day of its mont
     ['Who did I meet on March 14, 2021?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party. I wrote with Mom."],
     ['Who did I write with on December 24, 2025?', 'This phone keeps no message of mine from Dec 24, 2025. That day I wrote: Nine people, one small kitchen, one very interested cat.'],
     ['What did I do a year ago today?', 'On Dec 24, 2025 I wrote: Nine people, one small kitchen, one very interested cat.'],
-    ['Что было 9 мая 2021 года?', '9 мая 2021, мои слова: «С днём рождения, мама! Happy birthday, Mom». В переписке: мама, Leo и дедушка.'],
+    ['Что было 9 мая 2021 года?', '9 мая 2021, мои слова: «Happy birthday, Mom. Thank you for everything». В переписке: мама, Leo и дедушка.'],
   ]) {
     const reply = await irene(question);
     assert.equal(said(reply), wanted, question);
@@ -166,7 +166,7 @@ test('a birthday is a day of every year', async () => {
 
 test('someone on that day', async () => {
   for (const [question, wanted] of [
-    ['What did Mom write on May 9, 2021?', 'On May 9, 2021 Mom wrote: “Как ты?” I answered: “всё хорошо, мам. позвоню вечером”.'],
+    ['What did Mom write on May 9, 2021?', "On May 9, 2021 Mom wrote: “How are you?” I answered: “all good, Mom. I'll call you tonight”."],
     ['What did I write to Leo on May 9, 2021?', 'On May 9, 2021 I wrote to Leo Hart: “thinking of you”.'],
     ['Did I write with Anna on Christmas?', 'On Dec 25, 2024 Anna Berg wrote: “Rest a bit”.'],
     ['What did I do with Grandpa on May 9, 2026?', 'On May 9, 2026 I wrote: Krakow with Grandpa.'],
@@ -272,7 +272,7 @@ test('what someone said about something, and whose words they are', async () => 
   ]) assert.equal(said(await irene(question)), none, question);
   assert.match(said(await irene('What did Anna write about in 2022?')), /^Anna Berg wrote to me on \p{L}+ \d+, 2022/u);
   // about Leo, and not to him
-  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The flat near the park.');
+  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The apartment near the park.');
   assert.equal(said(await irene('What did I write about work?')), 'On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
   assert.match(said(await irene('Tell me about Leo')), /^Leo and I have written 1,321 messages here since March 2021/u); // who he is to me
   assert.equal(said(await irene('What did people say about Leo?')), 'Nothing here says so.');

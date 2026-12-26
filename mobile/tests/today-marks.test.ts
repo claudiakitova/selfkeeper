@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
-import { records } from '../src/core/ask.ts';
+import { writeToday } from '../src/core/ahead-people.ts';
 import { addDays } from '../src/core/dates.ts';
 import { careToAsk, daysWithSomething } from '../src/core/day.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -15,9 +15,7 @@ import { lately, lifeSoFar, onThisDay } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { marksOf, memories, quietDays, weekInOtherYears, yearLines } from '../src/core/thisday.ts';
-import {
-  backInTouch, dataEnd, upcoming, yearlyDates,
-} from '../src/core/today.ts';
+import { dataEnd, upcoming, yearlyDates } from '../src/core/today.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
@@ -32,7 +30,6 @@ const notes = [
 ];
 const life = buildLife(photos, notes, [], towns, files);
 const placeOf = (id: string) => photos.find((p) => p.id === id)?.place;
-const found = records(files, life, notes);
 
 // Grandpa has died; Anna is kept out of Today; 2021 and August 2023 are handled with care (and so is August 2027, a
 // month still to come)
@@ -67,8 +64,9 @@ test('the marks hold: This day, every year and Me\'s memory, on every day of the
   }
 });
 
-test('the marks hold: this week in other years, coming up, get back in touch', () => {
+test('the marks hold: this week in other years, coming up, someone to write to', () => {
   const dates = yearlyDates(life, '2026-01-01', files.replies, files.me);
+  const write = (today: string, mine: Mine) => writeToday({ life, files, mine, ends: null, today, sample: true });
   for (const today of YEAR) {
     for (const week of weekInOtherYears(life, today, placeOf, files.replies, MINE)) {
       assert.ok(week.year !== '2021' && !namesThem(week.text), `${today}: ${week.text}`);
@@ -78,14 +76,15 @@ test('the marks hold: this week in other years, coming up, get back in touch', (
       assert.ok(!namesThem(item.text) && item.person !== 'Grandpa' && item.person !== 'Anna Berg', `${today}: ${item.text}`);
       assert.ok(!caredDay(item.from) && !caredDay(item.day) && !caredWords(item.text), `${today}: ${item.text} (${item.from})`);
     }
-    const lost = backInTouch(life, today, MARKS);
-    assert.ok(!lost || (!namesThem(lost.name) && !caredWords(lost.detail)), `${today}: ${lost?.detail}`);
+    const lost = write(today, MARKS);
+    assert.ok(!lost || (!namesThem(lost.title) && !caredWords(lost.detail)), `${today}: ${lost?.detail}`);
   }
   // a plan still to come in a month I handle with care isn't coming up; one outside it is
   assert.ok(upcoming(life, '2026-12-24', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'Back to Brno'));
   assert.ok(!upcoming(life, '2027-07-25', 3, files.replies, files.me, undefined, MARKS).some((c) => c.text === 'A week in Berlin'));
   // and quiet Daniel is not suggested either
-  assert.equal(backInTouch(life, '2026-12-13', { ...MARKS, [mineKey.personQuiet('Daniel Ross')]: 'yes' }), null);
+  assert.equal(write('2026-12-13', MARKS)?.params?.name, 'Daniel Ross');
+  assert.equal(write('2026-12-13', { ...MARKS, [mineKey.personQuiet('Daniel Ross')]: 'yes' }), null);
 });
 
 test('the marks hold: the quiet day is only for the one who has died, with warm words from outside a time in care', () => {

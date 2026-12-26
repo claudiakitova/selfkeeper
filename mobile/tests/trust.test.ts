@@ -20,12 +20,14 @@ test("that nothing is sent and that the phone's backup makes a copy are said tog
     assert.match(words, /backup/);
     assert.equal(words.split('.').length, 3, 'two short sentences, never one without the other');
   }
+  assert.equal(staysWords(false, 'your'), staysWords(false).replace('my phone', 'your phone'));
   assert.match(staysWords(true), /Google/);
   assert.match(staysWords(false), /iCloud/);
 });
 
 test("the introduction, the first pages and What's kept all use that one sentence, and none promises more", () => {
-  assert.ok(intro.split('staysWords(android)').length > 2, 'on the first page about it and in the full introduction');
+  // one page says it, at first launch and in the full introduction, to somebody new: "your phone"
+  assert.ok(intro.includes("staysWords(android, 'your')") && intro.split('<YouDecide').length === 3);
   assert.ok(kept.includes('staysWords(android)'));
   for (const code of [intro, kept, settings]) {
     assert.doesNotMatch(shown(code), /nothing leaves|never leaves (my|the) phone|is sent anywhere|no cloud|\bserver\b|under the hood|in my hands|gone when I say/i);

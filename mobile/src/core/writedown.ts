@@ -6,6 +6,7 @@ import { careHidden, type Entry, type Marks } from './ask.ts';
 import { birthdayIn } from './birthdays.ts';
 import { danger, tells } from './danger.ts';
 import { when } from './dates.ts';
+import { pastOf } from './direct.ts';
 import { FUTURE } from './future.ts';
 import { whoIsMeant } from './kin.ts';
 import type { Reply } from './lead.ts';
@@ -25,13 +26,32 @@ const NO_FACT = /\bshould (?:i|we)\b|(?<![а-яё])(?:стоит ли|надо �
 /** It is here already, in a time I handle with care, or the calendar has no such day. */
 const NOT_MISSING = /handle with care|отношусь бережно|no such day|такого дня в календаре нет/iu;
 
-/** What the note is called that would answer this question next time ("When did I learn to swim"), or null when the answer
+/** What happened, from a question about when it did, as I'd write it in a note of my own: "Met Marta" from "When did I meet Marta?",
+ * so my year 2019 isn't called by a question. Null when I can't say it so. */
+function happenedSo(title: string): string | null {
+  const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+  const asked = /^(?:(?:and|so|but) )?(?:when|(?:in |on )?(?:what|which) (?:year|month|day|date)) did (i|we|my \p{L}+|\p{L}+ and i|\p{L}+) (?:(first|last|finally|actually) )?(\p{L}+)((?: .+)?)$/iu.exec(title);
+  if (asked) {
+    const [, who, how, verb, rest] = asked;
+    const did = pastOf(verb);
+    if (!did || (!rest && who.toLowerCase() === 'i' && did.length < 6)) return null; // "Met" alone says nothing
+    return capital(`${who.toLowerCase() === 'i' ? '' : `${who.replace(/ i$/u, ' I')} `}${how?.toLowerCase() === 'first' ? 'first ' : ''}${did}${rest}`);
+  }
+  const was = /^(?:when|(?:in )?(?:what|which) (?:year|month)) was i ((?:born|baptized|christened|diagnosed|promoted|hired|fired|laid off|divorced)(?: .+)?)$/iu.exec(title);
+  if (was) return `I was ${was[1]}`;
+  const russian = /^(?:а )?(?:когда|в каком (?:году|месяце)) (я|мы) (?:(?:в )?последний раз |точно )?(\p{L}+(?:ла|л|ли|лась|лся|лись)(?!\p{L})(?: .+)?)$/iu.exec(title);
+  return russian ? capital(`${russian[1].toLowerCase() === 'мы' ? 'мы ' : ''}${russian[2]}`) : null;
+}
+
+/** What the note is called that would answer this question next time ("Learned to swim", or "Where is the spare key"), or null when the answer
  * isn't a thing to write down, or has its own way to: a plan, a day to remember, first words, a birthday. */
 export function noteFor(question: string, reply: Reply): string | null {
   if (reply.kind !== 'unknown' || reply.plan || reply.begin || reply.noteOn || reply.more || reply.birthdayOf) return null;
   const said = question.toLowerCase().replace(/[’‘]/g, "'");
   if (danger(question) || tells(question) || [FUTURE, TO_COME, DEATH, NO_FACT].some((one) => one.test(said)) || NOT_MISSING.test(reply.why)) return null;
   const title = question.trim().replace(/[\s?!.…]+$/u, '');
+  const so = asksWhen(question) ? happenedSo(title) : null;
+  if (so) return so;
   return /\p{L}{2}/u.test(title) ? title.charAt(0).toUpperCase() + title.slice(1) : null;
 }
 

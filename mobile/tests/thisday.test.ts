@@ -8,6 +8,7 @@ import { addDays } from '../src/core/dates.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
+import { FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { goneWhen, keptLine, listTitle, memories, memoryWords, quietDays, weekInOtherYears, yearLines, type YearLine } from '../src/core/thisday.ts';
 import { dataEnd, yearlyDates } from '../src/core/today.ts';
@@ -25,7 +26,7 @@ test('what Irene sees on Dec 13: one line per year, newest first, the date when 
   assert.deepEqual(shown(linesOn('2026-12-13')), [
     '2024 · just got in. thank you for tonight ✨ · Dec 12 · my reply to Anna',
     '2022 · Next weekend, I promise · my reply to Grandpa',
-    "2021 · no rush, I'm still at the studio · Dec 12 · my reply to Leo",
+    "2021 · long. tell you over dinner · Dec 14 · my reply to Leo",
     '2020 · tired, but good tired · Dec 12 · my reply to Anna',
     '2019 · всё хорошо, мам. позвоню вечером · Dec 14 · my reply to Mom',
   ]);
@@ -91,7 +92,7 @@ test('a year whose only line is hidden is left out: someone who died, someone ke
   assert.equal(has({ [mineKey.care('2019')]: 'yes' }), false);
   assert.equal(has({ [mineKey.care('2019-12')]: 'a hard month' }), false);
   // a cared month nearby is not reached into: Mar 1 does not reach back to a February I keep with care
-  const feb = buildLife([], [{ id: 'a', date: '2024-02-28', title: 'The hospital', note: '' }], [], towns);
+  const feb = buildLife([], [{ id: 'a', date: '2024-02-28', title: 'Snow on the lake', note: '' }], [], towns);
   assert.equal(yearLines(feb, '2026-03-01').length, 1);
   assert.deepEqual(yearLines(feb, '2026-03-01', undefined, [], { [mineKey.care('2024-02')]: 'yes' }), []);
 });
@@ -105,7 +106,7 @@ test('the list is called by its date only when every line is from it', () => {
 test('someone I marked gone or quiet is never a chat line on an ordinary day', () => {
   const lines = shown(linesOn('2026-12-13', { [mineKey.personGone('Grandpa')]: 'March 2026', [mineKey.personQuiet('Anna Berg')]: 'yes' }));
   assert.ok(!lines.some((l) => /Grandpa|Anna/.test(l)), lines.join('\n'));
-  assert.ok(lines.includes("2021 · no rush, I'm still at the studio · Dec 12 · my reply to Leo"));
+  assert.ok(lines.includes("2021 · long. tell you over dinner · Dec 14 · my reply to Leo"));
   // nor a first message with them; my own note about them stays, it is my words
   const leo = buildLife(photos, [], [], towns, files);
   const gone = { [mineKey.personGone('Leo Hart')]: 'yes' };
@@ -212,7 +213,10 @@ test('a life with forty years and every day kept is read quickly', () => {
 
 test('one line about today: kept under the day, and next year it is that year\'s line', () => {
   const mine: Mine = { [mineKey.day('2026-12-13')]: 'Snow on the balcony, tea with Leo' };
-  assert.equal(keptLine('2026-12-13'), "Kept on this phone. Next year it's here under 2026.");
+  assert.equal(keptLine('2026-12-13'), 'Kept on this phone, in My story under 2026. Next year it’s here again.');
+  assert.match(keptLine('2026-12-13', 'First frost'), /Next year/);
+  for (const hard of ['We buried Leo today', "I don't want to be here anymore", 'I wish I was dead', 'Сегодня хоронили бабушку', 'Lost my job'])
+    assert.equal(keptLine('2026-12-13', hard), 'Kept on this phone, in My story under 2026.', hard);
   assert.deepEqual(shown(linesOn('2026-12-13', mine)), shown(linesOn('2026-12-13')), 'not in this year\'s list: it is today');
   const next = shown(linesOn('2027-12-13', mine));
   assert.equal(next[0], '2026 · Snow on the balcony, tea with Leo · my line that day');
@@ -342,4 +346,48 @@ test('naming someone marked: a gone person stays in my own words, never in someo
   assert.ok(!lines.some((l) => /Anna/.test(l)), lines.join('\n'));
   assert.ok(!shown(linesOn('2026-03-14', { [mineKey.personQuiet('Anna Berg')]: 'yes' })).some((l) => l.includes('Met Leo')), "Met Leo: At Anna's birthday party names Anna");
   assert.ok(shown(linesOn('2026-03-14')).includes('2021 · Met Leo · my note'));
+});
+
+test('the memory: something of the last two years that may still be raw never leads, by any words (Ruth, round 13)', () => {
+  const old = ['2019-03-04', '2018-05-05', '2017-11-11', '2016-01-20'].map((date, i) => ({ id: `old${i}`, date, title: `A long walk ${i}`, note: '' }));
+  const lead = (date: string, title: string, note = '', today = '2027-08-20') => memories(buildLife([], [...old, { id: 'a', date, title, note }], [], towns), today).cards[0].title;
+  for (const [title, note] of [['No heartbeat', 'Eleven weeks.'], ['Leo moved out', ''], ['Last day at Lumen', 'They closed the studio'], ['It has a name now', 'MS.'], ['First New Year without him', ''], ['Последний день в студии', '']]) {
+    assert.match(lead('2026-08-20', title, note), /^A long walk/, title);
+  }
+  // glad ones do, and so does whatever is older
+  for (const title of ['Adopted Pixel the cat', 'The best soup of my life', 'Dinner with Anna on the roof', 'Свадьба Ани']) assert.equal(lead('2026-08-20', title), title);
+  assert.equal(lead('2025-08-20', 'Sold the old bike'), 'Sold the old bike');
+  // it isn't hidden: it is there when I ask for another one
+  assert.ok(memories(buildLife([], [...old, { id: 'a', date: '2026-08-20', title: 'Sold the old bike', note: '' }], [], towns), '2027-08-20').cards.some(({ title }) => title === 'Sold the old bike'));
+});
+
+test('a death, a hospital or a hard night from another year never stands there by itself, on Today or behind Show another', () => {
+  for (const [title, note] of [['Mom died at four', ''], ['мама умерла в четыре', ''], ['Somebody to choose the coffin with me', ''], ['Выбирали гроб', ''], ['The scan', 'it has spread'], ['The bank took the house', 'I sleep in the car now.'],
+    ['I drank again', 'Nobody knows.'], ['He took the kids and changed the locks', ''], ['They found a lump', 'Monday they cut.'], ['Two weeks on the ward now', ''], ['Нашли опухоль', ''], ['Он забрал детей', ''], ['Опять сорвалась и напилась', '']]) {
+    const one = buildLife([], [{ id: 'a', date: '2024-03-01', title, note }, { id: 'b', date: '2023-03-01', title: 'Planted tomatoes', note: '' }], [], towns);
+    assert.deepEqual(yearLines(one, '2026-03-01').map(({ year }) => year), ['2023'], title);
+    assert.ok(memories(one, '2026-03-01').cards.every(({ year = '', day }: { year?: string; day: string }) => !(year + day).includes('2024')), title);
+  }
+  for (const title of ['Took the kids to the lake', 'Peanut butter that has spread everywhere, laughing', 'Нашли котёнка', 'Он забрал детей из школы', 'Гробница фараона в музее', 'Lunch without the phones']) {
+    const one = buildLife([], [{ id: 'a', date: '2024-03-01', title, note: '' }], [], towns);
+    assert.equal(yearLines(one, '2026-03-01').length, 1, title);
+  }
+});
+
+test('nor the birthday of someone who has died, from last year\'s calendar', () => {
+  const had = new FileLife();
+  had.calendar.set('2025-03', [['2025-03-13', "Anna's birthday"]]);
+  had.message('2024-01-02', 'Anna Berg', true);
+  const one = buildLife([], [], [], towns, had);
+  assert.equal(yearLines(one, '2026-03-13').length, 1);
+  assert.deepEqual(yearLines(one, '2026-03-13', undefined, [], { [mineKey.personGone('Anna Berg')]: 'yes' }), []);
+});
+
+test('a link by itself is no memory, and a password or the number of a card never comes up', () => {
+  const day = '2024-12-22';
+  const told = (...lines: string[]) => memories(buildLife([], lines.map((title, i) => ({ id: `${i}`, date: day, title, note: '' })), [], towns), '2026-12-22').cards[0]?.title;
+  for (const line of ['https://example.com/watch?v=1', 'www.example.com', 'My password is tulip', 'пароль от почты tulip', 'PIN code 4411', 'Card 4111 1111 1111 1111 until May']) assert.equal(told(line), undefined, line);
+  assert.equal(told('https://example.com/song this song all day'), 'https://example.com/song this song all day', 'with words of mine it is one');
+  assert.equal(told('It snowed, see https://example.com/photo?id=10150123456789012 for the yard'), 'It snowed, see https://example.com/photo?id=10150123456789012 for the yard', 'the number in an address is none of mine');
+  assert.equal(told('Called +49 30 1234567 about the piano'), 'Called +49 30 1234567 about the piano');
 });

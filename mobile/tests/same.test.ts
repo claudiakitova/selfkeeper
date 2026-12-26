@@ -4,13 +4,15 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { sameOff, setSameOff } from '../src/core/comesup.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
-import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { alsoCalled, isClose, isGone, isQuiet, phoneOf, whoIs } from '../src/core/people.ts';
+import { mineKey, withMine, type Mine, wayBack } from '../src/core/mine.ts';
+import { alsoCalled, isClose, isGone, isOff, isQuiet, offPeople, phoneOf, whoIs } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
   alreadyNamed,
+  betterName,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -21,7 +23,9 @@ import {
   keptName,
   joiningAll,
   laterKey,
+  skipKey,
   likelyPairs,
+  sounds,
   maybeGone,
   nameWords,
   namedHere,
@@ -30,13 +34,16 @@ import {
   notSameKey,
   otherNames,
   parting,
+  questionsIn,
   renaming,
+  saidAbout,
   sameKey,
   sameLine,
   oneQuestion,
   sameSuggestions,
   joinWords,
   suggestWords,
+  worthAsking,
   sameText,
   withMaybeGone,
 } from '../src/core/same.ts';
@@ -47,7 +54,7 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const person = (name: string, messages = 10): Person => ({ name, first: '2021-01-01', last: '2024-01-01', messages, mine: 5, busiest: '2021', group: name.endsWith(' (group)') });
 const names = (people: string[]) => likelyPairs(people.map((n) => person(n)));
 const has = (pairs: { keep: string; join: string }[], a: string, b: string) => pairs.some((p) => (p.keep === a && p.join === b) || (p.keep === b && p.join === a));
-const apply = (mine: Mine, writes: [string, string][]) => writes.reduce((m, [key, words]) => withMine(m, key, words), mine);
+const apply = (mine: Mine, writes: [string, string | null][]) => writes.reduce((m, [key, words]) => withMine(m, key, words), mine);
 
 /** Irene's chats: Leo in WhatsApp as "Leo Hart" and on Instagram as "Leo H.", Anna on Instagram as a handle. */
 function ireneFiles(): FileLife {
@@ -138,6 +145,32 @@ test('a No is remembered, the dead are never paired with the living, Later waits
   assert.equal(sameSuggestions(pairs, put, '2027-01-22').length, 2);
 });
 
+test('a pair I skipped is never asked about again, and nothing is said about whether they are one person', () => {
+  const pairs = names(['Leo Hart', 'Leo H.', 'Sofia Lind', 'Sofia']);
+  const skipped = withMine({}, skipKey('Leo H.', 'Leo Hart'), '2026-12-25');
+  assert.deepEqual(sameSuggestions(pairs, skipped, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  assert.deepEqual(sameSuggestions(pairs, skipped, '2036-12-25').map((p) => p.keep), ['Sofia Lind']);
+  assert.equal(skipKey('a', 'b'), skipKey('b', 'a'));
+  // it isn't a No: a newer copy of one chat may still bring them together
+  assert.equal(saidAbout(skipped).apart('Leo H.', 'Leo Hart'), false);
+  assert.equal(saidAbout(withMine({}, notSameKey('Leo H.', 'Leo Hart'), 'yes')).apart('Leo H.', 'Leo Hart'), true);
+  // nor when one of the two is joined to a third name since
+  const joinedOne = withMine(withMine({}, skipKey('Leo H.', 'Instagram · Leo Hart'), '2026-12-25'), sameKey('Instagram · Leo Hart'), 'Leo Hart');
+  assert.deepEqual(sameSuggestions(pairs, joinedOne, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  // and I can still join them on a page
+  assert.deepEqual([...joins(apply(skipped, joining(skipped, 'Leo H.', 'Leo Hart')))], [['Leo H.', 'Leo Hart']]);
+});
+
+test('nobody I took off People is asked about, and the one they are joined to stays on', () => {
+  const pairs = names(['Leo Hart', 'Leo H.', 'Sofia Lind', 'Sofia']);
+  const off = apply({}, offPeople({}, 'Leo H.', true));
+  assert.deepEqual(sameSuggestions(pairs, off, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  const both = apply(off, joining(off, 'Leo H.', 'Leo Hart'));
+  assert.deepEqual([isOff(both, 'Leo Hart'), isQuiet(both, 'Leo Hart')], [false, false]);
+  // another name for someone who is off: still off
+  assert.equal(isOff(apply(off, renaming(off, 'Leo H.', 'Nobody I know')), 'Nobody I know'), true);
+});
+
 test('one person with several names is one question, and one answer settles it', () => {
   const all = [person('Leo', 900), person('Leo HART', 2), person('Instagram · Leo Hart', 90), person('LinkedIn · Leo Hart', 9), person('Sofia Lind', 5), person('Sofia', 3)];
   const pairs = likelyPairs(all);
@@ -149,9 +182,25 @@ test('one person with several names is one question, and one answer settles it',
   mine = apply(mine, joiningAll(mine, question!.join, question!.keep));
   assert.deepEqual([...joins(mine).values()], ['Leo', 'Leo', 'Leo']);
   assert.equal(mine[mineKey.personIs('Leo')], 'my partner');
+  // Undo puts every key back as it was
+  const before = withMine({}, mineKey.personIs('LinkedIn · Leo Hart'), 'my partner');
+  assert.deepEqual(apply(mine, wayBack(before, joiningAll(before, question!.join, question!.keep))), before);
   // two bare first names are never put together with a third
   assert.deepEqual(oneQuestion(likelyPairs([person('Anna Berg', 9), person('Anna', 3)])), { keep: 'Anna Berg', join: ['Anna'] });
   assert.equal(oneQuestion([]), null);
+});
+
+test('a name with only one or two messages is not asked about, unless its card is asked anyway', () => {
+  const people = [person('Leo Hart', 900), person('Leo H.', 2), person('Sofia Lind', 40), person('Sofia', 3), person('Anna Berg', 1), person('aberg', 1)];
+  const count = (list: Person[]) => (name: string) => list.find((p) => p.name === name)?.messages ?? 0;
+  const pairs = likelyPairs(people);
+  assert.equal(pairs.length, 3);
+  assert.deepEqual(worthAsking(pairs, count(people)), [{ keep: 'Sofia Lind', join: 'Sofia' }]);
+  // spelled the same as a name I am asked about: on that card too, so one answer settles both
+  const more = [person('Leo', 900), person('Leo HART', 2), person('Instagram · Leo Hart', 90)];
+  const question = oneQuestion(worthAsking(sameSuggestions(likelyPairs(more), {}, '2026-12-25'), count(more)));
+  assert.deepEqual([question?.keep, [...(question?.join ?? [])].sort()], ['Leo', ['Instagram · Leo Hart', 'Leo HART']]);
+  assert.deepEqual(worthAsking([], () => 0), []);
 });
 
 test('a No holds after one of the two is joined to a third name', () => {
@@ -387,4 +436,47 @@ test('a name as I type it: one line, a group stays a group, nothing for nothing'
   assert.deepEqual(renaming({}, 'Leo H.', ''), []);
   assert.deepEqual(renaming({}, 'Climbing (group)', 'Climbers'), []);
   assert.deepEqual([...joins(write({}, renaming({}, 'Climbing (group)', 'Climbers (group)')))], [['Climbing (group)', 'Climbers (group)']]);
+});
+
+test('one first name on a service is the same first name, also among many of them', () => {
+  assert.deepEqual(likelyPairs([person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+  const crowd = ['Oliver Hart', 'Oliver Berg', 'Oliver Lind', 'Oliver Ross', 'Oliver Kim'].map((name) => person(name));
+  assert.deepEqual(likelyPairs([...crowd, person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+});
+
+test('Skip hides one pair and the next one is asked about, and what is left is counted', () => {
+  const two = [{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }];
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  assert.deepEqual(oneQuestion(sameSuggestions(two, {}, '2026-12-26')), { keep: 'Leo Hart', join: ['Leo H.'] });
+  assert.deepEqual(oneQuestion(sameSuggestions(two, skipped, '2026-12-26')), { keep: 'Anna Berg', join: ['anna.berg.design'] });
+  assert.equal(sameOff(skipped), false, 'the section stays');
+  assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
+  assert.equal(questionsIn([]), 0);
+});
+
+test('joined by hand, the name I know them by is offered first, from whichever page I started', () => {
+  const [leo, insta, cut] = [person('Leo Hart', 90), person('Instagram · Leo Hart', 400), person('Leo H.', 500)];
+  for (const [here, other] of [[leo, insta], [insta, leo], [leo, cut], [cut, leo]]) assert.equal(betterName(here, other), 'Leo Hart');
+  assert.equal(betterName(person('Book club (group)'), leo), 'Book club (group)');
+});
+
+test('hiding the section keeps what I answered, and it comes back as it was', () => {
+  const skipped: Mine = { [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' };
+  const hidden = withMine(skipped, ...setSameOff(true));
+  assert.deepEqual([sameOff({}), sameOff(hidden)], [false, true]);
+  assert.deepEqual(withMine(hidden, ...setSameOff(false)), skipped);
+});
+
+test('one name in two alphabets, the last name first, and Mom in two languages are asked about', () => {
+  const asked = (people: string[]) => names(people).map(({ keep, join }) => [keep, join].sort().join(' = ')).sort();
+  assert.deepEqual(asked(['Аня Верескова', 'Anya Vereskova', 'Marta Lind']), ['Anya Vereskova = Аня Верескова']);
+  assert.deepEqual(asked(['Alexey Khokhlov', 'Алексей Хохлов']), ['Alexey Khokhlov = Алексей Хохлов']);
+  assert.deepEqual(asked(['Anna Berg', 'Berg Anna']), ['Anna Berg = Berg Anna']);
+  assert.deepEqual(asked(['Mom', 'Мама']), ['Mom = Мама']);
+  assert.deepEqual(asked(['Игорь', 'Igor']), ['Igor = Игорь']);
+  // two people, or anybody's name
+  assert.deepEqual(asked(['Мария Иванова', 'Marina Ivanova']), []);
+  assert.deepEqual(asked(['Игорь', 'Igor', 'Igor Lind', 'Игорь Котов']).filter((pair) => pair === 'Igor = Игорь'), []);
+  assert.deepEqual(asked(['Мама Лео', 'Mom']), []);
+  assert.equal(sounds('дмитрий'), sounds('dmitry'));
 });

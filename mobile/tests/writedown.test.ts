@@ -18,6 +18,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { personNamed, upcoming } from '../src/core/today.ts';
 import { pairs } from '../src/core/twin.ts';
+import { say, small } from './small.ts';
 import { asksWhen, birthdayNote, birthdayTitle, noteFor, saysBirthday } from '../src/core/writedown.ts';
 
 const SAMPLE = readFileSync(new URL('../src/data/sample-life.json', import.meta.url), 'utf8');
@@ -33,12 +34,12 @@ function withNotes(notes: Note[], mine: Mine = {}) {
 }
 const none = withNotes([]);
 
-test('what Ask does not know can be written down under the question, and is the answer next time', async () => {
+test('what Ask does not know can be written down, called what happened when I ask when, and is the answer next time', async () => {
   for (const [question, title, date, words] of [
-    ['When did I learn to swim?', 'When did I learn to swim', '1996-07', 'At the lake with Grandpa.'],
+    ['When did I learn to swim?', 'Learned to swim', '1996-07', 'At the lake with Grandpa.'],
     ['What is my blood type?', 'What is my blood type', today, 'A positive.'],
     ['did i ever go to paris', 'Did i ever go to paris', '2012-05', 'Yes, a weekend with Mom.'],
-    ['When did I quit smoking ?', 'When did I quit smoking', '2018-03-01', 'The day after my birthday.'],
+    ['When did I quit smoking ?', 'Quit smoking', '2018-03-01', 'The day after my birthday.'],
     ['Где запасной ключ?', 'Где запасной ключ', today, 'У Софии.'],
   ]) {
     const before = await none.ask(question);
@@ -48,6 +49,20 @@ test('what Ask does not know can be written down under the question, and is the 
     assert.ok(after.kind === 'answer' && after.say.includes(words.replace(/\.$/, '')), `${question}: ${JSON.stringify(after).slice(0, 200)}`);
     assert.equal(noteFor(question, after), null);
   }
+});
+
+test('a note from a question about when is called what happened, never by the question, and the same question finds it', async () => {
+  for (const [question, title] of [
+    ['When did I meet Marta?', 'Met Marta'], ['What year did I start school?', 'Started school'], ['When did I first meet Marta?', 'First met Marta'], ['When did I last see a dentist?', 'Saw a dentist'],
+    ['When did we get married?', 'We got married'], ['When did I graduate?', 'Graduated'], ['When did Marta and I meet?', 'Marta and I met'], ['When did my sister graduate?', 'My sister graduated'], ['When was I baptized?', 'I was baptized'],
+    ['Когда я научилась плавать?', 'Научилась плавать'], ['В каком году мы переехали?', 'Мы переехали'], ['Когда я последний раз была у стоматолога?', 'Была у стоматолога'], ['Когда я встретил Марту?', 'Встретил Марту'],
+  ]) {
+    assert.equal(noteFor(question, await small({})(question)), title, question);
+    assert.match(say(await small({ notes: [['2009-05', title]] })(question)), /2009/u, question);
+  }
+  // a verb I don't know stays a question, and is the answer under it
+  assert.equal(noteFor('When did I adopt my cat?', await small({})('When did I adopt my cat?')), 'When did I adopt my cat');
+  assert.equal(say(await small({ notes: [['2016', 'When did I adopt my cat']] })('When did I adopt my cat?')), 'In 2016.');
 });
 
 test('nothing to write down for what nobody can know yet, a death, a feeling, a choice, or the app itself', async () => {

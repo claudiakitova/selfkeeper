@@ -7,9 +7,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
-import { ASKS, CHOSEN, hiddenKey, hiddenSlots, isSlot, ownSlot } from '../../../core/about.ts';
+import { agreed, ASKS, CHOSEN, hiddenKey, hiddenSlots, inMyVoice, isSlot, ownSlot, yesKey } from '../../../core/about.ts';
 import { mineKey, said } from '../../../core/mine.ts';
 import { Button, Group, Row, Screen, T } from '../../../ui/kit';
+import { goTo } from '../../../ui/go';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { useAbout } from '../../../ui/me/about';
 import { Choice, Section } from '../../../ui/me/parts';
@@ -27,13 +28,16 @@ export default function AboutLine() {
   const draft = drafted ? drafts[slot] : undefined;
   const words = said(mine, mineKey.about(slot));
   // what I keep is said by me: "I work at ...", not "LinkedIn says I work at ..."
-  const start = draft?.mine ?? draft?.text ?? '';
+  const start = draft ? inMyVoice(draft) : '';
   const { words: text, setWords, cameBack, done } = useTyping('about-typing', slot, words ?? start, source === 'sample');
-  const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: "Like: I'm Pixel's person." };
+  const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: 'Like: I sing in a choir on Tuesdays.' };
 
   const keep = () => {
     if (!text.trim()) return;
-    setMine(mineKey.about(slot), text);
+    // a yes to what the app worked out stays with it: when my homes change, so does the line
+    const yes = !!draft && !words && text.trim() === start.trim();
+    if (yes) setMine(yesKey(slot), start);
+    else setMine(mineKey.about(slot), text);
     if (drafted) setMine(hiddenKey(slot), null);
     done();
     router.back();
@@ -43,7 +47,8 @@ export default function AboutLine() {
     done();
     router.back();
   };
-  const guess = draft && !words && draft.source !== CHOSEN;
+  const right = !words && agreed(mine, slot, draft);
+  const guess = draft && !words && !right && draft.source !== CHOSEN;
   // nothing is lost by hiding (it comes back from an empty line on Me), so it doesn't ask first
   const hide = () => {
     setMine(hiddenKey(slot), 'yes');
@@ -69,7 +74,7 @@ export default function AboutLine() {
       <Stack.Screen options={{ title: ask.title }} />
       <Screen padTop={false}>
         {draft && !words ? (
-          <T kind="small" soft>{`${draft.source[0].toUpperCase()}${draft.source.slice(1)}.${guess ? ' Is this right? I can keep it, or say it in my own words.' : ' I can say it in my own words.'}`}</T>
+          <T kind="small" soft>{`${draft.source[0].toUpperCase()}${draft.source.slice(1)}.${guess ? ' Is this right? I can keep it, or say it in my own words.' : right ? ' I said it’s right. When what it goes by changes, it changes too.' : ' I can say it in my own words.'}`}</T>
         ) : words ? (
           <T kind="small" soft>
             In my own words. The app never changes them.
@@ -101,6 +106,11 @@ export default function AboutLine() {
         <T kind="tiny" soft>
           I can leave and come back. My words will still be here.
         </T>
+        {slot === 'home' ? (
+          <Group>
+            <Row title="Where I lived" detail="Every home with its years. My story, my trips and Today go by it" onPress={() => goTo('/homes')} last />
+          </Group>
+        ) : null}
 
         {/* apart from Save, so a slip of the thumb doesn't reach them */}
         <View style={{ marginTop: 28, gap: 4 }}>

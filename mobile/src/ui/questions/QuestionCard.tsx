@@ -10,11 +10,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from 'react-native';
 
 import {
-  anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, toldAs, undoPutOff, yearProblem,
+  anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, TIRED, timesPutOff, toldAs, undoPutOff, yearProblem,
   type AskLife, type Landing, type Question, type Told,
 } from '../../core/questions.ts';
+import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
-import { Button, Card, Icon, T } from '../kit';
+import { asHeader, Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
 import { useColors } from '../theme';
 import { AnswerFields, Correct } from './Answer';
@@ -53,13 +54,13 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
     return (
       <Card>
         <T kind="subheading">{done.question.words}</T>
-        <T kind="small">{done.outcome === 'later' ? 'Another day, then. It will come back some time.' : 'I won’t ask that again.'}</T>
+        <T kind="small">{done.outcome === 'never' ? 'This question won’t come again. In Settings I can bring it back.' : timesPutOff(done.question.id, mine) >= TIRED ? 'This question rests for a few months' : 'Another day, then. It will come back some time.'}</T>
         <View style={styles.row}>
           <Button
             title="Undo"
             kind="quiet"
             onPress={() => {
-              for (const key of undoPutOff(done.question)) setMine(key, null);
+              for (const [key, words] of undoPutOff(done.question, mine)) setMine(key, words);
             }}
           />
           <Another onPress={askAnother} />
@@ -94,8 +95,8 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
   if (!question) {
     return (
       <Card>
-        <T kind="subheading">Nothing to ask today.</T>
-        <T soft>I can write a note about anything I remember.</T>
+        <T kind="subheading">Nothing to ask today</T>
+        <T soft>I can write a note about anything I remember</T>
         <Button title="Write a note" icon="note" onPress={() => goTo('/note')} />
         <Another onPress={askAnother} />
       </Card>
@@ -120,7 +121,7 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
         AccessibilityInfo.announceForAccessibility(land.home ? `${land.said} ${land.home.ask}` : land.said);
       }}
       onPutOff={(never) => {
-        for (const [key, value] of putOff(question, today, never)) setMine(key, value);
+        for (const [key, value] of putOff(question, today, never, mine)) setMine(key, value);
         Keyboard.dismiss();
       }}
     />
@@ -154,7 +155,7 @@ function Ask({ question, wrong, onKeep, onPutOff, onAnother }: {
       </T>
       {question.why ? (
         <T kind="small" soft>
-          {question.why}
+          {asHeader(question.why)}
         </T>
       ) : null}
       <AnswerFields
@@ -204,6 +205,7 @@ function Answered({ told, a, landed, onHome, onChanged, onAnother }: {
   const open = went ?? (home && landed?.home === 'added' ? { title: 'Open My story', path: '/story', params: undefined } : null);
   const offering = Boolean(home && landed?.home === 'offered');
   return (
+    <>
     <Card>
       <T kind="subheading">{told.question.words}</T>
       {changing ? (
@@ -242,6 +244,8 @@ function Answered({ told, a, landed, onHome, onChanged, onAnother }: {
         </>
       )}
     </Card>
+    <HelpAfter words={told.words} />
+    </>
   );
 }
 

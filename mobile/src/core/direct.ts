@@ -32,6 +32,9 @@ const PAST = new Map(
     .split(/[|\n]+/).map((pair) => pair.split(' ') as [string, string]),
 );
 const NOW = new Set(PAST.values());
+const THEN = new Map([...PAST].map(([past, now]) => [now, past]));
+/** "meet" → "met"; null for a verb I don't know. */
+export const pastOf = (verb: string): string | null => THEN.get(verb.toLowerCase()) ?? null;
 const HELPS = new Set('am is are was were will would can could should'.split(' ')); // they change places with who it is about
 const ALSO = new Set('usually always often first last really ever never once just mostly actually originally both all'.split(' '));
 const SHORT = new Map(`i'm i am|i've i have|we're we are|we've we have|you're you are|you've you have|they're they are|they've they have|he's he is|she's she is|it's it is|i'll i will|we'll we will|you'll you will|he'll he will|she'll she will|it'll it will|they'll they will`.split('|').map((one) => [one.split(' ')[0], one.split(' ').slice(1)] as [string, string[]]));
@@ -68,9 +71,21 @@ const STOPPED = /^\W*when\s+did\s+(.+?)\s+(?:stop|quit)\s+(?:talking|speaking|wr
 const STOPPED_RU = /^[^\p{L}]*когда\s+(мы(?:\s+с[о]?\s+.+?)?|я)\s+переста(?:ли|ла|л)\s+(?:переписываться|общаться|писать|разговаривать|говорить)(?:\s+друг\s+другу)?(\s+.+?)?[\s?.!]*$/iu;
 /** "What did I even do last year?" */
 const EVEN = /\b(did|do|have|was|am|were|are)\s+(i|we)\s+even\s+(?=\p{L})/iu;
+/** "Read me Leo's messages", «Покажи сообщения Лео»: what I and they wrote. */
+const THEIR_CHAT = /^\W*(?:(?:please|can\s+you|could\s+you|i\s+want\s+to)\s+)*(?:(?:read|show|open|find|see|give|get)\s+(?:me\s+)?)?(?:all\s+)?(?:of\s+)?(?:(?:my\s+)?(?:chats?|conversations?|messages|texts)\s+(?:from|with)\s+(.{2,40}?)|(\p{L}[\p{L}. '-]{1,40}?)['’]s?\s+(?:chat|messages|texts|words)(?:\s+to\s+me)?|what\s+(.{2,40}?)\s+wrote(?:\s+(?:to\s+)?me)?)\W*$/iu;
+const THEIR_CHAT_RU = /^[^\p{L}]*(?:(?:прочитай|покажи|открой|найди|почитать|прочитать)\s+(?:мне\s+)?)(?:все\s+|нашу\s+|мою\s+)?(?:(?:сообщения|переписку|чат)\s+(?:от\s+|с\s+|со\s+)?(.{2,40}?))[^\p{L}]*$/iu;
+/** Whose messages are asked for, and the question about them that gets them; null for any other question. */
+export function theirChat(question: string): { who: string; asked: string } | null {
+  const who = /^\W*(?:my|our)\s+(?:last|first)/iu.test(question) ? undefined : THEIR_CHAT.exec(question)?.slice(1).find(Boolean);
+  if (who && !/\b(?:last|first|today|yesterday|this|in|on|and)\b|\d/iu.test(who)) return { who, asked: `Show me my messages with ${who}` };
+  const whoRu = THEIR_CHAT_RU.exec(question)?.[1];
+  return whoRu && !/\d|(?<!\p{L})(?:за|в|на|и|последн\p{L}*|перв\p{L}*)(?!\p{L})/iu.test(whoRu) ? { who: whoRu, asked: `Что мне писал ${whoRu}?` } : null;
+}
+/** «Кто такая Варежка?» asks what «Кто Варежка?» does. */
+const WHO_IS_RU = /^[^\p{L}]*кто\s+так(?:ой|ая|ое|ие)\s+/iu;
 /** The question itself, when it is told inside another sentence; as typed when it isn't. */
 export function direct(asked: string): string {
-  const question = asked.replace(EVEN, '$1 $2 ');
+  const question = asked.replace(EVEN, '$1 $2 ').replace(WHO_IS_RU, 'Кто ');
   const stopped = STOPPED.exec(question);
   const alone = !!stopped && !stopped[2] && /^(?:i|we)$/iu.test(stopped[1]); // with whom isn't said
   if (stopped && !alone) return stopped[2] && !/^(?:i|me)$/iu.test(stopped[2]) ? `When did I last write to ${/^(?:i|we)$/iu.test(stopped[1]) ? stopped[2] : stopped[1]}?` : `When did ${stopped[1]} last write${stopped[2] ? ' to me' : ''}?`;

@@ -5,7 +5,7 @@
 //
 // What never shows: anything from one of my lowest months or a month under the middle of my mood diary (well.ts:
 // lowMonths), anything from a year or month I marked to handle with care, anyone I asked to keep quiet, and anything I
-// said "Not this one" to. Someone I said has died: their words, and my lines that name them, only when I chose that
+// said "Hide this" to. Someone I said has died: their words, and my lines that name them, only when I chose that
 // person's words (goneWordsKey), and even then never words that ask for an answer I can't give ("Come visit soon").
 // It begins with another card each time, and nothing comes twice in a row.
 //
@@ -19,14 +19,18 @@ import { inCare } from './chapters.ts';
 import { count, dayNumber, joined, when } from './dates.ts';
 import { hurts, takesBack } from './gentle.ts';
 import type { Life, PhotoRecord } from './life.ts';
+import { goodMark } from './markof.ts';
 import { mineKey, marked, saidUnder, type Mine } from './mine.ts';
 import type { Replied } from './moments.ts';
 import { isGone, isQuiet } from './people.ts';
 import { names } from './person.ts';
 import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
+import { besideLinks, secret } from './secret.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
-import { mayMention } from './thisday.ts';
+import { MAYBE_GONE, maybeGone } from './same.ts';
+import { letRest } from './themes.ts';
+import { mayMention, namesGone } from './thisday.ts';
 import { lowMonths, moodMonths } from './well.ts';
 
 /**
@@ -121,7 +125,7 @@ export function goodThings({ life, replies, photos, moods, ownWords = [] }: Gath
     const text = said.trim();
     const at = theirDay(answered, wrote);
     const day = at.day;
-    if (!text || text.length > LONGEST || isLow(answered) || isLow(day) || !warm(text)) continue;
+    if (!text || text.length > LONGEST || isLow(answered) || isLow(day) || !warm(text) || secret(text) || besideLinks(text) === 0) continue;
     const key = `w:${person}\n${text.toLocaleLowerCase()}`;
     const before = words.get(key);
     if (before && before.day >= day) continue;
@@ -148,7 +152,7 @@ export function goodThings({ life, replies, photos, moods, ownWords = [] }: Gath
   const said = new Set<string>();
   const add = (day: string, given: string) => {
     const text = given.trim();
-    if (!text || said.has(text) || text.length > LONGEST || isLow(day)) return;
+    if (!text || said.has(text) || text.length > LONGEST || isLow(day) || secret(text) || besideLinks(text) === 0) return;
     said.add(text);
     out.push({ kind: 'mine', key: `m:${text}`, text, day });
   };
@@ -190,14 +194,24 @@ function shuffled<T>(items: T[], next: () => number): T[] {
 // ---------- my word on what shows ----------
 
 const NOT_THIS = 'good-not:';
-/** "Not this one": the thing never shows here again. The words kept are its name, for the list where I take it back. */
-export const notThisKey = (good: Pick<Good, 'key'>) => `${NOT_THIS}${good.key}`;
+/** "Hide this": the thing never shows here again. Only its day is kept beside a mark that can't be read (markof.ts), never their words. */
+export const notThisKey = (good: Pick<Good, 'key'>) => `${NOT_THIS}${goodMark(good.key)}`;
 
 /** I chose to see the kind words of this person, who has died: "yes". */
 export const goneWordsKey = mineKey.personGoodWords;
 
-/** What I said "Not this one" to, as [the key to clear, its name], the last one first. */
-export const takenOut = (mine: Mine): [key: string, name: string][] => saidUnder(mine, NOT_THIS).map(([key, name]): [string, string] => [`${NOT_THIS}${key}`, name]).reverse();
+/** What I hid here, as [the key to clear, its name], the last one first. The name is read from my data, and when it isn't there any more
+ * only what kind of thing it was and its day are said. */
+export function takenOut(mine: Mine, goods: Good[] = []): [key: string, name: string][] {
+  const out = saidUnder(mine, NOT_THIS);
+  if (!out.length) return [];
+  const names = new Map(goods.map((good) => [goodMark(good.key), good] as const));
+  const KINDS: Record<string, string> = { w: 'Kind words', m: 'My own words', t: 'A trip', p: 'A photo' };
+  return out.map(([id, day]): [string, string] => {
+    const good = names.get(id);
+    return [`${NOT_THIS}${id}`, good ? goodName(good) : `${KINDS[id[0]] ?? 'Something good'}${/^\d/u.test(day) ? `, ${when(day)}` : ''}`];
+  }).reverse();
+}
 
 /** People who have died and whose kind words this life has, with whether I chose to see them here. */
 export function goneWithWords(goods: Good[], mine: Mine): { name: string; shown: string; chosen: boolean }[] {
@@ -206,20 +220,30 @@ export function goneWithWords(goods: Good[], mine: Mine): { name: string; shown:
   return [...found].map((name) => ({ name, shown: firstName(name), chosen: marked(mine, goneWordsKey(name)) }));
 }
 
-/** The names I said have died and whose words I didn't choose to see here. */
-const goneUnchosen = (mine: Mine): string[] =>
-  saidUnder(mine, 'person:')
+/** The names I said have died and whose words I didn't choose to see here, and whom my own lines say I lost (over.ts: withDied). */
+const goneUnchosen = (mine: Mine): string[] => [
+  ...saidUnder(mine, 'person:')
     .filter(([id]) => id.endsWith(':gone'))
     .map(([id]) => id.slice(0, -':gone'.length))
-    .filter((name) => !marked(mine, goneWordsKey(name)));
+    .filter((name) => !marked(mine, goneWordsKey(name))),
+  ...saidUnder(mine, MAYBE_GONE).map(([name]) => name),
+];
+
+/** My words without the marks of the dead whose words I did choose: then what I wrote about them may show too. */
+const chosen = new WeakMap<Mine, Mine>();
+function withoutChosen(mine: Mine): Mine {
+  let left = chosen.get(mine);
+  if (!left) chosen.set(mine, (left = Object.fromEntries(Object.entries(mine).filter(([key]) => !/^person:.*:gone$/su.test(key) || !marked(mine, goneWordsKey(key.slice('person:'.length, -':gone'.length)))))));
+  return left;
+}
 
 /** Whether this good thing may show, by my marks: see the rules at the top of this file. */
 export function allowed(good: Good, mine: Mine, gone: string[] = goneUnchosen(mine)): boolean {
   if (marked(mine, notThisKey(good)) || touchesCare((day) => inCare(mine, day), good)) return false;
   if (good.kind === 'trip') return !inCare(mine, good.until);
-  if (good.kind === 'mine') return mayMention(mine, good.text) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
+  if (good.kind === 'mine') return mayMention(mine, good.text) && !letRest(mine, good.text) && !(gone.length && namesGone(withoutChosen(mine), good.text)) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
   if (good.kind === 'photo') return true;
-  if (isQuiet(mine, good.person)) return false;
+  if (isQuiet(mine, good.person) || maybeGone(mine, good.person) || letRest(mine, good.said)) return false;
   return !isGone(mine, good.person) || (marked(mine, goneWordsKey(good.person)) && !ASKS_RE.test(good.said));
 }
 

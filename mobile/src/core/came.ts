@@ -49,7 +49,7 @@ function chats(before: FileLife, now: FileLife): Piece | null {
   return { words: `${stretch(months, 'chats')} with ${words}`, see };
 }
 
-type Lists = 'posts' | 'stories' | 'comments' | 'books' | 'kept' | 'asked' | 'work' | 'notes' | 'calendar' | 'moods' | 'periods';
+type Lists = 'diary' | 'posts' | 'stories' | 'comments' | 'books' | 'kept' | 'asked' | 'work' | 'notes' | 'calendar' | 'moods' | 'periods';
 type Counts = 'visits' | 'music' | 'watched' | 'searches' | 'hours' | 'sleep' | 'steps';
 
 /** Each line of a kind that wasn't there before, by its month. A line said twice is one line. */
@@ -99,13 +99,16 @@ function pieces(before: FileLife, now: FileLife): Piece[] {
   lists('calendar', 'my calendar');
   things('work', 'job', 'jobs', (item) => String((item as string[])[1]).startsWith('Started '));
   lists('moods', 'my mood diary');
+  // a mood diary's own lines come with its moods
+  if (['Journal entries', 'Day One entries', 'Journey entries'].some((what) => (now.read.get(what) ?? 0) > (before.read.get(what) ?? 0))) things('diary', 'diary entry', 'diary entries');
   running('sleep', 'sleep');
   running('steps', 'steps');
   running('hours', 'my time tracker');
   things('stories', 'Instagram story', 'Instagram stories');
   things('comments', 'comment I wrote', 'comments I wrote');
   things('kept', 'Keep note');
-  things('asked', 'chat with ChatGPT', 'chats with ChatGPT');
+  const ai = [['AI chats', 'ChatGPT'], ['chats with Claude', 'Claude'], ['chats with Gemini', 'Gemini']].filter(([what]) => now.read.get(what)).map(([, name]) => name);
+  things('asked', `chat with ${ai.length > 1 ? 'an AI' : (ai[0] ?? 'ChatGPT')}`, `chats with ${ai.length > 1 ? 'an AI' : (ai[0] ?? 'ChatGPT')}`);
   running('searches', 'searches');
   lists('periods', 'my cycle');
   const had = new Set(before.undatedBooks.map((book) => JSON.stringify(book)));

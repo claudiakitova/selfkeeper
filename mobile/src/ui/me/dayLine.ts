@@ -37,6 +37,15 @@ export function useDayLine(today: string) {
     setText(said(mine, mineKey.day(today)) ?? '');
   }, [today, mine, keep]);
 
+  // changed or taken off on the day's own page: the notebook shows the same
+  const kept = said(mine, mineKey.day(today)) ?? '';
+  const shown = useRef(kept);
+  useEffect(() => {
+    if (shown.current === kept) return;
+    shown.current = kept;
+    if (!pending.current && !focused) setText(kept);
+  }, [kept, focused]);
+
   // leaving the tab, the app going to the background, or the screen closing: keep it now
   useFocusEffect(useCallback(() => () => keep(), [keep]));
   useEffect(() => {

@@ -9,7 +9,7 @@ import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
-import { offers, ONE_LINE, todaysQuestions, type OfferFrom } from '../src/core/offer.ts';
+import { freshQuestions, offers, ONE_LINE, todaysQuestions, withTapped, type OfferFrom } from '../src/core/offer.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles } from '../src/core/readers.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -87,4 +87,20 @@ test('in the hostile life too', async () => {
 test('an empty life is offered nothing', () => {
   const files = new FileLife();
   assert.deepEqual(todaysQuestions({ life: buildLife([], [], [], new Towns(''), files), files, notes: [], mine: {}, today: TODAY }), []);
+});
+
+test('a question I tapped gives its place to another one, until I tapped them all', async () => {
+  const at = await irene();
+  const all = new Set(offers(at).flat()).size;
+  let tapped: string[] = [];
+  let last = '';
+  for (let tap = 0; tap < all + 4; tap++) {
+    const [first] = freshQuestions(at, tapped);
+    assert.ok(first, `after ${tap} taps`);
+    assert.notEqual(first, last);
+    tapped = withTapped(tapped, first);
+    last = first;
+  }
+  assert.ok(new Set(tapped).size > 5, tapped.join('\n'));
+  assert.equal(withTapped(['a', 'b'], 'a').join(), 'b,a');
 });

@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { count, when } from '../../../core/dates.ts';
 import { fewer, MIN_MONTHS, monthsShown, plainly, well, withMarks, type Side } from '../../../core/well.ts';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
+import { asHeader, Button, Card, Group, Row, Screen, T, type IconName } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold, Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
@@ -56,7 +56,7 @@ export default function WhatMadeMeWell() {
         Patterns in my own months, not causes. It doesn&apos;t diagnose anything. For medical advice, I ask a doctor.
       </T>
       <Card>
-        <T kind="heading">{sentence}</T>
+        <T kind="heading">{asHeader(sentence)}</T>
         {found.sides.length ? null : (
           <T kind="small" soft>
             There&apos;s nothing to set them beside yet. Trips come from my photos, sleep and steps from Apple Health or Google
@@ -69,7 +69,7 @@ export default function WhatMadeMeWell() {
       <Months months={good} list="one of my best months" />
       <Section>My lowest months</Section>
       <T kind="small" soft>
-        Lowest compared with my own months, not bad ones: a lower month can still have been a good one.
+        Lowest compared with my own months, not bad ones: a lower month can still have been a good one
       </T>
       <Months months={low} list="one of my lowest months" />
 

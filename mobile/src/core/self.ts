@@ -5,6 +5,7 @@
 //
 // Nobody who has died or whom I keep out of Today is named, and nothing from a time I handle with care is quoted. Phone only.
 
+import { sameName } from './again.ts';
 import { outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
@@ -12,6 +13,7 @@ import { hurts } from './gentle.ts';
 import { glad } from './good.ts';
 import { asLine, comfort, OWN, type LeadLife, type Reply } from './lead.ts';
 import type { Person } from './life.ts';
+import { isEveryday } from './meant.ts';
 import type { Mine } from './mine.ts';
 import { moodNumber } from './moods.ts';
 import { marksOf } from './mywords.ts';
@@ -31,6 +33,8 @@ const some = (patterns: RegExp[], said: string): RegExpExecArray | null => {
 const NAME = "(?:my )?[\\p{L}][\\p{L}'-]*(?: [\\p{L}][\\p{L}'-]*)?";
 const MOST = '(?: (?:the )?(?:most|best)| most often| a lot| these days| right now| now)*';
 const MOST_RU = '(?:(?:больше всего|больше всех|чаще всего|сильнее всего|очень|сейчас|обычно|всегда|правда) )*';
+/** The same, said last: «Кто меня любит больше всех?» */
+const MOST_RU_END = '(?: (?:больше|сильнее|чаще) (?:всех|всего))?';
 
 /** The year at the end of a question ("in 2023", "last year"), and the question without it. */
 const YEAR = / (?:in (?<y>(?:19|20)\d\d)|(?<this>this year|so far this year)|(?<last>last year))$/u;
@@ -58,19 +62,29 @@ const MINE_ALL_RU = re(`${START}сколько (?:сообщений )?(?:я )?(
 const MINE_TO_RU = re(`${START}сколько (?:сообщений )?(?:я )?(?:(?:на)?писал[аи]?|отправил[аи]?|послал[аи]?)(?: сообщений)? ${NAME}$`);
 const THEIRS_TO_RU = re(`${START}сколько (?:сообщений )?(?:мне )?(?:(?:на)?писал[аи]?|прислал[аи]?|отправил[аи]?|послал[аи]?)(?: мне)?(?: сообщений)? ${NAME}$|^сколько (?:сообщений )?(?:мне )?${NAME} (?:мне )?(?:(?:на)?писал[аи]?|прислал[аи]?|отправил[аи]?)(?: сообщений)?$`);
 
+/** The one a question sets beside me: "Who writes more, me or Lena?", "How many messages did I write to Lena?". */
+const BESIDE_ME = re(`(?:^|,? )(?:me|i) or (${NAME})$|(?: (?:more|most|often|messages|texts|words)) (${NAME}) or (?:me|i)$|${START}does (${NAME}) (?:write|text|talk|message)(?!\\p{L})|${START}how many (?:messages|texts) (?:did|have|do) i (?:write|written|send|sent|text|texted)(?: to)? (${NAME})$|${START}how many (?:messages|texts) (?:did|has|does) (${NAME}) (?:write|written|send|sent|text)(?!\\p{L})`);
+const BESIDE_ME_RU = re('(?:^| )я или (\\p{L}+(?: \\p{L}+)?)$|(?: (?:чаще|больше|пишет)) (\\p{L}+(?: \\p{L}+)??) или я$');
+const NO_NAME = /^(?:i|me|us|he|she|they|it|you|we|him|her|them|others?|people|everyone|everybody|anyone|anybody|someone|somebody|friends?|family|the|a|an|my|other|than|to|last|this|next|past|yesterday|today|tonight|in|on|at|during|per|every|each|since|between|он|она|они|ты|вы|мы|другие|друзья|все|люди|остальные|кто|мне|всем|всего)(?!\p{L})/u;
+/** "Nobody called Lena is in my chats here." */
+export const noChatWith = (typed: string, russian: boolean): Reply => {
+  const name = typed.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase());
+  return { kind: 'unknown', why: russian ? `Никого с именем ${name} в моих переписках здесь нет.` : `Nobody called ${name} is in my chats here.`, rest: [], sure: true, more: true };
+};
+
 type Words = { says: RegExp; mine: boolean; en: string; ru: string };
-const MISS: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:miss(?:ed)? (?:you|u|ya)(?!\p{L})|скуча(?:ю|ем|л\p{L}*)|соскучил\p{L}+|не хватает тебя|тебя не хватает)/iu, en: 'miss you', ru: 'скучаю' };
-const LOVE: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:(?:love|luv) (?:you|u|ya)(?!\p{L})|люблю (?:тебя|вас)(?!\p{L})|тебя (?:очень )?люблю|обожаю тебя)/iu, en: 'love you', ru: 'люблю' };
-const THANKS: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:thank(?:s| you| u)(?!\p{L})|thx(?!\p{L})|спасибо|благодарю)/iu, en: 'thank you', ru: 'спасибо' };
+export const MISS: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:miss(?:ed)? (?:you|u|ya)(?!\p{L})|скуча(?:ю|ем|л\p{L}*)|соскучил\p{L}+|не хватает тебя|тебя не хватает)/iu, en: 'miss you', ru: 'скучаю' };
+export const LOVE: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:(?:love|luv) (?:you|u|ya)(?!\p{L})|люблю (?:тебя|вас)(?!\p{L})|тебя (?:очень )?люблю|обожаю тебя)/iu, en: 'love you', ru: 'люблю' };
+export const THANKS: Omit<Words, 'mine'> = { says: /(?<!\p{L})(?:thank(?:s| you| u)(?!\p{L})|thx(?!\p{L})|спасибо|благодарю)/iu, en: 'thank you', ru: 'спасибо' };
 /** "Do I love Leo?": what I wrote to that one, in the same words. */
 const I_TO = re(`${START}(?:do|did) i (?:(?:really|still|truly|ever) )*(?:love|miss) (?<who>${NAME})$`);
 const I_TO_RU = re(`${START}(?:(?:люблю|скучаю) ли я|я (?:люблю|скучаю)) (?:по )?(?<who>${NAME})$`);
 const LAUGHS = /(?<!\p{L})(?:(?:ha){2,}h?|(?:he){2,}|lo+l|lmf?ao|rofl)(?!\p{L})|(?<!\p{L})а?(?:ха){2,}|(?<!\p{L})(?:ах){2,}|(?<!\p{L})(?:ржу|лол)(?!\p{L})|[😂🤣😹😆]/iu;
 const COUNTED: [RegExp[], RegExp[], Words][] = [
-  [[re(`${START}who (?:do|did) i (?:(?:really|still) )*miss${MOST}$`)], [re(`${START}(?:по кому|по ком|за кем) я ${MOST_RU}(?:скучаю|тоскую)$`), re(`${START}кого мне ${MOST_RU}не хватает$`)], { ...MISS, mine: true }],
-  [[re(`${START}(?:who|does (?:anyone|anybody|someone|somebody)) (?:(?:really|still) )*miss(?:es|ed)? me${MOST}$`)], [re(`${START}(?:кто|кто[ -]нибудь) (?:по мне |обо мне )?${MOST_RU}скучает(?: по мне| обо мне)?$`)], { ...MISS, mine: false }],
-  [[re(`${START}who (?:do|did) i (?:(?:really|truly) )*love${MOST}$`)], [re(`${START}кого я ${MOST_RU}люблю$`)], { ...LOVE, mine: true }],
-  [[re(`${START}(?:who|does (?:anyone|anybody|someone|somebody)) (?:(?:really|truly|actually|even) )*(?:love[sd]? me|cares? about me)${MOST}$`)], [re(`${START}(?:хоть )?(?:кто|кто[ -](?:то|нибудь)) (?:меня )?${MOST_RU}люби(?:т|л[аи]?)(?: меня)?$`), re(`${START}меня (?:хоть )?кто[ -](?:то|нибудь) любит$`)], { ...LOVE, mine: false }],
+  [[re(`${START}who (?:do|did) i (?:(?:really|still) )*miss${MOST}$`)], [re(`${START}(?:по кому|по ком|за кем) я ${MOST_RU}(?:скучаю|тоскую)${MOST_RU_END}$`), re(`${START}кого мне ${MOST_RU}не хватает$`)], { ...MISS, mine: true }],
+  [[re(`${START}(?:who|does (?:anyone|anybody|someone|somebody)) (?:(?:really|still) )*miss(?:es|ed)? me${MOST}$`)], [re(`${START}(?:кто|кто[ -]нибудь) (?:по мне |обо мне )?${MOST_RU}скучает(?: по мне| обо мне)?${MOST_RU_END}$`)], { ...MISS, mine: false }],
+  [[re(`${START}who (?:do|did) i (?:(?:really|truly) )*love${MOST}$`)], [re(`${START}кого я ${MOST_RU}люблю${MOST_RU_END}$`)], { ...LOVE, mine: true }],
+  [[re(`${START}(?:who|does (?:anyone|anybody|someone|somebody)) (?:(?:really|truly|actually|even) )*(?:love[sd]? me|cares? about me)${MOST}$`)], [re(`${START}(?:хоть )?(?:кто|кто[ -](?:то|нибудь)) (?:меня )?${MOST_RU}люби(?:т|л[аи]?)(?: меня)?${MOST_RU_END}$`), re(`${START}меня (?:хоть )?кто[ -](?:то|нибудь) любит$`)], { ...LOVE, mine: false }],
   [[
     re(`${START}who (?:(?:has|have|always) )*(?:helped|helps|supported|supports) me${MOST}$`), re(`${START}who (?:was|is|has been) (?:always )?there for me${MOST}$`),
     re(`${START}who (?:am i|should i be) (?:most )?(?:grateful|thankful) (?:to|for)$`), re(`${START}who (?:do|did|should) i (?:have to )?thank${MOST}$`),
@@ -168,9 +182,12 @@ const LOW_WITH_RU = re(`${START}(?:кому|с кем) я (?:обычно )?(?:�
 // ---------- what is counted ----------
 
 export type Tools = { life: LeadLife; marks: Marks; russian: boolean; fine: (name: string) => boolean; calls: (name: string) => string };
-const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['from'], more: Partial<Extract<Reply, { kind: 'answer' }>> = {}): Reply => ({ kind: 'answer', say: say.trim(), from, lines: [], rest: [], sure: true, apart: true, ...more });
+export const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['from'], more: Partial<Extract<Reply, { kind: 'answer' }>> = {}): Reply => ({ kind: 'answer', say: say.trim(), from, lines: [], rest: [], sure: true, apart: true, ...more });
 const nothing = (russian: boolean): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true });
-const times = (n: number, russian: boolean) => (russian ? `${ru.thousandsRu(n)} ${ru.plural(n, 'раз', 'раза', 'раз')}` : count(n, 'time'));
+export const times = (n: number, russian: boolean) => (russian ? `${ru.thousandsRu(n)} ${ru.plural(n, 'раз', 'раза', 'раз')}` : count(n, 'time'));
+
+/** Mine and theirs side by side: «моих 450, от мамы 429», «моих 690, Катя: 710» for a name that doesn't decline. */
+export const theirsBeside = (mine: string, them: string, theirs: string): string => `моих ${mine}, ${ru.declines(them) ? `от ${ru.personRu(them, 1)} ${theirs}` : `${them}: ${theirs}`}`;
 
 /** "Who writes more, Anna or me?", "How many messages did Anna write to me?": how many of our messages are mine. */
 function share(said: string, tools: Tools, named: () => string | null): Reply | null {
@@ -185,6 +202,8 @@ function share(said: string, tools: Tools, named: () => string | null): Reply | 
   const theirsAsked = !mineAsked && (russian ? THEIRS_TO_RU : THEIRS_TO).test(rest);
   if (!mineAsked && !theirsAsked && !some(russian ? SHARE_RU : SHARE, rest)) return null;
   const who = named();
+  const beside = who ? null : (russian ? BESIDE_ME_RU : BESIDE_ME).exec(rest)?.slice(1).find(Boolean)?.replace(/^(?:my|мо[йяи]) /u, '');
+  if (beside && !NO_NAME.test(beside) && !isEveryday(beside) && !timesIn(beside, life.today).times.length && !life.people.some(({ name }) => sameName(name, beside.split(' ')[0]))) return noChatWith(beside, russian);
   if (!who && !mineAsked && !theirsAsked && !year) return shares(tools);
   const person = who ? life.people.find(({ name, group }) => name === who && !group) : null;
   if (!who || !person || (year && !plain && careOf(life.mine, year))) return null;
@@ -201,11 +220,12 @@ function share(said: string, tools: Tools, named: () => string | null): Reply | 
   const them = calls(who);
   if (russian) {
     const [all, my, other] = [messages, mine, theirs].map(ru.thousandsRu);
-    if (year) return answered(`В ${year} году у нас ${all} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}: моих ${my}, а ${other} пишет ${them}.`, 'counted');
-    if (mineAsked) return answered(`Моих сообщений ${my}. Всего у нас ${all}, остальные ${other} пишет ${them}.`, 'counted');
+    const both = theirsBeside(my, them, other);
+    if (year) return answered(`В ${year} году у нас ${all} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}: ${both}.`, 'counted');
+    if (mineAsked) return answered(ru.declines(them) ? `Моих сообщений ${my}. Всего у нас ${all}, остальные ${other} от ${ru.personRu(them, 1)}.` : `Моих сообщений ${my}, ${them}: ${other}. Всего у нас ${all}.`, 'counted');
     if (theirsAsked) return answered(`${them}: ${other} ${ru.plural(theirs, 'сообщение', 'сообщения', 'сообщений')}. Всего у нас ${all}, моих ${my}.`, 'counted');
-    if (Math.abs(mine - theirs) <= messages * 0.04) return answered(`Почти поровну: из ${all} сообщений моих ${my}, а ${other} пишет ${them}.`, 'counted');
-    return answered(mine > theirs ? `Чаще пишу я: из ${all} сообщений моих ${my}, а ${other} пишет ${them}.` : `Чаще пишет ${them}: ${other} из ${all} сообщений, а моих ${my}.`, 'counted');
+    if (Math.abs(mine - theirs) <= messages * 0.04) return answered(`Почти поровну: из ${all} сообщений ${both}.`, 'counted');
+    return answered(mine > theirs ? `Чаще пишу я: из ${all} сообщений ${both}.` : `Чаще пишет ${them}: ${other} из ${all} сообщений, а моих ${my}.`, 'counted');
   }
   const [all, my, other] = [messages, mine, theirs].map(thousands);
   if (year) return answered(theirsAsked ? `In ${year} ${them} wrote me ${count(theirs, 'message')}, and I wrote ${my}.` : `In ${year} I wrote ${them} ${count(mine, 'message')}, and ${them} wrote me ${other}.`, 'counted');
@@ -241,10 +261,10 @@ function tally(all: Pair[], says: RegExp, { life, fine }: Tools, year: string | 
   }
   return [...out.values()].sort((a, b) => b.n - a.n || (a.last.day < b.last.day ? 1 : -1));
 }
-const mineTo = ({ day, person, said }: Pair): Entry => ({ day, kind: 'chat', text: `Me to ${person}: “${said}”` });
-const theirsTo = (pair: Pair, russian: boolean): Entry => asLine({ who: pair.person, said: pair.said, ...theirDay(pair.day, pair.wrote) }, russian);
+export const mineTo = ({ day, person, said }: Pair): Entry => ({ day, kind: 'chat', text: `Me to ${person}: “${said}”` });
+export const theirsTo = (pair: Pair, russian: boolean): Entry => asLine({ who: pair.person, said: pair.said, ...theirDay(pair.day, pair.wrote) }, russian);
 /** The people I write with most, for what nobody has written in those words. */
-const closest = ({ life, fine }: Tools) => ([...life.people] as Person[]).filter(({ name, group }) => !group && fine(name)).sort((a, b) => b.messages - a.messages).slice(0, 3);
+export const closest = ({ life, fine }: Tools) => ([...life.people] as Person[]).filter(({ name, group }) => !group && fine(name)).sort((a, b) => b.messages - a.messages).slice(0, 3);
 
 /** "Who misses me?", "Who do I love?", "Who helped me?": how often I wrote such words to each, or they to me. */
 function saidTo(said: string, tools: Tools): Reply | null {
@@ -277,7 +297,7 @@ function saidTo(said: string, tools: Tools): Reply | null {
 
 /** "Does Leo love me?", "Did Grandpa miss me?", "Do I love Leo?": how often it was written in so many words. Asked by name, someone who
  * has died answers too. With no such words here I'm told that, and that a chat doesn't say everything. */
-function warm(one: string, mine: boolean, tools: Tools): Reply {
+export function warm(one: string, mine: boolean, tools: Tools): Reply {
   const { life, russian, calls } = tools;
   const from = (mine ? (life.toThem?.() ?? []) : (life.theirs ?? life.pairs)).filter(({ person }) => person === one);
   const them = calls(one);

@@ -2,7 +2,7 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   Platform,
@@ -10,11 +10,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,6 +65,15 @@ export function T({
   );
 }
 
+/** What says that somebody here is made up: in italics, so that it isn't read as a line of my own. */
+export function MadeUp({ kind = 'small', children }: { kind?: Kind; children: ReactNode }) {
+  return (
+    <T kind={kind} soft style={{ fontStyle: 'italic' }}>
+      {children}
+    </T>
+  );
+}
+
 /**
  * Android can draw the keyboard over the app, so a field low on a screen would be typed in unseen. This is how much of
  * the scrolling area the keyboard covers: the area ends above it, and Android then scrolls the field into view. It's
@@ -101,7 +112,8 @@ function useKeyboardCover() {
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
-export function Screen({ children, padTop = true, tab = false }: { children: ReactNode; padTop?: boolean; tab?: boolean }) {
+/** `scroller`: for a page that takes me to a place on it. */
+export function Screen({ children, padTop = true, tab = false, scroller }: { children: ReactNode; padTop?: boolean; tab?: boolean; scroller?: Ref<ScrollViewInstance> }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
@@ -114,6 +126,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const { area, cover, measure } = useKeyboardCover();
   const scroll = (
     <ScrollView
+      ref={scroller}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
@@ -134,6 +147,11 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
     </View>
   );
 }
+
+/** A sentence that Ask says too, as a header or as the one line under it: without its period (tests/headers.test.ts). */
+export const asHeader = (sentence: string): string => sentence.replace(/(?<!\.)\.$/u, '');
+/** The one line under a title that may also be a paragraph: only one sentence loses its period. */
+export const asLine = (text: string): string => (/[.!?…]["”’')]*\s+\S/u.test(text) ? text : asHeader(text));
 
 /** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
@@ -180,6 +198,9 @@ export function Label({ children, color }: { children: string; color?: string })
     </T>
   );
 }
+
+/** How wide a short field is, like the one for a year: wider when the phone's text is large, or its digits are cut off. */
+export const useFieldWidth = (width: number) => ({ width: width * Math.max(1, useWindowDimensions().fontScale), maxWidth: '100%' as const });
 
 /** The terracotta button with rounded ends, for the one thing a screen asks you to do. */
 export function Pill({ title, onPress, label, icon }: { title: string; onPress: () => void; label?: string; icon?: IconName }) {
@@ -256,12 +277,15 @@ export function TapCard({
 
 export function Button({
   title,
+  label,
   onPress,
   kind = 'primary',
   disabled,
   icon,
 }: {
   title: string;
+  /** what a screen reader says instead, when two buttons on a page have the same words: "Remove The dentist" */
+  label?: string;
   onPress: () => void;
   /** `outline` has an edge that shows on any card, in light and dark */
   kind?: 'primary' | 'plain' | 'outline' | 'quiet';
@@ -277,6 +301,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -291,7 +316,7 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: quiet ? 'left' : 'center', flexShrink: 1 }]}>
         {whole(title)}
       </Text>
     </Pressable>
@@ -321,6 +346,7 @@ export function Row({
   title,
   detail,
   icon,
+  face,
   tint,
   onPress,
   last,
@@ -330,6 +356,8 @@ export function Row({
 }: {
   title: string;
   detail?: string;
+  /** a person: their own circle instead of a sign */
+  face?: string;
   icon?: IconName;
   tint?: Hue;
   onPress?: () => void;
@@ -342,7 +370,7 @@ export function Row({
   const c = useColors();
   const body = (
     <View style={styles.row}>
-      {icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
+      {face ? <Avatar name={face} size={30} /> : icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
       <View
         style={{
           flex: 1,
@@ -387,7 +415,8 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
       hitSlop={4}
       style={[styles.chip, { backgroundColor: on ? c.accent : c.field }]}
     >
-      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
+      {on ? <Icon name="check" size={13} color={c.onAccent} /> : null}
+      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
     </Pressable>
   );
 }
@@ -456,6 +485,8 @@ const ICONS = {
   lock: { ios: 'lock.fill', android: 'lock' },
   map: { ios: 'map.fill', android: 'map' },
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  trash: { ios: 'trash.fill', android: 'delete' },
   download: { ios: 'tray.and.arrow.down.fill', android: 'download' },
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   mail: { ios: 'envelope.fill', android: 'mail' },
@@ -477,6 +508,7 @@ const ICONS = {
   send: { ios: 'arrow.up', android: 'arrow_upward' },
   close: { ios: 'xmark', android: 'close' },
   check: { ios: 'checkmark', android: 'check' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -636,7 +668,7 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16, paddingRight: 16 },
-  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
   title: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
   segments: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 10, padding: 2, gap: 2 },

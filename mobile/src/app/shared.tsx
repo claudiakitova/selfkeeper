@@ -102,7 +102,7 @@ function Page({ shared }: { shared: ReturnType<typeof sharedFile> }) {
           </View>
         </View>
         <T kind="small">{words.text}</T>
-        {source === 'sample' ? <T kind="small">It starts my own life here. The made-up life stays under Me.</T> : null}
+        {source === 'sample' ? <T kind="small">It starts my own life here. The made-up life stays in Settings.</T> : null}
         {working || importing ? (
           <T kind="small" soft>
             {importing ? `Reading ${importing.label}…` : 'Reading…'}

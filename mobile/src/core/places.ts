@@ -6,6 +6,7 @@
 // big city 15 km away beats a small suburb 3 km away, but a real town of its own isn't swallowed by a city 30 km off.
 
 import { addDays, dayNumber } from './dates.ts';
+import { townAmong, townSpellings } from './words.ts';
 
 export const GAP_DAYS = 4; // more days than this between two days in one town starts a new visit
 export const SEARCH_KM = 60; // towns farther than this don't name a location ("near ..." up to NEAR_KM)
@@ -14,6 +15,8 @@ export const HOME_KM = 30; // towns this close to home count as home: a day in t
 
 export type Town = { name: string; lat: number; lon: number; country: string; people: number };
 export type Found = { name: string; country: string; km: number };
+/** What tells two towns of one name apart: where they are. */
+const spot = (town: Town) => `${town.lat},${town.lon}`;
 
 /** town → day → photos taken there that day */
 export type DaysByPlace = Map<string, Map<string, number>>;
@@ -108,32 +111,61 @@ export class Towns {
     return this.placeLabel(lat, lon);
   }
 
-  private countries = new Map<string, string>();
+  private lands: string[] | null = null;
 
-  /** The country of a town by its name. Kept per name: the list has tens of thousands of towns, and a life's places
-   * screen asked for every town of every trip, which took a phone over two seconds. */
-  countryOf(place: string): string {
-    let country = this.countries.get(place);
-    if (country === undefined) {
-      country = '';
+  /** Every country the list has, each once. */
+  allLands(): readonly string[] {
+    this.lands ??= [...new Set(this.list.map(({ country }) => country.trim()))].filter(Boolean).sort();
+    return this.lands;
+  }
+
+  private names: Map<string, Town[]> | null = null;
+
+  /** The towns that have a name, the biggest first: Valencia is one in Venezuela and one in Spain. */
+  named(place: string): readonly Town[] {
+    if (!this.names) {
+      this.names = new Map();
       for (const town of this.list) {
-        if (town.name === place) {
-          country = town.country;
-          break;
-        }
+        const same = this.names.get(town.name);
+        if (same) same.push(town);
+        else this.names.set(town.name, [town]);
       }
-      this.countries.set(place, country);
     }
-    return country;
+    return this.names.get(place) ?? [];
+  }
+
+  /** Which of the towns of one name a location is in, as its `spot`. "" when there is only one of that name. */
+  spotOf(place: string | null, lat: number | null | undefined, lon: number | null | undefined): string {
+    const all = place ? this.named(place) : [];
+    if (all.length < 2 || lat == null || lon == null) return '';
+    let [best, km] = [all[0], Infinity];
+    for (const town of all) {
+      const far = distanceKm(lat, lon, town.lat, town.lon);
+      if (far < km) [best, km] = [town, far];
+    }
+    return spot(best);
+  }
+  /** The town of that name at a spot. */
+  atSpot(place: string, at: string): Town | undefined {
+    return this.named(place).find((town) => spot(town) === at);
+  }
+
+  /** The country of a town by its name alone: that of the biggest one. */
+  countryOf(place: string): string {
+    return this.named(place)[0]?.country ?? '';
   }
 
   private found = new Map<string, [number, number] | null>();
 
-  /** Where a town is: by its name, the biggest town of that name, or else the first town whose name starts with it
-   * ("New York" → New York City). Null for a name the list doesn't know. */
-  where(place: string): [number, number] | null {
+  /** Where a town is: by its name, the biggest town of that name (in the country, when I know it), or else the first town
+   * whose name starts with it ("New York" → New York City), or by another name of it ("Cologne" → Köln). Null for a name
+   * the list doesn't know. */
+  where(place: string, country = ''): [number, number] | null {
+    const same = this.named(place);
+    const one = (country && same.find((town) => town.country === country)) || same[0];
+    if (one) return [one.lat, one.lon];
     if (!this.found.has(place)) {
-      const town = this.list.find((t) => t.name === place) ?? this.list.find((t) => t.name.startsWith(`${place} `));
+      const town = this.list.find((t) => t.name.startsWith(`${place} `)) ?? townSpellings(place).flatMap((name) => this.named(name))[0];
       this.found.set(place, town ? [town.lat, town.lon] : null);
     }
     return this.found.get(place) ?? null;
@@ -211,6 +243,19 @@ function bump(counter: Map<string, number>, key: string, by: number): void {
 export const HOME_MAIN = 7;
 export const HOME_SEEN = 5;
 export const MOVE = 9;
+// The photos show a home only when they were in one town in three months, or in two with ten days there: a few holidays, and
+// nothing else with a place, are no home.
+const HOME_MONTHS = 3;
+const HOME_DAYS = 10;
+
+/** Homes I said, each by the name my photos have for the town: "Питер" and "St Petersburg" are Saint Petersburg, "Cologne" is Köln.
+ * The beginning of its name stays as I wrote it: New York, for New York City. */
+export function saidTowns(told: ToldHome[], daysByPlace: DaysByPlace): ToldHome[] {
+  return told.map((home) => {
+    const place = townAmong(home.place, daysByPlace.keys());
+    return !place || place.startsWith(`${home.place} `) ? home : { ...home, place };
+  });
+}
 
 /** Every month from first to last ("1982-01" to "1982-03"), both included. */
 export function monthsBetween(first: string, last: string): string[] {
@@ -229,8 +274,30 @@ export function monthsBetween(first: string, last: string): string[] {
 /** month → home town. What you said wins, for every month of the time you gave, with photos or without: a childhood
  * home has no photos with a place, and is home all the same. A home with no end runs to the last month there is
  * anything from (`through`, or the last month with photos). Otherwise home is the town your photos keep coming back
- * to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month. */
-export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through = ''): Map<string, string> {
+ * to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month.
+ * `never` are towns I said were never my home: they aren't guessed (phone only), and another town takes their time only when it was
+ * home on both sides of it, or my photos keep coming back to it then too. Two holidays in Lisbon don't make it my home for the eight years
+ * I said weren't in Berlin: where I lived then isn't known until I say it. */
+export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through = '', never: readonly string[] = []): Map<string, string> {
+  const found = guessHomes(daysByPlace, told, through, never);
+  if (!never.length) return found;
+  const plain = [...guessHomes(daysByPlace, told, through)];
+  for (let i = 0; i < plain.length; i++) {
+    if (!never.includes(plain[i][1])) continue;
+    let end = i;
+    while (end + 1 < plain.length && never.includes(plain[end + 1][1])) end++;
+    const months = plain.slice(i, end + 1).map(([month]) => month);
+    const beside = [plain[i - 1]?.[1], plain[end + 1]?.[1]];
+    for (const town of new Set(months.map((month) => found.get(month)))) {
+      if (!town || (beside[0] === town && beside[1] === town)) continue;
+      const seen = new Set([...(daysByPlace.get(town)?.keys() ?? [])].map((day) => day.slice(0, 7)));
+      if (months.filter((month) => seen.has(month)).length < Math.max(HOME_MONTHS, months.length / 3)) for (const month of months) if (found.get(month) === town) found.delete(month);
+    }
+    i = end;
+  }
+  return found;
+}
+function guessHomes(daysByPlace: DaysByPlace, told: ToldHome[], through: string, never: readonly string[] = []): Map<string, string> {
   const perMonth = new Map<string, Map<string, number>>();
   for (const [place, byDay] of daysByPlace) {
     for (const day of byDay.keys()) {
@@ -250,9 +317,10 @@ export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through =
     }
   }
   // the towns in more months first, then more days, so a tie goes to the more familiar town
-  const towns = [...monthsIn.keys()].sort(
+  const towns = [...monthsIn.keys()].filter((town) => !never.includes(town)).sort(
     (a, b) => (monthsIn.get(b) as number) - (monthsIn.get(a) as number) || (daysIn.get(b) as number) - (daysIn.get(a) as number),
   );
+  const lived = towns.some((town) => (monthsIn.get(town) as number) >= HOME_MONTHS || ((monthsIn.get(town) as number) === 2 && (daysIn.get(town) as number) >= HOME_DAYS));
   let score: number[] = towns.map(() => 0); // the most a run of homes can earn, ending with each town
   const stayed: boolean[][] = []; // month → town → whether that best run had the same home the month before
   const before: number[] = []; // month → the best town the month before, where a move comes from
@@ -276,15 +344,40 @@ export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through =
     home[i] = towns[t];
     if (!stayed[i][t]) t = before[i];
   }
-  const result = new Map<string, string>(months.map((month, i) => [month, home[i]]));
+  const result = new Map<string, string>(lived ? months.map((month, i) => [month, home[i]]) : []);
   const newest = [through.slice(0, 7), months[months.length - 1] ?? ''].sort().pop() as string;
+  const mine = new Set<string>();
   for (const { place, from, until } of told) {
     const first = from.length >= 7 ? from.slice(0, 7) : `${from}-01`;
     const last = until.length >= 7 ? until.slice(0, 7) : until ? `${until}-12` : newest > first ? newest : first;
     if (!/^\d{4}-\d{2}$/.test(first)) continue;
-    for (const month of monthsBetween(first, last)) result.set(month, place);
+    for (const month of monthsBetween(first, last)) {
+      result.set(month, place);
+      mine.add(month);
+    }
+  }
+  // months with no photos between two in one town were spent there; when a home I said takes the town on one side of them, the rest
+  // of its time stays
+  for (let i = 1; lived && i < months.length; i++) {
+    if (home[i] !== home[i - 1] || mine.has(months[i]) === mine.has(months[i - 1])) continue;
+    for (const month of monthsBetween(months[i - 1], months[i])) if (!result.has(month)) result.set(month, home[i]);
   }
   return new Map([...result.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** The places of one trip, in the order I came to them, and after them those I only passed through, like an airport on the way: one day,
+ * a photo or three, in a country where I stopped nowhere else. A trip is named after its first places, and Doha isn't where I went. */
+const PASSED = 3; // photos
+export function placesOf(journey: Visit[], countryOf: (place: string) => string): string[] {
+  const places = [...new Set(journey.map((visit) => visit.place))];
+  const brief = new Set(places.filter((place) => journey.every((visit) => visit.place !== place || (visit.start === visit.end && visit.photos <= PASSED))));
+  const passed = (place: string) => {
+    const country = countryOf(place);
+    return brief.has(place) && !!country && places.every((other) => other === place || countryOf(other) !== country);
+  };
+  const stayed = places.filter((place) => !passed(place));
+  // only when the rest is more than that
+  return stayed.some((place) => !brief.has(place)) ? [...stayed, ...places.filter(passed)] : places;
 }
 
 /** Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.
@@ -297,9 +390,17 @@ export function trips(
   told: ToldHome[] = [],
   notes: [string, string][] = [],
   toldTrips: [string, string, string][] = [],
+  never: readonly string[] = [],
 ): Trip[] {
-  const home = homes(daysByPlace, told);
-  const away = visits(daysByPlace).filter((visit) => !nearHome(visit.place, home.get(visit.start.slice(0, 7)), towns));
+  const home = homes(daysByPlace, told, '', never);
+  // the time in a town I said wasn't my home is no trip while it isn't known where I lived then: a trip is time away from somewhere
+  if (never.length) for (const [month, town] of guessHomes(daysByPlace, told, '')) if (!home.has(month)) home.set(month, town);
+  // where a village I said lies isn't known: the town my photos show then is next to it, or all of life there would be trips
+  const guess = told.some(({ place }) => !daysByPlace.has(place) && !towns.where?.(place)) ? homes(daysByPlace, [], '', never) : home;
+  const away = visits(daysByPlace).filter((visit) => {
+    const [month, at] = [visit.start.slice(0, 7), home.get(visit.start.slice(0, 7))];
+    return !nearHome(visit.place, at !== undefined && !daysByPlace.has(at) && !towns.where?.(at) ? guess.get(month) : at, towns);
+  });
   const journeys: { start: string; end: string; visits: Visit[] }[] = [];
   for (const visit of away) {
     const last = journeys[journeys.length - 1];
@@ -312,7 +413,7 @@ export function trips(
     }
   }
   return journeys.map((journey) => {
-    const places = [...new Set(journey.visits.map((visit) => visit.place))];
+    const places = placesOf(journey.visits, (place) => towns.countryOf(place));
     const countries = [...new Set(places.map((place) => towns.countryOf(place)).filter(Boolean))];
     const said = toldTrips.find(([start, end, text]) => text && start <= journey.start && journey.end <= end);
     const note = notes.find(([day]) => day.length === 10 && journey.start <= day && day <= journey.end);

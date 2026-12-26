@@ -70,7 +70,7 @@ export default function Add() {
             <T kind="small">The file isn&apos;t encrypted on the way, so I do this only on a Wi-Fi I trust.</T>
             {source !== 'mine' ? (
               <T kind="small" soft>
-                It becomes my own life here. The made-up life stays under Me.
+                It becomes my own life here. The made-up life stays in Settings.
               </T>
             ) : before ? (
               <T kind="small" soft>

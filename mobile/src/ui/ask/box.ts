@@ -5,6 +5,9 @@
 
 import { caredBy, touchesCare } from '../../core/care.ts';
 import { outOfTouch, type Marks } from '../../core/ask.ts';
+import { isDark } from '../../core/gentle.ts';
+import type { Mine } from '../../core/mine.ts';
+import { maybeGone } from '../../core/same.ts';
 import { latest, type Pair } from '../../core/twin.ts';
 
 export type Mode = 'ask' | 'reply' | 'first';
@@ -29,6 +32,7 @@ export function boxWords({
   drafted,
   asked,
   listening = false,
+  large = false,
 }: {
   mode: Mode;
   /** the phone's own AI is there to write a draft; without it the screen shows what I wrote before, and never says "draft" */
@@ -40,11 +44,13 @@ export function boxWords({
   /** how many questions were asked so far */
   asked: number;
   listening?: boolean;
+  /** the phone's text is large: a question's field is one line, and a hint longer than the field is cut off */
+  large?: boolean;
 }): BoxWords {
   if (mode === 'ask') {
     return {
       title: 'Ask',
-      placeholder: listening ? 'Listening…' : asked + drafted ? 'Ask something else' : 'Ask about my life',
+      placeholder: listening ? 'Listening…' : asked + drafted ? (large ? 'Ask more' : 'Ask something else') : large ? 'Ask' : 'Ask about my life',
       label: 'My question',
       action: 'Ask',
       returnKey: 'send',
@@ -67,20 +73,20 @@ export function boxWords({
 
 /** Who a message can be from, in Draft my reply: the people I answered, most answered first. Never someone I said has
  * died or keep out of Today (my marks, phone-only): the list is offered, not asked for. */
-export function whoCanWrite(replies: Pick<Pair, 'person'>[], marks: Marks): string[] {
+export function whoCanWrite(replies: Pick<Pair, 'person'>[], marks: Marks, mine: Mine = {}): string[] {
   const n = new Map<string, number>();
-  for (const pair of replies) if (!outOfTouch(marks, pair.person)) n.set(pair.person, (n.get(pair.person) ?? 0) + 1);
+  for (const pair of replies) if (!outOfTouch(marks, pair.person) && !maybeGone(mine, pair.person)) n.set(pair.person, (n.get(pair.person) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]).map(([name]) => name);
 }
 
 /** Messages people really sent me, to try in Draft my reply, each with who sent it: the latest short ones, never from
  * someone I said has died or keep out of Today, nor from a time I handle with care. */
-export function messagesToTry(replies: Pair[], marks: Marks): { text: string; person: string }[] {
+export function messagesToTry(replies: Pair[], marks: Marks, mine: Mine = {}): { text: string; person: string }[] {
   const seen = new Set<string>();
   const out: { text: string; person: string }[] = [];
   for (const pair of latest(replies, 40).filter((one) => !touchesCare(caredBy(marks), one))) {
     const text = pair.said.split('\n')[0];
-    if (text.length > 40 || seen.has(text) || outOfTouch(marks, pair.person)) continue;
+    if (text.length > 40 || seen.has(text) || outOfTouch(marks, pair.person) || maybeGone(mine, pair.person) || isDark(text)) continue;
     seen.add(text);
     out.push({ text, person: pair.person });
   }

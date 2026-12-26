@@ -5,6 +5,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { KeepReminders } from '../ui/KeepReminders';
 import { LifeProvider } from '../ui/LifeContext';
 import { Lock } from '../ui/Lock';
 import { isDark, useColors } from '../ui/theme';
@@ -28,13 +29,16 @@ export default function Layout() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
+              <Stack.Screen name="+not-found" options={{ headerShown: false }} />
               <Stack.Screen name="photo/[id]" options={{ title: '' }} />
               <Stack.Screen name="twin" options={{ title: 'Ask' }} />
               <Stack.Screen name="add" options={{ title: 'From my computer' }} />
               <Stack.Screen name="shared" options={{ title: 'Add to my digital self' }} />
               <Stack.Screen name="intro" options={{ title: '' }} />
+              <Stack.Screen name="line" options={{ presentation: 'modal', title: 'A line from my files' }} />
               <Stack.Screen name="note" options={{ presentation: 'modal', title: 'A note of my own' }} />
             </Stack>
+            <KeepReminders />
           </ThemeProvider>
         </Lock>
       </LifeProvider>

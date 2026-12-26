@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { mineKey, saidUnder } from '../../../core/mine.ts';
+import { HelpAfter, useNeedsHelp } from '../../../ui/ask/HelpAfter';
 import { Button, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice } from '../../../ui/me/parts';
@@ -54,8 +55,12 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
   const { setMine, source } = useLife();
   const c = useColors();
   const { words, setWords, cameBack, done } = useTyping('self-typing', id ?? 'new', saved, source === 'sample');
-  const save = () => {
+  // a note for a hard day is what I read first then, so words that may mean I'm in danger bring the help before they are kept
+  const heavy = useNeedsHelp(words);
+  const [help, setHelp] = useState(false);
+  const save = (anyway = false) => {
     if (!words.trim()) return;
+    if (heavy && !anyway) return setHelp(true);
     setMine(mineKey.self(id ?? newId()), words);
     done();
     setWords('');
@@ -87,14 +92,24 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
       <TextInput
         style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={words}
-        onChangeText={setWords}
-        placeholder="Like: If I feel lost, I ask Leo. He is kind."
+        onChangeText={(now) => (setWords(now), setHelp(false))}
+        placeholder="Like: If I feel lost, I call my sister. She is kind."
         placeholderTextColor={c.soft}
         multiline
         autoFocus={id !== null}
         accessibilityLabel={id ? 'My note to myself' : 'A new note to myself'}
       />
-      <Button title="Save" onPress={save} disabled={!words.trim()} />
+      {help ? (
+        <>
+          <HelpAfter words={words} />
+          <T kind="small" soft>
+            If I keep it, it stays on this page, and A hard day doesn’t show it.
+          </T>
+          <Button title="Keep it all the same" kind="quiet" onPress={() => save(true)} />
+        </>
+      ) : (
+        <Button title="Save" onPress={() => save()} disabled={!words.trim()} />
+      )}
       {id ? (
         <>
           <Button

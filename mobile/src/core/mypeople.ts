@@ -6,10 +6,11 @@
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
 
 import { peopleLine } from './about.ts';
+import { kinOf } from './kin.ts';
 import type { Life, Person } from './life.ts';
 import { findPeople, type Order } from './me.ts';
 import { mineKey, said, type Mine } from './mine.ts';
-import { alsoCalled, isClose, isGone, whoIs } from './people.ts';
+import { alsoCalled, isClose, isGone, isOff, whoIs } from './people.ts';
 import { joinedInto, joins } from './same.ts';
 import { goneWhen as asDate } from './thisday.ts';
 import { nameHasTyped, typedName } from './words.ts';
@@ -53,13 +54,13 @@ export function guessWords(people: OfMine[]): string | null {
 /** The line under "One of my people" on the page of someone I chose. */
 export function closeWords(people: OfMine[], name: string, gone: boolean): string | undefined {
   const one = people.find((each) => each.person.name === name);
-  return one?.chosen && gone ? 'Stays here as someone I remember.' : undefined;
+  return one?.chosen && gone ? 'Stays here as someone I remember' : undefined;
 }
 
 /** What a guess asks on their page, instead of two boxes that say opposite things. */
 export const guessAsks = (first: string): { title: string; detail: string } => ({
   title: `Is ${first} one of my people?`,
-  detail: 'Selfkeeper guessed so from my last year of chats.',
+  detail: 'Selfkeeper guessed so from my last year of chats',
 });
 
 /** The line about my people I wrote on Me myself, or null: it stands there instead of the names below. */
@@ -86,21 +87,32 @@ function otherWords(mine: Mine): Map<string, string> {
 }
 
 /** findPeople (me.ts), and with them whoever I find by another name I call them or by who they are to me: «Петрович» finds
- * Grandpa once I wrote «мой дед, Иван Петрович». A single letter looks only in the names. */
-export function searchPeople(people: Person[], query: string, order: Order, mine: Mine): { people: Person[]; groups: Person[] } {
+ * Grandpa once I wrote «мой дед, Иван Петрович». A single letter looks only in the names. Whom I took off People is found only by
+ * typing. */
+export function searchPeople(everyone: Person[], query: string, order: Order, mine: Mine): { people: Person[]; groups: Person[] } {
+  const people = query.trim() ? everyone : everyone.filter((person) => !isOff(mine, person.name));
   const found = findPeople(people, query, order);
   const typed = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (typed.join('').length < 2) return found;
   const other = otherWords(mine);
-  if (!other.size) return found;
+  // "granddad" and «дедушка» find Grandpa
+  const kin = typed.length === 1 ? kinOf(typed[0]) : null;
+  if (!other.size && !kin) return found;
   const words = typed.map(typedName);
   const names = new Set([...found.people, ...found.groups].map((person) => person.name));
   const had = names.size;
   for (const person of people) {
     const more = other.get(person.name);
+    if (kin && !person.group && kinOf(person.name.split(/\s+/u)[0]) === kin) names.add(person.name);
     if (more && words.every((word) => nameHasTyped(person.name, word) || nameHasTyped(more, word))) names.add(person.name);
   }
   return names.size === had ? found : findPeople(people.filter((person) => names.has(person.name)), '', order);
+}
+
+/** Whom I took off People, people first, A to Z: at the end of the page, to put them back. */
+export function takenOff(people: Person[], mine: Mine): Person[] {
+  const off = findPeople(people.filter((person) => isOff(mine, person.name)), '', 'name');
+  return [...off.people, ...off.groups];
 }
 
 /** Names for "People I remember" (Settings) by what I typed. Those with a word that starts so come alone when there are

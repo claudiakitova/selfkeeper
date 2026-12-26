@@ -22,7 +22,7 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
 const photoOf = (id: string) => photos.find((photo) => photo.id === id);
-const end = (today: string, mine: Mine = {}) => yearEnd(life, mine, today, photoOf);
+const end = (today: string, mine: Mine = {}) => yearEnd(life, files, mine, today, photoOf);
 
 test('the year that ends, only around New Year', () => {
   assert.equal(endingYear('2025-12-26'), null);
@@ -30,8 +30,8 @@ test('the year that ends, only around New Year', () => {
   assert.equal(endingYear('2026-01-03'), '2025');
   assert.equal(endingYear('2026-01-04'), null);
   const days = Array.from({ length: 366 }, (_, i) => addDays('2025-06-01', i));
-  assert.deepEqual(days.filter((day) => end(day)), ['2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02']);
-  for (const day of ['2025-12-31', '2026-01-01']) assert.equal(end(day)?.year, '2025', day);
+  assert.deepEqual(days.filter((day) => end(day)), Array.from({ length: 12 }, (_, i) => addDays('2025-12-30', i))); // until January 10
+  for (const day of ['2025-12-31', '2026-01-01', '2026-01-10']) assert.equal(end(day)?.year, '2025', day);
 });
 
 test('it is told in its own line with a picture, and leads to the next one', () => {
@@ -41,8 +41,10 @@ test('it is told in its own line with a picture, and leads to the next one', () 
   assert.match(card.line, /^At home in Berlin\. .*Talked most with /);
   assert.ok(card.photoId && photoOf(card.photoId)?.day.startsWith('2025'));
   // a year with one thing to say is left alone, and so is a year that isn't here
-  assert.equal(yearEnd({ ...life, years: life.years.map((year) => ({ ...year, months: year.months.map((month) => ({ ...month, talk: [], music: [], trips: [] })) })) }, {}, '2025-12-31', photoOf), null);
-  assert.equal(yearEnd({ ...life, years: [] }, {}, '2025-12-31', photoOf), null);
+  assert.equal(yearEnd({ ...life, years: life.years.map((year) => ({ ...year, months: year.months.map((month) => ({ ...month, talk: [], music: [], trips: [] })) })) }, files, {}, '2025-12-31', photoOf), null);
+  assert.equal(yearEnd({ ...life, years: [] }, files, {}, '2025-12-31', photoOf), null);
+  // when my copies end in January, those days aren't my year
+  assert.equal(yearEnd({ ...life, years: life.years.map((year) => ({ ...year, months: year.months.slice(0, 1) })) }, files, {}, '2025-12-31', photoOf), null);
 });
 
 test('never a year that could hurt, and nobody I keep out', () => {
@@ -60,6 +62,34 @@ test('never a year that could hurt, and nobody I keep out', () => {
     assert.equal(end('2025-12-31', mine), null, JSON.stringify(mine));
     assert.ok(!todaysQuestions({ ...at, mine }).some((question) => question.includes('2025')), JSON.stringify(mine));
   }
+  // nobody marked, but a note of mine tells of it
+  // the card names people and counts, so only a death or somebody who hurt me keeps it away; the question's answer shows lines of mine, so any hard one does
+  for (const [date, title, there, asked] of [
+    ['2025-04-02', 'Grandpa died', false, false],
+    ['2025-11-20', 'Mom’s funeral', false, false],
+    ['2019-04-02', 'Grandpa died', true, true],
+    ['2025-04-02', 'Watched a film where she died', true, false],
+    ['2025-04-02', 'Three weeks in the hospital. I did not want to be here anymore.', true, false],
+    ['2025-04-02', 'The scan was bad. It is cancer. Surgery in January.', true, false],
+    ['2025-04-02', 'Lost my job', true, false],
+    ['2025-04-02', 'Dad had a stroke', true, false],
+    ['2025-04-02', 'He hit me. I told everyone I fell.', false, false],
+    ['2025-04-02', 'Leo hit me again', false, false],
+    ['2025-04-02', 'Лео меня ударил', false, false],
+    ['2019-04-02', 'Leo hit me again', true, true],
+    ['2025-04-02', 'Leo left me', true, false],
+    ['2025-04-02', 'Лео ушёл от меня', true, false],
+    ['2025-04-02', 'Planted tomatoes on the balcony', true, true],
+  ] as const) {
+    const told = buildLife(photos, [{ id: 'n', date, title, note: '' }], [], towns, files);
+    assert.equal(!!yearEnd(told, files, {}, '2025-12-31', photoOf), there, title);
+    assert.equal(todaysQuestions({ ...at, life: told, mine: {} }).some((question) => question.includes('2025')), asked, title);
+  }
+  // told only in a chat, where it may be a game: the card stays and names no one
+  const [[, chat]] = files.replies;
+  const said: typeof files = Object.assign(Object.create(Object.getPrototypeOf(files)), files, { replies: [...files.replies, ['2025-04-02', chat, '', 'He hit me again. I told everyone I fell.']] });
+  const told = yearEnd(buildLife(photos, [], [], towns, said), said, {}, '2025-12-31', photoOf);
+  assert.ok(told && /^At home in Berlin\. /.test(told.line) && !told.line.includes('Talked most'), told?.line);
   // someone who died years ago, or whom I keep out of Today, isn't named, and the year still is told
   const names = /Talked most with (.*?)\. /.exec(`${end('2025-12-31')?.line} `)?.[1].split(/, | and /) as string[];
   assert.equal(names.length, 3);

@@ -13,17 +13,20 @@ import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts
 import { date } from '../../core/words.ts';
 import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { ForecastCard } from './forecast';
 import { Lines } from './lines';
+import { NotRight } from './notright';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'] };
+const PAGES: Record<Page, [Href, IconName]> = { someone: ['/someone', 'plus'], ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'], comesup: ['/comesup', 'gear'], silence: ['/silence', 'message'], wrote: ['/wrote', 'note'], out: ['/out', 'trash'], letters: ['/letters', 'mail'] };
+const pageOf = (open: Page, id?: string): Href => (open === 'told' && id ? { pathname: '/told/[story]', params: { story: id } } : PAGES[open][0]);
 
 export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
   const { life, mine, notes, today } = useLife();
@@ -66,6 +69,14 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
       </>
     );
   }
+  if (reply.forecast) {
+    return (
+      <>
+        <ForecastCard forecast={reply.forecast} to={pageOf} />
+        <NotRight reply={reply} lang={lang} />
+      </>
+    );
+  }
   // about Selfkeeper itself, or a story of a few sentences: the first large, the rest as text
   const [first, more] = reply.from === 'app' || reply.apart ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
@@ -87,8 +98,8 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
         ) : null}
         {reply.urgent ? <Button title={lifeWords(lang, MODEL_NAME).urgent} icon="phone" onPress={() => goTo('/help')} /> : null}
         {reply.see ? <See at={reply.see} lang={lang} /> : null}
-        {reply.person ? <Button title={lang === 'ru' ? `Открыть страницу ${reply.person}` : `Open ${reply.person}`} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
-        {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(PAGES[reply.open!][0])} /> : null}
+        {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+        {reply.open ? <Button title={say.open[reply.open]} icon={PAGES[reply.open][1]} kind="quiet" onPress={() => goTo(pageOf(reply.open!, reply.openId))} /> : null}
         {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan, ...(reply.planned ? { title: reply.planned } : {}) } })} /> : null}
         {reply.day ? <Button title={say.openDay} icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: reply.day! } })} /> : null}
       </Card>
@@ -100,6 +111,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
+      {reply.from === 'app' ? null : <NotRight reply={reply} lang={lang} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );
@@ -156,6 +168,7 @@ function Kept({ lang, again }: { lang: Lang; again: () => void }) {
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
 function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
+  const wide = useFieldWidth(160);
   const say = replyWords(lang);
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
@@ -183,7 +196,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
       />
       {tell.askYear ? (
         <TextInput
-          style={[field, { width: 160 }]}
+          style={[field, wide]}
           value={year}
           onChangeText={(v) => {
             setYear(v.replace(/\D/g, '').slice(0, 4));
@@ -221,6 +234,8 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
         </Card>
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
+      {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>
@@ -228,6 +243,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
         </Card>
       ) : null}
       {reply.open || reply.say ? null : <Button title={say.good} icon="heart" onPress={() => goTo('/good' as Href)} />}
+      {reply.silent ? (
+        <Group>
+          <Row title={reply.silent.title} detail={reply.silent.detail} icon="message" tint="people" last onPress={() => goTo({ pathname: '/silence', params: { name: reply.silent!.name } })} />
+        </Group>
+      ) : null}
       {reply.writeTo.length ? (
         <>
           {reply.open ? null : <Button title={say.writeTo} kind="plain" icon="message" onPress={() => setOpen(!open)} />}

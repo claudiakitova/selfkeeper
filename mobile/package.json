@@ -12,6 +12,7 @@
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "~58.0.3",
     "expo-media-library": "~58.0.14",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.0.33",
     "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~58.0.15",
@@ -44,6 +45,15 @@
     "fixtures": "python3 scripts/make_fixtures.py",
     "export:web": "expo export --platform web",
     "sample": "node scripts/make_sample.ts"
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-notifications"
+        ]
+      }
+    }
   },
   "private": true
 }
