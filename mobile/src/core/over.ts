@@ -26,7 +26,7 @@ import type { FileLife } from './readers.ts';
 import { myMessages } from './said.ts';
 import { maybeGoneKey } from './same.ts';
 import { casefold } from './text.ts';
-import { hurtSo, type Hurting } from './hurtwords.ts';
+import { hurtSo, TURNED_TO, type Hurting, type Known as Knows } from './hurtwords.ts';
 import { goneWhen } from './thisday.ts';
 import { wordOf } from './names.ts';
 import { CASES, deathIn, DROPS, formsOf, them, type Them } from './whose.ts';
@@ -109,9 +109,13 @@ const SAID_PLAINLY: Sign[] = [
 ];
 /** Whoever hurts me. "A bit" is everywhere, so what follows it is in the word itself. */
 const HURTS: Sign[] = [
-  ['hit|beat|kick|push|shov|threw|throws|grab|drag|slam|attack|burned', 'v', null, /^[a-z]* (?:.{0,12} )?(?:me|by|my)(?![a-z])/], ['bit me|bit my|bites me|bites my', 'v', null, ENDS], ['locked|locks', 'v', null, /^ me/], ['chok|strangl|slap|punch|rape|raping|stab|assault|abuse|molest|pinned|spat', 'v'], ['kill|hurt', 'v', null, /^s? me(?![a-z])/],
+  ['hit|beat|kick|push|shov|grab|drag|slam|attack|burned', 'v', null, /^[a-z]* (?:.{0,12} )?(?:me|by|my)(?![a-z])/], ['bit me|bit my|bites me|bites my', 'v', null, ENDS], ['locked|locks', 'v', null, /^ me/], ['chok|strangl|slap|punch|rape|raping|stab|assault|abuse|molest|pinned|spat', 'v'], ['kill|hurt', 'v', null, /^s? me(?![a-z])/],
+  ['threw|throws', 'v', null, /^ (?:me|my|.{1,30} (?:at|on) me)(?![a-z])/], ['throat|wrist|knife|threaten|black eye|bloody nose|bloody lip|find me|hurting me|twisted my|twists my', 'v'], ['neck', 'v', /my $/], ['forced', 'v', null, /^ (?:himself|herself|me)(?![a-z])/],
+  ['broke my|breaks my', 'v', null, /^ (?:[a-z]+ )?(?:wrist|arm|nose|jaw|rib|finger|hand|leg|tooth|teeth|collarbone|cheekbone|skull|bone)/], ['raised|raises', 'v', null, /^ (?:his|her|a|the) (?:hand|fist)/], ['let me|lets me', 'v', /(?:n.t|never) $/], ['gun|razor', 'v', null, /^ (?:to|at|on|against) (?:me|my)(?![a-z])/],
   ['afraid|scared|terrified|frightened', 'v', null, /^ of /], ['restraining|protective order|protection order|shelter', 'v'], ['reported', 'v', null, /^ .*police/],
   ['ударил|бьет|бьёт|бьют|избил|избива|побил|душил|душит|придушил|изнасил|насилу|запер|запира|пнул|пинает|пинал|толкнул|угрожа|убить|убьет|убьёт|пощечин|пощёчин|оплеух|боюсь|боялась|убежищ|приюте|кризисном', 'v'], ['бил|била|били|таскает|таскал|страшно с|страшно рядом|заявление на|запрет на', 'v'], ['схватил', 'v', null, /^а? .*за /], ['выпускает|отпускает', 'v', /не (?:меня )?$/], ['поднял|поднимает', 'v', null, /^а? .*руку/],
+  ['в меня', 'v', /(?:кинул|швырн|запустил|бросил|броса|кида|швыря)[а-яё]*(?: [а-яё]+){0,2} $/], ['взаперти|замахн|замахив|вывернул|выкрутил|выкручив|заломил|приставил|ножом|плюнул|фингал|пихнул|найдет меня|найдёт меня|меня найд', 'v'], ['силой', 'v', /меня (?:[а-яё]+ )?$/], ['сломал|разбил|выбил', 'v', /мне $/, /^а? (?:мне|меня)(?![а-яё])/],
+  ['распуска', 'v', /руки $/, /^[а-я]+ руки/], ['синяк', 'v', /(?:мне|поставил[аи]?) $/],
 ];
 /** In a chat only what can't be said of a game or a phone lightly. */
 const IN_CHATS: Sign[] = [
@@ -452,7 +456,7 @@ const SOON = 30; // days: a last message can come in after the line, from their 
 
 type One = { death: Death | null; parting: Parting | null; hurt: Hurt | null };
 /** One line. `near`: the sentences of it that tell of a loss; `may`: what they may tell of. */
-function readOne(line: Line, near = line.text, may = ALL): One {
+function readOne(line: Line, knows: Knows, near = line.text, may = ALL): One {
   const { chat, fear, post } = line;
   const text = near.replace(/[’‘]/gu, "'");
   let death: Death | null = null;
@@ -482,7 +486,7 @@ function readOne(line: Line, near = line.text, may = ALL): One {
       child: () => (child ??= mine && may.includes('c') && A_CHILD.test(low)),
     };
   }
-  const by = may.includes('v') ? hurtSo(text) : null;
+  const by = may.includes('v') ? hurtSo(text, knows) : null;
   const hurt = by && { ...line, ...by };
   const told = /[pow]/.test(may) && (!chat || toldIn(text.toLowerCase()));
   if (!told && !may.includes('w')) return { death, parting: null, hurt };
@@ -632,7 +636,7 @@ const LIVED = /(?<!\p{L})(?:moved in|living (?:with|together)|married|съеха
 
 /** `words`: what I wrote on the app's pages, and `ones` each line of it as it was read; `sad`, the lines that tell of a loss, and `dayOf`,
  * all I wrote on a day. */
-type Had = { said: object | null; dayOf: (day: string) => string[]; lines: Line[]; own: Said; loves: () => Loves; over: Over; words: string; ones: Map<string, One>; sad: string; typed: Said; both: Over; marks: { of: string; out: Mine } | null };
+type Had = { knows: Knows; said: object | null; dayOf: (day: string) => string[]; lines: Line[]; own: Said; loves: () => Loves; over: Over; words: string; ones: Map<string, One>; sad: string; typed: Said; both: Over; marks: { of: string; out: Mine } | null };
 const had = new WeakMap<Life, Had>();
 const NOTHING: Said = { shorts: [], hurts: [], deaths: [], byWord: new Map(), begin: new Map(), like: new Map(), asked: new Map(), parted: [] };
 
@@ -647,6 +651,32 @@ function lovesOf(notes: readonly Note[]): Loves {
   return loves;
 }
 
+/** Names that are another word when they are typed small: «вера», "will". */
+const A_WORD_TOO = /^(?:вер[аыу]|надежд[аыу]|любовь|любви|слав[аыу]|роз[аыу]|лев|марк[аи]?|мил[аыу]?|том[ау]?|рай|свет[аыу]?|will|mark|rose|grace|hope|faith|joy|may|june|april|art|bill|jack|rob|pat|sue|dawn|summer|ray|drew|chase|grant|frank|miles|chance|ruby|amber|ivy|lily|daisy|angel|christian|guy|dick|don|gene|nick|sandy|rich|max|ace|king|sky|star|rain|river)$/u;
+/** Whether a word in my lines is the name of somebody I know, or of my family; a child or a cat isn't meant. */
+function knowsIn(life: Life): Knows {
+  let firsts: Map<string, string[]> | null = null; // by how they begin
+  const answers = new Map<string, boolean>();
+  const read = (word: string): boolean => {
+    if (kinIn(word) !== null) return !A_CHILD_OF_MINE.test(word);
+    if (!firsts) {
+      firsts = new Map();
+      for (const name of new Set(life.people.flatMap((one) => (one.group ? [] : [fold(wordsOf(one.name)[0] ?? '')])))) {
+        const begin = inRussian(name).slice(0, 2);
+        if (name.length > 1) firsts.set(begin, [...(firsts.get(begin) ?? []), name]);
+      }
+    }
+    const low = fold(word);
+    const some = firsts.get(inRussian(low).slice(0, 2)) ?? [];
+    return /^\p{Lu}/u.test(word) ? some.some((one) => alike(one, low)) : some.includes(low) && !A_WORD_TOO.test(low);
+  };
+  return (word) => {
+    let is = answers.get(word);
+    if (is === undefined) answers.set(word, (is = read(word)));
+    return is;
+  };
+}
+
 /** My lines, read once for a life. `files` has my messages. */
 function readLife(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null): Had {
   const known = had.get(life);
@@ -659,15 +689,16 @@ function readLife(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null):
   }
   const chats = files ? myMessages(files) : [];
   const dated = ({ day }: Line) => A_DAY.test(day);
+  const knows = knowsIn(life);
   const own = together([
-    ...signed(lines.map(({ text }) => text), MINE_SIGNS).filter(({ i }) => dated(lines[i])).map(({ i, near, may }) => readOne(lines[i], near, may)),
-    ...signed(chats.map(([, , , text]) => text), CHAT_SIGNS).map(({ i, ...found }) => ({ ...found, line: { day: chats[i][0], text: chats[i][3], chat: true } })).filter(({ line }) => dated(line)).map(({ line, near, may }) => readOne(line, near, may)),
+    ...signed(lines.map(({ text }) => text), MINE_SIGNS).filter(({ i }) => dated(lines[i])).map(({ i, near, may }) => readOne(lines[i], knows, near, may)),
+    ...signed(chats.map(([, , , text]) => text), CHAT_SIGNS).map(({ i, ...found }) => ({ ...found, line: { day: chats[i][0], text: chats[i][3], chat: true } })).filter(({ line }) => dated(line)).map(({ line, near, may }) => readOne(line, knows, near, may)),
   ]);
   let read: Loves | null = null; // only when something is over: most of my notes tell of other things
   const loves = () => (read ??= lovesOf(notes));
   const over = overOf([own], loves);
   const dayOf = (day: string) => [...lines.filter((line) => line.day === day).map(({ text }) => text), ...chats.filter((one) => one[0] === day).map((one) => one[3])];
-  const now: Had = { said: files?.replies ?? null, dayOf, lines, own, loves, over, words: '', ones: new Map(), sad: '', typed: NOTHING, both: over, marks: null };
+  const now: Had = { knows, said: files?.replies ?? null, dayOf, lines, own, loves, over, words: '', ones: new Map(), sad: '', typed: NOTHING, both: over, marks: null };
   had.set(life, now);
   return now;
 }
@@ -681,7 +712,7 @@ function readBoth(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, 
   const words = keys.join('\n');
   if (words === now.words) return now;
   now.words = words;
-  now.ones = new Map(lines.map((line, i) => [keys[i], now.ones.get(keys[i]) ?? readOne(line)]));
+  now.ones = new Map(lines.map((line, i) => [keys[i], now.ones.get(keys[i]) ?? readOne(line, now.knows)]));
   const sad = [...now.ones].filter(([, { death, parting, hurt }]) => (death && isDeath(death)) || parting || hurt);
   const of = sad.map(([key]) => key).join('\n');
   if (of !== now.sad) {
@@ -834,8 +865,6 @@ function childIn(lines: Line[], first: string): boolean {
 }
 /** Names that end like a woman's and are a man's. */
 const HIS_NAME = /^(?:nikita|ilya|ilia|luca|luka|joshua|sasha|misha|grisha|kolya|vanya|petya|dima|pasha|yura|gena|kostya|tolya|vova|zhenya|seryozha|serezha|alyosha|lyosha|lesha|styopa|fedya|vasya|vitya|borya|slava|ezra|никита|илья|лука|саша|миша|гриша|коля|ваня|петя|дима|паша|юра|гена|костя|толя|вова|женя|сережа|алеша|леша|лева|степа|федя|вася|витя|боря|слава|фома)$/u;
-/** Whom I turned to, or was with, isn't the one who did it: "I called Anna", «рассказала Лео». */
-const TURNED_TO = /(?<!\p{L})(?:told|tell|call(?:ed|ing)?|text(?:ed)?|ask(?:ed)?|with|to|at|from|for|see|saw|thanks?|met|visit(?:ed)?|wrote|write|helped|рассказал|сказал|позвонил|звонил|написал|попросил|спасибо|у|к|с|со|от|для)а? $/iu;
 /** Who may be the "he" of a line: named in it, or in another one of that day. `alone`: only the line itself is read, and whom I turned to is
  * left out; in the others they are one more person it may be. */
 function whoDoes(text: string, unnamed: 'he' | 'she', alone: boolean): string[] {
@@ -1051,7 +1080,7 @@ export const hurtsMe = (mine: Mine, name: string): boolean => said(mine, `${HURT
 export function hurtIn(life: Life, files: Pick<FileLife, 'replies' | 'said'> | null, mine: Mine, year: string): 'written' | 'chat' | null {
   const { own, typed } = readBoth(life, files, mine);
   const known = (first: string) => kinIn(first) !== null || life.people.some(({ name, group }) => !group && alike(fold(wordsOf(name)[0] ?? ''), fold(first)));
-  const some = [...own.hurts, ...typed.hurts].filter((line) => line.day.startsWith(year) && (line.sure || line.partner || line.unnamed !== null || line.names.some(([first]) => known(first))));
+  const some = [...own.hurts, ...typed.hurts].filter((line) => line.day.startsWith(year) && !(line.names.length && line.names.every(([first]) => A_CHILD_OF_MINE.test(first))) && (line.sure || line.partner || line.unnamed !== null || line.names.some(([first]) => known(first))));
   return !some.length ? null : some.some(({ chat }) => !chat) ? 'written' : 'chat';
 }
 
@@ -1080,7 +1109,7 @@ export function diedLately({ life, files, mine, today }: { life: Life | null; fi
     const day = goneWhen(mine[key]);
     if (day ? near(day) : (life?.people.find((person) => person.name === name)?.last ?? '') >= from) return true;
   }
-  const { own, typed } = life ? readBoth(life, files, mine) : { own: NOTHING, typed: together(pageLines(mine).map((line) => readOne(line))) };
+  const { own, typed } = life ? readBoth(life, files, mine) : { own: NOTHING, typed: together(pageLines(mine).map((line) => readOne(line, () => false))) };
   const mineToo = (word: string) => !!kinOf(word) || !!life?.people.some(({ name, group }) => !group && alike(fold(wordsOf(name)[0] ?? ''), fold(word)));
   return [own, typed].some((lines) => lines.deaths.some((death) => {
     if (!near(death.day)) return false;
