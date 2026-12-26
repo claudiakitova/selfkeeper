@@ -90,7 +90,7 @@ test('what I dreaded does not stand on Me in my words', () => {
   const card = me(DREAD).card();
   assert.ok(card);
   assert.ok(!JSON.stringify([card, me(DREAD).rows]).includes('laugh'));
-  assert.deepEqual([card.label, card.detail, card.params, card.asks], ['Opened today', 'I wrote it on January 2.', { id: 'd' }, { kind: 'dread', id: 'd' }]);
+  assert.deepEqual([card.label, card.detail, card.params, card.asks], ['Opened today', 'I wrote it on January 2', { id: 'd' }, { kind: 'dread', id: 'd' }]);
 });
 
 test('asked on one day only, and it stays there that whole day', () => {

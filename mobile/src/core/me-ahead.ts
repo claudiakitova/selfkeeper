@@ -50,7 +50,7 @@ export function meCard({ letters = [], dreads, moves, chores, things, notes = []
     return {
       label: dread.opens === today ? 'Opened today' : `Opened on ${dateIn(dread.opens, today)}`,
       title: 'Something I dreaded is open again',
-      detail: `I wrote it on ${dateIn(dread.on, today)}.`,
+      detail: `I wrote it on ${dateIn(dread.on, today)}`,
       button: 'How was it really?',
       to: '/dread',
       params: { id: dread.id },
@@ -59,12 +59,12 @@ export function meCard({ letters = [], dreads, moves, chores, things, notes = []
   }
   const letter = unread(letters).find(({ waits }) => waits);
   if (letter) {
-    return { label: letter.opens === today ? 'Opened today' : `Opened on ${dateIn(letter.opens, today)}`, title: 'A letter from me is open', detail: `${wroteWords(letter, today)}.`, button: 'Read it', to: '/letters', params: { id: letter.id } };
+    return { label: letter.opens === today ? 'Opened today' : `Opened on ${dateIn(letter.opens, today)}`, title: 'A letter from me is open', detail: wroteWords(letter, today), button: 'Read it', to: '/letters', params: { id: letter.id } };
   }
   if (!comesUp(mine, 'card')) return null; // the clock and what I closed until today are mine to come back to
   const move = moveToday(moves, today);
   if (move) {
-    return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
+    return { label: 'A year has passed', title: 'Do I expect to move?', detail: saidWords(move, today), button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };
   }
   if (!things) return null; // a moment later, so that the card doesn't change under my finger
   const all = [...things, ...choreThings(chores, today, things.length)];

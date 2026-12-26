@@ -78,7 +78,7 @@ export const LETTERS_CALM = 'A few words to me, for later';
 
 /** The dates on which one opens, for My 2027 (coming.ts). */
 export const openings = (mine: Mine, today: string): { id: string; day: string; why: string }[] =>
-  letters(mine, today).filter(({ closed, opens, waits }) => closed || (waits && opens === today)).map(({ id, opens, on }) => ({ id, day: opens, why: `I wrote it on ${when(on)}.` }));
+  letters(mine, today).filter(({ closed, opens, waits }) => closed || (waits && opens === today)).map(({ id, opens, on }) => ({ id, day: opens, why: `I wrote it on ${when(on)}` }));
 
 // ---------- Irene's ----------
 

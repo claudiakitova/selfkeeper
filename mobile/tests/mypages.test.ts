@@ -55,7 +55,7 @@ test('who I could write to: the long silence first, and never for someone who wa
   for (const question of ['Who could I write to?', 'who should i write to', 'Who can I text?', 'Кому я могу написать?', 'кому бы мне написать']) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'held' && reply.open && reply.silent, question);
-    assert.deepEqual(reply.silent, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'We last wrote in June 2024.' });
+    assert.deepEqual(reply.silent, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'We last wrote in June 2024' });
   }
   for (const question of ['Who should I call?', 'I need to talk to someone', 'Who can I talk to?', 'с кем мне поговорить', 'кому позвонить']) {
     const reply = await ask(question);

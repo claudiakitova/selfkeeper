@@ -93,9 +93,9 @@ export type Stage = 'asked' | 'now' | 'computer' | 'in' | 'skip';
 
 /** Where each part stands, in the order the Add screen shows them: what I can act on first, then what's in. */
 export const STAGES: { stage: Stage; title: string; detail: string }[] = [
-  { stage: 'asked', title: 'Waiting for a copy I asked for', detail: 'Add the file when it comes.' },
+  { stage: 'asked', title: 'Waiting for a copy I asked for', detail: 'Add the file when it comes' },
   { stage: 'now', title: 'Ready to do now', detail: 'The quick ones first. Some take days to arrive.' },
-  { stage: 'computer', title: 'Needs a computer', detail: 'These services make the file only on a computer.' },
+  { stage: 'computer', title: 'Needs a computer', detail: 'These services make the file only on a computer' },
   { stage: 'in', title: 'In my digital self', detail: '' },
   { stage: 'skip', title: 'Not for me', detail: '' },
 ];

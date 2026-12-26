@@ -36,13 +36,13 @@ test('closed until its day, then open on Me until I have read it', () => {
   assert.deepEqual([at(mine)[0].closed, lettersLine(at(mine), TODAY), me(mine).card, me(mine).row], [true, 'Closed until December 26, 2027', null, 'Closed until December 26, 2027']);
   assert.equal(at(mine, '2027-12-25')[0].closed, true);
   const then = me(mine, '2027-12-26');
-  assert.deepEqual([then.card?.label, then.card?.title, then.card?.detail, then.card?.to, then.card?.params, then.row], ['Opened today', 'A letter from me is open', 'I wrote it on December 26, 2026.', '/letters', { id: 'a' }, 'One is open']);
+  assert.deepEqual([then.card?.label, then.card?.title, then.card?.detail, then.card?.to, then.card?.params, then.row], ['Opened today', 'A letter from me is open', 'I wrote it on December 26, 2026', '/letters', { id: 'a' }, 'One is open']);
   assert.doesNotMatch(JSON.stringify([me(mine), then]), /bicycle/);
   // I didn't open the app that week
   assert.equal(me(mine, '2028-01-03').card?.label, 'Opened on December 26');
   const read = { ...mine, 'toself:a:seen': '2028-01-03' };
   assert.deepEqual([me(read, '2028-01-04').card, me(read, '2028-01-04').row], [null, LETTERS_INVITE]);
-  assert.deepEqual([untilWords({ text: 'My letter to myself opens' }), openings(mine, TODAY)], ['until my letter to myself opens', [{ id: 'a', day: '2027-12-26', why: 'I wrote it on Dec 26, 2026.' }]]);
+  assert.deepEqual([untilWords({ text: 'My letter to myself opens' }), openings(mine, TODAY)], ['until my letter to myself opens', [{ id: 'a', day: '2027-12-26', why: 'I wrote it on Dec 26, 2026' }]]);
 });
 
 test('soon after a death, in a time with care, and what was kept after the ways to get help: Me says nothing', () => {

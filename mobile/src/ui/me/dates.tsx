@@ -15,7 +15,7 @@ import { remindId } from '../../core/remind.ts';
 import { shorten, tripCover } from '../../core/story.ts';
 import { RemovedRow } from '../ahead/parts';
 import { goTo } from '../go';
-import { Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconName } from '../kit';
+import { asLine, Avatar, Button, DateBadge, Group, Icon, IconTile, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { Strip } from '../parts';
 import { useColors, type Hue } from '../theme';
@@ -91,7 +91,7 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
             </Pressable>
             {on ? (
               <View style={styles.more}>
-                {date.why ? <T kind="small" soft>{date.why}</T> : null}
+                {date.why ? <T kind="small" soft>{asLine(date.why)}</T> : null}
                 {times.length ? <View style={styles.times}>{times.map((then) => <Before key={then.day} then={then} known={date.why} />)}</View> : null}
                 <RemindMe date={date} />
                 {date.plan ? (
