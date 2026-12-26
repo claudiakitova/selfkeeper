@@ -31,6 +31,8 @@ const ACT_RU = new RegExp(`(?<!${L})(?:(?:мне )?дал[аи]? (?:мне )?(?:
 const AFRAID_RU = new RegExp(`(?<!${L})([Бб]оюсь|[Бб]оялась|[Сс]трашно (?:с|рядом с|жить с)) (?:своего |моего |свою |мою )?(${L}[${L}-]+)(?: (\\p{Lu}[${L}-]+))?(?=[.,!;:…)?]|$| (?:опять|снова|теперь|когда|потому|и|ночью|больше|до)(?!${L}))`, 'u');
 const AFRAID_FIRST = new RegExp(`(?<!${L})я (${L}[${L}-]+) (боюсь)${END}`, 'iu');
 
+const MAY = [ACT, ACT_RU, BY, AFRAID, AFRAID_RU, AFRAID_FIRST];
+
 /** Not so, or only in play, asleep, on a screen, in somebody's words, or by accident. */
 const NOT_IT = new RegExp(`(?<!${L})(?:dream${L}*|nightmares?|film|movie|novel|episode|scene|in the (?:book|game|play|series)|lol|haha${L}*|jok(?:e|es|ed|ing)|playful${L}*|tickl${L}*|laughing|by (?:accident|mistake)|accidentally|forgot|training|sparring|boxing|karate|judo|practice|paintball|snowballs?|pillows?|on the (?:back|shoulder)|high five|five|like a (?:truck|train|ton)|toddler|little (?:hands?|fists?|feet|foot)|(?:is|he's|she's) (?:one|two|three|four|\\d)|years? old|months? old|as a (?:kid|child)|used to be|сон|сне|снил${L}*|присни${L}*|фильм${L}*|сериал${L}*|в игре|случайно|нечаянно|забыл${L}*|в шутку|шут(?:ит|ил|я)${L}*|тренировк${L}*|спарринг${L}*|мяч${L}*|подушк${L}*|снежк${L}*|в объятиях|обнима${L}*|ручк${L}*|кулачк${L}*|ему (?:год|два|три|четыре|\\d)|ей (?:год|два|три|четыре|\\d)|года? и|в детстве)(?!${L})`, 'iu');
 const OUT_OF = new RegExp(`(?:kicked|locked|threw|blocked) me (?:out of|off|from) (?:(?:the|a|an|my|his|her|our|their|this|that) )?(?:${L}+ )*?(?:account|chat|group|app|band|team|phone|computer|laptop|wifi|channel|server|project|game|list|email|call|meeting)(?!${L})`, 'iu');
@@ -103,11 +105,14 @@ export function hurtSo(text: string): Hurting | null {
     if (found && !NOBODYS.test(found[1])) put(found[1], found[2]);
     if (found) out.sure = true;
   }
+  // most lines with one of the words tell of nothing done to me: the rest is slow on a phone, and only for those that may
+  const sentences = line.split(/(?<=[.!?;…])\s+|\n+/u);
+  if (!sentences.some((sentence) => MAY.some((words) => words.test(sentence)))) return any ? out : null;
   let asleep = false;
-  for (const sentence of line.split(/(?<=[.!?;…])\s+|\n+/u)) {
+  for (const sentence of sentences) {
     const dreamed = asleep;
     asleep = /(?<!\p{L})(?:dreamt|dreamed|dream|nightmare|приснил\p{L}*|снил\p{L}*|сон)(?!\p{L})/iu.test(sentence);
-    if (dreamed || NOT_IT.test(sentence) || OUT_OF.test(sentence)) continue;
+    if (dreamed || !MAY.some((words) => words.test(sentence)) || NOT_IT.test(sentence) || OUT_OF.test(sentence)) continue;
     const plain = (said: string) => hurtBy(said) || (said.includes(',') && hurtBy(said.slice(0, said.indexOf(',', Math.max(0, said.search(/(?<!\p{L})(?:he|он)(?!\p{L})/u))) >>> 0)));
     const told = (from: number, to: number, he: string) => plain(`${sentence.slice(0, from)}${he}${sentence.slice(to)}`.replace(/(?:мне )?дал([аи]?) (?:мне )?(?:пощ[её]чину|оплеуху|по лицу)/iu, 'ударил$1 меня'));
     if (hurtBy(sentence)) out.sure = true;

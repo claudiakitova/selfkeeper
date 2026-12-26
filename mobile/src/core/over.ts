@@ -806,10 +806,21 @@ function writeStill(life: Life, person: Person, day: string, end: string): boole
 
 /** My child, or a cat: they hit and bite, and it is nothing of the kind. */
 const A_CHILD_OF_MINE = /(?<!\p{L})(?:son|daughter|child|kid|baby|toddler|nephew|niece|grandson|granddaughter|cat|dog|puppy|kitten|pet|сын\p{L}*|доч\p{L}*|реб[её]нок|малыш\p{L}*|племянни\p{L}*|внук|внучка|кот|кошка|кот[её]нок|собака|п[её]с|щенок)(?!\p{L})/iu;
+const MY_CHILD = /(?<!\p{L})(?:my|our|мо[йяегоюё]+|наш\p{L}*) (?:\p{L}+ )?(?:son|daughter|baby|kid|cat|dog|puppy|kitten|сын\p{L}*|доч\p{L}*|кот\p{L}*|кошк\p{L}*|собак\p{L}*|п[её]с) (\p{L}[\p{L}-]*)/giu;
+const BORN = / (?:was born|is born|родил(?:ся|ась))/giu;
+const children = new WeakMap<Line[], string[]>();
+/** Whether one of my lines calls them my child or my cat, or tells that they were born. All of my lines are looked through once. */
 function childIn(lines: Line[], first: string): boolean {
   if (first.length < 2) return false;
-  const words = new RegExp(`(?<!\\p{L})(?:my|our|мо[йяегоюё]+|наш\\p{L}*) (?:\\p{L}+ )?(?:son|daughter|baby|kid|cat|dog|puppy|kitten|сын\\p{L}*|доч\\p{L}*|кот\\p{L}*|кошк\\p{L}*|собак\\p{L}*|п[её]с) ${first}|(?<!\\p{L})${first} (?:was born|is born|родил(?:ся|ась))`, 'iu');
-  return lines.some(({ text }) => words.test(text));
+  let names = children.get(lines);
+  if (!names) {
+    names = lines.flatMap(({ text }) => [
+      ...[...text.matchAll(MY_CHILD)].map(([, name]) => fold(name)),
+      ...[...text.matchAll(BORN)].map(({ index }) => fold(/\p{L}[\p{L}-]*$/u.exec(text.slice(Math.max(0, index - 40), index))?.[0] ?? '')),
+    ]);
+    children.set(lines, names);
+  }
+  return names.some((name) => name.startsWith(first));
 }
 /** Names that end like a woman's and are a man's. */
 const HIS_NAME = /^(?:nikita|ilya|ilia|luca|luka|joshua|sasha|misha|grisha|kolya|vanya|petya|dima|pasha|yura|gena|kostya|tolya|vova|zhenya|seryozha|serezha|alyosha|lyosha|lesha|styopa|fedya|vasya|vitya|borya|slava|ezra|никита|илья|лука|саша|миша|гриша|коля|ваня|петя|дима|паша|юра|гена|костя|толя|вова|женя|сережа|алеша|леша|лева|степа|федя|вася|витя|боря|слава|фома)$/u;
