@@ -77,7 +77,7 @@ Selfkeeper now shows what it predicts: where you'll go next, whether your wishes
 
 • Three tabs: Me, My story and People
 • Your years, made of your photos
-• Write down what you dread, and see later how it really went
+• Write down what worries you, and see later how it really went
 • On iOS 27, new messages and notes can come in by themselves
 • "This isn't right" under an answer lets you correct it
 
@@ -88,7 +88,7 @@ Ten pictures, 1320 x 2868. Each has a line on top, one real card of the app, and
 1. Reclaim your digital self
 2. Ask it about your life
 3. See what it predicts
-4. What you dreaded, and how it really went
+4. What worried you, and how it really went
 5. See what's coming in your 2027
 6. Keep what your people wrote to you
 7. Write to someone after a long silence

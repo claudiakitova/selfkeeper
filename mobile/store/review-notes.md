@@ -12,7 +12,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > "My 2027" (the row 2027 in My story) lists dates already in the person's data with what they wrote back then. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
 >
-> "Ahead of me" on Me, and new rows on People and My story, hold what the person writes down (something they dread, a wish, a chore, whether they expect to move) and count what already happened in their own data. The only outside numbers are six counts of who in a US survey (NLSY97) had a new address a year or two later. All of it works in the made-up life.
+> "Ahead of me" on Me, and new rows on People and My story, hold what the person writes down (a worry, a wish, a chore, whether they expect to move) and count what already happened in their own data. The only outside numbers are six counts of who in a US survey (NLSY97) had a new address a year or two later. All of it works in the made-up life.
 >
 > The reply button on a person's page finds how the person answered similar messages. With Apple Intelligence the on-device model drafts one. "Share or copy", and "Write to someone close" on "I'm having a hard day", open the share sheet; the app sends nothing itself.
 >
