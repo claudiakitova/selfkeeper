@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { alsoCalled, isClose, isGone, isQuiet, phoneOf, whoIs } from '../src/core/people.ts';
+import { alsoCalled, isClose, isGone, isOff, isQuiet, offPeople, phoneOf, whoIs } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
@@ -21,6 +21,7 @@ import {
   keptName,
   joiningAll,
   laterKey,
+  skipKey,
   likelyPairs,
   maybeGone,
   nameWords,
@@ -31,6 +32,7 @@ import {
   otherNames,
   parting,
   renaming,
+  saidAbout,
   sameKey,
   sameLine,
   oneQuestion,
@@ -136,6 +138,32 @@ test('a No is remembered, the dead are never paired with the living, Later waits
   const put = withMine({}, laterKey('Sofia', 'Sofia Lind'), '2026-12-23');
   assert.deepEqual(sameSuggestions(pairs, put, '2027-01-10').map((p) => p.keep), ['Leo Hart']);
   assert.equal(sameSuggestions(pairs, put, '2027-01-22').length, 2);
+});
+
+test('a pair I skipped is never asked about again, and nothing is said about whether they are one person', () => {
+  const pairs = names(['Leo Hart', 'Leo H.', 'Sofia Lind', 'Sofia']);
+  const skipped = withMine({}, skipKey('Leo H.', 'Leo Hart'), '2026-12-25');
+  assert.deepEqual(sameSuggestions(pairs, skipped, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  assert.deepEqual(sameSuggestions(pairs, skipped, '2036-12-25').map((p) => p.keep), ['Sofia Lind']);
+  assert.equal(skipKey('a', 'b'), skipKey('b', 'a'));
+  // it isn't a No: a newer copy of one chat may still bring them together
+  assert.equal(saidAbout(skipped).apart('Leo H.', 'Leo Hart'), false);
+  assert.equal(saidAbout(withMine({}, notSameKey('Leo H.', 'Leo Hart'), 'yes')).apart('Leo H.', 'Leo Hart'), true);
+  // nor when one of the two is joined to a third name since
+  const joinedOne = withMine(withMine({}, skipKey('Leo H.', 'Instagram · Leo Hart'), '2026-12-25'), sameKey('Instagram · Leo Hart'), 'Leo Hart');
+  assert.deepEqual(sameSuggestions(pairs, joinedOne, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  // and I can still join them on a page
+  assert.deepEqual([...joins(apply(skipped, joining(skipped, 'Leo H.', 'Leo Hart')))], [['Leo H.', 'Leo Hart']]);
+});
+
+test('nobody I took off People is asked about, and the one they are joined to stays on', () => {
+  const pairs = names(['Leo Hart', 'Leo H.', 'Sofia Lind', 'Sofia']);
+  const off = apply({}, offPeople({}, 'Leo H.', true));
+  assert.deepEqual(sameSuggestions(pairs, off, '2026-12-25').map((p) => p.keep), ['Sofia Lind']);
+  const both = apply(off, joining(off, 'Leo H.', 'Leo Hart'));
+  assert.deepEqual([isOff(both, 'Leo Hart'), isQuiet(both, 'Leo Hart')], [false, false]);
+  // another name for someone who is off: still off
+  assert.equal(isOff(apply(off, renaming(off, 'Leo H.', 'Nobody I know')), 'Nobody I know'), true);
 });
 
 test('one person with several names is one question, and one answer settles it', () => {

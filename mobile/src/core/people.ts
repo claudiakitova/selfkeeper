@@ -76,9 +76,27 @@ export function outOfTouch(mine: Mine, name: string): boolean {
 /** The same, and whom a line of mine says I lost or parted from while I marked nobody (over.ts: withDied): for whatever comes up by itself. */
 export const notByItself = (mine: Mine, name: string): boolean => outOfTouch(mine, name) || maybeGone(mine, name);
 
+/** True when I took this person or group chat off People. Typing the name there still finds them, and so does Ask. */
+export const isOff = (mine: Mine, name: string): boolean => marked(mine, mineKey.personOff(name));
+
+/** What to write down to take someone off People, or to put them back as they were. Whoever is off isn't brought up either.
+ * Nothing of theirs is deleted. */
+export function offPeople(mine: Mine, name: string, off: boolean): [key: string, words: string | null][] {
+  const key = mineKey.personOff(name);
+  if (off) return [[key, isQuiet(mine, name) ? 'quiet' : 'yes'], [mineKey.personQuiet(name), 'yes']];
+  return [[key, null], ...(said(mine, key) === 'quiet' ? [] : [[mineKey.personQuiet(name), null] as [string, null]])];
+}
+
+/** What the page of someone I took off People says. */
+export const offWords = (first: string): { take: string; title: string; detail: string } => ({
+  take: `Take ${first} off People`,
+  title: `${first[0].toUpperCase()}${first.slice(1)} is off People.`,
+  detail: `Nothing is deleted. I can still find ${first} there by typing the name, and the app won’t bring ${first} up by itself.`,
+});
+
 /** True when I chose this person as one of my people. */
 export function isClose(mine: Mine, name: string): boolean {
-  return marked(mine, mineKey.personClose(name));
+  return marked(mine, mineKey.personClose(name)) && !isOff(mine, name);
 }
 
 /** The number I typed to call this person, or null: none typed, or they have died (then nothing offers to call; the number

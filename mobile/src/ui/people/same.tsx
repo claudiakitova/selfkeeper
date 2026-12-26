@@ -21,7 +21,6 @@ import {
   joiningAll,
   joins,
   joinWords,
-  laterKey,
   namedHere,
   nameProblem,
   nameTyped,
@@ -32,6 +31,7 @@ import {
   renaming,
   sameLine,
   sameSuggestions,
+  skipKey,
   suggestWords,
   takeApart,
 } from '../../core/same.ts';
@@ -354,7 +354,8 @@ function Side({ person, stacked }: { person: Person; stacked: boolean }) {
 
 /**
  * On People, under My people: "Same person?" about one person at a time, with every name spelled the same on one card:
- * "Yes, the same", "No" (never asked again) and "Later" (asked again in a month). Nothing is joined without my tap. Shows
+ * "Yes, the same", "No" and, when I'm not sure or don't want to see them, "Skip". Neither is asked again; on a person's page I
+ * can still join them (SamePerson). Nothing is joined without my tap. Shows
  * nothing when there is nobody to ask about.
  */
 export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
@@ -383,8 +384,11 @@ export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
       <Button title="Yes, the same" onPress={() => joiningAll(mine, join, keep).forEach(([k, words]) => setMine(k, words))} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
         <Quiet title="No" label={`No, ${all} are different people`} onPress={() => join.forEach((name) => setMine(notSameKey(keep, name), 'yes'))} />
-        <Quiet title="Later" label={`Ask about ${all} in a month`} onPress={() => join.forEach((name) => setMine(laterKey(keep, name), today))} />
+        <Quiet title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
       </View>
+      <T kind="small" soft>
+        If I’m not sure, I skip them. I won’t be asked about them again.
+      </T>
     </Card>
   );
 }

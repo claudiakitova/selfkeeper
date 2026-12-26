@@ -19,7 +19,7 @@ import { isEx } from './kin.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { firstOf } from './names.ts';
 import { lostBy } from './over.ts';
-import { nobody } from './people.ts';
+import { isOff, nobody } from './people.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -157,7 +157,7 @@ export function chosenPeople(mine: Mine): string[] {
   const out: string[] = [];
   for (const key of Object.keys(mine)) {
     const found = /^person:(.*):close$/.exec(key);
-    if (found && said(mine, key)) out.push(found[1]);
+    if (found && said(mine, key) && !isOff(mine, found[1])) out.push(found[1]);
   }
   return out;
 }
@@ -211,11 +211,11 @@ export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine:
   const names = chosenPeople(mine);
   const chosen = new Set(names);
   const add = (name: string) => {
-    if (!names.includes(name) && !marked(mine, notCloseKey(name))) names.push(name);
+    if (!names.includes(name) && !marked(mine, notCloseKey(name)) && !isOff(mine, name)) names.push(name);
   };
   const end = life ? chatsEnd(life, today) : null;
   // someone I call my ex isn't guessed to be mine: only I can put them here
-  if (life && end) for (const name of closest(life, mine, end, (name) => lostBy(mine, name) !== null)) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
+  if (life && end) for (const name of closest(life, mine, end, (name) => lostBy(mine, name) !== null || isOff(mine, name))) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
   const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
   if (life && gone.size) {
     for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, mine, person.last.slice(0, 7)).includes(person.name)) add(person.name);

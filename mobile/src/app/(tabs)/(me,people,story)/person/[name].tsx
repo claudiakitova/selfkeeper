@@ -53,7 +53,7 @@ import {
   canDraft,
   draftButton,
   firstName,
-  shortName,
+  calledHere,
   lastReplies,
   mentions,
   repliesHeading,
@@ -110,7 +110,7 @@ export default function PersonPage() {
   // and the other names my lines may use for them, as one string, so typing about someone else reads nothing again
   const also = life && listed ? calledNames(mine, listed, life.people).join('\n') : '';
   const person = useMemo(
-    () => (life && listed ? { ...listed, short: shortName(listed, life.people), also: also ? also.split('\n') : [] } : undefined),
+    () => (life && listed ? { ...listed, short: calledHere(listed, life.people), also: also ? also.split('\n') : [] } : undefined),
     [life, listed, also],
   );
   const found = useMemo(() => keep(allPairs, files, () => pairs(files)), [files]);

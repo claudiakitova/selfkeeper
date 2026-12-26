@@ -7,7 +7,10 @@ import { gunzipSync } from 'node:zlib';
 import { firstName, peopleLine } from '../src/core/about.ts';
 import { buildLife, type Person } from '../src/core/life.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
-import { closeWords, FIRST_PEOPLE, firstPart, goneProblem, guessWords, myPeopleNow, myPeopleWords, namesToRemember, ofMineLine, searchPeople } from '../src/core/mypeople.ts';
+import { closeWords, FIRST_PEOPLE, firstPart, goneProblem, guessWords, myPeopleNow, myPeopleWords, namesToRemember, ofMineLine, searchPeople, takenOff } from '../src/core/mypeople.ts';
+import { nameless } from '../src/core/names.ts';
+import { isClose, isOff, isQuiet, offPeople, offWords } from '../src/core/people.ts';
+import { calledHere, mentions } from '../src/core/person.ts';
 import { joining, namesKey } from '../src/core/same.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -80,6 +83,44 @@ test('People finds someone by any name I call them, by who they are to me, and b
   assert.deepEqual(found('leo', mine), ['Leo Hart']);
   // in the order the list is in, each once
   assert.deepEqual(searchPeople(life.people, 'an', 'name', mine).people, [...searchPeople(life.people, 'an', 'name', mine).people].sort((a, b) => a.name.localeCompare(b.name)));
+});
+
+test('whoever I take off People is in no list there, is found by typing, and comes back as they were', () => {
+  const put = (mine: Mine, writes: [string, string | null][]) => writes.reduce((all, [key, words]) => withMine(all, key, words), mine);
+  const listed = (mine: Mine, query = '') => { const found = searchPeople(life.people, query, 'name', mine); return [...found.people, ...found.groups].map(({ name }) => name); };
+  const [mom] = names({});
+  const everyone = listed({});
+  for (const name of [mom, life.people.find((person) => person.group)!.name]) {
+    const off = put({}, offPeople({}, name, true));
+    assert.deepEqual(listed(off), everyone.filter((one) => one !== name));
+    assert.ok(!names(off).includes(name), 'not among my people either');
+    assert.ok(listed(off, name.replace(' (group)', '')).includes(name), 'typing finds them');
+    assert.deepEqual(takenOff(life.people, off).map((person) => person.name), [name]);
+    assert.ok(isOff(off, name) && isQuiet(off, name));
+    assert.deepEqual(put(off, offPeople(off, name, false)), {});
+  }
+  // chosen as mine, kept out of what comes up: both are there again after I put them back
+  const marked = withMine(withMine({}, mineKey.personClose(mom), 'yes'), mineKey.personQuiet(mom), 'yes');
+  const off = put(marked, offPeople(marked, mom, true));
+  assert.equal(isClose(off, mom), false);
+  assert.ok(!names(off).includes(mom));
+  assert.deepEqual(put(off, offPeople(off, mom, false)), marked);
+});
+
+test('a name that is only dashes comes last, and its page says "this person"', () => {
+  const dashes: Person = { ...life.people[0], name: '-------------------', group: false };
+  assert.equal(searchPeople([dashes, ...life.people.filter((person) => !person.group)], '', 'name', {}).people.at(-1)?.name, dashes.name);
+  assert.deepEqual(['---', '...', '🦊', 'Аня', '7'].map(nameless), [true, true, false, false, false]);
+  assert.equal(calledHere(dashes, life.people), 'this person');
+  assert.equal(calledHere({ name: '... (group)', group: true }, life.people), 'this group');
+  assert.equal(calledHere({ name: 'Zoe Miller', group: false }, []), 'Zoe');
+  const line = { day: '2026-01-02', kind: 'my note', text: 'To do\n-------------------\nThis person called' } as Parameters<typeof mentions>[0][number];
+  assert.deepEqual(mentions([line], { ...dashes, short: 'this person' }), []);
+  assert.deepEqual(offWords('this person'), {
+    take: 'Take this person off People',
+    title: 'This person is off People.',
+    detail: 'Nothing is deleted. I can still find this person there by typing the name, and the app won’t bring this person up by itself.',
+  });
 });
 
 test('one letter over 1,350 people draws a first part; Show all is for that search only', () => {

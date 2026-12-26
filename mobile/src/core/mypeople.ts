@@ -9,7 +9,7 @@ import { peopleLine } from './about.ts';
 import type { Life, Person } from './life.ts';
 import { findPeople, type Order } from './me.ts';
 import { mineKey, said, type Mine } from './mine.ts';
-import { alsoCalled, isClose, isGone, whoIs } from './people.ts';
+import { alsoCalled, isClose, isGone, isOff, whoIs } from './people.ts';
 import { joinedInto, joins } from './same.ts';
 import { goneWhen as asDate } from './thisday.ts';
 import { nameHasTyped, typedName } from './words.ts';
@@ -86,8 +86,10 @@ function otherWords(mine: Mine): Map<string, string> {
 }
 
 /** findPeople (me.ts), and with them whoever I find by another name I call them or by who they are to me: «Петрович» finds
- * Grandpa once I wrote «мой дед, Иван Петрович». A single letter looks only in the names. */
-export function searchPeople(people: Person[], query: string, order: Order, mine: Mine): { people: Person[]; groups: Person[] } {
+ * Grandpa once I wrote «мой дед, Иван Петрович». A single letter looks only in the names. Whom I took off People is found only by
+ * typing. */
+export function searchPeople(everyone: Person[], query: string, order: Order, mine: Mine): { people: Person[]; groups: Person[] } {
+  const people = query.trim() ? everyone : everyone.filter((person) => !isOff(mine, person.name));
   const found = findPeople(people, query, order);
   const typed = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (typed.join('').length < 2) return found;
@@ -101,6 +103,12 @@ export function searchPeople(people: Person[], query: string, order: Order, mine
     if (more && words.every((word) => nameHasTyped(person.name, word) || nameHasTyped(more, word))) names.add(person.name);
   }
   return names.size === had ? found : findPeople(people.filter((person) => names.has(person.name)), '', order);
+}
+
+/** Whom I took off People, people first, A to Z: at the end of the page, to put them back. */
+export function takenOff(people: Person[], mine: Mine): Person[] {
+  const off = findPeople(people.filter((person) => isOff(mine, person.name)), '', 'name');
+  return [...off.people, ...off.groups];
 }
 
 /** Names for "People I remember" (Settings) by what I typed. Those with a word that starts so come alone when there are

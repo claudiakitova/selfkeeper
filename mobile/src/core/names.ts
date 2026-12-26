@@ -37,6 +37,9 @@ export function firstOf(name: string): string {
   return bare(words[0]);
 }
 
+/** Whether a name has nothing to call anyone by: "-----", "...". "🦊" is a name. */
+export const nameless = (name: string): boolean => !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name);
+
 /**
  * The word a line may name them by alone: "Leo" for "Leo Hart", "Aunt" for "Aunt Rose", "Grandpa" for "Grandpa Joe". "My"
  * is not one for "My Love", or every line with "my" in it would be about her: there it is what I call them (firstOf).
