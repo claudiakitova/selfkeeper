@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adding, already, byHand, isByHand, lifeWithByHand, renamingByHand, wordsAbout } from '../src/core/byhand.ts';
+import { adding, already, byHand, handNames, isByHand, lifeWithByHand, renamingByHand, wordsAbout } from '../src/core/byhand.ts';
 import type { Person } from '../src/core/life.ts';
+import { NO_HEALTH, withPhone } from '../src/core/phone.ts';
+import { FileLife } from '../src/core/readers.ts';
 import { personRowLine } from '../src/core/me.ts';
 import { withMine, type Mine } from '../src/core/mine.ts';
 import { myPeopleNow, searchPeople } from '../src/core/mypeople.ts';
@@ -34,6 +36,13 @@ test('what a page says about somebody without a chat has no date and no count', 
   assert.equal(personRowLine(one), 'Added by hand');
   assert.equal(sameLine(one), 'Added by hand, no chat here');
   assert.deepEqual(beforeCall(one, null, null), { last: null, before: null, theirs: null, mine: null, met: null });
+});
+
+test('a contact with the name I added by hand is theirs, and nobody else comes in from my contacts', () => {
+  const contacts: [string, string | null, string[], number?][] = [['rose miller', '--04-03', ['+12025550143'], 1950], ['Dr. Teeth', '--01-02', ['+12025550100']]];
+  const files = withPhone(new FileLife(), { health: NO_HEALTH, events: [], contacts }, handNames(rose));
+  assert.deepEqual([[...files.phones], [...files.born.keys()], [...files.bornIn]], [[['Rose Miller', ['+12025550143']]], ['Rose Miller'], [['Rose Miller', 1950]]]);
+  assert.equal(withPhone(new FileLife(), { health: NO_HEALTH, events: [], contacts }).phones.size, 0);
 });
 
 test('nobody is here twice: the name in my chats comes first', () => {

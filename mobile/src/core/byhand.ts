@@ -18,9 +18,11 @@ import { isCyrillic } from './words.ts';
 const MARK = ':by-hand';
 type Named = Pick<Person, 'name' | 'group' | 'messages' | 'last'>;
 
+/** The names I added by hand, whether or not a chat with that name is here now. */
+export const handNames = (mine: Mine): string[] => saidUnder(mine, 'person:').flatMap(([rest]) => (rest.endsWith(MARK) ? [rest.slice(0, -MARK.length)] : []));
 /** Everyone I added by hand who has no chat here, A to Z. */
 export function byHand(mine: Mine, people: readonly Pick<Person, 'name'>[]): Person[] {
-  const names = saidUnder(mine, 'person:').flatMap(([rest]) => (rest.endsWith(MARK) ? [rest.slice(0, -MARK.length)] : []));
+  const names = handNames(mine);
   if (!names.length) return [];
   const chats = new Set(people.map(({ name }) => name));
   return names

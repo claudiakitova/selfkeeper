@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 
-import { lifeWithByHand } from '../core/byhand.ts';
+import { handNames, lifeWithByHand } from '../core/byhand.ts';
 import { localDay } from '../core/dates.ts';
 import { fixesText, withFixes } from '../core/fixes.ts';
 import { leaveFrom, leaveText, outs, without } from '../core/without.ts';
@@ -723,7 +723,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   // what I took out is gone at once (core/without.ts), and my files are read again without it (takeOut)
   const leaving = useMemo(() => leaveText(words), [words]);
   const fromFiles = useMemo(() => without(sample ? SAMPLE.files : withShortcuts(files, shortcuts), leaveFrom(leaving)), [sample, files, shortcuts, leaving]);
-  const allFiles = useMemo(() => (sample ? fromFiles : withPhone(fromFiles, fromPhone)), [sample, fromFiles, fromPhone]);
+  const handText = useMemo(() => handNames(words).join('\n'), [words]); // whom I added by hand: a contact with that name is theirs too
+  const allFiles = useMemo(() => (sample ? fromFiles : withPhone(fromFiles, fromPhone, handText.split('\n').filter(Boolean))), [sample, fromFiles, fromPhone, handText]);
   // photos, a file, what came from the phone itself, or anything I typed
   const ownLife = settings.photos || !!downloads.length || !!files.read.size || !!files.people.size || (!sample && !!(allFiles.read.size || allFiles.people.size)) || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
   const startMyOwn = useCallback(async () => {
