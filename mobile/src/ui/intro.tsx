@@ -289,7 +289,7 @@ function YouDecide({ short = false }: { short?: boolean }) {
         {staysWords(android, 'your')} The app is free, with no account, no ads and no tracking.
       </Point>
       <Point icon="trash" tint="watch" title="You can delete everything">
-        One button in Settings empties the app. Your photos and chats stay on the phone.
+        One button in Settings empties the app. Your data stays on the phone.
       </Point>
       <Corrected />
     </>
