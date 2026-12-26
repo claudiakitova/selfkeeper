@@ -15,7 +15,9 @@ test("my calendar's \"X's birthday\" and \"X's birthday party\", in English and 
   for (const name of ['Simon B.', 'Dr. Smith', 'Mary Ann Lee', "Liam O'Neil", 'D’Angelo']) assert.equal(who(`${name}'s birthday`), name);
   for (const text of ["Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"]) assert.equal(who(text), null, text);
   assert.equal(who("mom's birthday"), 'Mom');
-  assert.equal(who('День рождения Маши'), 'Маши');
+  assert.equal(who('День рождения Маши'), 'Маша');
+  for (const [said, name] of [['День рождения Кати', 'Катя'], ['др Оли', 'Оля'], ['День рождения Димы', 'Дима'], ['День рождения Саши', 'Саша'], ['ДР Ольги', 'Ольга'], ['День рождения Марии', 'Мария'], ['День рождения Ильи', 'Илья'], ['День рождения Антона', 'Антон'], ['День рождения Сергея', 'Сергей'], ['День рождения Дмитрия', 'Дмитрий'], ['День рождения Игоря', 'Игорь'], ['День рождения Петра', 'Пётр'], ['День рождения Катя', 'Катя'], ['День рождения Анна', 'Анна'], ['День рождения Софи', 'Софи'], ['День рождения Александра', 'Александра']])
+    assert.equal(who(said), name, said);
   assert.equal(who('др мамы'), 'Mom');
   assert.equal(who('My birthday'), 'me');
   assert.equal(who("Met Leo: At Anna's birthday party.", 'my note'), null, 'a note about a party, not the day');

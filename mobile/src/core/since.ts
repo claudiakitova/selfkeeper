@@ -15,7 +15,7 @@ import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
 import { namesIt } from './jobday.ts';
-import type { LeadLife, Reply } from './lead.ts';
+import { phrase, type LeadLife, type Reply } from './lead.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -126,20 +126,95 @@ export function aboutHowLong(question: string, meant: string, all: LeadLife, mar
   if (who !== null && marks.gone.has(who) && asked.kind === 'state') return null; // never counted on
   const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
   const look = { life, open, who, namesThem, question };
-  const start = find({ ...look, asked });
+  if (asked.until) return between(asked, asked.until, look, all, hide, russian);
+  // a birthday is counted from the last one, and not from a line that names it
+  const party = asked.kind === 'since' && A_BIRTHDAY.test(asked.about) && !asked.round;
+  const date = party && who !== null && !marks.gone.has(who) ? all.birthday?.(who) : null;
+  if (party && !date) return null;
+  const start = date ? { day: `${Number(all.today.slice(0, 4)) - (`${all.today.slice(0, 5)}${date}` > all.today ? 1 : 0)}-${date}` } : find({ ...look, asked });
   if (!start || hide?.({ day: start.day, kind: 'my note', text: '' })) return null;
   if (!start.until && asked.kind === 'state' && start.line && life.over?.(start.day, start.line.text)) return null; // it has ended, and nothing says when
   // "How long did I live in Berlin?" while I still do: till now, and it isn't said to be over
   const goesOn = asked.kind === 'span' && !start.until;
   if (goesOn && !start.lasting) return null;
-  if (asked.until) {
-    const end = NOT_COUNTED.test(asked.until) ? null : find({ ...look, asked: { ...asked, about: asked.until } });
-    if (!end || end.day < start.day || end.least || start.least || hide?.({ day: end.day, kind: 'my note', text: '' })) return null;
-    const till = end.line?.kind === 'trip' && end.line.day >= start.day ? end.line.day : end.day; // to a trip is to its first day
-    const long = howLong(start.day, till, asked.unit, russian);
-    return { kind: 'answer', say: russian ? `${upper(long)}, с ${full(start.day, true, true)} по ${full(till, true)}.` : `${upper(long)}, from ${full(start.day, false)} to ${full(till, false)}.`, from: 'counted', lines: [start.line, end.line].flatMap((entry) => (entry ? [entry] : [])), rest: [], sure: true, ...(till.length === 10 ? { day: till } : {}) };
-  }
   return told(start, goesOn ? { ...asked, kind: 'state', far: true } : asked, life, russian);
+}
+
+const A_BIRTHDAY = /(?<!\p{L})(?:birthdays?|b-?days?|рождени\p{L}+|др)(?!\p{L})/u;
+/** "How many days between Lisbon and Japan?": each end is looked for by its own words, and the earlier one comes first. When both are the
+ * same line, one of them wasn't understood, and 0 days would be wrong. */
+function between(asked: Asked, until: string, look: Omit<Look, 'asked'>, all: LeadLife, hide: ((entry: Entry) => boolean) | null, russian: boolean): Reply | null {
+  const cant: Reply = { kind: 'unknown', why: russian ? 'Это я пока не могу посчитать.' : 'I can’t count that yet.', rest: [], sure: true };
+  if (NOT_COUNTED.test(until)) return null;
+  if (A_BIRTHDAY.test(asked.about) || A_BIRTHDAY.test(until)) return cant;
+  const end = (about: string): Start | null => {
+    const names = [...new Set(asking(all.found, about, all.today).names.flat())];
+    // "between meeting Leo and moving in": the one who is named, for both
+    const who = names.length === 1 ? names[0] : names.length ? null : look.who;
+    const life = askedOf(all, names.length ? names : look.who ? [look.who] : []);
+    const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
+    return find({ ...look, life, open: (entry) => !hide?.(entry) && tellable(life, entry.text), who, namesThem, question: about, asked: { ...asked, about } });
+  };
+  const ends = [end(asked.about), end(until)];
+  if (ends.some((one) => !one || one.day.length < 7 || hide?.({ day: one.day, kind: 'my note', text: '' }))) return null;
+  const from = (one: Start) => day1(one.line?.kind === 'trip' ? one.line.day : one.day); // a trip from its first day
+  const [start, last] = (ends as Start[]).sort((a, b) => (from(a) < from(b) ? -1 : from(a) > from(b) ? 1 : 0));
+  if (start.least || last.least) return null;
+  const till = last.line?.kind === 'trip' ? last.line.day : last.day; // and to a trip is to its first day
+  if ((start.line && start.line === last.line) || day1(start.day) >= day1(till)) return cant;
+  const rough = start.day.length === 7 || till.length === 7; // only a month is known: no count of days
+  const long = howLong(start.day, till, rough && (asked.unit === 'day' || asked.unit === 'week') ? 'month' : asked.unit, russian);
+  return { kind: 'answer', say: russian ? `${upper(long)}, с ${full(start.day, true, true)} по ${full(till, true)}.` : `${upper(long)}, from ${full(start.day, false)} to ${full(till, false)}.`, from: 'counted', lines: [start.line, last.line].flatMap((entry) => entry ?? []), rest: [], sure: true, day: till };
+}
+
+const AGE_WHEN = /^(?:how old was i|how old i was|(?:at )?what age was i|what was my age|how old were we)(?: exactly)?,? (?:when|the (?:day|time|year|month|summer)(?: that| when)?|at the time) (.+)$/u;
+const AGE_WHEN_RU = /^(?:сколько (?:(?:лет|мне|нам|было|тогда) )*(?:лет|мне|нам|было)|в каком возрасте),? (?:в (?:тот )?(?:день|год|момент),? )?когда (.+)$/u;
+const LITTLE = new Set(words('i we my the a an was were did when had have has am is me us our with to at in on into for from of я мы мой моя мое мне меня нас была был было были у в на с со к и когда'));
+/** "How old was I when I met Leo?": the day it happened, found as "How many days since I met Leo?" finds it, and my age in that year. What
+ * the search finds may be a line about somebody else ("Met Leo: At Anna's birthday party" for Anna), so without that day nothing is
+ * guessed: a line counts only when it has every word I asked with. */
+export async function ageWhen(question: string, all: LeadLife, marks: Marks, born: string | null, searched: () => Promise<Reply>): Promise<Reply | null> {
+  const q = tidy(question).replace(/,(?= когда)/gu, '');
+  const russian = ru.isCyrillic(question);
+  const about = (russian ? AGE_WHEN_RU : AGE_WHEN).exec(q)?.[1];
+  if (!about || (russian && !/(?<!\p{L})(?:мне|я|мы|нам)(?!\p{L})/u.test(q)) || NOT_COUNTED.test(about) || /^(?:in |в )?(?:19|20)\d\d/u.test(about)) return null;
+  const hide = careHidden(marks, question, all.today) as ((entry: Entry) => boolean) | null;
+  const names = [...new Set(asking(all.found, about, all.today).names.flat())];
+  const life = askedOf(all, names);
+  const open = (entry: Entry) => !hide?.(entry) && tellable(life, entry.text);
+  const who = names.length === 1 ? names[0] : null;
+  const namesThem = (text: string) => who !== null && text.split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 1 && sameName(who, word));
+  const nothing = (why = russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: Entry[] = []): Reply => ({ kind: 'unknown', why, rest, sure: true });
+  const aged = (day: string, line: Entry | undefined, say: string): Reply => {
+    const year = Number(day.slice(0, 4));
+    if (!born) return { kind: 'unknown', why: `${russian ? 'Год моего рождения здесь не записан.' : 'I haven’t said what year I was born.'} ${say}`, rest: line ? [line] : [], tell: 'born', sure: true };
+    const age = year - Number(born);
+    if (age <= 0) return nothing();
+    const turned = russian ? `В ${year} году мне исполнилось ${age} ${ru.plural(age, 'год', 'года', 'лет')}.` : `I turned ${age} in ${year}.`;
+    return { kind: 'answer', say: `${turned} ${say}`, from: 'counted', lines: line ? [line] : [], rest: [], sure: true, ...(day.length === 10 ? { day } : {}) };
+  };
+  const start = find({ life, open, who, namesThem, question: about, asked: { kind: 'since', about, unit: null }, whole: true });
+  if (start && !start.least && start.day.length >= 4 && !hide?.({ day: start.day, kind: 'my note', text: '' })) {
+    const { line } = start;
+    return aged(line?.kind === 'trip' ? line.day : start.day, line, line ? phrase(line, russian) : russian ? `Это было ${start.day.length === 10 ? full(start.day, true) : `в ${ru.IN_MONTHS[Number(start.day.slice(5, 7)) - 1]} ${start.day.slice(0, 4)} года`}.` : `It was ${start.day.length === 10 ? 'on' : 'in'} ${full(start.day, false)}.`);
+  }
+  if (who !== null && MET.test(about)) {
+    const first = life.people.find(({ name }) => name === who)?.first ?? '';
+    const short = firstOf(who);
+    const since = first.length === 10 ? (russian ? ` Первое сообщение: ${full(first, true)}.` : ` Our first message here is from ${full(first, false)}.`) : '';
+    return nothing(russian ? `О знакомстве здесь ничего не записано.${since}` : `Nothing here says when I met ${short}.${since}`);
+  }
+  // a line of mine with every word of it, and no other
+  const stems = [...new Set(words(about))].filter((stem) => !LITTLE.has(stem));
+  const reply = await searched();
+  if (reply.kind !== 'answer') return reply.kind === 'unknown' ? nothing(undefined, reply.rest) : reply;
+  const [line] = reply.lines;
+  const text = line ? line.text : reply.say;
+  const said = new Set(words(text));
+  const names_ = [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].map(([word]) => word);
+  const year = line?.day.slice(0, 4) ?? /(?<!\d)(?:19|20)\d\d(?!\d)/u.exec(reply.say)?.[0];
+  const fits = stems.length > 0 && !!year && stems.every((stem) => said.has(stem) || names_.some((word) => sameName(word, stem)));
+  return fits ? aged(line?.day ?? (year as string), line, reply.say) : nothing(undefined, [...reply.lines, ...reply.rest]);
 }
 
 /** "How long have we been together?" with no name: the one I moved in with, or married. */
@@ -150,9 +225,9 @@ function oursWith({ about }: Asked, life: LeadLife, open: (entry: Entry) => bool
   return all.size === 1 ? [...all][0] : null;
 }
 
-type Look = { asked: Asked; life: LeadLife; open: (entry: Entry) => boolean; who: string | null; namesThem: (text: string) => boolean; question: string };
+type Look = { asked: Asked; life: LeadLife; open: (entry: Entry) => boolean; who: string | null; namesThem: (text: string) => boolean; question: string; /** only a line that says it began, or has every word of it */ whole?: true };
 
-function find({ asked, life, open, who, namesThem, question }: Look): Start | null {
+function find({ asked, life, open, who, namesThem, question, whole }: Look): Start | null {
   const { about, kind } = asked;
   const mine = lines(life, open);
   const line = (one: Entry | undefined, more: Partial<Start> = {}): Start | null => (one ? { day: one.day, line: one, ...more } : null);
@@ -215,6 +290,9 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   }
   if (kind === 'since' && /(?<!\p{L})(?:mov(?:e|ed|ing)|переезд\p{L}*|перееха\p{L}*|въеха\p{L}*|съеха\p{L}*)(?!\p{L})/u.test(about)) {
     if (who !== null) return line(first(mine.filter(({ text }) => MOVED_IN.test(text) && namesThem(text))));
+    // "since I moved to Berlin": a move that doesn't name the town, "Moving day", may be another one
+    const town = placeAsked(about);
+    if (town.known.length && !town.known.some((name) => newestMove?.line?.text.toLowerCase().includes(name.toLowerCase()))) return home(about, life);
     return newestMove;
   }
 
@@ -224,7 +302,8 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   if (kind === 'since' && (only || /(?<!\p{L})(?:trip|vacation|holiday|travel\p{L}*|visit\p{L}*|been|was|were|went|go|in|поездк\p{L}*|отпуск\p{L}*|ездил\p{L}*|был\p{L}*|лета\p{L}*|в)(?!\p{L})/u.test(about))) {
     const all = trips(life).filter((trip) => open(trip.entry) && open({ ...trip.entry, day: trip.end }));
     const alone = /^(?:(?:my|our|the|мо\p{L}+|наш\p{L}+) )?(?:last|latest|последн\p{L}+|прошл\p{L}+) (?:trip|vacation|holiday|поездк\p{L}*|отпуск\p{L}*)$/u.test(about);
-    const trip = alone ? all[0] : all.find((one) => [...one.places, one.country].some((name) => name && place.is(name)));
+    const there = all.filter((one) => [...one.places, one.country].some((name) => name && place.is(name)));
+    const trip = alone ? all[0] : FIRST_TIME.test(about) ? there[there.length - 1] : there[0];
     // time since a trip is counted from its last day
     if (trip) return { day: trip.end, line: trip.entry };
   }
@@ -235,7 +314,7 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
   if (pet && pet.lines.every(open)) return { day: pet.day, line: pet.lines[0] };
   if (who !== null && MET.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && !GOES_ON.test(about)) return null; // "How long have I waited?"
-  const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem));
+  const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !(whole && GETS.test(stem)));
   if (!stems.length || stems.length > 4) return null;
   // a pet or a friend typed in Russian is in my notes in English: «у меня Пиксель»
   const has = (text: string) => {
@@ -243,15 +322,27 @@ function find({ asked, life, open, who, namesThem, question }: Look): Start | nu
     const named = [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].map(([word]) => word);
     return stems.every((stem) => said.has(stem) || named.some((word) => sameName(word, stem)));
   };
+  // "since Leo", "between Lisbon and Anna": the day we met, and no line that only has the name in it
+  if (kind === 'since' && who !== null && stems.every((stem) => sameName(who, stem))) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   const all = mine.filter(({ text }) => has(text));
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
+  if (whole) {
+    // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
+    const sure = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/:\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
+    return GETS.test(about) ? line(first(sure)) : null;
+  }
   if (began.length) return line(first(began));
   // "How long since the marathon?" needs no beginning: the last line that names it, or the first one
   if (kind !== 'since') return null;
+  // between two things a line stands for one of them only when no other line has its words
+  if (asked.until && all.length !== 1) return null;
   const sorted = [...all].sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
   return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
 }
 
+const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|наконец) )*(?:started|began|adopted|got|bought|brought|joined|took up|signed up|picked up|завел\p{L}*|завёл|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}* на)(?!\p{L})/iu;
+const GETS = /(?<!\p{L})(?:got|get|getting|adopted|bought|started|began|joined|took up|signed up|picked up|brought|завел\p{L}*|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}*|появил\p{L}*)(?!\p{L})/u;
+const FIRST_TIME = /(?<!\p{L})(?:first|перв\p{L}*|впервые)(?!\p{L})/u;
 /** What goes on: "i had pixel", "i been doing pottery", «у меня Pixel», «я учу испанский». */
 const GOES_ON = /(?<!\p{L})(?:had|been|owned|kept|played|studied|learned|learnt|practi[cs]ed|taken|done|used|collected|painted|danced|attended|volunteered|taught|trained|blogged|у меня|у нас|с нами|занима\p{L}*|хожу|учу|учусь|играю|веду|рисую|бегаю|танцую|пою|преподаю|собираю|вожу|пишу)(?!\p{L})/u;
 const HELPS = new Set(words('i we me my our had have has been be being was were am is are do doing done did going go gone get got since the a an using used own owned owning keep kept taking take playing play studying learning learn practicing doing started start began begin first last time with here at in on for it у меня нас нам есть уже я мы мой моя мое наш наша начала начал начали занимаюсь занимаемся хожу делаю учу учусь играю веду живет живут как тех пор'));

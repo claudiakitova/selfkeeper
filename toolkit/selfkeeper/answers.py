@@ -980,6 +980,32 @@ def maybe_birthday(text):
     return any(word in low for word in BIRTHDAY_WORDS) or MY_FIRST_WORDS.match(text) is not None
 
 
+# Men's names as «день рождения Антона» has them. A name that is also a woman's there («Александра», «Валерия») stays as written.
+OF_MEN = set("""антона ивана романа степана артёма артема максима олега виктора владимира михаила дениса руслана тимура егора марка глеба бориса кирилла даниила
+данила константина вадима богдана фёдора федора эдуарда станислава ярослава вячеслава владислава святослава ростислава мстислава германа арсена
+рустама альберта роберта артура игната семёна семена родиона филиппа захара макара назара платона давида леонида всеволода мурата мурада марата
+ильдара азата айдара эльдара мирона демьяна лукьяна трофима ефима клима савелия николая сергея андрея алексея матвея тимофея дмитрия юрия виталия
+анатолия василия григория геннадия аркадия георгия игоря лазаря""".split())
+OF_OTHERS = {"петра": "Пётр", "павла": "Павел", "льва": "Лев", "любови": "Любовь"}
+AS_WRITTEN = set("софи мари наоми лили генри энди анри мэри бэтси али рави нури кэти джули".split())  # names that never change
+
+
+def nominative(name):
+    """Whose birthday «День рождения Кати» is: «Катя». «День рождения Катя» stays as it is."""
+    low = name.lower()
+    if low in AS_WRITTEN:
+        return name
+    if low in OF_OTHERS:
+        return OF_OTHERS[low]
+    if low in OF_MEN:
+        return name[:-1] + ("й" if low[-2:] in ("ея", "ёя", "ая", "ия") else "ь" if low[-1] == "я" else "")
+    if len(low) < 3:
+        return name
+    if low[-1] == "ы" or (low[-1] == "и" and low[-2] in "кгхшжчщ"):
+        return name[:-1] + "а"
+    return name[:-1] + "я" if low[-1] == "и" else name
+
+
 def birthday_in(record, known):
     """Whose birthday one line tells, as (who, how), or None. `known(name)` says whether a name is a person I talk to:
     "X turned 90" is a birthday only for them or a family word. how is "named", "wished", "turned" or "mine"."""
@@ -1007,7 +1033,7 @@ def birthday_in(record, known):
         if family(said.group(1)):
             return family(said.group(1)), "named"
         if capitalized(said.group(1)):
-            return said.group(1), "named"
+            return nominative(said.group(1)), "named"
     to = greeted(text)
     if to and to[0]:
         return to[0], "wished"
@@ -1102,8 +1128,10 @@ def wished_once(chats, name):
 def birthday_of(found, name, chats=()):
     """The birthdays told of a person, the calendar's first."""
     words_ = {word.casefold() for word in WORD.findall(name)}
+    words_.add(name.casefold())
+    full = set().union(*map(who_is, words_))  # «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
     mine = [each for each in birthdays(found, chats)
-            if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (who_is(each["who"]) & ({name.casefold()} | words_)))]
+            if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (each["who"].casefold() in full or who_is(each["who"]) & words_))]
     return sorted(mine, key=by_trust)
 
 
@@ -1125,6 +1153,13 @@ def asked_about(reading):
             return family(word)
     said = ASKED_BIRTHDAY.search(asked)
     return capital(said.group(1)) if said and said.group(1) not in NOBODY else None
+
+
+def only_there(found, reading):
+    """Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there."""
+    said = re.search(r"рождения\s+(?:у\s+)?(" + _LETTERS + r")|(?<!\w)у\s+(" + _LETTERS + r")\s+(?:(?:скоро|будет)\s+)?день\s+рождения", reading.get("asked") or reading["text"], re.IGNORECASE)
+    who = nominative(capital(said.group(1) or said.group(2))).casefold() if said else None
+    return next((each["who"] for each in birthdays(found, reading.get("chats") or ()) if each["who"].casefold() == who), None) if who else None
 
 
 def month_named(asked, russian):
@@ -1161,7 +1196,7 @@ def birthday(found, reading):
                and maybe_birthday(record["text"]) for record in found):
             return None
         return f"My {whose}'s birthday isn't in my data.", [], True
-    name = reading["people"][0] if reading["people"] else "me" if mine else asked_about(reading)
+    name = reading["people"][0] if reading["people"] else "me" if mine else asked_about(reading) or (only_there(found, reading) if russian else None)
     # "annas birthday" asks when it is
     bare = not (leftover_ru(reading, ("день", "дня", "рожден"), [name]) if russian else leftover(reading, {"birthday", "birthdays", "bday"}, [name])) \
         if name and not reading["times"] and not reading["vague"] else False

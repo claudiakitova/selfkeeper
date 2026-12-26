@@ -19,7 +19,7 @@ import { daysOld } from './daysold.ts';
 import { direct } from './direct.ts';
 import { aboutFirstLast } from './firstlast.ts';
 import { aboutFuture, elsewhere, yearMeant, type Soon, type ToCome } from './future.ts';
-import { ageThen, NOT_YET, titlesOf } from './known.ts';
+import { ageThen, myBirthYear, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { lived, toCome as planToCome } from './planned.ts';
 import { nobodyHere, reaching, theirPage } from './callthem.ts';
@@ -57,7 +57,7 @@ import { aboutPlans } from './plan.ts';
 import { sameWords } from './samewords.ts';
 import { aboutSearches } from './searched.ts';
 import { aboutSelf, toolsOf, warm } from './self.ts';
-import { aboutHowLong } from './since.ts';
+import { aboutHowLong, ageWhen } from './since.ts';
 import { aboutSurprises, holdUp, surprises } from './surprise.ts';
 import { aboutDay, aboutDayToCome, notThatDay, reminder, saysDay, thatDay } from './theday.ts';
 import { cutOff } from './today.ts';
@@ -282,6 +282,7 @@ const amI = (question: string, { months, today }: LeadLife) => {
 };
 /** "Am I free tomorrow?", "Am I busy on Friday?": what I have written down for it. */
 const FREE = /^(?:(?:so|and|but|well)\s+)*am\s+i\s+(?:free|busy|available)\s+(?=\p{L})/iu;
+const BUSY_RU = /^(?:(?:а|и|ну)\s+)*(?:(?:я\s+)?(сегодня|завтра)\s+(?:я\s+)?(?:свобод(?:на|ен)|занят(?:а)?)|(?:свобод(?:на|ен)|занят(?:а)?)\s+ли\s+я\s+(сегодня|завтра))[\s?.!]*$/iu;
 const FREE_RU = /^(?:(?:а|и|ну)\s+)*я\s+(?:свобод(?:на|ен)|занят(?:а)?)\s+(?=\p{L}[^?]*\?)/iu;
 /** "What did I do last March?", «Что было в прошлом январе?»: the latest one that is over, and not every year's. "Last summer" and "since
  * last March" are read by the search itself (ask.ts), and "the last March" of something isn't one. */
@@ -344,7 +345,7 @@ function whoIs(question: string, at: LeadLife): string {
 const TODAY_NOW = /^\W*(?:(?:so|and|but|well|hey)\s+)*(?:what(?:['’]?s|\s+is|\s+am\s+i|\s+are\s+we|\s+do\s+(?:i|we)\s+have)(?:\s+(?:doing|on|up|up\s+to|planned|going\s+on|happening|to\s+do|there|for\s+me|the\s+plan|my\s+plan))*(?:\s+for)?\s+(?:today|tonight)|(?:do\s+i\s+have\s+|is\s+there\s+)?anything\s+(?:on\s+|planned\s+|to\s+do\s+)?(?:for\s+)?(?:today|tonight))[\s?.!]*$/iu;
 const TODAY_NOW_RU = /^\W*(?:(?:а|и|ну|так)\s+)*(?:что\s+(?:(?:у\s+меня|у\s+нас|мне|там|я)\s+)*(?:(?:есть|запланировано|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать)\s+)?(?:на\s+)?сегодня(?:\s+(?:у\s+меня|запланировано|по\s+плану|в\s+планах|делаю|делать|нужно\s+(?:с)?делать|надо\s+(?:с)?делать|есть))*|чем\s+я\s+(?:сегодня\s+)?(?:занимаюсь|занята?)(?:\s+сегодня)?|какие\s+(?:у\s+меня\s+)?дела\s+(?:на\s+)?сегодня)[\s?.!]*$/iu;
 const todayNow = (question: string, at: LeadLife) => (TODAY_NOW.test(question) || TODAY_NOW_RU.test(question)) && at.found.some(({ plan, day }) => plan && day === at.today) ? (ru.isCyrillic(question) ? 'Какие у меня планы на сегодня?' : 'What are my plans for today?') : question;
-const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(todayNow(question, at)), at)), at).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
+const achieved = (question: string, at: LeadLife) => amI(howItIs(whoIs(said_(todayNow(question, at)), at)), at).replace(BUSY_RU, (_, one: string | undefined, other: string | undefined) => `Какие у меня планы на ${one ?? other}?`).replace(FREE, 'What are my plans for ').replace(FREE_RU, 'Какие у меня планы на ').replace(PLANNING, 'What are my plans').replace(PLANNING_RU, 'Какие у меня планы').replace(ACHIEVED, 'did I do').replace(ACHIEVED_RU, (_, who: string | undefined, end: string) => `Что ${who ?? 'я '}дела${/^(?:лся|г)$/u.test(end) ? 'л' : /ли/u.test(end) ? 'ли' : 'ла'}`);
 
 /** "What did I do in 2025?", «Что было прошлым летом?»: what that time was like, and then a line of mine from it, not that line alone. */
 const DID_THEN = /^(?:(?:so|and|but|well)\s+)*what\s+(?:did\s+(?:i|we)\s+do|have\s+(?:i|we)\s+(?:done|been\s+doing|been\s+up\s+to)|happened(?:\s+(?:to\s+me|in\s+my\s+life))?|was\s+(?:i|we)\s+(?:doing|up\s+to)|was\s+(?:going\s+on|important)|were\s+(?:the|my)\s+(?:highlights|(?:best|big)\s+(?:moments|parts|things)))\s+(?:of\s+)?(.+?)[\s?!.]*$/iu;
@@ -800,6 +801,8 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
     const before = said?.kind === 'unknown' ? aboutDayToCome(meant, at, marks, person, true) : null;
     return before?.kind === 'answer' ? before : said;
   };
+  const aged = AGE_ASKED.test(meant) ? await ageWhen(meant, at, marks, myBirthYear(at), async () => lead(await answer(at.found, meant, undefined, Infinity, 30, at.today, marks), meant, at, marks)) : null;
+  if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
   // the note is called what I typed, not by the names in my chats
   const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply };
@@ -825,6 +828,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   return { meant, matches: { kind: 'nothing' }, reply: notThatDay(day, matches.kind === 'nothing' ? [] : [...matches.top], at, ru.isCyrillic(meant)) };
 }
 
+const AGE_ASKED = /\b(?:how old|what age|my age)\b|(?<!\p{L})(?:сколько|каком возрасте)(?!\p{L}).*(?<!\p{L})(?:лет|мне|возрасте)(?!\p{L})/iu;
 /** "When did we get together?" is told by how long we have been together. */
 const TOGETHER = /^\s*when\s+did\s+we\s+(?:first\s+)?(?:get\s+together|start\s+dating|become\s+a\s+couple)[\s?.!]*$|^\s*когда\s+мы\s+(?:начали\s+встречаться|стали\s+парой|сошлись)[\s?.!]*$/iu;
 const HOW_LONG_WE = ['How long have we been together?', 'Сколько мы вместе?'];

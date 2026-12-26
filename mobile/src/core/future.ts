@@ -301,9 +301,13 @@ export const planned = (life: LeadLife, year: number | null, soon: Soon | null =
 /** All of it. */
 export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
-  return life.found
-    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (soon !== null && e.day === life.today && e.kind !== 'my note')) && within(e.day))
-    .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text))
+  const all = life.found
+    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (soon !== null && e.day === life.today)) && within(e.day))
+    .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text));
+  // a note kept today for today may be a plan or what happened: it is told only when today is all that is asked for and nothing is surely
+  // a plan. "I haven't written anything down for today" would be wrong
+  const sure = all.filter((e) => e.plan || e.day !== life.today || e.kind !== 'my note');
+  return (sure.length || soon?.from !== life.today || soon.until !== life.today ? sure : all)
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
