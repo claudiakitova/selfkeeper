@@ -117,6 +117,15 @@ test('its languages, and what to do with a wrong answer', () => {
   for (const question of ['What languages do I speak?', 'Do I speak Russian?', 'Did Leo learn Russian?', 'When did I learn English?', 'Is Mom Russian?', 'На каких языках я говорю?', 'Was I wrong?', 'What is wrong?', 'Was Leo wrong?', 'What did I get wrong?', 'What went wrong in 2021?', "What's wrong with Mom?", 'Did I make a mistake?', 'Everything is wrong', 'Что не так?', 'Я была неправа?', 'Почему он врёт?', 'Is it true?']) assert.equal(aboutTheApp(question), null, question);
 });
 
+test('one chat or one service, not everything', () => {
+  for (const question of ['How do I delete my chat with Leo?', 'Can I remove one chat?', 'Remove Instagram', 'delete whatsapp', 'How do I take out Google searches?', 'I want to delete the messages from my ex', 'Can I exclude my Telegram messages?', 'How do I delete one service?', 'Как удалить переписку с Лео?', 'Убери инстаграм', 'Можно удалить одну переписку?']) {
+    const reply = aboutTheApp(question);
+    assert.ok(reply?.open === 'out' && /^(?:One chat or one service can go|Можно убрать одну переписку)/.test(reply.say), question);
+  }
+  assert.equal(aboutTheApp('Can you delete everything?')?.open, 'settings');
+  for (const question of ['Did I delete the chat with Leo?', 'When did I delete Facebook?', 'Should I delete Instagram?', 'Why did I leave Instagram?', 'Remove Leo', 'clear the table', 'Почему я удалила инстаграм?']) assert.equal(aboutTheApp(question), null, question);
+});
+
 test('where my own words are, and how to change them', () => {
   for (const question of ['Where are my notes?', 'Where do I find what I wrote?', 'Where is my diary?', 'How do I change what I wrote yesterday?', 'Can I edit a note?', 'How do I delete a note?', 'Where is what I typed?', 'Remove a line I wrote', 'How do I change a note I wrote?', 'Где мои заметки?', 'Как изменить то, что я написала вчера?']) {
     const reply = aboutTheApp(question);

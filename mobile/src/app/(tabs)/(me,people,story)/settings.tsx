@@ -166,6 +166,7 @@ export default function Settings() {
         <T kind="small">
           {also}{START_OVER} Selfkeeper asks me once more first.
         </T>
+        <Button title="Only a chat or a service" kind="outline" onPress={() => goTo('/out')} />
         {!sample && typedLine(typed) ? <Button title="Save what I typed as a file first" kind="outline" onPress={() => goTo('/kept')} /> : null}
         <Pressable
           accessibilityRole="button"

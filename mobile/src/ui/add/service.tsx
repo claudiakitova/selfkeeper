@@ -10,6 +10,7 @@ import { count, localDay, thousands } from '../../core/dates.ts';
 import type { Part } from '../../core/progress.ts';
 import { ALL_SOURCES, asksForIt, waitingLine, type Opener, type Source } from '../../core/sources.ts';
 import { android } from '../device';
+import { goTo } from '../go';
 import { Button, Card, Chip, Icon, IconTile, T, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors, type Hue } from '../theme';
@@ -246,7 +247,9 @@ export function SourceCard({
       ? waitingLine(source, state.on, today)
       : state?.status === 'have'
         ? 'Downloaded: add the file'
-        : state?.status === 'skip'
+        : state?.out
+          ? 'I took it out'
+          : state?.status === 'skip'
           ? "I don't use it"
           : source.wait;
   const [icon, tint] = LOOK[source.id] ?? (['download', 'plain'] as [IconName, Hue]);
@@ -316,7 +319,8 @@ export function Steps({ source, read, add, last, noted }: { source: Source; read
       {short || noted ? null : <Help help={source.help} />}
       {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
       {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
-      {!read ? (
+      {state?.out ? <Button title="Bring it back" kind="plain" onPress={() => goTo('/out')} /> : null}
+      {!read && !state?.out ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {!source.computer && !source.now ? (
             <Chip

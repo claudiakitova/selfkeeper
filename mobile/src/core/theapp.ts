@@ -276,6 +276,16 @@ const CALLED: Record<string, string[]> = {
   telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
   signal: ['Signal'], snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
 };
+/** "How do I delete my chat with Leo?", "Remove Instagram": one chat or one service, not everything (DELETE). */
+const OUT_OF = `(?:${Object.keys(CALLED).join('|')}|whats ?app|ватсап|вотсап|imessage|google (?:searches|calendar|keep|maps|timeline)|(?:google )?maps timeline|apple journal|gemini)`;
+const TAKE_OUT = whole(
+  `(?:(?:how|where) (?:do|can|could|to|should|would)(?: (?:i|we|you))? |can (?:i|you) |could (?:i|you) |is there a way to |i want to |i'd like to |let me |please )*(?:delete|remove|take out|take|erase|get rid of|exclude|leave out|clear) (?:${[
+    '(?:(?:just|only|one|a|an|the|my|our|this|that|these|all|single|whole|entire|some|certain) )*(?:chats?|conversations?|threads?|messages|texts)(?: (?:with|from|to|between) .{1,60}?)?',
+    `(?:(?:just|only|my|all|everything|the|data|messages|chats|posts|one|from|on|of) )*${OUT_OF}(?: (?:data|chats?|messages|posts|history|copy|export))*`,
+    '(?:(?:just|only|one|a|an|single|the|my) )+(?:service|app|source)',
+  ].join('|')})(?: out)?${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
+  `(?:(?:как|где|можно|можно ли|хочу|мне|нужно|пожалуйста) )*(?:удалить|удали|убрать|убери|стереть|сотри|исключить|исключи) (?:(?:мою|нашу|мои|наши|все|всю|всё|одну|только|эту|один|этот|из|данные|сообщения|чаты|посты) )*(?:(?:переписк[уи]|чаты?|сообщения|диалоги?)(?: (?:с|со|из|от) .{1,60}?)?|${OUT_OF}|(?:сервис|источник))(?: (?:отсюда|здесь|с телефона))?`,
+);
 const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
 const KNOWS = whole(
   `(?:what|how much) (?:do|does|did|has|have) ${WHOSE} (?:really |actually |already )?(?:know|knows|have|has|got|keep|store|collect|collected|remember)(?: (?:on|about|of|from))? me`,
@@ -442,6 +452,13 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   }
   if (DARK_MODE.test(q)) {
     return answer('In Settings, near the top: Dark mode. It can be on, off, or the same as my phone.', 'В настройках, сверху: Dark mode. Включить, выключить или как на телефоне.', { open: 'settings' });
+  }
+  if (TAKE_OUT.test(q)) {
+    return answer(
+      'One chat or one service can go, and the rest stays. It is gone from every page and from Ask, and I can bring it back.',
+      'Можно убрать одну переписку или один сервис, а остальное останется. Убранного не будет ни на страницах, ни в ответах, и его можно вернуть.',
+      { open: 'out' },
+    );
   }
   if (DELETE.test(q)) {
     return answer(

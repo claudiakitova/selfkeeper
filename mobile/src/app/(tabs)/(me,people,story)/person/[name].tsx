@@ -73,7 +73,7 @@ import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { AskGone, BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
+import { AskGone, BeforeCallCard, Died, Marks, OtherNames, PhoneLine, QuietLink, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, Combine, Combined } from '../../../../ui/people/same';
 import { mostTimes, type, useColors } from '../../../../ui/theme';
 
@@ -299,6 +299,7 @@ export default function PersonPage() {
       <View>
         <OtherNames key={`names:${person.name}`} person={person} />
         <Combined key={`same:${person.name}`} person={person} />
+        {files.people.has(person.name) ? <QuietLink title={person.group ? 'Take this chat out' : 'Take our chats out'} label={`Take out ${person.group ? 'this chat' : `my chats with ${first}`}`} onPress={() => goTo({ pathname: '/out', params: { chat: person.name } })} /> : null}
       </View>
       <Died key={`died:${person.name}`} person={person} />
     </Screen>

@@ -30,6 +30,11 @@ function wayTo(entry: Entry, files: FileLife, notes: Note[]): Href | null {
     const note = notes.find((one) => one.date === entry.day && squash(one.note ? `${one.title}: ${one.note}` : one.title) === entry.text);
     return note ? { pathname: '/note', params: { id: note.id } } : null;
   }
+  // a message I got or wrote: their page, where our chats can be taken out
+  if (entry.kind === 'their words' || entry.kind === 'chat') {
+    const { path } = opens(entry);
+    return path.startsWith('/person/') ? (path as Href) : null;
+  }
   if (entry.kind === 'my answer' || entry.kind === 'my words') return '/wrote';
   if (entry.kind === 'my line' || entry.kind === 'trip' || entry.kind === 'person') return opens(entry).path as Href;
   if (entry.kind === 'home') return '/homes';
@@ -62,7 +67,7 @@ export function NotRight({ reply, lang }: { reply: Extract<Reply, { kind: 'answe
         <Group>
           {lines.map(({ entry, to }) => {
             const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
-            const from = fromWords(fromOf(entry), lang === 'ru');
+            const from = fromWords(entry.kind === 'their words' || entry.kind === 'chat' ? 'chats' : fromOf(entry), lang === 'ru');
             return <Row key={`${entry.kind}${entry.day}${entry.text}`} icon={icon} tint={tint} title={words(entry)} detail={entry.timeless ? from : `${dateIn(lang, when(entry.day))}, ${from}`} onPress={() => goTo(to)} />;
           })}
           <Row icon="note" tint="photo" title={say.write} detail={say.writeHint} onPress={() => goTo('/note')} />

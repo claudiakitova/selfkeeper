@@ -14,6 +14,7 @@ import type { SaidAbout } from './same.ts';
 import type { Said } from './said.ts';
 import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
+import { without, type Leave } from './without.ts';
 
 export type Counter = Map<string, number>;
 type Card = { first: string; last: string; messages: number; mine: number };
@@ -162,6 +163,8 @@ export class FileLife {
   copies: Copies | null = null;
   overlap: Overlap | null = null;
   from = ''; // the download being read
+  leave: Leave | null = null; // what I took out (without.ts): it goes nowhere
+  private nowhere: FileLife | null = null;
 
   constructor(me: string[] = []) {
     for (const name of me) if (name.trim()) this.me.add(casefold(name));
@@ -260,6 +263,7 @@ export class FileLife {
 
   /** The download being read has something of this service on this day, whether or not another one has it too. */
   gives(what: string, day: string): void {
+    if (this.leave?.kinds.has(what)) return;
     const has = within(this.gave, this.from, () => new Map<string, [string, string]>());
     const span = has.get(what);
     if (!span) has.set(what, [day, day]);
@@ -272,7 +276,13 @@ export class FileLife {
   /** Where something of a service goes: into this life, or beside it when the file from my computer reaches that far and
    * may have it already (mergeSnapshot puts the two together). */
   at(what: string, day: string, person?: string | null): FileLife {
+    if (this.leave?.kinds.has(what)) return (this.nowhere ??= new FileLife());
     return this.overlap?.reaches(what, day, person) ? this.overlap.beside : this;
+  }
+
+  /** Everything has been read: what was only for that goes. */
+  whole(): void {
+    this.copies = this.overlap = this.about = this.leave = this.nowhere = null;
   }
 
   /** A day spent in a town: for visits and trips. Only real towns, not "near ..." or coordinates. */
@@ -364,9 +374,10 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   let person: string | null = told ?? (name || chat.unnamed || 'deleted account');
   if (chat.kind === 'group' && !told) person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
+  const end = chat.kind === 'group' ? ' (group)' : '';
+  if (life.leave && (life.leave.kinds.has(what) || [person, ...chat.names.map(([, was]) => was && was + end)].some((one) => one && life.leave!.chats.has(one)))) return null; // I took it out
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
   const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
-  const end = chat.kind === 'group' ? ' (group)' : '';
   if (told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && realName(was)) life.overlap!.alsoNamed(life, was + end, told);
   if (name && !told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
   const people = person ? [person] : [];
@@ -721,7 +732,7 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
       if (name) found += visitTo(life, day, name, name, towns.spotOf(name, lat, lon), segment.startTime);
     }
   }
-  if (found) bump(life.read, 'location history files');
+  if (found) bump(life.at('location history files', '').read, 'location history files');
   return found;
 }
 
@@ -961,6 +972,7 @@ function undatedBook(life: FileLife, title: string, author: string): void {
 }
 
 export function goodreads(life: FileLife, content: string): void {
+  if (life.leave?.kinds.has('books read')) return; // StoryGraph may have the same books: this one doesn't stand in its way
   for (const row of csvRecords(content)) {
     const stamp = (row['Date Read'] || '').trim().replace(/\//g, '-');
     if (/^\d{4}-\d{2}-\d{2}/.test(stamp) && row.Title) {
@@ -981,6 +993,7 @@ export function goodreads(life: FileLife, content: string): void {
 const STORYGRAPH = 'books read (StoryGraph)';
 /** StoryGraph's list of my books. "Dates Read" has each time I read it ("2023/05/01-2023/05/14, 2024/01/02"). */
 export function storygraph(life: FileLife, content: string): void {
+  if (life.leave?.kinds.has(STORYGRAPH)) return;
   for (const row of csvRecords(content)) {
     const title = (row.Title || '').trim();
     const author = (row.Authors || '').trim();
@@ -1262,7 +1275,7 @@ export function dayOne(life: FileLife, data: Json, towns: Towns): void {
     const words = plain(text(entry.text ?? ''));
     const [lat, lon] = [place.latitude, place.longitude];
     const town = typeof lat === 'number' && typeof lon === 'number' ? towns.placeName(lat, lon) : null;
-    if (town) life.locate(day, town, 0, towns.spotOf(town, lat as number, lon as number));
+    if (town) life.at(what, day).locate(day, town, 0, towns.spotOf(town, lat as number, lon as number));
     if (!words) continue; // a picture
     rows.push([text(entry.uuid || entry.creationDate), [day, words], words, text(entry.modifiedDate ?? '')]);
     life.gives(what, day);
@@ -1648,13 +1661,14 @@ export function firstName(base: string): string {
 
 /** What all the files say together: selfkeeper.py's read_all, without photos. Files are read in the order given, except
  * the file from my computer: it says what the computer had, so it comes before the downloads that may repeat it. */
-export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null): Promise<FileLife> {
+export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null, leave: Leave | null = null): Promise<FileLife> {
   const first = new Set(files.filter(({ name }) => isLifeFile(baseName(name))));
   for (;;) {
     const work = new FileLife();
     work.me = new Set(life.me);
     work.skipped = new Map(life.skipped);
     work.about = about;
+    work.leave = leave;
     const late = await readAll([...first, ...files.filter((file) => !first.has(file))], work, towns, first.size);
     if (!late) return Object.assign(life, work);
     first.add(late); // it has another name than it was given: read again, with it first
@@ -1664,6 +1678,7 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
 /** Reads the files into `life`; the first `fromComputer` of them came from my computer. When another one turns out to be
  * such a file, it is given back and what was read so far is worth nothing. */
 async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromComputer: number): Promise<ExportFile | null> {
+  const leave = life.leave;
   const whatsappFiles: [string, string][] = [];
   const threads: [string, Json][] = [];
   const [snaps, friends]: [[string, Json][], Json[]] = [[], []];
@@ -1724,7 +1739,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         const data: unknown = JSON.parse(decode(await read(), true));
         if (isDict(data) && data.lifekeeper === 'snapshot') {
           if (n >= fromComputer) return files[n];
-          const snapshot = openSnapshot(data);
+          const snapshot = without(openSnapshot(data), leave);
           snapshot.computer!.file = life.from;
           for (const [what, { first, last }] of snapshot.held) for (const day of [first, last]) life.gives(what, day);
           if (computer) largest(computer, snapshot);
@@ -1745,7 +1760,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
     if (life.overlap) largest(computer, life.overlap.beside);
     addSnapshot(life, computer);
   }
-  life.copies = life.overlap = life.about = null;
+  life.whole();
   life.skipped.delete(SECOND_FILE); // the computer may not have had that file when this phone does
   if (goesOn(life).size) life.skipped.set(SECOND_FILE, goesOn(life).size);
   datedAfterAll(life);

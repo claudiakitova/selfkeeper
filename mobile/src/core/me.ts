@@ -134,7 +134,7 @@ export function findPeople(people: Person[], query = '', order: Order = 'most'):
 }
 
 /** "Leo (group)" → "Leo": the readers mark a group chat in its name; the list shows it under Group chats instead. */
-export function chatName(person: Person): string {
+export function chatName(person: Pick<Person, 'name' | 'group'>): string {
   return person.group ? person.name.replace(/ \(group\)$/, '') : person.name;
 }
 
@@ -267,6 +267,12 @@ export function kindWords(what: string, n: number): string {
   return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
 }
 
+/** The same, with a chat as a chat: "4 Telegram chats". */
+export function kindOf(what: string, n: number): string {
+  const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
+  return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+}
+
 export type KeptKind = { what: string; line: string; span: [string, string] | null; from: string };
 
 /** Which months each kind covers, from the first to the last month that has it. One pass over the months. */
@@ -310,7 +316,7 @@ export function keptKinds(life: Life): KeptKind[] {
   return read.map(([what, n]) => {
     const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
     const span = own(what) ?? covered.get(what) ?? null;
-    const words = `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
+    const words = kindOf(what, n);
     return { what, line: span ? `${words}, ${spanWords(span)}` : words, span, from: kind ? `From ${kind.from}` : '' };
   });
 }

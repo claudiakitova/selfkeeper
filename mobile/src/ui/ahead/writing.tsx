@@ -330,9 +330,9 @@ export function RemoveIt({ what, onPress }: { what: string; onPress: () => void 
 }
 
 /** One of a list, in a row that opens in place: what it was, one soft line under it, and inside what I can still do with it. */
-export function OpenRow({ title, line, last, children }: { title: string; line: string; last: boolean; children: ReactNode }) {
+export function OpenRow({ title, line, last, startOpen = false, children }: { title: string; line: string; last: boolean; startOpen?: boolean; children: ReactNode }) {
   const c = useColors();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
       <Pressable

@@ -6,6 +6,7 @@ import { Alert, AppState, Platform } from 'react-native';
 
 import { localDay } from '../core/dates.ts';
 import { fixesText, withFixes } from '../core/fixes.ts';
+import { leaveFrom, leaveText, outs, without } from '../core/without.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type NotSo, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
@@ -167,6 +168,10 @@ type Value = {
   mine: Mine;
   /** keep my words under a key, or remove them with null or '' */
   setMine: (key: string, words: string | null) => void;
+  /** takes a chat or a service out of everything, or back in (mineKey.out): my files are read again without it, or with it */
+  takeOut: (key: string, out: boolean) => void;
+  /** what my files say, before what this phone brings by itself: what can be taken out (app/out.tsx) */
+  fromFiles: FileLife;
   /** everything I typed, as it is kept, for a file of my own (core/typed.ts) */
   typed: Typed;
   saveNote: (note: Note) => void;
@@ -223,6 +228,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const wordsNow = useRef<Mine>({});
   const typedNow = useRef<Typed>({ mine: {}, notes: [], homes: [] });
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
+  const readWithout = useRef(''); // what the files were last read without
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
   const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] }); // oldest first, like Claudia's timeline
@@ -325,10 +331,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const t = await loadTowns();
       if (deleted()) return null;
       const unread = new Set(stopsNow.current.fresh);
+      const leaving = leaveText(wordsNow.current);
       const done = await readSafely(stopsNow.current, downloadsNow.current, {
         write: keepStops,
         async read(some, at, shut) {
-          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current));
+          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current), leaveFrom(leaving));
           for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
           return life;
         },
@@ -345,7 +352,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             }
             setFiles(life);
           }),
-        keep: (life) => save('files-life', { ...(lifeToJson(life) as object), readers: READERS }),
+        keep: (life) => {
+          readWithout.current = leaving;
+          return save('files-life', { ...(lifeToJson(life) as object), readers: READERS, out: leaving });
+        },
         gone: deleted,
       });
       if (!done) return null;
@@ -377,7 +387,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         load<Home[]>('homes', []),
         load<Record<string, SourceState>>('checklist', {}),
         loadDownloads(),
-        load<{ readers?: number } | null>('files-life', null),
+        load<{ readers?: number; out?: string } | null>('files-life', null),
         load<Partial<Prefs>>('prefs', {}),
         load<Mine>('mine', {}),
         loadReading(),
@@ -455,7 +465,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           { text: 'See which file', onPress: () => goTo('/more') },
         ]);
       }
-      if (readsAtStart(state, list, cached ? (cached.readers ?? 0) : null, READERS)) {
+      // the same when the app closed before it had read them without what I took out
+      readWithout.current = cached?.out ?? '';
+      const asRead = !cached ? null : readWithout.current === leaveText(wordsNow.current) ? (cached.readers ?? 0) : 0;
+      if (readsAtStart(state, list, asRead, READERS)) {
         setImporting({ label: 'my files again', done: 0, total: 0 });
         const deleted = sinceDeleted();
         await breathe();
@@ -702,18 +715,19 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const usesPhotos = sample || (settings.source === 'mine' && settings.photos);
   const photos = sample ? SAMPLE.photos : usesPhotos ? photoList : NO_PHOTOS;
   const keptNotes = sample ? sampleNotes : myNotes; // with the ones that stand instead of a file's note
-  const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
-  const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
-  const allFiles = sample ? SAMPLE.files : mineFiles;
+  const words = sample ? sampleWords : myWords;
+  // what I took out is gone at once (core/without.ts), and my files are read again without it (takeOut)
+  const leaving = useMemo(() => leaveText(words), [words]);
+  const fromFiles = useMemo(() => without(sample ? SAMPLE.files : withShortcuts(files, shortcuts), leaveFrom(leaving)), [sample, files, shortcuts, leaving]);
+  const allFiles = useMemo(() => (sample ? fromFiles : withPhone(fromFiles, fromPhone)), [sample, fromFiles, fromPhone]);
   // photos, a file, what came from the phone itself, or anything I typed
-  const ownLife = settings.photos || !!downloads.length || !!mineFiles.read.size || !!mineFiles.people.size || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
+  const ownLife = settings.photos || !!downloads.length || !!files.read.size || !!files.people.size || (!sample && !!(allFiles.read.size || allFiles.people.size)) || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
   const startMyOwn = useCallback(async () => {
     if (ownLife) await startWithDownloads();
     else setMode('welcome');
   }, [ownLife, startWithDownloads]);
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
-  const words = sample ? sampleWords : myWords;
   const joinsText = useMemo(() => sameText(words), [words]);
   useEffect(() => {
     joinsNow.current = joinsText;
@@ -804,6 +818,20 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     },
     [sample],
   );
+  const takeOut = useCallback(
+    (key: string, out: boolean) => {
+      setMine(key, out ? localDay(Date.now()) : null);
+      if (sample) return;
+      const deleted = sinceDeleted();
+      void inTurn(async () => {
+        if (deleted() || !downloadsNow.current.length || readWithout.current === leaveText(wordsNow.current)) return; // read without it already
+        setImporting({ label: 'my files again', done: 0, total: 0 });
+        await breathe();
+        await readDownloads(settings.me, deleted).finally(() => setImporting(null));
+      }).catch(() => undefined);
+    },
+    [inTurn, readDownloads, sample, setMine, settings.me],
+  );
   const mark = useCallback((id: string, state: SourceState | null) => {
     setChecklist((now) => {
       const next = { ...now };
@@ -854,6 +882,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   const stopsShown = useMemo((): Stops => ({ files: stops.stopped, lost: stops.lost, waits: waits(stops, downloads) }), [stops, downloads]);
 
+  // a service I took out is none I still have to add, so nothing asks for a copy of it
+  const shownList = useMemo(
+    () => ({ ...checklist, ...Object.fromEntries(outs(words).flatMap(({ what, id, on }) => (what === 'service' ? [[id, { status: 'skip', on, out: true } satisfies SourceState]] : []))) }),
+    [checklist, words],
+  );
+
   const value: Value = {
     mode,
     source: settings.source,
@@ -872,9 +906,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     homes,
     downloads,
     me: settings.me,
-    checklist,
+    checklist: shownList,
     mine: shownMine,
     setMine,
+    takeOut,
+    fromFiles,
     typed: { mine: words, notes: keptNotes, homes, name: prefs.name },
     problem,
     canReadPhotos,

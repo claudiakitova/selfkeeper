@@ -523,7 +523,8 @@ export function byWait(sources: Source[] = SOURCES): { when: string; names: stri
 /** Services whose copy I make in the app itself have nothing to ask for; the others say so with `asked`. */
 export const asksForIt = (source: Pick<Source, 'asked' | 'now'>) => !!source.asked && !source.now;
 
-export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };
+/** `out`: I took it out of everything (without.ts), so nothing asks me for it. */
+export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string; out?: true };
 
 /** "Dec 13" this year, "Dec 13, 2025" another year: the day I asked for a copy. */
 export function askedOn(day: string, today: string): string {

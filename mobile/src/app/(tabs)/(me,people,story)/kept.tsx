@@ -80,6 +80,11 @@ export default function Kept() {
           )}
         </Card>
       </Fold>
+      {kinds.length ? (
+        <Group>
+          <Row icon="trash" tint="plain" title="Take out a chat or a service" detail="It goes from every page and from Ask, and I can bring it back" onPress={() => goTo('/out')} last />
+        </Group>
+      ) : null}
 
       <WhatITyped />
 

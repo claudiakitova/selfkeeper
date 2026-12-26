@@ -17,6 +17,8 @@ export const mineKey = {
   personGone: (name: string) => `person:${name}:gone`,
   /** keep this person out of whatever the app brings up by itself: "yes" */
   personQuiet: (name: string) => `person:${name}:quiet`,
+  /** a chat, or a whole service, that I took out of everything: the day I did (core/without.ts) */
+  out: (what: 'chat' | 'service', id: string) => `out:${what}:${id}`,
   /** I took them off People (core/people.ts offPeople): "yes", or "quiet" when they were kept out of what the app brings up before */
   personOff: (name: string) => `person:${name}:off`,
   /** I call them my ex and still let the app bring them up: "yes" (core/people.ts withEx) */
