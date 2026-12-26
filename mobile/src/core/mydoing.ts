@@ -14,7 +14,8 @@ export const iDid = (text: string): boolean => { const said = firstSentence(text
 /** "Since I quit coffee", «как я бросила курить». */
 export const asksEnding = (about: string): boolean => /(?<!\p{L})(?:quit|quitting|stopped|gave up|given up|бросил\p{L}*|перестал\p{L}*|завязал\p{L}*)(?!\p{L})/iu.test(about);
 
-const OF_ME = /(?<!\p{L})(?:i|me|my|mine|we|us|our|i[’']\p{L}+|we[’']\p{L}+|я|мы|мне|меня|мной|нам|нас|мо\p{L}{1,3}|наш\p{L}*)(?!\p{L})/iu;
+/** Whether I am in it at all: "Mom took me to the dentist". */
+export const OF_ME = /(?<!\p{L})(?:i|me|my|mine|we|us|our|i[’']\p{L}+|we[’']\p{L}+|я|мы|мне|меня|мной|нам|нас|мо\p{L}{1,3}|наш\p{L}*)(?!\p{L})/iu;
 const ASKS_ME = /^\W*(?:(?:so|and|but)\s+)*(?:when|where|why|how\s+(?:much|long|many)|did|have)\s(?:.*\s)?i(?!\p{L})|^[^\p{L}]*(?:(?:а|и)\s+)*(?:когда|где|куда|почему|сколько)\s(?:.*\s)?я(?!\p{L})/iu;
 /** What I can do and somebody else can too, each with the words a line may have for it. */
 const DOINGS: [asked: RegExp, said: RegExp][] = ([

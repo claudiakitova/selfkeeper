@@ -27,7 +27,7 @@ import { aboutFuture, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } f
 import { ageThen, myBirthYear, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { lived, toCome as planToCome } from './planned.ts';
-import { notMyDoing } from './mydoing.ts';
+import { notMyDoing, OF_ME } from './mydoing.ts';
 import { aroundFuneral, howToLive, inFirstDays, movedOut, wantsThem } from './loss.ts';
 import { nobodyHere, reaching, theirPage } from './callthem.ts';
 import { toldHeavy } from './heavy.ts';
@@ -81,7 +81,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
-import { doingAsked, doneLines } from './oncemore.ts';
+import { aboutDoing, didAsked, doingAsked, doneLines, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -743,20 +743,70 @@ const SOMEONE_LOST = /(?<!\p{L})(?:bab(?:y|ies)|child\p{L}*|kids?|twins?|pregnan
 function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>>, at: LeadLife): Awaited<ReturnType<typeof foundFirst>> {
   const { reply } = found;
   if (reply.kind !== 'unknown' && !(reply.kind === 'answer' && FROM_A_LINE.has(reply.from))) return found;
+  const hide = careHidden(marksOf(at.mine), question, at.today);
+  const russian = ru.isCyrillic(question);
+  const did = (doing: Doing) => doneLines(doing, at.found.filter((entry) => OWN.has(entry.kind) && !at.over?.(entry.day, entry.text)), at.today, !doing.last);
+  // the line it was told by; whether that says I didn't do it, or somebody else did
+  const by = reply.kind === 'answer' ? (reply.lines.find(({ text }) => reply.say.includes(text)) ?? at.found.find(({ kind, text }) => OWN.has(kind) && text.length > 5 && reply.say.includes(text))) : undefined;
+  const wrong = by !== undefined && (undone(by.text) || saysOfOthers(by.text, at));
+  // what my homes and trips count is counted there
+  const counting = SOMEONE_LOST.test(question) || (reply.kind === 'answer' && !by) ? null : timesAsked(question);
+  if (counting) {
+    const { times, vague } = timesIn(question, at.today);
+    if (vague || times.length > 1) return found;
+    const [time] = times;
+    const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+    const lines = did(counting).filter((entry) => !hide?.(entry) && (!time || (month(entry.day) >= time[1] && month(entry.day) <= time[2])));
+    const days = [...new Set(lines.map(({ day }) => day))];
+    if (!days.length) return wrong ? { ...found, reply: { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } } : found;
+    return { ...found, reply: { kind: 'answer', say: timesTold(days, time, russian), from: 'counted', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true } };
+  }
+  // "Did I run this year?" had "Nothing here from 2026 says so. On Nov 4, 2025 I wrote: Leo ran 10k"
+  const then = wrong && reply.kind === 'answer' ? /^(?:Nothing here from [^.]+ says so|За [^.]+ здесь об этом ничего нет)\. /u.exec(reply.say)?.[0] : undefined;
+  const ran = then ? didAsked(question) : null;
+  if (then && ran) {
+    const lines = did(ran).filter((entry) => !hide?.(entry));
+    return { ...found, reply: lines.length ? { kind: 'answer', say: `${then}${phrase(lines[0], russian)}`, from: 'note', lines: lines.slice(1, 3), rest: [], sure: true } : { kind: 'unknown', why: then.trim(), rest: [], sure: true } };
+  }
+  const more = wrong ? aboutDoing(question) : null;
+  if (more) {
+    const lines = did(more).filter((entry) => !hide?.(entry));
+    const line = lines.find(({ text }) => more.has?.test(text)) ?? lines[0];
+    if (line) return { ...found, reply: { kind: 'answer', say: phrase(line, russian), from: 'note', lines: lines.filter((one) => one !== line).slice(0, 2), rest: [], sure: true } };
+  }
   const asked = doingAsked(question);
   if (!asked || (!asked.last && reply.kind === 'unknown')) return found;
-  const hide = careHidden(marksOf(at.mine), question, at.today);
-  const every = doneLines(asked, at.found.filter((entry) => OWN.has(entry.kind) && !at.over?.(entry.day, entry.text)), at.today, !asked.last);
+  const every = did(asked);
   const lines = every.filter((entry) => !hide?.(entry));
-  const russian = ru.isCyrillic(question);
   // the last time is in a time I handle with care: the one before it isn't the last
   if (asked.last && every.length && every[0] !== lines[0]) return { ...found, reply: { kind: 'unknown', why: CARE_IS_IN[russian ? 'ru' : 'en'], rest: [], sure: true } };
   const told = reply.kind === 'answer' ? (reply.lines.find((line) => lines.includes(line)) ?? lines.find(({ text }) => reply.say.includes(text))) : undefined;
-  if (asked.last && lines.length && (reply.kind === 'unknown' || (told && told.day < lines[0].day))) return { ...found, reply: { kind: 'answer', say: phrase(lines[0], russian), from: 'note', lines: lines.slice(1, 3), rest: lines.slice(3), sure: true } };
+  if (asked.last && lines.length && (reply.kind === 'unknown' || (told && told.day < lines[0].day) || (!told && by && (wrong || asked.not || by.day <= lines[0].day)))) return { ...found, reply: { kind: 'answer', say: phrase(lines[0], russian), from: 'note', lines: lines.slice(1, 3), rest: lines.slice(3), sure: true } };
+  // "Took the car to the garage" is no answer to "When did I last take a walk?"
+  if (asked.last && !lines.length && reply.kind === 'answer' && asked.what.length) {
+    const found_ = reply.lines[0]?.text ?? reply.say;
+    if ((asked.did.test(found_) || wrong) && !asked.what.some((stem) => wordsIn(found_).includes(stem))) return { ...found, reply: { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
+  }
   // a loss is told once, the one I asked about
   if (reply.kind !== 'answer' || asked.last || !told || told.day >= lines[0].day || SOMEONE_LOST.test(question) || namesOne(question, at)) return found;
   return { ...found, reply: { ...reply, say: `${reply.say.replace(/(?<![.!?…”»])$/u, '.')} And again on ${when(lines[0].day)}.` } };
 }
+
+/** "I wrote about it twice: on Mar 2, 2024 and Aug 11, 2026." `days`: the newest first. */
+function timesTold(days: string[], time: ReturnType<typeof timesIn>['times'][number] | undefined, russian: boolean): string {
+  const n = days.length;
+  const said = [...days].reverse().map((day) => (russian ? ru.date(when(day)) : when(day)));
+  if (russian) return `${time ? `${ru.during(time[1], time[2]).replace(/^./u, (letter) => letter.toUpperCase())} в` : 'В'} моих записях это ${n} ${ru.plural(n, 'раз', 'раза', 'раз')}${n > 3 ? `, последний раз ${said[n - 1]}` : `: ${n > 1 ? `${said.slice(0, -1).join(', ')} и ${said[n - 1]}` : said[0]}`}.`;
+  const start = time ? `${/ to /u.test(time[0]) ? 'From' : 'In'} ${time[0]} I` : 'I';
+  return `${start} wrote about it ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}${n > 3 ? `, the last time on ${said[n - 1]}` : `: on ${joined(said)}`}.`;
+}
+
+/** "Leo ran 10k", "She lost her keys": a line of mine that tells of somebody else. */
+const saysOfOthers = (text: string, at: LeadLife): boolean => {
+  if (OF_ME.test(text)) return false;
+  const [first = ''] = /^[^\p{L}]*(\p{L}[\p{L}-]*)(?=\s)/u.exec(text)?.slice(1) ?? [];
+  return /^(?:he|she|they|он|она|они)$/iu.test(first) || !!kinOf(first) || (/^\p{Lu}/u.test(first) && about(first, at).person !== null);
+};
 
 /** Whether what was found for "When did I lose my job?" is somebody else's doing (mydoing.ts). */
 function someoneElses(question: string, reply: Reply, at: LeadLife): boolean {
