@@ -374,7 +374,12 @@ export default function More() {
           {stage !== 'skip' ? parts.map(card) : null}
           {stage === 'skip' ? (
             <>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSkipped }} onPress={() => setShowSkipped(!showSkipped)}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showSkipped }}
+                onPress={() => setShowSkipped(!showSkipped)}
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
                 <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                   {showSkipped ? 'Hide them' : `Show the ones I don't use (${parts.length})`}
                 </T>
