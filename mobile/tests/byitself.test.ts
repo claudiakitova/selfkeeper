@@ -63,7 +63,7 @@ test('someone who left me is in no question, no year card and no message to try'
   for (const [notes, told] of [
     [[note('2025-12-20', 'Leo left me', 'He took the plant and the good pan.')], []],
     [[], [['2025-12-20', 'Leo and I broke up']]],
-    [[], [['2025-12-20', 'Мы расстались с Лео']]],
+    [[], [['2025-12-20', 'Мы с Лео расстались']]],
   ] as [Note[], [string, string][]][]) {
     const { mine, text, from } = await said(notes, told);
     assert.ok(maybeGone(mine, 'Leo Hart'), JSON.stringify([notes, told]));
