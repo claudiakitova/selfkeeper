@@ -774,8 +774,8 @@ test('more steps today than yesterday: what is counted so far, and no guess', as
 
 test('where I live is told as of the month my data ends in, in both languages', async () => {
   await each(irene({}, '2027-01-05'), [
-    ['Where will I live in 2027?', "If everything stays as it is now, in 2027 I'd live in Berlin, and Anna and I would have written for 8 years. That is my life as of November 2026, not a guess."],
-    ['Где я буду жить в 2027?', 'Если всё останется как сейчас, в 2027 году: дом: Берлин, Anna Berg и я на связи 8 лет. Это моя жизнь на ноябрь 2026 года, а не догадка.'],
+    ['Where will I live in 2027?', "If everything stays as it is now, in 2027 I'd live in Berlin and work at Lumen Studio, and Anna and I would have written for 8 years. That is my life as of November 2026, not a guess."],
+    ['Где я буду жить в 2027?', 'Если всё останется как сейчас, в 2027 году: дом: Берлин, работа: Lumen Studio, Anna Berg и я на связи 8 лет. Это моя жизнь на ноябрь 2026 года, а не догадка.'],
     ['Расскажи обо мне', 'Меня зовут Irene Brooks. Дом (ноябрь 2026): Берлин. Близкие: Anna, Leo и дедушка. Работа по LinkedIn (ноябрь 2026): Lumen Studio, senior designer.'],
   ]);
 });

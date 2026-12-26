@@ -566,10 +566,13 @@ function asNow(life: LeadLife, ahead: Ahead, year: number, russian: boolean): st
   const lines = life.me?.lines ?? [];
   const first = (pattern: RegExp) => lines.map((line) => pattern.exec(line)?.[1]).find(Boolean);
   const home = first(/^I live in ([^.]+?)(?:, as of \p{L}+ \d{4})?\.$/u);
+  // a job my list last knew within the year is told as my home is
+  const [, worked, of, job] = lines.map((line) => /^(?:LinkedIn|My list of jobs) says that in (\p{L}+) (\d{4}) I worked at ([^.]+?)(?: as an? [^.]+)?\.$/u.exec(line)).find(Boolean) ?? [];
+  const lately = job && (Number(life.today.slice(0, 4)) - Number(of)) * 12 + Number(life.today.slice(5, 7)) - 1 - MONTH_NAMES.indexOf(worked) <= 12;
+  const work = first(/^(?:(?:LinkedIn|My list of jobs) says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u) ?? (lately ? job : undefined);
   // where my data ends before today, it is my life of that month
-  const [, name, last] = lines.map((line) => /^I live in [^.]+, as of (\p{L}+) (\d{4})\.$/u.exec(line)).find(Boolean) ?? [];
+  const [, name = lately ? worked : undefined, last = of] = lines.map((line) => /^I live in [^.]+, as of (\p{L}+) (\d{4})\.$/u.exec(line)).find(Boolean) ?? [];
   const now = name ? (russian ? `на ${ru.monthLabel(Number(last) * 12 + MONTH_NAMES.indexOf(name))} года` : `as of ${name} ${last}`) : russian ? 'сегодня' : 'today';
-  const work = first(/^(?:(?:LinkedIn|My list of jobs) says )?I work at ([^.]+?)(?: as an? [^.]+)?\.$/u);
   const friend = ahead.stay?.people.find(({ chance }) => chance >= 0.65)?.name;
   const since = friend ? life.people.find((p) => p.name === friend)?.first.slice(0, 4) : undefined;
   const years = since ? year - Number(since) : 0;
