@@ -1,4 +1,4 @@
-// One person under two names, on screen: low on a person's page, "This is the same person as..." to pick the other name
+// One person under two names, on screen: under the name on a person's page, "Combine with another name" to pick the other one
 // from People and choose which name stays, and for each other name this one has, "These are two different people";
 // on People, one "Same person?" card that asks about one likely pair at a time. By a name alone I often can't tell, so
 // each name there opens its messages. Also "Change the name", under the name on a person's page. The rules are in
@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { inCare } from '../../core/chapters.ts';
-import { joined, when } from '../../core/dates.ts';
+import { count, joined, when } from '../../core/dates.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
 import { NEW_NAME_TYPING } from '../../core/people.ts';
@@ -17,6 +17,7 @@ import { firstName } from '../../core/person.ts';
 import { chatWhere, chatWith, groupsWith } from '../../core/said.ts';
 import {
   alreadyNamed,
+  askedByItself,
   joining,
   joiningAll,
   joins,
@@ -28,6 +29,7 @@ import {
   oneQuestion,
   otherNames,
   pairsOf,
+  questionsIn,
   renaming,
   sameLine,
   sameSuggestions,
@@ -39,7 +41,7 @@ import {
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, T } from '../kit';
 import { useLife } from '../LifeContext';
-import { FindField } from '../me/parts';
+import { FindField, Fold } from '../me/parts';
 import { useColors } from '../theme';
 import { QuietLink, useFieldTyping, WordsField } from './parts';
 
@@ -229,22 +231,16 @@ function PickRow({ person, last, onPress }: { person: Person; last: boolean; onP
 }
 
 /**
- * Low on a person's page: the names joined to this one, by me or by the readers, each with "These are two different
- * people" (on a group's page, that is all), and the quiet
- * "This is the same person as..." that opens a field to find the other name, then asks which name to show. The page I
- * started from keeps its name unless I pick the other one; then I'm taken to that page.
+ * Under the name on a person's page: "Combine with another name" opens a field to find the other name, then asks which name to
+ * show. The page I started from keeps its name unless I pick the other one; then I'm taken to that page. It stood last on the
+ * page, and I didn't find it there (Dec 25, 2026).
  */
-export function SamePerson({ life, person }: { life: Life; person: Person }) {
-  const { files, mine, setMine, tryAgain } = useLife();
+export function Combine({ life, person }: { life: Life; person: Person }) {
+  const { mine, setMine } = useLife();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Person | null>(null);
   const here = person.name;
-  // a name I changed myself is not a second person: ChangeName has the way back
-  const joinedHere = useMemo(() => {
-    const was = namedHere(mine, here);
-    return otherNames(mine, files.renamed, here).filter((name) => !was.includes(name));
-  }, [mine, files.renamed, here]);
   const taken = useMemo(() => joins(mine), [mine]);
   // likely ones first, before I type: the pairs People would ask about that have this name
   const likely = useMemo(() => {
@@ -260,8 +256,7 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
     return findPeople(life.people, query, 'most').people.filter((p) => p.name !== here && !taken.has(p.name));
   }, [open, query, life, here, taken]);
 
-  if (person.group && !joinedHere.length) return null;
-
+  if (person.group) return null;
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -272,14 +267,62 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
     close();
     if (kept !== here) router.replace({ pathname: '/person/[name]', params: { name: kept } });
   };
+  const list = query.trim() ? found : likely;
 
+  if (picked) {
+    const words = joinWords(chatName(person), chatName(picked));
+    return (
+      <Card style={{ gap: 10 }}>
+        <Side person={picked} stacked />
+        <T kind="small">{words.line}</T>
+        <Button title={words.keepHere} onPress={() => join(picked.name, here)} />
+        <Button title={words.keepOther} kind="plain" onPress={() => join(here, picked.name)} />
+        <Button title="Cancel" kind="quiet" onPress={close} />
+      </Card>
+    );
+  }
+  if (!open) return <QuietLink title="Combine with another name" label={`Combine ${chatName(person)} with another name in my chats`} onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: 10 }}>
+      <T kind="small">{`Who else is ${chatName(person)} in my chats? Another app may have another name for them.`}</T>
+      <FindField value={query} onChange={setQuery} placeholder="Find the other name" />
+      {list.length ? (
+        <Group>
+          {list.slice(0, SHOWN).map((p, i) => (
+            <PickRow key={p.name} person={p} last={i === Math.min(list.length, SHOWN) - 1} onPress={() => setPicked(p)} />
+          ))}
+        </Group>
+      ) : query.trim() ? (
+        <T kind="small" soft>{`No one else I wrote to is called "${query.trim()}".`}</T>
+      ) : null}
+      {list.length > SHOWN ? (
+        <T kind="tiny" soft>
+          Type more of the name to see the rest.
+        </T>
+      ) : null}
+      <Button title="Cancel" kind="quiet" onPress={close} />
+    </View>
+  );
+}
+
+/**
+ * Low on a person's page: the names joined to this one, by me or by the readers, each with "These are two different people" (on a
+ * group's page, groups).
+ */
+export function Combined({ person }: { person: Person }) {
+  const { files, mine, setMine, tryAgain } = useLife();
+  const here = person.name;
+  // a name I changed myself is not a second person: ChangeName has the way back
+  const joinedHere = useMemo(() => {
+    const was = namedHere(mine, here);
+    return otherNames(mine, files.renamed, here).filter((name) => !was.includes(name));
+  }, [mine, files.renamed, here]);
+  if (!joinedHere.length) return null;
   const part = (other: string) => {
     const { words, again } = takeApart(mine, files.renamed, other, here);
     for (const [key, said] of words) setMine(key, said);
     if (again) void tryAgain();
   };
-
-  const list = query.trim() ? found : likely;
   return (
     <View style={{ gap: 6 }}>
       {joinedHere.map((other) => (
@@ -294,42 +337,6 @@ export function SamePerson({ life, person }: { life: Life; person: Person }) {
           />
         </View>
       ))}
-
-      {person.group ? null : picked ? (
-        <Card style={{ gap: 10 }}>
-          <Side person={picked} stacked />
-          <T kind="small">{joinWords(chatName(person), chatName(picked)).line}</T>
-          <Button title={joinWords(chatName(person), chatName(picked)).keepHere} onPress={() => join(picked.name, here)} />
-          <Button title={joinWords(chatName(person), chatName(picked)).keepOther} kind="plain" onPress={() => join(here, picked.name)} />
-          <Button title="Cancel" kind="quiet" onPress={close} />
-        </Card>
-      ) : open ? (
-        <View style={{ gap: 10 }}>
-          <T kind="small">{`Who else is ${chatName(person)} in my chats? Another app may have another name for them.`}</T>
-          <FindField value={query} onChange={setQuery} placeholder="Find the other name" />
-          {list.length ? (
-            <Group>
-              {list.slice(0, SHOWN).map((p, i) => (
-                <PickRow key={p.name} person={p} last={i === Math.min(list.length, SHOWN) - 1} onPress={() => setPicked(p)} />
-              ))}
-            </Group>
-          ) : query.trim() ? (
-            <T kind="small" soft>{`No one else I wrote to is called "${query.trim()}".`}</T>
-          ) : null}
-          {list.length > SHOWN ? (
-            <T kind="tiny" soft>
-              Type more of the name to see the rest.
-            </T>
-          ) : null}
-          <Button title="Cancel" kind="quiet" onPress={close} />
-        </View>
-      ) : (
-        <Quiet
-          title="This is the same person as..."
-          label={`${chatName(person)} is the same person as someone else in my chats`}
-          onPress={() => setOpen(true)}
-        />
-      )}
     </View>
   );
 }
@@ -356,21 +363,27 @@ function Side({ person, stacked }: { person: Person; stacked: boolean }) {
 /**
  * On People, under My people: "Same person?" about one person at a time, with every name spelled the same on one card:
  * "Yes, the same", "No" and, when I'm not sure or don't want to see them, "Skip". Neither is asked again; on a person's page I
- * can still join them (SamePerson). Names with only one or two messages aren't asked about. Nothing is joined without my
- * tap. Shows nothing when there is nobody to ask about.
+ * can still join them (Combine). Skip puts the whole question away: from then on it waits at the end of People (`atEnd`), where I
+ * open it myself, and there Skip goes on to the next. Names with only one or two messages aren't asked about. Nothing is joined
+ * without my tap. Shows nothing when there is nobody to ask about.
  */
-export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
+export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked: boolean; atEnd?: boolean }) {
   const { mine, setMine, today } = useLife();
   // the pairs are worked out once per life; what I said is only a filter over them
   const pairs = pairsOf(life);
   const byName = useMemo(() => new Map(life.people.map((p) => [p.name, p] as const)), [life]);
-  const question = useMemo(() => oneQuestion(worthAsking(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join)), (name) => byName.get(name)?.messages ?? 0)), [pairs, mine, today, byName]);
+  const here = askedByItself(mine) !== atEnd;
+  const ask = useMemo(
+    () => (here ? worthAsking(sameSuggestions(pairs, mine, today).filter((p) => byName.has(p.keep) && byName.has(p.join)), (name) => byName.get(name)?.messages ?? 0) : []),
+    [here, pairs, mine, today, byName],
+  );
+  const question = oneQuestion(ask);
   if (!question) return null;
   const { keep, join } = question;
   const people = [keep, ...join].map((name) => byName.get(name) as Person);
   const all = joined(people.map(chatName));
 
-  return (
+  const card = (
     <Card style={{ gap: 10 }}>
       <T kind="subheading" header>
         Same person?
@@ -388,8 +401,14 @@ export function SameCard({ life, stacked }: { life: Life; stacked: boolean }) {
         <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
       </View>
       <T kind="small" soft>
-        If I’m not sure, I skip them. I won’t be asked about them again.
+        {atEnd ? 'If I’m not sure, I skip them. I won’t be asked about them again.' : 'Skip puts this question away. Other names wait at the end of this page.'}
       </T>
     </Card>
+  );
+  if (!atEnd) return card;
+  return (
+    <Fold title="Names that may be one person" detail={`${count(questionsIn(ask), 'question')} waiting, none of them urgent`} icon="people" tint="plain">
+      {card}
+    </Fold>
   );
 }

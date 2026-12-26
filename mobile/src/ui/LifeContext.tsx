@@ -83,7 +83,7 @@ type Settings = { source: Source | null; photos: boolean; me: string[]; library?
  * adding newer data, and until when (core/renew.ts). `opened` is the service whose page I went to from here to ask for a
  * copy, until I'm asked whether I did: kept, since the phone may close the app while I'm in the browser. `opens` counts
  * the times I opened the app or came back to it, so Today has someone else and another question each time. */
-type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number };
+type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number; tapped: string[] };
 /** Away for less than this, I didn't really leave: Today stays as it was. */
 const AWAY = 60_000;
 /** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
@@ -135,6 +135,8 @@ type Value = {
   changePrefs: (change: Partial<Prefs>) => void;
   /** how many times I opened the app or came back to it: Today's two rows change with it */
   opens: number;
+  /** the ready questions on Me I tapped, the last one at the end (core/offer.ts) */
+  tapped: string[];
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
   startWithSample: () => Promise<void>;
@@ -220,7 +222,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
-  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0 }); // oldest first, like Claudia's timeline
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
   const { phone, from: fromPhone, shortcuts, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
 
@@ -387,6 +389,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         later: looks.later && typeof looks.later === 'object' ? Object.fromEntries(Object.entries(looks.later).filter(([, until]) => typeof until === 'string')) : {},
         opened: typeof looks.opened === 'string' ? looks.opened : null,
         opens: typeof looks.opens === 'number' ? looks.opens + 1 : 0,
+        tapped: Array.isArray(looks.tapped) ? looks.tapped.map(String) : [],
       };
       prefsNow.current = chosen;
       setPrefs(chosen);
@@ -822,7 +825,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     clearShared();
     forgetPhone();
     // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
-    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0 };
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] };
     setPrefs(prefsNow.current);
     await save('prefs', prefsNow.current);
     setSettings({ source: null, photos: false, me: [] });
@@ -879,6 +882,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     takeOpened,
     changePrefs,
     opens: prefs.opens,
+    tapped: prefs.tapped,
     startWithPhotos,
     startWithDownloads,
     startWithSample,

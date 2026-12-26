@@ -251,6 +251,7 @@ export default function People() {
       ) : null}
       {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
       {!searching ? <AYearLater /> : null}
+      {!searching ? <SameCard life={life} stacked={stacked} atEnd /> : null}
       {!searching && off.length ? (
         <Fold title="What I took off People" detail={count(off.length, 'name')} icon="archive" tint="plain">
           <Group>

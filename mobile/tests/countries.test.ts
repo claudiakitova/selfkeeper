@@ -43,5 +43,5 @@ test('home is added once, and only when the count is exact', () => {
   assert.equal(said(two, [], ['Poland', 'Germany']), '');
   assert.equal(said('I went to at least 2 countries on my trips: Poland and Germany.', ['Spain'], ['Poland', 'Germany']), '');
   assert.equal(said(two, ['Spain'], ['Poland', 'Germany', 'Japan']), '', 'a trip Ask left out: no count that does not add up');
-  assert.deepEqual(countriesOf({ homes: new Map(), trips: [], countryOf: () => '' }), { home: [], trips: [], all: [] });
+  assert.deepEqual(countriesOf({ homes: new Map(), trips: [], towns: [], countryOf: () => '' }), { home: [], trips: [], all: [] });
 });

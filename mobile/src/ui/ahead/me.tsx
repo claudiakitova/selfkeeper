@@ -15,6 +15,7 @@ import { dreads } from '../../core/dread.ts';
 import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
 import { moves, myBirthYear } from '../../core/move.ts';
+import type { Hide } from '../../core/onething.ts';
 import { noDayId } from '../../core/planned.ts';
 import { wantedLine } from '../../core/wanted.ts';
 import { wishes } from '../../core/wishes.ts';
@@ -51,7 +52,9 @@ function Ahead({ children }: { children: ReactNode }) {
   const { put: putMove } = useParts('move');
   const { put: putPlanned } = useParts('planned');
   const { put: putNoDay } = useParts('noday');
-  const [told, setTold] = useState<{ title: string; undo: () => void } | null>(null); // what I said about a plan just now
+  const { put: putLetter } = useParts('letter');
+  const { put: putChore } = useParts('chore');
+  const [told, setTold] = useState<{ title: string; detail?: string; undo: () => void } | null>(null); // what I said about a plan just now, or hid
   // the way back stays until I leave Me
   useFocusEffect(useCallback(() => () => setTold(null), []));
   const [skipped, setSkipped] = useState(0);
@@ -86,9 +89,16 @@ function Ahead({ children }: { children: ReactNode }) {
     });
   };
 
+  /** Not offered again. The card stays away until I come back to Me; then it has something else. */
+  const hides = ({ kind, id, part, title, detail }: Hide) => {
+    const put = kind === 'letter' ? putLetter : kind === 'chore' ? putChore : putNoDay;
+    put(id, [[part, 'yes']]);
+    setTold({ title, detail, undo: () => (put(id, [[part, null]]), setTold(null)) });
+  };
+
   return (
     <>
-      {told ? <DoneLine title={told.title} onUndo={told.undo} /> : null}
+      {told ? <DoneLine title={told.title} detail={told.detail} onUndo={told.undo} /> : null}
       {card && !told ? (
         <Seen onSeen={card.asks ? () => asked(card) : undefined}>
           <Card>
@@ -107,7 +117,12 @@ function Ahead({ children }: { children: ReactNode }) {
             ) : (
               <Button title={card.button} kind="plain" onPress={() => goTo({ pathname: card.to, params: card.params } as Parameters<typeof goTo>[0])} />
             )}
-            {card.more ? <Button title="Show me something else" kind="quiet" onPress={() => setSkipped(skipped + 1)} /> : null}
+            {card.more || card.hide ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+                {card.more ? <Button title="Show me something else" kind="quiet" onPress={() => setSkipped(skipped + 1)} /> : null}
+                {card.hide ? <Button title="Hide this" label={`Hide this: ${card.title}`} kind="quiet" onPress={() => hides(card.hide as Hide)} /> : null}
+              </View>
+            ) : null}
           </Card>
         </Seen>
       ) : null}

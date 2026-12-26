@@ -68,6 +68,10 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
     ]),
     part('Notes to myself', saidUnder(mine, 'self:').map(([, words]) => line('', words))),
     part('Where I lived', homes.map((home) => line(home.until ? `${when(home.from)} to ${when(home.until)}` : `since ${when(home.from)}`, home.place))),
+    part('Countries and towns I added', [
+      ...thingsOf(mine, 'land').flatMap(({ id, parts: one }) => (one.add && !one.off ? [line(one.on ? when(one.on) : '', id)] : [])),
+      ...thingsOf(mine, 'town').flatMap(({ id, parts: one }) => (one.add && !one.off ? [line(one.on ? when(one.on) : '', [one.as ?? id, one.in].filter(Boolean).join(', '))] : [])),
+    ]),
     part('Times of my life', [
       ...saidUnder(mine, 'chapter:').map(([rest, words]) => line(when(rest.split(':')[0]), words)),
       ...saidUnder(mine, 'care:').filter(([, words]) => words !== 'yes').map(([time, words]) => line(when(time), words)),

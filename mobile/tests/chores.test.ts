@@ -235,3 +235,12 @@ test('kept after the help, it is no chore: no clock, no day to come back, nothin
     assert.deepEqual([runningChore(all), waitingLine(all, TODAY), underAnHour(all)], [null, null, null]);
   }
 });
+
+test('a chore I hid on Me stays on my list and is not offered there', () => {
+  let mine = put({}, 'a', adding('Sew on the buttons', '2026-12-01'));
+  const [thing] = choreThings(read(mine), TODAY);
+  assert.ok(thing.hide);
+  mine = withMine(mine, mineKey.part(thing.hide.kind, thing.hide.id, thing.hide.part), 'yes');
+  assert.deepEqual(choreThings(read(mine), TODAY), []);
+  assert.equal(openChores(read(mine), TODAY).length, 1);
+});

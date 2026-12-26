@@ -11,6 +11,7 @@ import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import {
   alreadyNamed,
+  askedByItself,
   directlyJoined,
   hideJoined,
   isHandle,
@@ -31,6 +32,7 @@ import {
   notSameKey,
   otherNames,
   parting,
+  questionsIn,
   renaming,
   saidAbout,
   sameKey,
@@ -429,4 +431,17 @@ test('a name as I type it: one line, a group stays a group, nothing for nothing'
   assert.deepEqual(renaming({}, 'Leo H.', ''), []);
   assert.deepEqual(renaming({}, 'Climbing (group)', 'Climbers'), []);
   assert.deepEqual([...joins(write({}, renaming({}, 'Climbing (group)', 'Climbers (group)')))], [['Climbing (group)', 'Climbers (group)']]);
+});
+
+test('one first name on a service is the same first name, also among many of them', () => {
+  assert.deepEqual(likelyPairs([person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+  const crowd = ['Oliver Hart', 'Oliver Berg', 'Oliver Lind', 'Oliver Ross', 'Oliver Kim'].map((name) => person(name));
+  assert.deepEqual(likelyPairs([...crowd, person('Oliver', 90), person('Instagram · Oliver', 4)]), [{ keep: 'Oliver', join: 'Instagram · Oliver' }]);
+});
+
+test('with one pair skipped nothing is asked by itself, and the rest is counted', () => {
+  assert.equal(askedByItself({}), true);
+  assert.equal(askedByItself({ [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' }), false);
+  assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
+  assert.equal(questionsIn([]), 0);
 });

@@ -13,7 +13,7 @@ import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './
 import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
-import { todaysThing, type OneThing } from './onething.ts';
+import { todaysThing, type Hide, type OneThing } from './onething.ts';
 import { didItHappen, plannedFor } from './planned.ts';
 import { mayMention, namesGone } from './thisday.ts';
 import { wishesLine, WISHES_INVITE, type Wish } from './wishes.ts';
@@ -31,6 +31,8 @@ export type MeCard = {
   happened?: Note;
   /** there is another one to show instead */
   more?: boolean;
+  /** I can hide it, so that it isn't offered again */
+  hide?: Hide;
 };
 
 type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; /** my own notes: a plan of these pages whose day is over is asked about once */ notes?: readonly Note[]; mine: Mine; today: string };
@@ -64,7 +66,7 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
     return { label: plannedFor(past, today), title: past.title, detail: 'Did it happen?', button: '', to: '', happened: past, asks: { kind: 'planned', id: past.id }, more: all.length > 0 };
   }
   const thing = todaysThing(all, today, past ? skipped - 1 : skipped);
-  return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1 } : null;
+  return thing ? { label: 'One thing for today', title: thing.title, detail: thing.detail, button: thing.button, to: thing.to, params: thing.params, more: all.length > 1, hide: thing.hide } : null;
 }
 
 /** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found

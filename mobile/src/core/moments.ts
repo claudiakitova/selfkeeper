@@ -109,13 +109,13 @@ export type SoFar = {
 /**
  * Your life so far, in a few numbers and firsts. With `mine`, the person I wrote most with is never someone I marked gone
  * (the next one is); someone I keep out of Today still is, since My life so far is where I go to look (Dec 21, 2026), and the first photo and the longest trip never fall in a year or month I handle with care
- * (a trip on any of its days): the next longest trip, and no first photo.
+ * (a trip on any of its days): the next longest trip, and no first photo. `list` holds what I changed on my list of countries.
  */
-export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}): SoFar | null {
+export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}, list = mine): SoFar | null {
   if (!life.years.length) return null;
   const first = life.years[0].year;
   const homes = [...new Set(homeRuns(life.homes).map((run) => run.place))];
-  const countries = countriesOf(life).all; // the same number as Ask says
+  const countries = countriesOf(life, list).all; // the same number as Ask says
   const music = new Map<string, number>();
   for (const month of life.months.values()) for (const [artist, minutes] of month.music) music.set(artist, (music.get(artist) ?? 0) + minutes);
   const firstMonth = [...life.months.values()].find((m) => m.photoIds.length);

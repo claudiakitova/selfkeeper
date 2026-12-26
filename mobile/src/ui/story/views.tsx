@@ -1,12 +1,10 @@
 // Where I've been, two ways: every trip, and the places I lived and went. My years are in numbers.tsx.
 
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { townsOutOfCare, tripsOutOfCare } from '../../core/chapters.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
 import {
-  countriesBeen,
   countryLine,
   dataEnds,
   homeStay,
@@ -16,6 +14,7 @@ import { goTo } from '../go';
 import { Button, Card, Icon, Label, Segmented, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { hue, useColors } from '../theme';
+import { NO_COUNTRY, useBeen } from './been';
 import { useStory } from './book';
 import { Head, PictureRow, SectionLabel, TripRows } from './rows';
 
@@ -81,15 +80,10 @@ export function TripsView({ life }: { life: Life }) {
 
 /** Where I lived, with the way to correct it, then the countries and towns I've been to in the order I first went. */
 export function PlacesView({ life }: { life: Life }) {
-  const { homes, today, mine } = useLife();
+  const { homes, today } = useLife();
   const c = useColors();
   const runs = useMemo(() => homeRuns(life.homes), [life]);
-  // a trip in a time I handle with care gives no "first Aug 2021" and no count here: its page asks first; a town I
-  // was in only during such a time isn't named
-  const countries = useMemo(
-    () => countriesBeen({ trips: tripsOutOfCare(life.trips, mine), towns: townsOutOfCare(life.towns, life.townMonths, mine) }, runs, life.countryOf),
-    [life, runs, mine],
-  );
+  const { list: countries } = useBeen(life);
   const lastMonth = runs.length ? runs[runs.length - 1].until : '';
   const asOf = dataEnds(lastMonth, today);
   // the last home is "now" by the same rule as the chapters: no years with an unknown home after it
@@ -144,52 +138,69 @@ export function PlacesView({ life }: { life: Life }) {
         </Card>
       </View>
 
-      {countries.length ? (
-        <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', paddingHorizontal: 4, columnGap: 8 }}>
-            <View style={{ flexGrow: 1 }}>
-              <Head>
-                <Label>Countries and towns</Label>
-              </Head>
-            </View>
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', paddingHorizontal: 4, columnGap: 8 }}>
+          <View style={{ flexGrow: 1 }}>
+            <Head>
+              <Label>Countries and towns</Label>
+            </Head>
+          </View>
+          {countries.length > 1 ? (
             <T kind="tiny" soft>
               in the order I first went
             </T>
-          </View>
+          ) : null}
+        </View>
+        {countries.length ? (
           <Card style={{ padding: 0, gap: 0 }}>
             {countries.map((country, i) => {
+              const name = country.country || 'Other places';
+              const towns = country.towns.slice(0, 8).join(', ') + (country.towns.length > 8 ? ` and ${country.towns.length - 8} more` : '');
               const line = countryLine(country);
               return (
-                <View
-                  key={country.country || 'other'}
-                  accessible
-                  style={{
+                <Pressable
+                  key={country.country || NO_COUNTRY}
+                  accessibilityRole="button"
+                  accessibilityLabel={[name, towns, line].filter(Boolean).join('. ')}
+                  accessibilityHint="Opens its towns, to change them"
+                  onPress={() => goTo({ pathname: '/countries', params: { name: country.country || NO_COUNTRY } })}
+                  style={({ pressed }) => ({
                     flexDirection: 'row',
                     gap: 14,
                     paddingHorizontal: 16,
                     paddingVertical: 13,
                     borderTopWidth: i ? 1 : 0,
                     borderTopColor: c.line,
-                  }}
+                    opacity: pressed ? 0.6 : 1,
+                  })}
                 >
                   <View style={{ paddingTop: 3 }}>
                     <Icon name={country.homes.length ? 'home' : 'globe'} size={17} color={hue.place} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <T kind="subheading">{country.country || 'Other places'}</T>
-                    <T kind="small">{country.towns.slice(0, 8).join(', ') + (country.towns.length > 8 ? ` and ${country.towns.length - 8} more` : '')}</T>
+                    <T kind="subheading">{name}</T>
+                    {towns ? <T kind="small">{towns}</T> : null}
                     {line ? (
                       <T kind="small" soft>
                         {line}
                       </T>
                     ) : null}
                   </View>
-                </View>
+                  <View style={{ justifyContent: 'center' }}>
+                    <Icon name="chevron" size={14} color={c.faint} />
+                  </View>
+                </Pressable>
               );
             })}
           </Card>
-        </View>
-      ) : null}
+        ) : null}
+        <Button title="Add a country or a town" icon="place" kind="plain" onPress={() => goTo('/countries')} />
+        {countries.length ? (
+          <T kind="tiny" soft style={{ paddingHorizontal: 4 }}>
+            Tap a country to change a town, or to take it off the list.
+          </T>
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -512,6 +512,9 @@ export type Country = {
   homes: Run[];
 };
 
+/** The earlier of two times, each a month, a year or "". In one year the month is kept: it says more. */
+export const sooner = (a: string, b: string): string => (!a || !b ? a || b : a.startsWith(b) ? a : b.startsWith(a) ? b : a < b ? a : b);
+
 /**
  * The countries and towns I've been to, in the order I first went (a history, so oldest first). A town's first month
  * comes from my homes and my trips; towns seen only in the location history come last in their country.
@@ -520,14 +523,14 @@ export function countriesBeen(
   life: { trips: Pick<Trip, 'start' | 'places'>[]; towns: string[] },
   runs: Run[],
   countryOf: (place: string) => string,
+  /** what I said on that list (been.ts): when I was first in a town, and the countries I added, with a year or "" */
+  told: { towns: Map<string, string>; lands: Map<string, string> } = { towns: new Map(), lands: new Map() },
 ): Country[] {
   const first = new Map<string, string>();
-  const note = (town: string, month: string) => {
-    const was = first.get(town);
-    if (!was || month < was) first.set(town, month);
-  };
+  const note = (town: string, month: string) => first.set(town, sooner(first.get(town) ?? '', month));
   for (const run of runs) note(run.place, run.from);
   for (const trip of life.trips) for (const place of trip.places) note(place, trip.start.slice(0, 7));
+  for (const [town, on] of told.towns) if (on) note(town, on);
   const towns = [...new Set([...first.keys(), ...life.towns])];
   const byCountry = new Map<string, Country>();
   for (const town of towns) {
@@ -535,8 +538,12 @@ export function countriesBeen(
     let entry = byCountry.get(country);
     if (!entry) byCountry.set(country, (entry = { country, towns: [], first: '', trips: 0, homes: [] }));
     entry.towns.push(town);
-    const month = first.get(town) ?? '';
-    if (month && (!entry.first || month < entry.first)) entry.first = month;
+    entry.first = sooner(entry.first, first.get(town) ?? '');
+  }
+  for (const [country, on] of told.lands) {
+    const entry = byCountry.get(country);
+    if (entry) entry.first = sooner(entry.first, on);
+    else byCountry.set(country, { country, towns: [], first: on, trips: 0, homes: [] });
   }
   const later = (a: string, b: string) => (a || '9999') < (b || '9999') ? -1 : (a || '9999') > (b || '9999') ? 1 : 0;
   for (const entry of byCountry.values()) {

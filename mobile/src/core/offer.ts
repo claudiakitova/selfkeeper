@@ -183,14 +183,25 @@ export const offers = (at: OfferFrom): string[][] => [theYear(at), ...kindsOf(at
 const STEP = 37;
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) / 86400000);
 
-/** Today's three: one of each kind, and a second of a kind when another has none. The next day brings other ones. */
-export function todaysQuestions(at: OfferFrom): string[] {
-  const kinds = kindsOf(at);
+/** How many of the questions I tapped are kept, so that they don't stand there again soon. */
+const TAPPED = 60;
+/** The questions I tapped with one more, the last one at the end. */
+export const withTapped = (tapped: readonly string[], question: string): string[] => [...tapped.filter((one) => one !== question), question].slice(-TAPPED);
+
+/** Today's three without those I tapped, or, once I tapped all there are, without the last one only. */
+export function freshQuestions(at: OfferFrom, tapped: readonly string[]): string[] {
+  const fresh = todaysQuestions(at, new Set(tapped));
+  return fresh.length || !tapped.length ? fresh : todaysQuestions(at, new Set(tapped.slice(-1)));
+}
+
+/** Today's three: one of each kind, and a second of a kind when another has none. The next day brings other ones. `without`: not these. */
+export function todaysQuestions(at: OfferFrom, without: ReadonlySet<string> = new Set()): string[] {
+  const kinds = kindsOf(at).map((list) => list.filter((one) => !without.has(one.question)));
   const day = dayNumber(at.today);
   // every other day a month of long ago, and the open one between them (in a long life most months have something hard in them)
   const open = kinds[0].filter((one) => one.question === FORGOT && one.good());
   if (open.length) kinds[0] = day % 2 ? open : kinds[0].filter((one) => one.question !== FORGOT);
-  const out: string[] = theYear(at).filter((one) => one.good()).map((one) => one.question);
+  const out: string[] = theYear(at).filter((one) => !without.has(one.question) && one.good()).map((one) => one.question);
   if (out.length) kinds.push(kinds.shift() as Offer[]); // it stands in the place of the one to remember by
   for (let turn = 0; turn < 3 && out.length < 3; turn++) {
     for (const list of kinds) {

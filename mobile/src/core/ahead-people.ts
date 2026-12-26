@@ -14,7 +14,7 @@ import type { OneThing } from './onething.ts';
 import { shortName } from './person.ts';
 import type { RawEvent } from './phone.ts';
 import type { FileLife } from './readers.ts';
-import { lastWrote, longSilences, silentToday, type Know, type Time, type Times } from './silence.ts';
+import { hideWriting, lastWrote, longSilences, silentToday, type Know, type Time, type Times } from './silence.ts';
 import { yearLater, type YearLater } from './stay.ts';
 import type { ChatEnds } from './today.ts';
 
@@ -36,14 +36,14 @@ export const noDayToday = (given: Given): OneThing | null => noDayNow(readPeople
 export function writeNow(read: Read): OneThing | null {
   const person = silentToday(read, read.today);
   if (!person) return null;
-  return { key: 'write', title: `Write to ${person.name}`, detail: `${lastWrote(read, person, read.now)}.`, button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name } };
+  return { key: 'write', title: `Write to ${person.name}`, detail: `${lastWrote(read, person, read.now)}.`, button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name }, hide: hideWriting(person.name, shortName(person, read.life.people)) };
 }
 
 /** "Coffee with Kai has no day yet": the one we said last. */
 export function noDayNow(read: Read): OneThing | null {
   const [plan] = openPlans(plansNow(read));
   if (!plan) return null;
-  return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id } };
+  return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id }, hide: { kind: 'noday', id: plan.id, part: 'gone', title: `${plan.title} is off my list.`, detail: 'I can put it back under Plans with no day yet, on People.' } };
 }
 
 export const plansNow = (read: Read): NoDay[] => plansWithoutDay(read, read.today, read.now);

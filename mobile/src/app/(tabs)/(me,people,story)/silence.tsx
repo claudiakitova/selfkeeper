@@ -20,7 +20,7 @@ import { saidWhen } from '../../../core/noday.ts';
 import { isGone, isQuiet, quietKept } from '../../../core/people.ts';
 import { shortName } from '../../../core/person.ts';
 import { maybeGone } from '../../../core/same.ts';
-import { lastWrote, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Times } from '../../../core/silence.ts';
+import { hideWriting, lastWrote, notSuggested, openings, silenceWords, silentToday, timeWords, whereWeStopped, type Times } from '../../../core/silence.ts';
 import { keepOutLine } from '../../../core/today.ts';
 import { DidISend, DoneLine, HowOften, Said } from '../../../ui/ahead/parts';
 import { openMessages, sendLine, usePeopleAhead } from '../../../ui/ahead/waiting';
@@ -98,6 +98,9 @@ function Letter({ read, person }: { read: Read; person: Person }) {
   const [sent, setSent] = useState(''); // what I wrote just now: here until I leave the page, and nowhere else
   const words = typing.words.trim();
   const on = said(mine, key);
+  const hidden = hideWriting(name, first);
+  const offKey = mineKey.part(hidden.kind, hidden.id, hidden.part);
+  const off = notSuggested(mine, name);
   const danger = useDanger(words || sent);
   const help = danger ? <Help writing lang={langOf(words || sent)} hurt={hurtBy(words || sent)} now={urgent(words || sent)} /> : null;
 
@@ -194,6 +197,11 @@ function Letter({ read, person }: { read: Read; person: Person }) {
         </>
       )}
       {help}
+      {off ? (
+        <DoneLine title={hidden.title} detail={hidden.detail} onUndo={() => setMine(offKey, null)} />
+      ) : (
+        <QuietLink strong title={`Don’t ask me to write to ${first}`} onPress={() => setMine(offKey, 'yes')} />
+      )}
       <QuietLink strong title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
     </>
   );

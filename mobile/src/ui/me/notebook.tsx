@@ -139,7 +139,7 @@ function Today({ today, width }: { today: string; width: number }) {
         <Link title="Done" onPress={done} />
       ) : (
         <T kind="tiny" soft>
-          {has ? keptLine(today) : 'It comes back next year.'}
+          {has ? keptLine(today) : 'It stays in My story, and comes back next year.'}
         </T>
       )}
       {writing || has ? <Link title="Write more" hint="Opens a longer note dated today" onPress={() => goTo({ pathname: '/note', params: { date: today } })} /> : null}

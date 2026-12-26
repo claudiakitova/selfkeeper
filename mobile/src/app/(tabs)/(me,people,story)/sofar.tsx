@@ -31,7 +31,7 @@ const LOOK: Record<string, [IconName, Hue]> = {
 
 export default function SoFar() {
   const { life, files, photos, today, mine } = useLife();
-  const all = useMemo(() => (life ? lifeSoFar(life, photos) : null), [life, photos]);
+  const all = useMemo(() => (life ? lifeSoFar(life, photos, {}, mine) : null), [life, photos, mine]);
   const sofar = useMemo(() => (all ? { ...all, ...soFarShown(all, mine) } : null), [all, mine]);
   const ends = useMemo(() => {
     if (!life) return null;

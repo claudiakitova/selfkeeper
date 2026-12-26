@@ -461,6 +461,8 @@ const ICONS = {
   lock: { ios: 'lock.fill', android: 'lock' },
   map: { ios: 'map.fill', android: 'map' },
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  trash: { ios: 'trash.fill', android: 'delete' },
   download: { ios: 'tray.and.arrow.down.fill', android: 'download' },
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   mail: { ios: 'envelope.fill', android: 'mail' },

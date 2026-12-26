@@ -113,6 +113,7 @@ export default function WaitingPage() {
         onLater={(day) => does(one, 'later', puttingOff(one, day, time()))}
         onOff={() => takesOff(one)}
         onOut={one.reminder ? undefined : () => removes(one)}
+        onShow={one.hidden ? () => put(one.id, [['hidden', null]]) : undefined}
       />
     );
   };
@@ -272,6 +273,7 @@ function ChoreCard({
   onLater,
   onOff,
   onOut,
+  onShow,
 }: {
   one: Chore;
   before: string | null;
@@ -281,6 +283,8 @@ function ChoreCard({
   onLater: (day: string) => void;
   onOff: () => void;
   onOut?: () => void;
+  /** I hid it on Me: the way back */
+  onShow?: () => void;
 }) {
   const { today } = useLife();
   const [not, setNot] = useState(false);
@@ -318,6 +322,7 @@ function ChoreCard({
           {runs ? <Button title="Done" icon="check" onPress={onDone} /> : <Button title={one.spent ? 'Start the clock again' : 'Start the clock'} onPress={onStart} />}
           {runs ? <Button title="Stop for now" kind="plain" onPress={onStop} /> : <Button title="Not today" kind="plain" onPress={() => setNot(true)} />}
           {runs ? null : <Button title="It’s done" kind="quiet" onPress={onDone} />}
+          {onShow ? <Button title="Show it on Me again" kind="quiet" onPress={onShow} /> : null}
         </>
       )}
     </Card>

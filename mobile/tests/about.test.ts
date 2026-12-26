@@ -30,7 +30,6 @@ import {
   withAll,
   ownSlot,
   peopleLine,
-  sinceWords,
   typed,
   withTyping,
   workLine,
@@ -210,9 +209,6 @@ test("lines of my own that no data has come after the drafted ones, and there ar
 });
 
 test('the line under my name says when I was born only if I said it', () => {
-  assert.equal(sinceWords('2019', null), 'My digital self, since 2019');
-  assert.equal(sinceWords(null, null), 'My digital self');
-  assert.equal(sinceWords('2019', '1990'), 'Born in 1990. My data starts in 2019.');
   assert.equal(bornYear({}, []), null);
   assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'in 1990, in Brno'), []), '1990');
   assert.equal(bornYear({}, [{ date: '1985-04-02', title: 'I was born in Brno', note: '' }]), '1985');

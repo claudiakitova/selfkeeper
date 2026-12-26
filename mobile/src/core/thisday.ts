@@ -646,7 +646,7 @@ export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').so
 
 /** What the line about today says under it once it has words: where it goes next year. */
 export function keptLine(today: string): string {
-  return `Kept on this phone. Next year it's here under ${today.slice(0, 4)}.`;
+  return `Kept on this phone, in My story under ${today.slice(0, 4)}. Next year it's here again.`;
 }
 
 /**

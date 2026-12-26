@@ -13,6 +13,7 @@ import { hurts, isDark } from './gentle.ts';
 import type { Life, Person } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { ENOUGH } from './often.ts';
+import type { Hide } from './onething.ts';
 import { ofParting } from './over.ts';
 import { nobody, stillInTouch, whoIs } from './people.ts';
 import { shortName } from './person.ts';
@@ -125,6 +126,10 @@ const wroteAlready = (mine: Mine, { name, last }: Pick<Person, 'name' | 'last'>)
   return on !== null && last <= addDays(on, 30);
 };
 
+/** "Hide this" on "Write to Oliver": nobody suggests writing to them anymore. They stay on People and everywhere else. */
+export const notSuggested = (mine: Mine, name: string): boolean => said(mine, mineKey.part('letter', name, 'off')) !== null;
+export const hideWriting = (name: string, first: string): Hide => ({ kind: 'letter', id: name, part: 'off', title: `I won’t be asked to write to ${first}.`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
+
 let lastTime: { know: Know; out: Person[] } | null = null;
 const same = (a: Know, b: Know) => a.life === b.life && a.files === b.files && a.mine === b.mine && (a.ends ?? null) === (b.ends ?? null);
 
@@ -137,7 +142,7 @@ export function longSilent(know: Know): Person[] {
   const together = (person: Person) => months.get(person.name) ?? 0;
   const all = stillInTouch(quiet(life.people, ends, LEAST), (person) => person.name, mine)
     .filter((person) => Math.min(person.mine, person.messages - person.mine) >= person.messages * SIDE && together(person) >= MONTHS)
-    .filter((person) => !cut(person.name) && !nobody(mine, person.name) && !inCare(mine, person.last) && !wroteAlready(mine, person))
+    .filter((person) => !cut(person.name) && !nobody(mine, person.name) && !inCare(mine, person.last) && !wroteAlready(mine, person) && !notSuggested(mine, person.name))
     .sort((a, b) => together(b) - together(a) || b.messages - a.messages);
   const out: Person[] = [];
   for (const person of all.slice(0, TRIED)) {

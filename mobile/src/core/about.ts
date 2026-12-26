@@ -498,17 +498,6 @@ export function fileNotes(files: Pick<FileLife, 'notes'>): Pick<Note, 'date' | '
   return out;
 }
 
-/**
- * The line under my name. "My digital self, since 2019" reads as if my life began with my first export, so when I said
- * I was born before my data starts, it says both: "Born in 1990. My data starts in 2019." Without a birth year it stays
- * as it was; without data, "My digital self".
- */
-export function sinceWords(firstYear: string | null, born: string | null): string {
-  if (born && firstYear && born < firstYear) return `Born in ${born}. My data starts in ${firstYear}.`;
-  if (born) return `Born in ${born}. My digital self.`;
-  return firstYear ? `My digital self, since ${firstYear}` : 'My digital self';
-}
-
 // ---------- today ----------
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

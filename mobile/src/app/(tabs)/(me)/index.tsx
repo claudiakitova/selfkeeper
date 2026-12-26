@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { bornYear, fileNotes, sinceWords } from '../../../core/about.ts';
 import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { firstOf } from '../../../core/names.ts';
@@ -29,7 +28,7 @@ import { EmptyLine, MyLines } from '../../../ui/me/about';
 import { useNewer } from '../../../ui/me/newer';
 import { Notebook } from '../../../ui/me/notebook';
 import { useLargeText } from '../../../ui/me/parts';
-import { useQuestions } from '../../../ui/me/questions';
+import { useReadyQuestion } from '../../../ui/me/questions';
 import { useTyping } from '../../../ui/me/typing';
 import { useColors } from '../../../ui/theme';
 import { datesOf, nearDates } from '../../../ui/today/dates';
@@ -37,7 +36,7 @@ import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const large = useLargeText();
@@ -77,9 +76,7 @@ export default function Me() {
   const time = useNow();
   const plan = useMemo(() => (sample ? null : nextPlans(phone.next, time, words, clock).plans[0] ?? null), [sample, phone, time, words]);
   const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length });
-  // when I said I was born (my answer, or a note of mine that says so): my notes are few, never every line of a life
-  const born = useMemo(() => bornYear(mine, [...notes, ...fileNotes(files)]), [mine, notes, files]);
-  const question = useQuestions()[0];
+  const { question, tapped } = useReadyQuestion();
   const { copy, old } = useNewer();
   const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited');
 
@@ -118,7 +115,7 @@ export default function Me() {
           {name ? `I'm ${firstOf(name)}.` : 'This is me'}
         </T>
         <T kind="small" soft>
-          {sinceWords(life?.years[0]?.year ?? null, born)}
+          It&apos;s my digital self.
         </T>
         {sample ? (
           <T kind="small" soft>
@@ -131,7 +128,7 @@ export default function Me() {
 
       {hasData ? (
         <>
-          <AskMyself question={shows.question ? question : undefined} />
+          <AskMyself question={shows.question ? question : undefined} onTapped={tapped} />
           <HardDay />
         </>
       ) : (
@@ -158,7 +155,7 @@ export default function Me() {
 }
 
 /** The one place for asking on this page: a button that opens Ask, and under it one question that is ready to tap. */
-function AskMyself({ question }: { question: string | undefined }) {
+function AskMyself({ question, onTapped }: { question: string | undefined; /** another one stands there when I come back */ onTapped: (question: string) => void }) {
   const c = useColors();
   return (
     <View style={[styles.ask, { backgroundColor: c.accent }]}>
@@ -171,7 +168,7 @@ function AskMyself({ question }: { question: string | undefined }) {
         </View>
       </Pressable>
       {question ? (
-        <Pressable accessibilityRole="button" onPress={() => goTo({ pathname: '/ask', params: { q: question } })} style={({ pressed }) => [styles.askRow, styles.ready, { borderTopColor: c.onAccent, opacity: pressed ? 0.75 : 1 }]}>
+        <Pressable accessibilityRole="button" onPress={() => (goTo({ pathname: '/ask', params: { q: question } }), onTapped(question))} style={({ pressed }) => [styles.askRow, styles.ready, { borderTopColor: c.onAccent, opacity: pressed ? 0.75 : 1 }]}>
           <T style={{ flex: 1, color: c.onAccent }}>{question}</T>
           <Icon name="chevron" size={14} color={c.onAccent} />
         </Pressable>

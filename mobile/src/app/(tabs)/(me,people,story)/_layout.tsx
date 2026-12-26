@@ -85,6 +85,7 @@ function Body() {
       <Stack.Screen name="think" options={{ title: 'How I think' }} />
       <Stack.Screen name="well" options={{ title: 'What made me well' }} />
       <Stack.Screen name="homes" options={{ title: 'Where I lived' }} />
+      <Stack.Screen name="countries" options={{ title: 'Countries and towns' }} />
       <Stack.Screen name="more" options={{ title: 'Add to my digital self' }} />
       <Stack.Screen name="health" options={{ title: 'Health' }} />
       <Stack.Screen name="calendar" options={{ title: 'Calendar' }} />

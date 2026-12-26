@@ -175,7 +175,7 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
   return photo.place !== undefined ? photo.place : towns.placeName(photo.lat, photo.lon);
 }
 
-const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
+export const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
 
 export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[], towns: Towns, files = new FileLife()): Life {
   // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot

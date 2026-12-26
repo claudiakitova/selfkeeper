@@ -54,18 +54,21 @@ export const mineKey = {
  * - move: whether I expect to move (`said`, `on`, the day it `asked` again, and `came`, how it went a year later); "move:me:born" is
  *   the year I was born, when I typed it there
  * - chore: something that has waited (`text`, `on`, `from` my reminders, its clock: `running` since and `spent` before, `minutes` it
- *   took, `done`, `back` on a day, or `gone`)
+ *   took, `done`, `back` on a day, or `gone`; `hidden`: Me doesn't offer it)
  * - place: a place that keeps coming up (`plan`, the month I want to go, `dream`, or `out`: it isn't about that town); `id` is the
  *   place's name
  * - theme: a big theme that went quiet (`again`, a day, or `done`); `id` is the theme's. The plan to pick it up is a note of mine
  *   with the id "theme:<id>:<day>", a change I kept one with "shifted:<id>:<year>"
  * - story: a story I named (`name`, `on`, and `not`, the days that aren't it)
  * - noday: a plan with no day yet (`offered`, `day`, or `gone` and `back`)
- * - letter: someone I wrote to after a long silence (`on`)
+ * - letter: someone I wrote to after a long silence (`on`), or whom I don't want to be asked to write to (`off`)
  * - planned: a plan one of these pages wrote, once its day is over (the day Me `asked` whether it happened); `id` is the note's
+ * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, with
+ *   `on`, the year or month I was first there; `id` is the town as my photos call it, or as I typed it
+ * - land: a country on that list: `off`, or `add` and `on` as above
  * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */
-export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned'] as const;
+export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned', 'town', 'land'] as const;
 export type KindOfMine = (typeof KINDS_OF_MINE)[number];
 
 /** What I said under a key, trimmed, or null. */

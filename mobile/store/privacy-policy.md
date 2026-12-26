@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 25, 2026
+Last updated: Dec 26, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -34,7 +34,7 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
 - if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts. Reminders that are due or waiting are read again each time, and only the ones you do something with on your list are kept
 - the messages and notes a shortcut handed over, if you added one
-- what you write or mark: notes, homes, plans, what you dread, what you want, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
+- what you write or mark: notes, homes, plans, what you dread, what you want, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence and whom you don't want to be asked to write to, countries and towns you add, rename or take off your list, the last questions you tapped, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
 - words you began to type and didn't finish, so they are there when you come back
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 

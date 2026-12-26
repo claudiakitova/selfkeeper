@@ -48,7 +48,7 @@ export default function Settings() {
       also + START_OVER,
       [
         { text: 'Keep everything', style: 'cancel' },
-        { text: 'Forget everything', style: 'destructive', onPress: () => void startAgain() },
+        { text: 'Delete everything', style: 'destructive', onPress: () => void startAgain() },
       ],
     );
 
@@ -148,9 +148,16 @@ export default function Settings() {
         {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
       </T>
 
-      <View style={{ gap: 10, marginTop: 28 }}>
-        <Section>Start over</Section>
-        <T kind="small" soft>
+      {/* marked as what it is, apart from everything else here: a red box, a warning sign, and the only red button in the app */}
+      <View style={{ gap: 12, marginTop: 28, padding: 16, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1.5, borderColor: c.bad, backgroundColor: `${c.bad}14` }}>
+        <View accessible accessibilityRole="header" accessibilityLabel="Danger zone" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="warning" size={18} color={c.bad} />
+          <T kind="subheading" style={{ color: c.bad, flexShrink: 1 }}>
+            Danger zone
+          </T>
+        </View>
+        <T style={{ fontWeight: '600' }}>This can’t be undone.</T>
+        <T kind="small">
           {also}{START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
         </T>
         <Pressable
@@ -159,11 +166,11 @@ export default function Settings() {
           onPress={startOver}
           style={({ pressed }) => [
             { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, paddingVertical: 12 },
-            { borderRadius: 999, borderWidth: 1.5, borderColor: c.bad, backgroundColor: pressed ? c.field : 'transparent' },
+            { borderRadius: 999, backgroundColor: c.bad, opacity: pressed ? 0.75 : 1 },
           ]}
         >
-          <Icon name="restart" size={16} color={c.bad} />
-          <T kind="subheading" style={{ color: c.bad, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
+          <Icon name="trash" size={16} color={c.onAccent} />
+          <T kind="subheading" style={{ color: c.onAccent, textAlign: 'center', flexShrink: 1 }}>Delete everything and start over</T>
         </Pressable>
       </View>
     </Screen>
