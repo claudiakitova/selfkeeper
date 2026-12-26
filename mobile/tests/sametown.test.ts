@@ -52,3 +52,22 @@ test('a few days of holidays are no home', () => {
   byPlace.set('Berlin', new Map(['2021-01-02', '2021-03-02', '2021-05-02', '2021-10-01', '2022-08-01'].map((day) => [day, 1])));
   assert.equal(homes(byPlace).get('2021-05'), 'Berlin');
 });
+
+test('a town that was never my home leaves no other in its place because of holidays, and no trips either', () => {
+  const [days, lisbon, summer] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
+  for (let y = 2012; y < 2016; y++) for (let m = 1; m <= 12; m++) for (const d of [1, 9, 17, 25]) (m === 7 && d < 9 ? lisbon : days).set(`${y}-${pad(m)}-${pad(d)}`, 2);
+  const files = new FileLife();
+  files.located = new Map([['Berlin', days], ['Lisbon', lisbon]]);
+  const life = (never: string[], said: { id: string; place: string; from: string; until: string }[] = []) => buildLife([], [], said, towns, files, { homes: never });
+  assert.equal(life([]).homes.get('2014-05'), 'Berlin');
+  assert.equal(life(['Berlin']).homes.size, 0, 'four weeks in Lisbon are no home for four years');
+  assert.deepEqual(life(['Berlin']).trips.map(({ places }) => places.join()), life([]).trips.map(({ places }) => places.join()));
+  assert.equal(life(['Berlin'], [{ id: 'a', place: 'Potsdam', from: '2012', until: '2015' }]).homes.get('2014-05'), 'Potsdam');
+  // a summer in a village, with home on both sides of it: home stayed where it was, and the summer was a trip
+  for (const m of ['06', '07', '08']) for (const d of [2, 5, 12, 20, 28]) summer.set(`2013-${m}-${pad(d)}`, 3);
+  for (const day of [...days.keys(), ...lisbon.keys()]) if (/^2013-0[678]/u.test(day)) { days.delete(day); lisbon.delete(day); }
+  files.located.set('Astoria', summer);
+  assert.equal(life([]).homes.get('2013-07'), 'Astoria');
+  assert.equal(life(['Astoria']).homes.get('2013-07'), 'Berlin');
+  assert.ok(life(['Astoria']).trips.some(({ places }) => places.includes('Astoria')));
+});

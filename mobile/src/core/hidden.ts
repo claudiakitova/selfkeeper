@@ -1,20 +1,43 @@
 // Everything I hid, as one list with the way back (Settings, "What comes up by itself"): lines about me, people, memories, dates,
 // questions, what is on my list, what I let rest, and what I said isn't so. Each is hidden where it stands, with the page's own button; here they are only
-// gathered. What was taken out of Something good, How I think and the list of countries has its own place there.
+// gathered. What was taken out of Something good, How I think and the list of countries, and the times I handle with care, have their
+// own place: here is only the way there (hiddenElsewhere).
 //
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
 
 import { ASKS, hiddenKey, hiddenSlots } from './about.ts';
 import { datesOff, daysOff, setDayOff } from './comesup.ts';
-import { when } from './dates.ts';
-import { mineKey, saidUnder, thingsOf, type Mine } from './mine.ts';
+import { count, when } from './dates.ts';
+import { takenOut } from './good.ts';
+import { mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { isGone, isOff, isQuiet, offPeople, quietKept } from './people.ts';
 import { askKey, questionById, type AskLife } from './questions.ts';
 import { doneThemes, unmark } from './quiet.ts';
 import { notSuggested } from './silence.ts';
+import { shorten } from './story.ts';
+import { quotesOut } from './think.ts';
 
 /** One thing I hid: what it is, what was said about it, and what to keep so that it is back. */
 export type Hidden = { key: string; title: string; detail: string; back: [key: string, words: string | null][] };
+
+/** "A memory: Is the poster ready?": what the one I hid said, when that was kept. */
+const memoryLine = (words: string | null): string => (words && words !== 'yes' ? `A memory: ${shorten(words, 70)}` : 'A memory');
+
+/** What is hidden on pages that have a list of their own, each with the way there. A time I handle with care is named by its date, never by
+ * the words I gave it. */
+export type Elsewhere = { key: string; title: string; detail: string; to: string };
+export function hiddenElsewhere(mine: Mine): Elsewhere[] {
+  const lines = quotesOut(mine).length;
+  const good = takenOut(mine).length;
+  const places = (['town', 'land'] as const).reduce((n, kind) => n + thingsOf(mine, kind).filter(({ parts }) => parts.off).length, 0);
+  return [
+    ...saidUnder(mine, mineKey.care('')).map(([time]) => time).sort().reverse()
+      .map((time): Elsewhere => ({ key: `care ${time}`, title: when(time), detail: 'I handle it with care', to: `/${time.length === 4 ? 'year' : 'month'}/${time.slice(0, 7)}` })),
+    ...(good ? [{ key: 'good', title: 'Something good', detail: `${count(good, 'thing')} I took out`, to: '/good' }] : []),
+    ...(lines ? [{ key: 'think', title: 'How I think', detail: `${count(lines, 'line')} I took out`, to: '/think' }] : []),
+    ...(places ? [{ key: 'countries', title: 'Countries and towns', detail: `${count(places, 'name')} I took off`, to: '/countries' }] : []),
+  ];
+}
 
 const byName = (a: Hidden, b: Hidden) => a.title.localeCompare(b.title);
 
@@ -40,7 +63,7 @@ export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: st
     ...people.sort(byName),
     ...letters.sort(byName),
     ...plans.map(({ id, title }): Hidden => ({ key: `plan ${id}`, title, detail: 'A plan with no day yet', back: [[mineKey.part('noday', id, 'gone'), null], [mineKey.part('noday', id, 'back'), 'yes']] })),
-    ...daysOff(mine).map((day): Hidden => ({ key: `day ${day}`, title: when(day), detail: 'A memory', back: [setDayOff(day, false)] })),
+    ...daysOff(mine).map((day): Hidden => ({ key: `day ${day}`, title: when(day), detail: memoryLine(said(mine, mineKey.upNot('memory', day))), back: [setDayOff(day, false)] })),
     ...datesOff(mine).map(([key, text]): Hidden => ({ key, title: text, detail: 'A date', back: [[key, null]] })),
     ...wrong,
     ...questions,

@@ -11,11 +11,10 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
+import { calledMe, meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
 import { comesUp, setDayOff } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { wroteAnything } from '../../../core/mywords.ts';
-import { firstOf } from '../../../core/names.ts';
 import { nextPlans } from '../../../core/phone.ts';
 import { SAMPLE_PERSON, SAMPLE_WORDS } from '../../../core/sample.ts';
 import { myMessages } from '../../../core/said.ts';
@@ -47,9 +46,10 @@ export default function Me() {
   const hasData = topNumbers(life, 0).length > 0 || !!undatedLine(files);
   // Ask has something to answer from once there is a word of mine; the way to add my photos stays until they or my chats are in,
   // also after my first note, unless I said not my photos
-  const hasWords = hasData || wroteAnything(mine, today);
+  const hasWords = hasData || !!life?.months.size || wroteAnything(mine, today);
   const bare = !!life && !life.photos && !life.messages && !(hasWords && checklist.photos?.status === 'skip');
   const name = sample ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
+  const called = calledMe(sample ? '' : myNameTyped, name ?? '', files.me);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
   // who is gone or quiet, the times in care and my lines about other days, as one string: typing my line about today
   // sets nothing off again
@@ -121,11 +121,11 @@ export default function Me() {
       </View>
       <View style={{ gap: 2 }}>
         {name && !naming ? (
-          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${firstOf(name)}.`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
-            <T kind="title">{`I'm ${firstOf(name)}.`}</T>
+          <Pressable accessibilityRole="header" accessibilityLabel={`I'm ${called}.`} accessibilityHint={sample ? undefined : 'Opens it, to change what I’m called'} disabled={sample} onPress={() => setNaming(true)}>
+            <T kind="title">{`I'm ${called}.`}</T>
           </Pressable>
         ) : naming ? (
-          <NameLine sample={sample} start={firstOf(name ?? '')} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined, setNaming(false))} />
+          <NameLine sample={sample} start={called} onKeep={(typed) => (typed ? changePrefs({ name: typed }) : undefined, setNaming(false))} />
         ) : (
           <T kind="title" header>
             This is me
@@ -171,9 +171,9 @@ function useNotThis() {
   const { setMine } = useLife();
   const [notThis, setNotThis] = useState<string | null>(null);
   useFocusEffect(useCallback(() => () => setNotThis(null), []));
-  const drop = (day: string | null) => {
+  const drop = (day: string | null, words = '') => {
     const at = day ?? notThis;
-    if (at) setMine(...setDayOff(at, day !== null));
+    if (at) setMine(...setDayOff(at, day !== null, words));
     setNotThis(day);
   };
   return { notThis, drop, next: () => setNotThis(null) };

@@ -149,3 +149,11 @@ test('a life with nothing in it still has a page', () => {
   const empty = buildLife([], [], [], towns, new FileLife());
   assert.equal(hardDay(empty, words([note('n1'), 'Drink some water.']), TODAY, {}).note, 'Drink some water.');
 });
+
+test('a note that may mean I am in danger is never read back to me on a hard day', () => {
+  const mine = { [mineKey.self('a')]: 'I drink some water and call Anna.', [mineKey.self('b')]: "I don't want to live anymore" };
+  const shown = page(mine);
+  assert.equal(shown.note, 'I drink some water and call Anna.');
+  assert.ok(!JSON.stringify(shown).includes('anymore'));
+  assert.equal(page({ [mineKey.self('b')]: 'I want to die' }).note, null);
+});

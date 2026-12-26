@@ -1393,7 +1393,12 @@ def lost_touch(found, reading):
 def homes(found, reading):
     """Where I lived, from the homes worked out from my photos (or told in my_homes.csv): overall or in a time."""
     text, russian = reading["text"], reading.get("russian")
-    if russian:
+    # "when did I live in Berlin?", "since what year do I live there": the home that is named, and nothing when it never was one
+    when_there = re.search(B + r"(?:когда|с\s+какого\s+(?:года|времени|месяца)|с\s+каких\s+пор|в\s+как(?:ом\s+году|их\s+годах|ие\s+годы))\s+(?:\w+\s+)?(?:я|мы)\s+(?:\w+\s+)?(?:жил[аи]?|живу|жив[её]м)\s+(?:во?|на)(?!\w)" if russian else
+                           r"\b(?:when|since\s+what\s+year|(?:what|which)\s+(?:years?|months?))\s+(?:did|do|have|was|were|am|are)\s+(?:i|we)\s+(?:\w+\s+)?(?:live|lived|living)\s+in\b", text)
+    if when_there:
+        pass  # read below, for one place
+    elif russian:
         if not re.search(B + r"где\s+(?:\w+\s+){0,2}(?:жил|живу|живет|дом)", text):
             return None
     elif not re.search(r"\bwhere\b|\b(?:what|which)\s+(?:city|town)\b", text) or not re.search(r"\b(?:live|lived|living|home|homes)\b", text):
@@ -1405,6 +1410,10 @@ def homes(found, reading):
         said = record["kind"] == "home" and HOME.match(record["text"])
         if said:
             runs.append((said.group(1), month_from(said.group(2)), month_from(said.group(3)), record))
+    if when_there:
+        asked = ru.plain(text)
+        runs = [run for run in runs if ru.plain(run[0].casefold()) in asked
+                or (russian and any(ru.plain((ru.place_in(name) or name).casefold()) in asked for name in ru.town_spellings(run[0])))]
     if not runs:
         return None
     end = data_end(found, day_of(reading))
@@ -1420,7 +1429,7 @@ def homes(found, reading):
             return opening(time, f"{verb} {where}." if verb else f"мой дом был {where}."), [run[3] for run in runs]
         return f"{capital(during(time[0]))} I lived in {places}.", [run[3] for run in runs]
     # "Where do I live?" asks for one home, the one I have now; "Where have I lived?" for all of them
-    if re.search(B + r"живу", text) if russian else re.search(r"\bdo\s+(?:i|we)\s+live\b", text):
+    if not when_there and (re.search(B + r"живу", text) if russian else re.search(r"\bdo\s+(?:i|we)\s+live\b", text)):
         runs = runs[-1:]
     stale = end < reading["today"] - 1  # "since" reads as "to now": only when my data reaches the month before this one
     parts_ = []
@@ -2921,6 +2930,12 @@ def told_only(found, reading):
     return (f"О моих родителях, мои слова: «{bare}»." if russian else f"About my parents, in my words: “{bare}.”"), [record]
 
 
+# a later line of mine with their name that tells of an end: then I don't live with them any more
+ENDED_WITH = re.compile(
+    r"(?<!\w)(?:died|dead|death|passed\s+away|funeral|buried|cremat\w*|broke\s+up|split\s+up|breakup|left\s+me|moved\s+out|divorc\w*|separat\w*|умер\w*|похорон\w*|не\s+стало"
+    r"|погиб\w*|скончал\w*|расстал\w*|разошл\w*|развел\w*|уш(?:ел|ёл|ла)\s+от\s+меня|съехал[аи]?(?!\w))(?!\w)",
+    re.IGNORECASE,
+)
 LIVE_WITH = re.compile(r"(?<!\w)(?:moved\s+in\s+with|live\s+with|living\s+with|съехал\w*|переехал\w*\s+к|живу\s+с|живём\s+с|живем\s+с)(?!\w)", re.IGNORECASE)
 SAW_EN = r"\bwhen\b.*\blast\b.*\b(?:see|saw|seen|visit|visited)\b|\blast\s+time\s+i\s+(?:saw|visited)\b|\bwhen\s+did\s+i\s+(?:last\s+)?(?:see|visit)\b"
 SAW_RU = r"(?<!\w)(?:когда\s+я\s+(?:в\s+)?последний\s+раз\s+(?:видел|виделась|виделся|был[аи]?\s+у|навещал)|когда\s+я\s+видел\w*\s+\w+\s+последний)"
@@ -2943,15 +2958,16 @@ def last_saw(found, reading):
     if not person:
         return None
     notes = [record for record in found if record["kind"] in MY_WORDS and names_in(record["text"], name)]
-    home = [record for record in notes if LIVE_WITH.search(record["text"])]
-    if home:
+    home = [record for record in notes if LIVE_WITH.search(record["text"]) and not ENDED_WITH.search(record["text"])]
+    if home and not any(ENDED_WITH.search(record["text"]) for record in notes[notes.index(home[-1]) + 1:]):
         day = when(home[-1]["day"])
         if russian:
             said = f"Я живу с {ru.person_ru(name, 2)}: мы съехались {ru.date(day)}." if ru.declines(name) else f"{name}: мы живём вместе, съехались {ru.date(day)}."
             return said, [home[-1], person["record"]]
         return f"I live with {name}: we moved in together on {day}.", [home[-1], person["record"]]
     last = PERSON.match(person["record"]["text"]).group(3)
-    records = ([notes[-1]] if notes else []) + [person["record"]]
+    others = [record for record in notes if not LIVE_WITH.search(record["text"])]  # "Moved in with Leo" is no answer to it
+    records = others[-1:] + [person["record"]]
     if russian:
         said = f"В моих данных нет нашей последней встречи с {ru.person_ru(name, 2)}." if ru.declines(name) else f"{name}: нашей последней встречи в моих данных нет."
         return f"{said} Последнее сообщение: {ru.date(last)}.", records
@@ -2988,6 +3004,15 @@ STARTED = re.compile(r"^Started as (.+?) at (.+)$")
 LEFT = re.compile(r"^Left (.+)$")
 
 
+def names_work(asked, at):
+    """Whether a question names this place of work, in any form: «в Северной верфи» for «Северная верфь»."""
+    words = lambda text: re.findall(r"[^\W_]+", ru.plain(text.casefold()))  # noqa: E731
+    typed = words(asked)
+    like = lambda one, word: one == word or ru.is_cyrillic(word) and len(word) >= 4 and len(word) - 1 <= len(one) <= len(word) + 2 and one.startswith(word[:-2])  # noqa: E731
+    named = [word for word in words(at) if len(word) > 2]
+    return bool(named) and all(any(like(one, word) for one in typed) for word in named)
+
+
 def work(found, reading):
     """"Where do I work?": my latest job that LinkedIn doesn't say I left, said as LinkedIn's (I may have left and never
     closed it there), and the ones before it, newest first."""
@@ -3008,7 +3033,10 @@ def work(found, reading):
     gone = re.search(r"(?<!\w)(?:уволил(?:ся|ась)|уш(?:ел|ла)\s+с\s+(?:(?:последней|прошлой|старой)\s+)?работы)(?!\w)" if russian else
                      r"\b(?:did|have|had)\s+i\s+(?:(?:ever|last|just|really|actually)\s+)*(?:leave|left|quit)\s+(?:my|the|that)\s+(?:(?:last|old|previous)\s+)?job\b",
                      ru.fold(asked)) and not re.search(r"\bwhy\b|(?<!\w)(?:почему|зачем)|\w{3}.*(?<!\w)когда(?!\w)", asked)
-    if not (asks and not reading["times"] or moved or gone) or reading["people"]:
+    # "when did I work at Studio Kran?", «кем я работал в Северной верфи»: the job there, and never another one
+    there = re.search(r"(?<!\w)(?:(?:когда|с\s+какого\s+года|в\s+как(?:ом\s+году|их\s+годах)|кем)\s+(?:я\s+)?работа(?:л|ла|ю)|как(?:ая|ой)\s+у\s+меня\s+(?:была\s+)?(?:работа|должность))\s+(?:во?|на)\s+(?!\d)" if russian else
+                      r"\b(?:when|(?:what|which)\s+years?)\s+(?:did|have)\s+i\s+(?:work|worked)\s+(?:at|for)\b|\bwhat(?:['’]?s|\s+is|\s+was)\s+my\s+(?:job|role|position|title)\s+at\b", asked)
+    if not (there or asks and not reading["times"] or moved or gone) or reading["people"]:
         return None
     lines = [record for record in found if record["kind"] == "LinkedIn" and (STARTED.match(record["text"]) or LEFT.match(record["text"]))]
     jobs = []
@@ -3023,6 +3051,23 @@ def work(found, reading):
                 job["left"] = record
     if not jobs:
         return None
+    if there:
+        some = [one for one in jobs if names_work(asked, one["at"])]
+        if not some:
+            return None
+        said_ = []
+        for one in some:
+            day, left = one["record"]["day"], one["left"]
+            if russian:
+                month = month_number(day)
+                said_.append(f"{one['role']}, " + (ru.during(month, month_number(left["day"])) if left else f"с {ru.OF_MONTHS[month % 12]} {day[:4]} года"))
+            else:
+                said_.append(f"as {one['role']} " + (f"from {when(day)} to {when(left['day'])}" if left else f"since {when(day)}"))
+        shown = [record for one in some for record in ([one["record"]] + ([one["left"]] if one["left"] else []))][::-1]
+        if russian:
+            return f"По LinkedIn, {some[0]['at']}: {'; '.join(said_)}.", shown
+        worked = "I worked" if some[-1]["left"] else "I've worked"
+        return f"LinkedIn says {worked} at {some[0]['at']} {', then '.join(said_)}.", shown
     if gone:
         old = next((one for one in reversed(jobs) if one["left"]), None)
         if old is None:

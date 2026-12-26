@@ -223,6 +223,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>

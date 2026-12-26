@@ -131,6 +131,16 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
         self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
 
+    def test_i_live_with_nobody_after_an_end(self):
+        """The day we moved in together answers no question after a later line says they died, or that we parted."""
+        for text in ("Leo died", "Broke up with Leo", "Leo moved out", "Leo's funeral"):
+            later = self.found + [{"day": "2025-08-20", "kind": "my note", "text": text}]
+            said = ask.summary(later, "when did I last see Leo", TODAY)
+            self.assertNotIn("I live with", said["text"] if said else "", text)
+            self.assertNotIn("Moved in", " ".join(record["text"] for record in (said or {}).get("records", [])), text)
+        still = self.found + [{"day": "2025-08-20", "kind": "my note", "text": "Dinner with Leo"}]
+        self.assertTrue(ask.summary(still, "when did I last see Leo", TODAY)["text"].startswith("I live with Leo Hart"))
+
     def test_a_whole_time(self):
         """What a year, a season or a month was like: where I lived, my trips and whom I wrote with most, with my own lines
         from then first behind it. A day, a holiday, a trip or a person is another question."""

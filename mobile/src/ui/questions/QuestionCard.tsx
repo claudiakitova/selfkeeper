@@ -13,6 +13,7 @@ import {
   anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, TIRED, timesPutOff, toldAs, undoPutOff, yearProblem,
   type AskLife, type Landing, type Question, type Told,
 } from '../../core/questions.ts';
+import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
 import { Button, Card, Icon, T } from '../kit';
 import { newId, useLife } from '../LifeContext';
@@ -204,6 +205,7 @@ function Answered({ told, a, landed, onHome, onChanged, onAnother }: {
   const open = went ?? (home && landed?.home === 'added' ? { title: 'Open My story', path: '/story', params: undefined } : null);
   const offering = Boolean(home && landed?.home === 'offered');
   return (
+    <>
     <Card>
       <T kind="subheading">{told.question.words}</T>
       {changing ? (
@@ -242,6 +244,8 @@ function Answered({ told, a, landed, onHome, onChanged, onAnother }: {
         </>
       )}
     </Card>
+    <HelpAfter words={told.words} />
+    </>
   );
 }
 

@@ -29,7 +29,8 @@ export const setComesUp = (what: ComesUp, on: boolean): [key: string, words: str
 
 /** "Not this one": nothing of this day comes up by itself. It stays in My story and in Ask. */
 export const dayOff = (mine: Mine, day: string): boolean => marked(mine, mineKey.upNot('memory', day));
-export const setDayOff = (day: string, off: boolean): [key: string, words: string | null] => [mineKey.upNot('memory', day), off ? 'yes' : null];
+/** `words`: how the memory I hid begins, so that I know it again in the list of what I hid. */
+export const setDayOff = (day: string, off: boolean, words = ''): [key: string, words: string | null] => [mineKey.upNot('memory', day), off ? words.trim() || 'yes' : null];
 /** Those days, the newest first. */
 export const daysOff = (mine: Mine): string[] => saidUnder(mine, 'up:not:memory:').map(([day]) => day).sort().reverse();
 

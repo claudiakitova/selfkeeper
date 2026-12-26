@@ -1338,6 +1338,8 @@ def across(own, typed, capital):
         if capital[n]:
             alts[n].add(other_alphabet(said))
         alts[n].update(stem(english) for english in ru.meanings(said))  # «познакомилась» also finds "Met"
+        if said in ru.FAMILY_RU:  # "mom" also finds «Мама» of my contacts, as «мама» finds "Mom"
+            alts[n].add(stem(ru.FAMILY_RU[said][0]))
     return alts, fulls, places
 
 

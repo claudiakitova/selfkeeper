@@ -9,11 +9,12 @@ import { fileNotes } from '../../../core/about.ts';
 import { offNow } from '../../../core/ahead-people.ts';
 import { COMES_UP, COMES_UP_WORDS, comesUp, setComesUp } from '../../../core/comesup.ts';
 import { count } from '../../../core/dates.ts';
-import { hiddenThings, type Hidden } from '../../../core/hidden.ts';
+import { hiddenElsewhere, hiddenThings, type Hidden } from '../../../core/hidden.ts';
 import { askLife } from '../../../core/questions.ts';
 import { BackRow, RemovedRow } from '../../../ui/ahead/parts';
 import { usePeopleAhead } from '../../../ui/ahead/waiting';
-import { Button, Group, Screen, T } from '../../../ui/kit';
+import { goTo } from '../../../ui/go';
+import { Button, Group, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Section } from '../../../ui/me/parts';
 import { Tick } from '../../../ui/people/parts';
@@ -33,6 +34,7 @@ export default function WhatComesUp() {
     const undone = back.flatMap(({ one }) => (one.key.startsWith('plan ') ? [{ id: one.key.slice('plan '.length), title: one.title }] : []));
     return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))]);
   }, [mine, asks, plans, back]);
+  const elsewhere = useMemo(() => hiddenElsewhere(mine), [mine]);
   const shown = all ? list : list.slice(0, FIRST);
   const keep = (writes: Hidden['back']) => writes.forEach(([key, words]) => setMine(key, words));
   return (
@@ -77,6 +79,16 @@ export default function WhatComesUp() {
         </View>
       )}
       {list.length > FIRST && !all ? <Button title={`Show all ${count(list.length, 'thing')}`} kind="plain" onPress={() => setAll(true)} /> : null}
+      {elsewhere.length ? (
+        <>
+          <Section>Also hidden, to bring back on its own page</Section>
+          <Group>
+            {elsewhere.map(({ key, title, detail, to }, i) => (
+              <Row key={key} title={title} detail={detail} last={i === elsewhere.length - 1} onPress={() => goTo(to as '/good')} />
+            ))}
+          </Group>
+        </>
+      ) : null}
     </Screen>
   );
 }

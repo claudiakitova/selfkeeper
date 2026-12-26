@@ -649,10 +649,12 @@ export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').so
 
 // ---------- one line about today ----------
 
-/** What the line about today says under it once it has words: where it goes next year. */
-export function keptLine(today: string): string {
-  return `Kept on this phone, in My story under ${today.slice(0, 4)}. Next year it's here again.`;
+/** What the line about today says under it once it has words: where it is, and that it's here again next year. A line that tells of
+ * something hard doesn't come back by itself, so nothing is promised then. */
+export function keptLine(today: string, words = ''): string {
+  return `Kept on this phone, in My story under ${today.slice(0, 4)}.${words && (!calm(words) || isDark(words) || FUNERAL.test(words)) ? '' : ' Next year it’s here again.'}`;
 }
+const FUNERAL = /(?<!\p{L})(?:buried|bury|burial|cremat\p{L}*|ashes|funeral|wake for|lost my|passed away|хорон\p{L}*|похорон\p{L}*|поминк\p{L}*|кремац\p{L}*|уволили|умер\p{L}*)(?!\p{L})/iu;
 
 /**
  * The part of my words that changes what Today shows besides my line: who is gone or quiet, also by my own lines alone

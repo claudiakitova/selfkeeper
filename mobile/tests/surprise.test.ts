@@ -135,7 +135,7 @@ test('one month is held against the year before it, and a hard one is left to th
 
 test('it is offered when there is such a month, also with photos alone', async () => {
   const unusual = 'What was my most unusual month?';
-  const none = { sent: new Map(), steps: new Map(), replies: [], moods: [], said: [], me: [], work: new Map() } as unknown as FileLife;
+  const none = { sent: new Map(), steps: new Map(), calendar: new Map(), diary: new Map(), replies: [], moods: [], said: [], me: [], work: new Map() } as unknown as FileLife;
   const alone = (not: Record<string, Said>) => {
     const { life } = lived(24, not);
     const photosOnly = { ...life, people: [], years: [], homes: new Map(), countryOf: () => undefined, months: new Map([...life.months].map(([month, view]) => [month, { ...view, talk: [], calendar: [], diary: [], kept: [] }])) } as unknown as Life;

@@ -5,10 +5,11 @@
 //
 // Phone only: it reads what I typed on the phone (core/mine.ts), so there is no Python twin.
 
+import { notesForMe } from './ahead-me.ts';
 import { aboutLines, agreed, hiddenKey, myPeopleList, type Drafts, type MyPerson } from './about.ts';
 import { MONTH_NAMES } from './dates.ts';
 import type { Life, Person } from './life.ts';
-import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { marked, mineKey, said, type Mine } from './mine.ts';
 import { hurtsMe, lostBy } from './over.ts';
 import { firstOf, wordOf } from './names.ts';
 import { alsoCalled, isGone, isQuiet, numberFor, phoneOf, type Phones } from './people.ts';
@@ -99,7 +100,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
   const all = everyone.filter((person) => !hurtsMe(mine, person.name));
   const hurt = everyone.filter((person) => hurtsMe(mine, person.name));
   const living = all.filter((person) => !person.gone);
-  const notes = saidUnder(mine, 'self:').map(([, words]) => words).reverse(); // the newest first
+  const notes = notesForMe(mine).map(([, words]) => words).reverse(); // the newest first
 
   let named: string | null = null;
   // "Call Leo" from before isn't the first thing to read

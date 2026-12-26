@@ -7,10 +7,13 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { MONTH_NAMES, when } from '../../core/dates.ts';
+import { mineKey, said } from '../../core/mine.ts';
 import { shorten } from '../../core/story.ts';
 import { keptLine, notebookTitle, type MemoryCard } from '../../core/thisday.ts';
+import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
 import { Icon, T, Thumb } from '../kit';
+import { useLife } from '../LifeContext';
 import { space, useColors } from '../theme';
 import { Link } from '../today/Memory';
 import { useDayLine } from './dayLine';
@@ -32,11 +35,12 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
   placeOf: (id: string) => string | null | undefined;
   alone: boolean;
   notThis: string | null;
-  /** the day that shouldn't come up again, or null to take that back */
-  onNotThis: (day: string | null) => void;
+  /** the day that shouldn't come up again, with how the memory begins, or null to take that back */
+  onNotThis: (day: string | null, words?: string) => void;
   onNext: () => void;
 }) {
   const c = useColors();
+  const { mine } = useLife();
   const large = useLargeText();
   const { width } = useWindowDimensions();
   const across = Math.min(width, 700) - 2 * space.gutter;
@@ -53,7 +57,8 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
   // typed stays under my fingers when that changes
   const only = !quiet && (alone || (!notThis && cards?.length === 0));
   return (
-    <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
+    <View style={{ gap: 16 }}>
+      <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
       {only ? null : <Page color={c.card} shadow={c.shadow} width={page}>
         {quiet ? (
           <>
@@ -65,7 +70,7 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
             <View accessibilityLiveRegion="polite" aria-live="polite" style={{ flexGrow: 1, gap: 4 }}>
               <T>{`${when(notThis)} won’t come up again.`}</T>
               <T kind="small" soft>
-                It stays in My story. Settings has everything I hid.
+                It stays in My story. In Settings I can bring it back.
               </T>
             </View>
             <Link title="Undo" onPress={() => onNotThis(null)} />
@@ -103,12 +108,14 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
             </Pressable>
             <View>
               {cards && cards.length > 1 ? <Link title="Show another" hint="Shows this time in another year" onPress={another} /> : null}
-              <Link title="Not this one" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day)} />
+              <Link title="Not this one" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day, card.kind === 'diary' ? card.body : card.title)} />
             </View>
           </>
         ) : null}
       </Page>}
       <Today today={today} width={only ? across : page} />
+      </View>
+      <HelpAfter words={said(mine, mineKey.day(today)) ?? ''} />
     </View>
   );
 }
@@ -158,7 +165,7 @@ function Today({ today, width }: { today: string; width: number }) {
         <Link title="Done" onPress={done} />
       ) : (
         <T kind="tiny" soft>
-          {has ? keptLine(today) : 'It stays in My story, and comes back next year.'}
+          {has ? keptLine(today, text) : 'It stays in My story, and comes back next year.'}
         </T>
       )}
       {has && !focused ? <Link title="See it there" hint="Opens today's page in My story, with this line" onPress={() => goTo({ pathname: '/day/[day]', params: { day: today } })} /> : null}

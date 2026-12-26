@@ -8,8 +8,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
 import type { Entry } from '../../core/ask.ts';
+import { when as when_ } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
 import { mineKey } from '../../core/mine.ts';
+import { lostBy, wroteTheyDied } from '../../core/over.ts';
 import { firstName } from '../../core/person.ts';
 import { chatName, personRowLine } from '../../core/me.ts';
 import { closeWords, goneProblem, guessAsks, ofMineLine, type OfMine } from '../../core/mypeople.ts';
@@ -19,6 +21,7 @@ import {
   PHONE_TYPING,
   WHO_TYPING,
   alsoCalled,
+  askGone,
   diedWords,
   goneWhen,
   isClose,
@@ -95,7 +98,7 @@ export function useFieldTyping(store: string, key: string, saved: string, startO
 }
 
 /** A field that takes my words right where I am, with Save and Cancel under it (`action` when the button should say more:
- * "Keep them here"). No popup, no other screen. When my typing came back from last time, a line says so, with
+ * "Yes, they have passed away"). No popup, no other screen. When my typing came back from last time, a line says so, with
  * Clear. `problem` is a kind sentence about what I typed: with one, Save keeps nothing and the sentence shows. */
 export function WordsField({
   label,
@@ -433,7 +436,7 @@ export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine
         {chosen ? <Icon name="chevron" size={14} color={c.faint} /> : null}
       </Pressable>
       {chosen ? null : (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Keep ${name} among my people`}
@@ -504,6 +507,27 @@ export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birt
   );
 }
 
+/** On top of someone's page after I wrote that they died, until I say yes or no. */
+export function AskGone({ person, wrote }: { person: Person; wrote: { day: string; role: string | null } }) {
+  const { setMine } = useLife();
+  const words = askGone(person, wrote);
+  return (
+    <Card style={{ gap: 12 }}>
+      <View style={{ gap: 4 }}>
+        <T>{words.said}</T>
+        <T>{words.ask}</T>
+        <T kind="small" soft>
+          Everything we wrote stays here.
+        </T>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Button title="Yes" label={words.yes} kind="outline" onPress={() => setMine(mineKey.personGone(person.name), 'yes')} />
+        <Button title="No" label={words.no} kind="outline" onPress={() => setMine(mineKey.personMayComeUp(person.name), 'yes')} />
+      </View>
+    </Card>
+  );
+}
+
 /** The warmest things they wrote me, each with its date: their words large, the date small over them. */
 export function TheirWords({ words }: { words: Warm[] }) {
   const c = useColors();
@@ -569,6 +593,9 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   const close = isClose(mine, person.name);
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
+  // whom my own lines say I lost doesn't come up already: the box says so, and taking the tick off lets them come up again
+  const kept = quiet || maybeGone(mine, person.name);
+  const asked = lostBy(mine, person.name) !== null && wroteTheyDied(mine, person.name) !== null;
   const off = offWords(first);
   const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
   if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
@@ -597,13 +624,13 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
             onPress={() => (close ? takeOff(person.name) : add(person.name))}
           />
         )}
-        {gone ? null : (
+        {gone || asked ? null : (
           <Tick
             title={`Don’t bring ${first} up`}
-            on={quiet}
+            on={kept}
             label={`Don’t bring ${first} up`}
             detail={keepOutLine(first)}
-            onPress={() => say(quietKept(mine, person.name, !quiet))}
+            onPress={() => say(quietKept(mine, person.name, !kept))}
           />
         )}
       </Group>
@@ -627,7 +654,8 @@ export function Died({ person }: { person: Person }) {
   const words = diedWords();
   const key = mineKey.personGone(person.name);
   const when = goneWhen(mine, person.name);
-  const field = useFieldTyping(GONE_TYPING, key, when ?? '');
+  const noted = wroteTheyDied(mine, person.name)?.day; // the day I wrote it is offered, never taken for the day itself
+  const field = useFieldTyping(GONE_TYPING, key, when ?? (noted ? when_(noted) : ''));
   if (person.group || !isGone(mine, person.name)) return null;
 
   if (field.open) {

@@ -5,8 +5,9 @@
 // to them, my own lines that name them, newest first (notes, posts, my lines about a day), and, folded, when we talked
 // (the numbers, by year and our busiest months). Each exchange shows once. Low on the page, my quiet marks (one of my
 // people, keep out of Today), the other names I call them, a second name in my chats, and last, apart, that they have
-// died. Someone I said has died gets a quiet page: the line that says it in my words in place of the card, no call, no
-// draft button, no counts, no "last on". Parts with nothing in them aren't shown. People, Me, Today and a month's "Who I
+// died. Someone I said has died gets a quiet page: the line that says it in my words in place of the card, no call and no
+// draft button; our last words, my replies and when we talked stay, folded. After I wrote that someone died the page asks
+// whether to keep them with the people I remember. Parts with nothing in them aren't shown. People, Me, Today and a month's "Who I
 // talked to" open it.
 //
 // Everything down to the draft button shows at once. Their warm words read all my replies to them, so they and my other
@@ -60,6 +61,7 @@ import {
   stacked as isStacked,
 } from '../../../../core/person.ts';
 import { myMessages } from '../../../../core/said.ts';
+import { lostBy, wroteTheyDied } from '../../../../core/over.ts';
 import { keptName } from '../../../../core/same.ts';
 import { endWith, personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
@@ -70,7 +72,7 @@ import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
-import { BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
+import { AskGone, BeforeCallCard, Died, Marks, OtherNames, PhoneLine, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, Combine, Combined } from '../../../../ui/people/same';
 import { mostTimes, type, useColors } from '../../../../ui/theme';
 
@@ -186,7 +188,10 @@ export default function PersonPage() {
   const allWarm = keptWarm ?? (laterWarm?.who === person.name ? laterWarm.warm : null);
   // nothing from a year or a month I handle with care
   // someone who has died: their warm words only, no question of theirs and no answer of mine
-  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone ? [] : replies) : null;
+  // big on the page, all else of ours in the fold under it
+  const once = allWarm ? eachOnce(gone ? null : (replies[0] ?? null), gone ? warmOfGone(outOfCare(allWarm, mine)) : outOfCare(allWarm, mine), gone ? replies.slice(1) : replies) : null;
+  // I wrote that they died, and marked nothing yet: the page asks, and offers nothing to write
+  const wrote = !gone && lostBy(mine, person.name) !== null ? wroteTheyDied(mine, person.name) : null;
   const warm = once?.warm;
   const talked = whenWeTalked(person, years, months, mine);
 
@@ -219,16 +224,18 @@ export default function PersonPage() {
       <View style={{ gap: 2 }}>
         <ChangeName key={`name:${person.name}`} life={life} person={person} />
         <Combine key={`combine:${person.name}`} life={life} person={person} />
+        <Combined key={`joined:${person.name}`} person={person} byMe />
         <WhoLine key={person.name} person={person} named={ready} />
-        <PhoneLine key={`phone:${person.name}`} person={person} startOpen={!!numberFirst} />
+        {wrote ? null : <PhoneLine key={`phone:${person.name}`} person={person} startOpen={!!numberFirst} />}
       </View>
+      {wrote ? <AskGone key={`gone:${person.name}`} person={person} wrote={wrote} /> : null}
       {gone ? (
         <T>{goneLine(person, goneWhen(mine, person.name))}</T>
       ) : (
-        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={birthdayNote(person.name, life.people, mine)} />
+        <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} add={wrote ? null : birthdayNote(person.name, life.people, mine)} />
       )}
 
-      {drafts && !gone ? (
+      {drafts && !gone && !wrote ? (
         <View style={{ gap: 8 }}>
           <Button
             title={button.title}
@@ -247,9 +254,19 @@ export default function PersonPage() {
 
       {wordsFirst ? null : theirs}
 
-      {once?.replies.length ? (
+      {gone ? (
+        <Fold icon="message" tint="people" title="Our last words" detail="The last thing we wrote, and more of my replies">
+          <BeforeCallCard card={beforeCall(person, replies[0] ?? null, met)} birthday={birthday ? birthdayLine(birthday) : null} />
+          {once?.replies.length ? (
+            <>
+              <SectionHeading title={repliesHeading(person, false)} />
+              <Replies found={once.replies} first={first} />
+            </>
+          ) : null}
+        </Fold>
+      ) : once?.replies.length ? (
         <>
-          <SectionHeading title={repliesHeading(person, !gone)} />
+          <SectionHeading title={repliesHeading(person, true)} />
           <Replies found={once.replies} first={first} />
         </>
       ) : null}

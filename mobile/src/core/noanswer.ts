@@ -19,7 +19,7 @@ const OF_IT = "(?:(?:the|my|our|all|any|every|some|a|an|that|those|these|last|fi
 /** A word that makes a sentence of it: "Friends I had are gone". */
 const SAYS = /(?<!\p{L})(?:is|are|isn't|aren't|feels?|hurts?|makes?|made me|reminds?|gone|haunts?|kills?|breaks?|broke|won't|doesn't|don't|can't|never|without)(?!\p{L})|(?<=^(?:the |my )?doctors? )(?:said|says?|found|told)/u;
 const SEARCH = any([
-  '^(?:(?:please|so|and|ok|hey|can you|could you) )*(?:show|find|open|search|look (?:up|for)|give me|tell me|remind me|list|play|predict|guess|describe|sum(?:marize| up)|compare|explain|write|pick|choose|surprise|translate|name)(?!\\p{L})',
+  '^(?:(?:please|so|and|ok|hey|can you|could you) )*(?:show|find|open|search|look (?:up|for)|read (?:me|us|out|to me|aloud)|give me|tell me|remind me|list|play|predict|guess|describe|sum(?:marize| up)|compare|explain|write|pick|choose|surprise|translate|name)(?!\\p{L})',
 `^(?:(?:so|and|well) )*(?:i |i'm |im |i'd |id )(?:(?:just|really|only|still|also) )*(?:(?:want|need|like|love|try|trying|wanted|would like) )?(?:to )?(?:see|find|look(?:ing)? (?:for|at|up)|know|read|reread|remember|check|search(?:ing)?(?: for)?|count) (?:(?:when|where|who|which|how many|how often|how long|what)(?!\\p{L})|${OF_IT}(?:\\S+ )?${THING}(?!\\p{L}))`,
   "^(?:i |i've )(?:(?:don't|do not|can't|cannot|can not|never) (?:remember|recall|know)|forgot|forget|wonder|am wondering) (?:when|where|which|how many|how often|what (?:day|year|month|book|film|movie|song)|who (?:(?:i|we) (?!am|are|was|were)|came|was|gave|wrote)|the (?:name|date|year|title|address))",
   '^(?:everything|anything|all|whatever) (?:that )?(?:i|we) (?:wrote|said|know|have|read|noted|saved|posted|made) (?:about|on|with|in|from|to)(?!\\p{L})', `^i (?:need|want) ${OF_IT}(?:\\S+ )?(?:address|photos?|pictures?|number|tickets?|name|dates?|recipe|receipt|passport|code|password|messages?|notes?|documents?)(?!\\p{L})`,
@@ -32,7 +32,7 @@ const THING_RU = '(?:фот\\p{L}+|снимк\\p{L}+|видео|сообщени
 const OF_IT_RU = '(?:(?:мо\\p{L}+|наш\\p{L}*|все|вс[юе]|та|тот|те|ту|эт\\p{L}+|сам\\p{L}+|последн\\p{L}+|перв\\p{L}+|стар\\p{L}+|нов\\p{L}+|любим\\p{L}+|лучш\\p{L}+|худш\\p{L}+|прошл\\p{L}+) )*';
 const SAYS_RU = /(?<!\p{L})(?:больно|тяжело|плачу|реву|не могу|невыносимо|страшно|пуст\p{L}*|убива\p{L}+|ранит|ранят|режет|разбил\p{L}*|напомина\p{L}+|перечитываю|пересматриваю|без него|без нее|без них|нет сил|никому|никто|не нужн\p{L}+)(?!\p{L})|^врачи? (?:сказал|наш|говор)/u;
 const SEARCH_RU = any([
-  '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
+  '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|прочитай|прочти|почитай|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
   '^(?:(?:я|мне|просто|очень|бы) )*(?:хочу|хотела бы|хотел бы|хочется|надо|нужно) (?:(?:бы|я|мне) )*(?:увидеть|посмотреть|найти|вспомнить|узнать|почитать|прочитать|знать|посчитать|проверить)(?!\\p{L})',
   '^(?:все|что|все то|то) (?:что )?(?:я |мы )?(?:писал|говорил|зна|чита|отмеча|сохран|записыва)\\p{L}* (?:про|о|об|обо|с|в|за)(?!\\p{L})', '^(?!(?:пью|лью|шью|бью|вью) )\\p{L}{3,}ью (?:про|о|об|с|из|в|на) ',
   '^(?:я )?(?:ищу|пытаюсь (?:найти|вспомнить))(?!\\p{L})',

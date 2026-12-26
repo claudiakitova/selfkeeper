@@ -275,8 +275,29 @@ export function monthsBetween(first: string, last: string): string[] {
  * home has no photos with a place, and is home all the same. A home with no end runs to the last month there is
  * anything from (`through`, or the last month with photos). Otherwise home is the town your photos keep coming back
  * to, month after month: the run of homes that earns the most (see HOME_MAIN), found by trying every town in every month.
- * `never` are towns I said were never my home: they aren't guessed (phone only). */
+ * `never` are towns I said were never my home: they aren't guessed (phone only), and another town takes their time only when it was
+ * home on both sides of it, or my photos keep coming back to it then too. Two holidays in Lisbon don't make it my home for the eight years
+ * I said weren't in Berlin: where I lived then isn't known until I say it. */
 export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through = '', never: readonly string[] = []): Map<string, string> {
+  const found = guessHomes(daysByPlace, told, through, never);
+  if (!never.length) return found;
+  const plain = [...guessHomes(daysByPlace, told, through)];
+  for (let i = 0; i < plain.length; i++) {
+    if (!never.includes(plain[i][1])) continue;
+    let end = i;
+    while (end + 1 < plain.length && never.includes(plain[end + 1][1])) end++;
+    const months = plain.slice(i, end + 1).map(([month]) => month);
+    const beside = [plain[i - 1]?.[1], plain[end + 1]?.[1]];
+    for (const town of new Set(months.map((month) => found.get(month)))) {
+      if (!town || (beside[0] === town && beside[1] === town)) continue;
+      const seen = new Set([...(daysByPlace.get(town)?.keys() ?? [])].map((day) => day.slice(0, 7)));
+      if (months.filter((month) => seen.has(month)).length < Math.max(HOME_MONTHS, months.length / 3)) for (const month of months) if (found.get(month) === town) found.delete(month);
+    }
+    i = end;
+  }
+  return found;
+}
+function guessHomes(daysByPlace: DaysByPlace, told: ToldHome[], through: string, never: readonly string[] = []): Map<string, string> {
   const perMonth = new Map<string, Map<string, number>>();
   for (const [place, byDay] of daysByPlace) {
     for (const day of byDay.keys()) {
@@ -357,6 +378,8 @@ export function trips(
   never: readonly string[] = [],
 ): Trip[] {
   const home = homes(daysByPlace, told, '', never);
+  // the time in a town I said wasn't my home is no trip while it isn't known where I lived then: a trip is time away from somewhere
+  if (never.length) for (const [month, town] of guessHomes(daysByPlace, told, '')) if (!home.has(month)) home.set(month, town);
   // where a village I said lies isn't known: the town my photos show then is next to it, or all of life there would be trips
   const guess = told.some(({ place }) => !daysByPlace.has(place) && !towns.where?.(place)) ? homes(daysByPlace, [], '', never) : home;
   const away = visits(daysByPlace).filter((visit) => {

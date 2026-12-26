@@ -9,8 +9,9 @@ import { Alert, Linking, Platform, Pressable, View } from 'react-native';
 
 import { START_OVER } from '../../../core/me.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
+import { typedLine } from '../../../core/typed.ts';
 import { goTo } from '../../../ui/go';
-import { Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
+import { Button, Group, Icon, IconTile, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { canLock, mayTurnOff, turnOn } from '../../../ui/Lock';
 import { Choice, Choices, Section } from '../../../ui/me/parts';
@@ -31,7 +32,7 @@ function writeToClaudia(): void {
 }
 
 export default function Settings() {
-  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked } = useLife();
+  const { startAgain, source, usesPhotos, startWithSample, startMyOwn, ownLife, canReadPhotos, canAddFiles, readAgain, look, changePrefs, locked, typed } = useLife();
   const [lockSaid, setLockSaid] = useState<string | null>(null);
   const setLock = async (on: boolean) => {
     if (on === locked) return;
@@ -108,7 +109,7 @@ export default function Settings() {
           <Section>My data</Section>
           <Group>
             <Row icon="download" tint="place" title="My chats, music and the rest" detail="How far each one goes, and how to add a newer copy" onPress={() => goTo('/more')} />
-            <Row icon="heart" tint="people" title="People I remember" detail="Whom Selfkeeper should never suggest writing to" onPress={() => goTo('/remembered')} last={!usesPhotos} />
+            <Row icon="heart" tint="people" title="People I remember" detail="Someone who has died: no birthday comes up, and nothing suggests writing to them" onPress={() => goTo('/remembered')} last={!usesPhotos} />
             {usesPhotos ? (
               <Row
                 icon="refresh"
@@ -163,8 +164,9 @@ export default function Settings() {
         </View>
         <T style={{ fontWeight: '600' }}>This can’t be undone.</T>
         <T kind="small">
-          {also}{START_OVER} What I typed can be saved as a file before that, under What&apos;s kept, and privacy. Selfkeeper asks me once more first.
+          {also}{START_OVER} Selfkeeper asks me once more first.
         </T>
+        {!sample && typedLine(typed) ? <Button title="Save what I typed as a file first" kind="outline" onPress={() => goTo('/kept')} /> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Asks once more before deleting"

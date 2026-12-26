@@ -16,7 +16,7 @@ import { danger, hurtBy, plainly } from './danger.ts';
 import { dayNumber, MONTH_NAMES, when } from './dates.ts';
 import { isDark } from './gentle.ts';
 import type { Life } from './life.ts';
-import { mineKey, type KindOfMine, type Mine } from './mine.ts';
+import { mineKey, saidUnder, type KindOfMine, type Mine } from './mine.ts';
 import type { Often } from './often.ts';
 import { diedLately, ofParting } from './over.ts';
 import { MAYBE_GONE } from './same.ts';
@@ -302,6 +302,10 @@ export function inDanger(text: string, field: Field = 'other', mine: Mine = {}):
   if (field !== 'dread' && field !== 'wish') return false;
   return sentencesOf(said).some((one) => LIVING.test(one)) || (field === 'wish' && linesOf(said).some((one) => danger(`I want ${one}`) || danger(`I want to ${one}`) || danger(`я хочу ${one}`)));
 }
+
+/** My notes to myself for a hard day, the oldest first, without one that may mean I'm in danger: "I don't want to live anymore" is nothing to
+ * read back to me then. */
+export const notesForMe = (mine: Mine): [id: string, words: string][] => saidUnder(mine, 'self:').filter(([, words]) => !inDanger(words, 'other', mine));
 
 // ---------- what is kept apart ----------
 

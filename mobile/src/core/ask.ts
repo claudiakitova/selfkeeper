@@ -1441,6 +1441,8 @@ function across(own: string[], typed: string[], capital: boolean[]): { alts: Set
     if (short && (capital[n] || !short.capital)) for (const name of short.names) alts[n].add(stem(name));
     if (capital[n]) alts[n].add(otherAlphabet(said));
     for (const english of ru.meanings(said)) alts[n].add(stem(english)); // «познакомилась» also finds "Met"
+    const family = ru.FAMILY_RU.get(said); // "mom" also finds «Мама» of my contacts, as «мама» finds "Mom"
+    if (family) alts[n].add(stem(family[0]));
   });
   return { alts, fulls, places };
 }
@@ -2132,7 +2134,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
   const people = marks.gone.size || marks.maybe?.size
-    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), gone: (name: string) => goneSaid(marks, name) }
+    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });

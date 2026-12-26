@@ -296,6 +296,12 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     const theirs = /['’]s\s+\p{L}/u.test(lost);
     const who_ = theirs ? null : name ? tools.them : them([lost.replace(/^(?:my|the)\s+/iu, '')]);
     const evidence = who_ ? (tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, who_) && !ofAnother(entry.text, lost)) ?? tools.has(DEATH_WORDS, true).find((entry) => chatSaysDied(entry.text, who_))) : undefined;
+    // "Grandma died: Grandma Zoya. We were all there.": the name stands in the words under the title
+    const [kin, ...names] = lost.replace(/^(?:my|the)\s+/iu, '').split(/\s+/);
+    const other = !evidence && !name && !theirs && names.length && kinOf(kin) ? them([kin]) : null;
+    const inIt = (text: string, word: string) => { const said = new Set(ru.fold(text).split(/[^\p{L}\p{N}]+/u)); return formsOf(them([word])).some((form) => said.has(ru.fold(form))); };
+    const under = other ? tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, other) && !ofAnother(entry.text, kin) && names.every((word) => inIt(entry.text, word))) : undefined;
+    if (under) return answered(tools.phrase(under, russian), 'mine', [], []);
     if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
     if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);
     const last = name ? life.people.find((person) => person.name === name)?.last : null;

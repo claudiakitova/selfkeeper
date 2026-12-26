@@ -17,6 +17,7 @@ import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, wh
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
 import { firstDay } from './jobday.ts';
+import { jobNews } from './newnews.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { plans } from './moments.ts';
@@ -282,6 +283,13 @@ function linesAround({ life, files }: Known, month: string): { day: string; text
   });
 }
 
+/** Whether a line of mine says I left the job my data still thinks I have ("Lost my job at Lumen"), after the month it began. */
+function wroteILeft({ life, files, today }: Known, company: string, month: string): boolean {
+  const wrote = [...[...life.months.values()].flatMap(({ notes }) => notes.map(({ date, title, note }) => ({ day: date, text: note ? `${title}\n${note}` : title }))), ...[...files.diary.values()].flat().map(([day, text]) => ({ day, text }))];
+  const news = jobNews(wrote.filter(({ day }) => day && day <= today.slice(0, day.length)), company, month);
+  return !!news && !news.at;
+}
+
 /** Jobs: "Three years since I started at Lumen Studio", on the day a line of mine tells, as Ask says it (jobday.ts), or by the
  * month LinkedIn has. One I left counts only in round numbers. */
 function fromWork(known: Known, from: string, until: string, notes: Item[]): Item[] {
@@ -289,11 +297,13 @@ function fromWork(known: Known, from: string, until: string, notes: Item[]): Ite
   // what a note of mine says of that very month: its key begins with "since 2024-06"
   const noted = new Set(notes.flatMap(({ kind, key, why }) => (kind === 'since' && /(?<!\p{L})(?:started|began|joined|first day|job|work)(?!\p{L})/iu.test(why) ? [key.slice(6, 13)] : [])));
   const left = new Set([...files.work.values()].flat().flatMap(([, text]) => /^Left (.+)$/.exec(text)?.[1] ?? []));
+  const lost = (company: string, month: string) => !left.has(company) && wroteILeft(known, company, month);
   return [...files.work.values()].flat().flatMap(([month, text]): Item[] => {
     const at = /^Started as (.+) at (.+)$|^Started at (.+)$/.exec(text);
     const company = at?.[2] ?? at?.[3];
     if (!company || month.length < 7 || inCare(mine, month) || !fine(mine, company)) return [];
     const first = firstDay(month.slice(0, 7), company, linesAround(known, month.slice(0, 7)).filter(({ day }) => day.length === 10 && !inCare(mine, day)))?.day;
+    if (lost(company, month.slice(0, 7))) return []; // no day to be reminded of, after I wrote that I lost it
     return each(first ?? month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
       ...blank, key: `work ${company} ${day.slice(0, 7)}`, kind: 'work', day: first ? day : null, month: day.slice(0, 7), from: first ?? null, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
       why: `${files.read.has('LinkedIn positions') ? 'LinkedIn says' : 'My list of jobs says'} I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,

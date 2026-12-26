@@ -4,11 +4,12 @@
 // each name there opens its messages. Also "Change the name", under the name on a person's page. The rules are in
 // core/same.ts, the messages in core/said.ts.
 
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { inCare } from '../../core/chapters.ts';
+import { wayBack } from '../../core/mine.ts';
 import { count, joined, when } from '../../core/dates.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
@@ -18,6 +19,7 @@ import { chatWhere, chatWith, groupsWith } from '../../core/said.ts';
 import {
   alreadyNamed,
   askedByItself,
+  directlyJoined,
   joining,
   joiningAll,
   joins,
@@ -38,6 +40,7 @@ import {
   takeApart,
   worthAsking,
 } from '../../core/same.ts';
+import { DoneLine } from '../ahead/parts';
 import { goTo } from '../go';
 import { Avatar, Button, Card, Group, T } from '../kit';
 import { useLife } from '../LifeContext';
@@ -240,6 +243,8 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Person | null>(null);
+  const [done, setDone] = useState<{ name: string; undo: () => void } | null>(null);
+  useFocusEffect(useCallback(() => () => setDone(null), []));
   const here = person.name;
   const taken = useMemo(() => joins(mine), [mine]);
   // likely ones first, before I type: the pairs People would ask about that have this name
@@ -263,8 +268,11 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
     setPicked(null);
   };
   const join = (joined: string, kept: string) => {
-    for (const [key, words] of joining(mine, joined, kept)) setMine(key, words);
+    const words = joining(mine, joined, kept);
+    const back = wayBack(mine, words);
+    for (const [key, said] of words) setMine(key, said);
     close();
+    if (kept === here && picked) setDone({ name: chatName(picked), undo: () => (back.forEach(([key, said]) => setMine(key, said)), setDone(null)) });
     if (kept !== here) router.replace({ pathname: '/person/[name]', params: { name: kept } });
   };
   const list = query.trim() ? found : likely;
@@ -281,6 +289,7 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
       </Card>
     );
   }
+  if (done) return <DoneLine title={`One person now, with ${done.name}.`} detail={`What we wrote under both names is on this page.`} onUndo={done.undo} />;
   if (!open) return <QuietLink title="Combine with another name" label={`Combine ${chatName(person)} with another name in my chats`} onPress={() => setOpen(true)} />;
   return (
     <View style={{ gap: 10 }}>
@@ -306,17 +315,18 @@ export function Combine({ life, person }: { life: Life; person: Person }) {
 }
 
 /**
- * Low on a person's page: the names joined to this one, by me or by the readers, each with "These are two different people" (on a
- * group's page, groups).
+ * The names joined to this one, each with "These are two different people" (on a group's page, groups): the ones I joined under the
+ * name at the top of a person's page (`byMe`), where I look for the way back, the ones the readers joined low on it.
  */
-export function Combined({ person }: { person: Person }) {
+export function Combined({ person, byMe = false }: { person: Person; byMe?: boolean }) {
   const { files, mine, setMine, tryAgain } = useLife();
   const here = person.name;
   // a name I changed myself is not a second person: ChangeName has the way back
   const joinedHere = useMemo(() => {
     const was = namedHere(mine, here);
-    return otherNames(mine, files.renamed, here).filter((name) => !was.includes(name));
-  }, [mine, files.renamed, here]);
+    const joinedByMe = directlyJoined(mine, here);
+    return otherNames(mine, files.renamed, here).filter((name) => !was.includes(name) && joinedByMe.includes(name) === byMe);
+  }, [mine, files.renamed, here, byMe]);
   if (!joinedHere.length) return null;
   const part = (other: string) => {
     const { words, again } = takeApart(mine, files.renamed, other, here);
@@ -378,11 +388,21 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
     [here, pairs, mine, today, byName],
   );
   const question = oneQuestion(ask);
+  // what I answered just now stands in its place, with the way back, and the next pair waits until I ask for it or come again:
+  // two quick taps in one spot joined two pairs (Dec 26, 2026). Skip at the top puts the card away at once.
+  const [done, setDone] = useState<{ title: string; undo: () => void } | null>(null);
+  useFocusEffect(useCallback(() => () => setDone(null), []));
+  if (done) return <DoneLine title={done.title} onUndo={done.undo} also={question ? { title: 'Ask me about the next one', go: () => setDone(null) } : undefined} />;
   if (!question) return null;
   const { keep, join } = question;
   const people = [keep, ...join].map((name) => byName.get(name) as Person);
   const all = joined(people.map(chatName));
   const more = questionsIn(ask);
+  const says = (words: [string, string | null][], title: string | null) => {
+    const back = wayBack(mine, words);
+    for (const [key, said] of words) setMine(key, said);
+    if (title) setDone({ title, undo: () => (back.forEach(([key, said]) => setMine(key, said)), setDone(null)) });
+  };
 
   const card = (
     <Card style={{ gap: 10 }}>
@@ -396,10 +416,10 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
       <T kind="small" soft>
         {suggestWords({ keep, join: join[0] })}
       </T>
-      <Button title="Yes, the same" onPress={() => joiningAll(mine, join, keep).forEach(([k, words]) => setMine(k, words))} />
+      <Button title="Yes, the same" label={`Yes, ${all} are one person`} onPress={() => says(joiningAll(mine, join, keep), `${all} are one person now.`)} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => join.forEach((name) => setMine(notSameKey(keep, name), 'yes'))} />
-        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
+        <Button kind="outline" title="No" label={`No, ${all} are different people`} onPress={() => says(join.map((name) => [notSameKey(keep, name), 'yes']), `${all} stay apart.`)} />
+        <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => says(join.map((name) => [skipKey(keep, name), today]), atEnd ? `I won’t be asked about ${all} again.` : null)} />
       </View>
       <T kind="small" soft>
         {atEnd ? 'If I’m not sure, I skip them. I won’t be asked about them again.' : `Skip puts this question away for good.${more > 1 ? ' Other names wait at the end of this page.' : ''}`}

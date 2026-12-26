@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
 import { buildLife, type Person } from '../src/core/life.ts';
-import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
+import { mineKey, withMine, type Mine, wayBack } from '../src/core/mine.ts';
 import { alsoCalled, isClose, isGone, isOff, isQuiet, offPeople, phoneOf, whoIs } from '../src/core/people.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -180,6 +180,9 @@ test('one person with several names is one question, and one answer settles it',
   mine = apply(mine, joiningAll(mine, question!.join, question!.keep));
   assert.deepEqual([...joins(mine).values()], ['Leo', 'Leo', 'Leo']);
   assert.equal(mine[mineKey.personIs('Leo')], 'my partner');
+  // Undo puts every key back as it was
+  const before = withMine({}, mineKey.personIs('LinkedIn · Leo Hart'), 'my partner');
+  assert.deepEqual(apply(mine, wayBack(before, joiningAll(before, question!.join, question!.keep))), before);
   // two bare first names are never put together with a third
   assert.deepEqual(oneQuestion(likelyPairs([person('Anna Berg', 9), person('Anna', 3)])), { keep: 'Anna Berg', join: ['Anna'] });
   assert.equal(oneQuestion([]), null);

@@ -52,7 +52,7 @@ export default function Remembered() {
 
   return (
     <Screen padTop={false}>
-      <T soft>For someone who is no longer here. Their words and photos stay. Selfkeeper never suggests writing to them, and never brings up their birthday.</T>
+      <T soft>For someone who has died. Their words and photos stay. Selfkeeper never suggests writing to them, and never brings up their birthday.</T>
       {kept.length ? (
         <Group>
           {kept.map((name, i) => (
@@ -108,6 +108,9 @@ export default function Remembered() {
         <>
           <Section>Add someone</Section>
           <FindField value={query} onChange={setQuery} placeholder="Their name" />
+          <T kind="small" soft>
+            For someone living whom I’d rather not see here, their own page has “Don’t bring them up”.
+          </T>
           {found.length ? (
             <Group>
               {found.map((name, i) => (

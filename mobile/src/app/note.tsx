@@ -16,6 +16,7 @@ import { savedByMe } from '../core/planned.ts';
 import { SAMPLE_PERSON } from '../core/sample.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
+import { HelpAfter, useNeedsHelp } from '../ui/ask/HelpAfter';
 import { goTo } from '../ui/go';
 import { Button, Icon, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
@@ -130,13 +131,17 @@ export default function NoteEditor() {
     else router.replace('/(story)/story');
   };
 
-  // "Saved" stays a moment, then the screen closes by itself
+  // "Saved" stays a moment, then the screen closes by itself, unless the ways to reach a person now stand on it: only about these days,
+  // a memory from years ago is a memory
+  const says = `${title}\n${text}`;
+  const heavy = useNeedsHelp(says) && (noteDate(year, month, day) ?? '') >= today.slice(0, (noteDate(year, month, day) ?? '').length <= 4 ? 4 : 7);
   useEffect(() => {
     if (!saved) return;
+    if (heavy) return AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     const later = setTimeout(close, SAVED_FOR);
     return () => clearTimeout(later);
-  }, [saved]);
+  }, [saved, heavy]);
 
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
@@ -201,6 +206,7 @@ export default function NoteEditor() {
         <Stack.Screen options={{ title: 'Saved' }} />
         <Done words="Saved" />
         <T soft>{say.saved(saved)}</T>
+        {heavy ? <HelpAfter words={says} /> : null}
         <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );
@@ -282,7 +288,7 @@ export default function NoteEditor() {
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
-          I can leave and come back. My words will still be here.
+          {source === 'sample' ? 'I can leave and come back while the app is open.' : 'I can leave and come back. My words will still be here.'}
         </T>
         {existing ? (
           // apart from Save, so a slip of the thumb doesn't reach it; it still asks before deleting

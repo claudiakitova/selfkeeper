@@ -9,6 +9,7 @@ import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { countriesOf, withHome } from '../src/core/countries.ts';
 import type { Reply } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
+import { mineKey } from '../src/core/mine.ts';
 import { lifeSoFar } from '../src/core/moments.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -29,6 +30,15 @@ test('Ask and My life so far count the same countries', async () => {
   assert.equal(await say('How many countries have I been to?'), 'I went to 4 countries on my trips: Poland, Portugal, Turkey and Japan. With home, in Germany, that makes 5.');
   assert.equal(await say('Сколько стран я посетила?'), 'В моих поездках 4 страны: Польша, Португалия, Турция и Япония. Вместе с домом (Германия) их 5.');
   assert.equal(await say('How many countries did I visit in 2025?'), 'I went to 1 country on my trips in 2025: Japan.', 'one year is only its trips');
+});
+
+test('a trip that was none still leaves its country on my list, and both numbers are the list', async () => {
+  const trip = life.trips.find((one) => one.countries.includes('Turkey'))!;
+  const mine = { [mineKey.notSo('trip', trip.start)]: 'Istanbul' };
+  const less = buildLife(photos, [], [], towns, files, { homes: [], trips: life.trips.filter((one) => one.countries.includes('Turkey')).map((one) => one.start) });
+  assert.ok(!less.trips.some((one) => one.countries.includes('Turkey')));
+  assert.deepEqual([...countriesOf(less, mine).all].sort(), ['Germany', 'Japan', 'Poland', 'Portugal', 'Turkey']);
+  assert.equal(lifeSoFar(less, new Map(), mine)?.countries.length, 5);
 });
 
 test('home is added once, and only when the count is exact', () => {

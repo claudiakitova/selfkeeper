@@ -103,6 +103,20 @@ export function rolesAsked(question: string, mine: Mine): { role: string; at: nu
   });
 }
 
+/** The ones a line of mine about a loss may call by what they are to me and not by a name ("My husband died"), each with the forms it has
+ * there. Not a boss or a doctor: I may have had many. */
+const CLOSE_ONES: Record<string, string> = {
+  husband: 'husband hubby муж мужа мужу мужем', wife: 'wife жена жены жене жену женой', boyfriend: 'boyfriend bf', girlfriend: 'girlfriend gf', partner: 'partner партнер партнера',
+  fiancé: 'fiance fiancé жених жениха женихом невеста невесты невесту невестой', son: 'son сын сына сыну сыном сынок', daughter: 'daughter дочь дочери дочерью дочка дочки дочку',
+  cousin: 'cousin', nephew: 'nephew племянник племянника', niece: 'niece племянница племянницу', 'best friend': 'friend друг друга подруга подругу подруги',
+};
+/** What my words about someone say they are ("my husband, since 2019"), with the forms of the word; null for anyone else, and for an ex. */
+export function closeOne(words: string): { role: string; forms: string[] } | null {
+  const told = fold(words.split(/[,.;:(!?\n]/)[0].trim());
+  const found = roles.find(({ role, is }) => CLOSE_ONES[role] && is.test(told));
+  return found && !isEx(words) ? { role: found.role, forms: CLOSE_ONES[found.role].split(' ') } : null;
+}
+
 /** Whether my words about someone say they are an ex: "my ex-husband", «бывшая». */
 const FORMER = /бывш\p{L}* (?!муж|жен|парн|девуш)\p{L}/iu; // "бывший коллега" is a former anything, no ex
 export const isEx = (words: string): boolean => !FORMER.test(words) && roles.some(({ role, is }) => role === 'ex' && is.test(fold(words.split(/[,.;:(!?\n]/)[0].trim())));

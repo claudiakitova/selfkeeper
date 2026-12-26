@@ -132,6 +132,8 @@ MOVES = [{"day": day, "kind": kind, "text": text} for day, kind, text in (
     ("2018-05", "photos", "40 photos, taken in Paris (40)"),
     ("2023-02-01", "trip", "Trip to Bali (Indonesia), Feb 1–12, 2023, 12 days, 80 photos"),
     ("2026-11-03", "my note", "Уволили из «Севера»: Закрыли весь отдел."),
+    ("2019-02", "LinkedIn", "Started as Дизайнер at Северная верфь"),
+    ("2012-02-01", "person", "Мама: first message Feb 1, 2012, last message Dec 4, 2026, 5,113 messages"),
 )]
 SAID_MOVES = {
     "когда я переехала в Тбилиси": "Я переехала в Тбилиси в апреле 2022 года.",
@@ -146,6 +148,17 @@ SAID_MOVES = {
     "какой был худший год": None,
     "what was my best year": None,
     "когда меня уволили": "3 ноября 2026, из моей заметки: «Уволили из «Севера»: Закрыли весь отдел».",
+    "when did I live in Tbilisi": "I lived in Tbilisi from April 2022 to August 2024.",
+    "what years did I live in Saint Petersburg": "I lived in Saint Petersburg from August 2012 to March 2022, then in Saint Petersburg since September 2024.",
+    "when did I live in Paris": None,
+    "когда я жила в Тбилиси": "С апреля 2022 по август 2024 мой дом был в Тбилиси.",
+    "с какого года я живу в Питере": "С августа 2012 по март 2022 мой дом был в Санкт-Петербурге; с сентября 2024 года я живу в Санкт-Петербурге.",
+    "when did I work at Studio North": "LinkedIn says I worked at Studio North as Designer from Sep 2017 to Jan 2019.",
+    "what was my job at Studio North": "LinkedIn says I worked at Studio North as Designer from Sep 2017 to Jan 2019.",
+    "кем я работаю в Северной верфи": "По LinkedIn, Северная верфь: Дизайнер, с февраля 2019 года.",
+    "кем я работала в Газпроме": None,
+    "how many messages with Mom": "Мама and I wrote 5,113 messages to each other.",
+    "when did I last write to my mom": "The last message between Мама and me was on Dec 4, 2026.",
 }
 PLACE_IN = {
     "Saint Petersburg": "в Санкт-Петербурге",

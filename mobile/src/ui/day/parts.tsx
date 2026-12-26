@@ -10,6 +10,7 @@ import type { Reply } from '../../core/day.ts';
 import type { Note } from '../../core/life.ts';
 import { mineKey, said } from '../../core/mine.ts';
 import { DoneLine } from '../ahead/parts';
+import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
 import { Button, Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
@@ -92,6 +93,7 @@ export function MyLine({ day, today }: { day: string; today: string }) {
   return (
     <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
       <T>{line}</T>
+      {day === today ? <HelpAfter words={line} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
         <Button title="Change it" kind="quiet" onPress={field.start} />
         <Button title="Take it off" kind="quiet" onPress={() => put('')} />

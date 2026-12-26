@@ -15,6 +15,7 @@ import {
   keptTotal,
   leftOutLines,
   meToday,
+  calledMe,
   myName,
   nextWords,
   personRowLine,
@@ -45,6 +46,10 @@ test('the name on Me: the one I typed, else the one worked out from my chats, el
   assert.equal(myName([], files.me), 'Irene Brooks');
   assert.equal(myName([], ['irene', 'irene brooks']), 'Irene Brooks');
   assert.equal(myName([], []), null);
+  // on the page I am called what I typed, and by my first name when it is the full one my chats have
+  assert.equal(calledMe('Mary Ann', 'Mary Ann', files.me), 'Mary Ann');
+  assert.equal(calledMe('irene brooks', 'irene brooks', files.me), 'irene');
+  assert.equal(calledMe('', 'Irene Brooks', files.me), 'Irene');
   assert.equal(initials('Irene Brooks'), 'IB');
   assert.equal(initials('Leo'), 'L');
 });

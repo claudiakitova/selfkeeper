@@ -17,7 +17,7 @@
 // Phone-only.
 
 import { addDays, pad } from './dates.ts';
-import { kinOf, relationOf } from './kin.ts';
+import { closeOne, kinOf, relationOf } from './kin.ts';
 import type { Life, Note, Person } from './life.ts';
 import { diedSo, partedSo, WAS_FOUND } from './lostwords.ts';
 import { mineKey, said, type Mine } from './mine.ts';
@@ -891,6 +891,8 @@ function whoDied(life: Life, mine: Mine, all: Said[]): (day: string) => boolean 
     return marked.some(near) || all.some((lines) => lines.deaths.some((one) => near(one.day) && hasName(lines, one)));
   };
 }
+/** "Anna's husband", "her son", «У Ани умер муж»: somebody else's. */
+const A_THEIRS = /(?<!\p{L})(?:(?:her|his|their|your|\p{L}+['’]s) (?:\p{L}+ )?(?:husband|hubby|wife|boyfriend|girlfriend|partner|fianc|son|daughter|cousin|nephew|niece|best friend)|(?:[Уу] (?!меня|нас)\p{L}+|[Ее][её]|[Ее]го|[Ии]х) (?:\p{L}+ ){0,3}(?:муж|жен|сын|доч|партн|жених|невест|племянн|друг|подруг))/iu;
 /** Together again, by a later note with their name: "Moved in with Tom", "Tom and I are back together". */
 const again = (line: Line, called: string[][], loves: () => Loves): boolean => loves().all.some(({ day, title, names }) => day > line.day && TOGETHER.test(title) && share(names, called.map(([first]) => first)));
 
@@ -903,7 +905,7 @@ const again = (line: Line, called: string[][], loves: () => Loves): boolean => l
  * three people away, none of them does. Without these limits twenty years of poems and old sorrows left a page with nobody on it. A
  * name too many I can answer with "They passed away"; that a friend is missing from a page I would never notice.
  */
-function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: written }: Had, hurting: Set<string>): Map<string, 'died' | 'over'> {
+function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: written }: Had, hurting: Set<string>, noted: Map<string, string>): Map<string, 'died' | 'over'> {
   const out = new Map<string, 'died' | 'over'>();
   const end = life.people.reduce((day, { last, group }) => (!group && last > day ? last : day), '');
   if (!end) return out; // no chats: nobody to bring up
@@ -935,6 +937,11 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
   const mark = ({ person }: Known, as: 'died' | 'over') => {
     if (out.get(person.name) !== 'died' && !said(mine, mineKey.personMayComeUp(person.name))) out.set(person.name, as);
   };
+  /** The day I wrote a line that says they died, the first one, for their page to ask with; `role` when it called them only "my husband". */
+  const wrote = ({ person }: Known, { day }: Death, role = '') => {
+    const had = noted.get(person.name);
+    if (!had || day < had.split('|')[0]) noted.set(person.name, `${day}|${role}`);
+  };
   /** We wrote most then, or last. */
   const nearest = (some: Known[], day: string) => [...some].sort((a, b) => Number(wereClose(life, b.person, day)) - Number(wereClose(life, a.person, day)) || (a.person.last < b.person.last ? 1 : -1));
 
@@ -951,11 +958,32 @@ function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: writt
       for (const death of found?.hints ?? []) put(hints, death, one);
     }
   }
+  // "My husband died": whoever I call that on their page, or, when I call nobody that, the one I moved in with or married, if I didn't say
+  // who they are
+  const roles = new Map<string, { forms: string[]; some: Known[]; as: 'died' | 'over' }>();
+  for (const one of known) {
+    const close = one.words ? closeOne(one.words) : null;
+    if (close) roles.set(close.role, { forms: close.forms, some: [...(roles.get(close.role)?.some ?? []), one], as: 'died' });
+  }
+  const [mostly] = known.filter((one) => !one.words && loves().partners.some(([first, last]) => one.called.some(([word, ...rest]) => alike(first, word) && (!last || !rest.length || rest.some((other) => alike(last, other)))))).sort((a, b) => b.person.messages - a.person.messages);
+  if (mostly) for (const words of ['husband', 'wife', 'boyfriend', 'girlfriend', 'partner', 'fiance']) {
+    const close = closeOne(words);
+    if (close && !roles.has(close.role)) roles.set(close.role, { forms: close.forms, some: [mostly], as: 'over' });
+  }
+  for (const lines of all) for (const [role, { forms, some, as }] of roles) for (const death of deathsOf(lines, forms)?.sure ?? []) {
+    if (death.post || A_THEIRS.test(death.near) || (role === 'best friend' && !/best friend|лучш/iu.test(death.near))) continue;
+    for (const one of some) if (one.person.last <= addDays(endOf(death.day), SOON)) {
+      mark(one, as);
+      wrote(one, death, role);
+    }
+  }
   for (const [death, some] of sure) {
     const until = addDays(endOf(death.day), SOON);
     const silent = some.filter(({ person }) => person.last <= until); // who wrote long after that line is another one
-    for (const one of silent) if (one.kin) mark(one, 'died');
-    for (const one of nearest(silent.filter(({ kin }) => !kin), endOf(death.day)).slice(0, SAME_NAME)) mark(one, 'died');
+    for (const one of [...silent.filter(({ kin }) => kin), ...nearest(silent.filter(({ kin }) => !kin), endOf(death.day)).slice(0, SAME_NAME)]) {
+      mark(one, 'died');
+      wrote(one, death);
+    }
   }
   for (const [death, some] of hints) {
     for (const one of some.filter(({ kin }) => kin).filter(silentAround(death, FAMILY_BEFORE, AFTER, quiet))) mark(one, 'died');
@@ -1063,7 +1091,9 @@ export function withDied(mine: Mine, life: Life, files: Pick<FileLife, 'replies'
     const out: Mine = {};
     if (now.own.deaths.length || now.own.parted.length || now.typed.deaths.length || now.typed.parted.length || now.own.hurts.length || now.typed.hurts.length || / (?:late|died|passed)|покойн|умер|не стало/iu.test(of)) {
       const hurting = new Set<string>();
-      for (const [name, lost] of lostIn(life, mine, now, hurting)) out[maybeGoneKey(name)] = lost;
+      const noted = new Map<string, string>();
+      for (const [name, lost] of lostIn(life, mine, now, hurting, noted)) out[maybeGoneKey(name)] = lost;
+      for (const [name, line] of noted) if (out[maybeGoneKey(name)]) out[`${NOTED}${name}`] = line;
       for (const name of hurting) out[`${HURTS_ME}${name}`] = 'yes';
     }
     now.marks = { of, out };
@@ -1091,6 +1121,14 @@ export const lostBy = (mine: Mine, name: string): 'died' | 'over' | null => {
   const words = said(mine, maybeGoneKey(name));
   return words === 'died' || words === 'over' ? words : null;
 };
+
+const NOTED = 'wrotegone:'; // never kept, as the other marks of withDied
+/** The day I wrote that they died, and what I called them there when it wasn't by name ("my husband"); null when no line of mine says it, or I
+ * said on their page that it isn't so. */
+export function wroteTheyDied(mine: Mine, name: string): { day: string; role: string | null } | null {
+  const [day, role] = said(mine, `${NOTED}${name}`)?.split('|') ?? [];
+  return day ? { day, role: role || null } : null;
+}
 
 // ---------- was there a death lately ----------
 

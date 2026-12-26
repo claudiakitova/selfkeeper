@@ -105,7 +105,7 @@ export default function MyYear() {
                 <T kind="subheading">{what}</T>
                 <T kind="small" soft>{onDay(near.date, year)}</T>
               </View>
-              {near.date.birthday && near.date.person ? <Avatar name={near.date.person} size={64} /> : <IconTile name={near.date.birthday ? 'cake' : near.date.kind === 'trip' ? 'trip' : 'heart'} tint={near.date.kind === 'trip' ? 'trip' : 'people'} size={64} />}
+              {near.date.birthday && near.date.person ? <Avatar name={near.date.person} size={64} /> : <IconTile name={near.date.birthday ? 'cake' : near.date.kind === 'trip' ? 'trip' : ['plan', 'calendar'].includes(near.date.kind) ? 'calendar' : 'heart'} tint={near.date.kind === 'trip' ? 'trip' : ['plan', 'calendar'].includes(near.date.kind) ? 'place' : 'people'} size={64} />}
             </View>
             {told.top ? <T kind="small">{told.top.short}</T> : null}
           </View>

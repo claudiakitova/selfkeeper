@@ -211,6 +211,19 @@ export function goneLine(person: Named, whenSaid: string | null): string {
   return `${first} passed away ${AT.test(words) ? words : `${A_DAY.test(words) ? 'on' : 'in'} ${words}`}.`;
 }
 
+/** What the page of someone asks after I wrote that they died, while I marked nothing: "On Nov 21, 2026 I wrote that Leo died.", or that my
+ * husband did, when that is all the line says. */
+export function askGone(person: Named, wrote: { day: string; role: string | null }): { said: string; ask: string; yes: string; no: string } {
+  const first = firstName(person);
+  const on = wrote.day.length === 10 ? 'On' : 'In';
+  return {
+    said: `${on} ${when(wrote.day)} I wrote that ${wrote.role ? `my ${wrote.role}` : first} died.`,
+    ask: wrote.role ? `Was that ${first}?` : `Keep ${first} with the people I remember?`,
+    yes: `Yes, ${first} has passed away`,
+    no: `No, not ${first}`,
+  };
+}
+
 /**
  * The words around who someone is to me, in the right tense: "Who is Anna to me?" for someone living, "Who was Grandpa
  * to me?" once I said he has died, as the question card already asks it. `ask` is the link and the field's heading,
@@ -241,7 +254,7 @@ export function diedWords(): { back: string; ask: string; field: string; example
     ask: 'When it was, in my words, if I want to say.',
     field: 'When it was, if I want to say',
     example: 'For example, March 2024',
-    save: 'Keep them here',
+    save: 'Yes, they have passed away',
     change: 'Save when it was',
   };
 }
@@ -525,11 +538,10 @@ export function whenWeTalked(
   months: MonthCount[],
   mine: Mine,
 ): { line: string; fold: boolean; detail: string; years: YearCount[]; months: MonthCount[] } {
-  if (isGone(mine, person.name)) return { line: talkedLine(person, true), fold: false, detail: '', years: [], months: [] };
   const shownYears = years.filter((y) => !inCare(mine, y.year));
   const shownMonths = months.filter((m) => !inCare(mine, m.month));
   return {
-    line: talkedLine(person, false),
+    line: talkedLine(person, isGone(mine, person.name)),
     fold: shownYears.length > 0,
     detail: shownMonths.length ? 'Messages each year, and our busiest months' : 'Messages each year',
     years: shownYears,

@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { offNow, readPeople } from '../src/core/ahead-people.ts';
 import { sureDates } from '../src/core/coming.ts';
 import { COMES_UP, comesUp, dateId, dateOff, datesOff, dayOff, daysOff, fromCalendar, setComesUp, setDateOff, setDayOff } from '../src/core/comesup.ts';
-import { hiddenThings } from '../src/core/hidden.ts';
+import { hiddenElsewhere, hiddenThings } from '../src/core/hidden.ts';
 import { letGo } from '../src/core/letgo.ts';
 import { buildLife } from '../src/core/life.ts';
 import { meCard } from '../src/core/me-ahead.ts';
@@ -147,6 +147,20 @@ test('everything I hid is in one list, and each comes back with its own marks', 
   assert.deepEqual(hiddenThings(back, asks), []);
   assert.deepEqual(questionById(question.id, asks, back)?.words, question.words);
   assert.ok(back[mineKey.personGone('Grandpa')] && back[mineKey.part('chore', 'k1', 'text')], 'nothing else is taken away');
+});
+
+test('a memory I hid is known by how it begins, and pages with a list of their own are named', () => {
+  const [hid] = hiddenThings(keep({}, [setDayOff('2021-01-05', true, 'Is the poster ready?')]), askLife(life, []));
+  assert.equal(hid.detail, 'A memory: Is the poster ready?');
+  assert.deepEqual(hiddenElsewhere({}), []);
+  const mine = keep({}, [
+    [mineKey.care('2023'), 'The year Grandpa died'], [mineKey.care('2021-03'), 'yes'],
+    ['good-not:k', 'Berlin'], ['think-not:k', 'I love rain'], [mineKey.part('town', 'Sintra', 'off'), 'yes'], [mineKey.part('land', 'Spain', 'off'), 'yes'],
+  ]);
+  assert.deepEqual(hiddenElsewhere(mine).map(({ title, detail, to }) => [title, detail, to]), [
+    ['2023', 'I handle it with care', '/year/2023'], ['Mar 2021', 'I handle it with care', '/month/2021-03'],
+    ['Something good', '1 thing I took out', '/good'], ['How I think', '1 line I took out', '/think'], ['Countries and towns', '2 names I took off', '/countries'],
+  ]);
 });
 
 test('Ask knows where things are stopped, and where what I hid is', () => {

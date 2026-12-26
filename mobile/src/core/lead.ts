@@ -19,7 +19,8 @@ import { addDays, joined, when } from './dates.ts';
 import type { DayView } from './day.ts';
 import { telLink } from './call.ts';
 import type { Life, Person } from './life.ts';
-import { mineKey, said, saidUnder, type Mine } from './mine.ts';
+import { notesForMe } from './ahead-me.ts';
+import { mineKey, said, type Mine } from './mine.ts';
 import { moodSaid, moodsOf } from './moods.ts';
 import { firstOf, wordOf } from './names.ts';
 import { lineRu } from './linesru.ts';
@@ -66,7 +67,7 @@ export type LeadLife = {
   months?: Life['months'];
   homes?: Life['homes'];
   /** my name, the year I was born and the lines about me as Me shows them (`linesRu`: as a Russian question hears them); mine first; `guessed` when what is said of them isn't all typed by me */
-  me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean; /** a new home and a new job I wrote about, newer than what my data knows */ news?: { home: Wrote | null; work: Wrote | null } };
+  me?: { name: string | null; born: string | null; lines: string[]; linesRu?: string[]; guessed: boolean; /** a new home and a new job I wrote about, newer than what my data knows */ news?: { home: Wrote | null; work: (Wrote & { at: string | null }) | null } };
   /** my books and shows, with a date and without (known.ts: titlesOf) */
   titles?: Titles;
   pairs: Pair[];
@@ -147,7 +148,7 @@ export type Reply =
    * people I can call, a number I typed before one from my contacts; `near` are people I could write to when no one has one */
   | { kind: 'help'; call: { name: string; number: string }[]; near: string[]; /** someone hurts me: nobody of mine is named, and the lines are for that */ hurt?: true; /** it can't wait: the emergency numbers come first */ now?: true }
   /** a feeling or a name alone: one kind line (theirs, or a note of mine), and the people I could write to */
-  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** only the name of someone who left me was typed (asked.ts) */ who?: string; /** who waits for a word from me after a long silence (ahead-people.ts) */ silent?: { name: string; title: string; detail: string }; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true; /** whose page has what is left of them to look at (seethem.ts) */ person?: string };
+  | { kind: 'held'; quote: Quote | null; note: string | null; writeTo: string[]; open?: boolean; /** only the name of someone who left me was typed (asked.ts) */ who?: string; /** who waits for a word from me after a long silence (ahead-people.ts) */ silent?: { name: string; title: string; detail: string }; /** hard news I told: one kind sentence, and nothing brought up beside it */ say?: string; /** what my own past says to it, above the kind line (dark.ts) */ past?: string; /** the way to a person now stays near */ urgent?: true; /** whose page has what is left of them to look at (seethem.ts) */ person?: string; /** hard news as I typed it, for a note of mine: Ask keeps nothing by itself */ write?: string };
 
 /** An answer of at most this many words is said whole; a longer counted sentence is said by its most fitting part. */
 export const SHORT = 25;
@@ -585,7 +586,7 @@ export const hardNews = (given: string): boolean => HARD_NEWS.some((one) => one.
 /** What hard news gets when nothing of mine tells of it: one sentence, my own note for such a day, and who I could write
  * to, behind a button and without the one it is about. No old line and no photo: they may be of the very same person. */
 export function heavyDay(given: string, life: LeadLife, marks: Marks, but: string | null = null): Extract<Reply, { kind: 'held' }> {
-  const notes = saidUnder(life.mine, 'self:');
+  const notes = notesForMe(life.mine);
   return { kind: 'held', quote: null, note: notes.length ? notes[notes.length - 1][1] : null, writeTo: writeTo(life, marks, 4).filter((name) => name !== but).slice(0, 3), say: helpWords(inRussian(given)).alone };
 }
 
@@ -765,7 +766,7 @@ export const comfort = (life: LeadLife, marks: Marks): Extract<Reply, { kind: 'h
 /** Something to hold on a hard day: a note I wrote myself for a day like this, the newest first, else a kind line someone wrote me.
  * Asked again it is the next one, my notes before the lines, until each was shown. */
 export function holding(life: LeadLife, marks: Marks): { quote: Quote | null; note: string | null } {
-  const notes = saidUnder(life.mine, 'self:').map(([day, words]) => ({ day, said: words, note: true as const })).reverse();
+  const notes = notesForMe(life.mine).map(([day, words]) => ({ day, said: words, note: true as const })).reverse();
   const next = nextOf<Quote | (typeof notes)[number]>(life.told, [...notes, ...kindLines(life, marks)], lineKey);
   if (!next) return { quote: null, note: null };
   return 'note' in next ? { quote: null, note: next.said } : { quote: next, note: null };

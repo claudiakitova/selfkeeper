@@ -6,7 +6,7 @@ import { asksBeen, landsOn, listChanged, saidBeen, type BeenLife } from './been.
 import { count, joined } from './dates.ts';
 import type { Reply } from './lead.ts';
 import { homeRuns } from './life.ts';
-import type { Mine } from './mine.ts';
+import { mineKey, saidUnder, type Mine } from './mine.ts';
 import * as ru from './words.ts';
 
 export type Countries = { home: string[]; trips: string[]; /** each once, home first */ all: string[]; /** I changed the list on My story (been.ts), and `all` is that list */ changed?: boolean; /** what my list says to "Have I been to France?" */ been?: (question: string) => string | null };
@@ -15,7 +15,8 @@ export function countriesOf(life: BeenLife, mine: Mine = {}): Countries {
   const each = (names: string[]) => [...new Set(names.filter(Boolean))];
   const home = each(homeRuns(life.homes).map((run) => life.countryOf(run.place)));
   const trips = each(life.trips.flatMap((trip) => trip.countries));
-  return listChanged(mine) ? { home, trips, all: landsOn(life, mine), changed: true, been: (question) => saidBeen(question, life, mine) } : { home, trips, all: each([...home, ...trips]) };
+  // a trip I said was none still leaves its country on my list: the number is the list's then
+  return listChanged(mine) || saidUnder(mine, mineKey.notSo('trip', '')).length ? { home, trips, all: landsOn(life, mine), changed: true, been: (question) => saidBeen(question, life, mine) } : { home, trips, all: each([...home, ...trips]) };
 }
 
 /** My own list, once I changed it: Ask says that one, not only the countries of my trips. */

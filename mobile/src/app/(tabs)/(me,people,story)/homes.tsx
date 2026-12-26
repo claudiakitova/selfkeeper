@@ -41,6 +41,8 @@ export default function Homes() {
   const said = [...homes.map(({ place }) => place), ...files.toldHomes.map(([place]) => place)];
   const guessed = (town: string) => !said.some((place) => place === town || townAmong(place, [town]));
   const never = saidUnder(mine, mineKey.notSo('home', '')).map(([town]) => town);
+  // I said a town wasn't my home, and nothing says where I lived then
+  const unknown = never.length > 0 && !!life && [...life.months].some(([month, view]) => view.photos > 0 && !life.homes.has(month));
   const wrote = useMemo(() => wroteOf(notes, files), [notes, files]);
   const news = useMemo(() => newsAbout({ life, work: null, wrote, today }).home, [life, wrote, today]);
 
@@ -159,7 +161,7 @@ export default function Homes() {
             ))
           ) : (
             <T kind="small" soft>
-              {never.length ? 'No other guess: my photos don’t show another home.' : 'No guess yet: it needs photos with places from three months or more in one town.'}
+              {never.length ? 'No other guess: my photos don’t keep coming back to another town.' : 'No guess yet: it needs photos with places from three months or more in one town.'}
             </T>
           )}
           <T kind="tiny" soft>
@@ -173,9 +175,17 @@ export default function Homes() {
               <T kind="subheading">Not my home</T>
             </View>
             {never.map((town, i) => (
-              <BackRow key={town} title={town} detail="Time there counts as a trip" back="It was my home" last={i === never.length - 1} onPress={() => setMine(mineKey.notSo('home', town), null)} />
+              <BackRow key={town} title={town} detail={unknown ? 'Then where did I live?' : 'Time there counts as a trip'} back="It was my home" last={i === never.length - 1} onPress={() => setMine(mineKey.notSo('home', town), null)} />
             ))}
           </Card>
+        ) : null}
+        {unknown && !adding ? (
+          <>
+            <T kind="small" soft>
+              I don’t know where I lived then until I say it. My trips stay as they were.
+            </T>
+            <Button title="Say where I lived" kind="outline" onPress={() => setOpen(true)} />
+          </>
         ) : null}
       </Screen>
     </>

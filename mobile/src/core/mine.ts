@@ -128,3 +128,7 @@ export function withMine(mine: Mine, key: string, words: string | null): Mine {
   else delete next[key];
   return next;
 }
+
+/** What to write to take back what I am about to write: every key as it is now. */
+export const wayBack = (mine: Mine, words: readonly (readonly [string, string | null])[]): [string, string | null][] =>
+  [...new Set(words.map(([key]) => key))].map((key) => [key, mine[key] ?? null]);

@@ -10,7 +10,7 @@ import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, 
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
-import { nameless } from './names.ts';
+import { firstOf, nameless } from './names.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
 import { SECOND_FILE, type Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -31,6 +31,13 @@ export function myName(typed: string[], known: Iterable<string> = []): string | 
   const found = [...known].map((name) => name.trim()).filter(Boolean);
   const best = found.find((name) => name.includes(' ')) ?? found[0];
   return best ? capitalized(best) : null;
+}
+
+/** What the top of Me and A hard day call me: a name I typed stands as I typed it ("Mary Ann"), unless it is the full name my chats
+ * have, which is said by its first word, like the ones Selfkeeper works out ("Irene Brooks" → "Irene"). */
+export function calledMe(typed: string, name: string, known: Iterable<string> = []): string {
+  const mine = typed.trim();
+  return mine && ![...known].some((one) => one.trim().toLowerCase() === mine.toLowerCase()) ? mine : firstOf(name);
 }
 
 /** "Irene Brooks" → "IB", "Leo" → "L". */
