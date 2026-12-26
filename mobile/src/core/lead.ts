@@ -31,7 +31,7 @@ import type { Sure } from './coming.ts';
 import type { Countries } from './countries.ts';
 import type { ToCome } from './future.ts';
 import type { KeptKind } from './me.ts';
-import { aboutTheApp, asksForHelpNow, whatTheyHad } from './theapp.ts';
+import { aboutTheApp, lastSaved, asksForHelpNow, whatTheyHad } from './theapp.ts';
 import type { Ahead, Ends, Guess } from './ahead.ts';
 import { readSaid, type Moment } from './said.ts';
 import { lostBy } from './over.ts';
@@ -103,6 +103,8 @@ export type LeadLife = {
   heldUp?: (month: string) => Held;
   /** an Android phone, for the words about its backup (theapp.ts) */
   android?: boolean;
+  /** when I last saved what I typed as a file on this phone, null when I never did, and whether anything is new since (typed.ts) */
+  saved?: () => { on: string | null; fresh: boolean };
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
   kept?: () => KeptKind[];
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
@@ -1048,7 +1050,7 @@ function quotes(sentence: string, entry: Entry): boolean {
  * something I may have forgotten, a question about Selfkeeper itself, and a feeling, which is held. */
 export function leadAtOnce(given: string, life: LeadLife, marks: Marks): Reply | null {
   if (danger(given) || aboutLiving(given) || asksForHelpNow(given)) return helpWith(given, life, marks);
-  const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
+  const told = letGo(given, life.people, life.mine) ?? atOnce(given, life, marks, () => ownOf(life.found), phrase) ?? (life.saved ? lastSaved(given, life.saved) : null) ?? aboutTheApp(given, life.android, life.today) ?? (life.kept ? whatTheyHad(given, life.kept) : null);
   if (told) return told;
   if (feelsNow(given)) return heavyDay(given, life, marks);
   return isFeeling(given) ? { kind: 'held', ...holding(life, marks), writeTo: writeTo(life, marks) } : null;

@@ -13,7 +13,7 @@ import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { lived } from '../core/planned.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
-import { sampleFromJson, sampleMine } from '../core/sample.ts';
+import { SAMPLE_SAVED, sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
@@ -49,7 +49,7 @@ import { withoutCopies } from '../core/markof.ts';
 import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
 import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
-import { withTyped, type Typed } from '../core/typed.ts';
+import { withTyped, type Saved, type Typed } from '../core/typed.ts';
 import { tellPhone } from '../data/remind';
 import { loadTowns } from '../data/towns';
 import { typedIn } from '../data/typed';
@@ -87,7 +87,7 @@ type Settings = { source: Source | null; photos: boolean; me: string[]; library?
  * adding newer data, and until when (core/renew.ts). `opened` is the service whose page I went to from here to ask for a
  * copy, until I'm asked whether I did: kept, since the phone may close the app while I'm in the browser. `opens` counts
  * the times I opened the app or came back to it, so Today has someone else and another question each time. */
-type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number; tapped: string[] };
+type Prefs = { look: Look; newestFirst: boolean; lock: boolean; name: string; ownWords: { of: string; lines: string[] } | null; later: PutOff; opened: string | null; opens: number; tapped: string[]; saved: Saved | null };
 /** Away for less than this, I didn't really leave: Today stays as it was. */
 const AWAY = 60_000;
 /** A photo as it's kept on the phone: [id, day, lat, lon, place]. */
@@ -174,6 +174,8 @@ type Value = {
   fromFiles: FileLife;
   /** everything I typed, as it is kept, for a file of my own (core/typed.ts) */
   typed: Typed;
+  /** when I last saved it as a file on this phone; the made-up life has a day of its own */
+  saved: Saved | null;
   saveNote: (note: Note) => void;
   deleteNote: (id: string) => void;
   saveHome: (home: Home) => void;
@@ -231,7 +233,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const readWithout = useRef(''); // what the files were last read without
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
-  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] }); // oldest first, like Claudia's timeline
+  const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [], saved: null }); // oldest first, like Claudia's timeline
   const prefsNow = useRef(prefs);
   const { phone, from: fromPhone, shortcuts, start: startPhone, refresh: refreshPhone, forget: forgetPhone } = usePhone();
 
@@ -403,6 +405,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         opened: typeof looks.opened === 'string' ? looks.opened : null,
         opens: typeof looks.opens === 'number' ? looks.opens + 1 : 0,
         tapped: Array.isArray(looks.tapped) ? looks.tapped.map(String) : [],
+        saved: looks.saved && typeof looks.saved.on === 'string' ? { on: looks.saved.on, print: String(looks.saved.print) } : null,
       };
       prefsNow.current = chosen;
       setPrefs(chosen);
@@ -861,7 +864,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     clearShared();
     forgetPhone();
     // how the app looks and its lock stay; my name and my own sentences are part of what is forgotten
-    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [] };
+    prefsNow.current = { ...prefsNow.current, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [], saved: null };
     setPrefs(prefsNow.current);
     await save('prefs', prefsNow.current);
     setSettings({ source: null, photos: false, me: [] });
@@ -888,6 +891,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     [checklist, words],
   );
 
+  const typed = useMemo((): Typed => ({ mine: words, notes: keptNotes, homes, name: prefs.name }), [words, keptNotes, homes, prefs.name]);
+
   const value: Value = {
     mode,
     source: settings.source,
@@ -911,7 +916,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setMine,
     takeOut,
     fromFiles,
-    typed: { mine: words, notes: keptNotes, homes, name: prefs.name },
+    typed,
+    saved: sample ? SAMPLE_SAVED : prefs.saved,
     problem,
     canReadPhotos,
     canAddFiles: Platform.OS !== 'web',

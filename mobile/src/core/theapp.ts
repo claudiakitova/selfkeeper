@@ -7,11 +7,11 @@
 // Phone only, like the pages behind the buttons.
 
 import { yearComing } from './coming.ts';
-import { joined } from './dates.ts';
+import { joined, when } from './dates.ts';
 import type { Reply } from './lead.ts';
 import type { KeptKind } from './me.ts';
 import { SOURCES } from './sources.ts';
-import { isCyrillic } from './words.ts';
+import { dayLabel, isCyrillic } from './words.ts';
 
 type Answered = Extract<Reply, { kind: 'answer' }>;
 const whole = (...patterns: string[]) => new RegExp(`^(?:${patterns.join('|')})$`, 'u');
@@ -328,6 +328,30 @@ export function whatTheyHad(question: string, kept: () => KeptKind[]): Answered 
     `По крайней мере это было в моей копии из ${names.join(' и ')}. ${mine.map(lineRu).map((one) => one[0].toUpperCase() + one.slice(1)).join('. ')}.`,
     'kept',
   );
+}
+
+const MY_FILE = `(?:it|this|everything|all of it|(?:my |the )?(?:file|backup|copy|words|notes|lines|data|stuff)|my selfkeeper(?: file)?|what (?:i|i've|i have) (?:typed|wrote|written)|(?:everything|all) (?:i|i've|i have) (?:typed|wrote|written))${HERE}`;
+const SAVED = whole(
+  `when did i (?:last |most recently )?(?:save|back up|export) ${MY_FILE}(?: (?:as|to|in) (?:a |the |my )?files?)?(?: last| the last time)?`, `when did i (?:last )?back ${MY_FILE} up(?: last| the last time)?`, `when (?:did i last|have i last|was the last time i) (?:save|saved|back up|backed up|export|exported)(?: ${MY_FILE})?(?: (?:as|to|in) (?:a |the |my )?files?)?`,
+  `when (?:was|is) (?:my|the) (?:last|latest|most recent) (?:backup|save|saved file|saved copy|copy|export)${HERE}`, `when was ${MY_FILE} (?:last )?(?:saved|backed up|exported)(?: last)?`,
+  `(?:did i|have i)(?: ever| already)? (?:save|saved|back up|backed up|export|exported) ${MY_FILE}(?: (?:as|to|in) (?:a |the |my )?files?)?(?: yet| already| lately| recently)?`, `(?:is|are) ${MY_FILE} (?:saved|backed up)(?: (?:as|to|in) (?:a |the |my )?files?)?(?: yet| already)?`,
+  `когда (?:я )?(?:в )?(?:последний раз )?(?:сохранял|экспортировал|копировал)а? (?:(?:мой |свой |этот )?файл|копию|все|всё|то что (?:я )?(?:здесь )?(?:писала?|написала?)|(?:мои |свои )?(?:записи|заметки|данные))(?: в файл| файлом)?(?: (?:в )?последний раз)?`,
+  `когда (?:был[аио]? )?(?:последн(?:яя|ее|ий) )(?:копия|сохранение|файл|экспорт)(?: был[аио]?)?`, `(?:я )?(?:уже )?(?:сохранил|сохранял)а?(?: ли)?(?: я)? (?:(?:мой |свой |этот )?файл|копию|(?:мои |свои )?(?:записи|заметки))(?: в файл)?`,
+);
+
+/** "When did I last save my file?": the day, and whether I've written more since. Null when the question is another one. */
+export function lastSaved(question: string, saved: () => { on: string | null; fresh: boolean }): Answered | null {
+  const q = started(cleaned(question));
+  if (!SAVED.test(q)) return null;
+  const { on, fresh } = saved();
+  const say = isCyrillic(q)
+    ? on
+      ? `Файл с тем, что записано здесь, в последний раз сохранён ${dayLabel(on)}. ${fresh ? 'С тех пор появилось новое.' : 'С тех пор ничего нового нет.'}`
+      : 'На этом телефоне файл с тем, что записано здесь, ещё не сохраняли.'
+    : on
+      ? `I last saved what I typed as a file on ${when(on)}. ${fresh ? 'Something is new since then.' : 'Nothing is new since then.'}`
+      : "I haven't saved what I typed as a file on this phone yet.";
+  return { kind: 'answer', say, from: 'app', lines: [], rest: [], sure: true, open: 'kept' };
 }
 
 /** Questions to try, for someone who asks in Russian: about the year one of the English ones names, and what comes next. */

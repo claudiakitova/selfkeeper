@@ -8,7 +8,8 @@ import type { Home, Note } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { ownRecords } from '../src/core/mywords.ts';
 import { askLife } from '../src/core/questions.ts';
-import { typedFile, typedFrom, typedLine, typedName, withTyped, type Typed } from '../src/core/typed.ts';
+import { lastSaved } from '../src/core/theapp.ts';
+import { savedLine, typedFile, typedFrom, typedLine, typedName, typedPrint, withTyped, type Typed } from '../src/core/typed.ts';
 
 const TODAY = '2026-12-24';
 const ODD = 'Tea & "cake" </script><script>alert(1)</script> <!-- <b>, 5 < 7\nкофе ☕\u2028 end \\u003c';
@@ -96,4 +97,30 @@ test('on another phone what I typed there stays, and the rest comes in beside it
   assert.equal(withTyped(typed, typed).line, 'Everything in this file is here already.');
   // and onto an empty phone all of it
   assert.deepEqual(withTyped({ mine: {}, notes: [], homes: [], name: '' }, typed).typed, typed);
+});
+
+test('it says when I last saved the file, and whether anything is new since', () => {
+  assert.equal(savedLine(null, { mine: {}, notes: [], homes: [] }), null);
+  assert.equal(savedLine(null, typed), 'Not saved as a file on this phone yet.');
+  const saved = { on: '2026-12-20', print: typedPrint(typed) };
+  assert.equal(savedLine(saved, typed), 'Last saved on Dec 20, 2026. Nothing is new since then.');
+  // the same words kept in another order are the same file
+  const turned = { ...typed, mine: Object.fromEntries(Object.entries(typed.mine).reverse()), notes: [...typed.notes].reverse() };
+  assert.equal(typedPrint(turned), saved.print);
+  for (const later of [{ ...typed, mine: { ...typed.mine, [mineKey.self('b2')]: 'Call June.' } }, { ...typed, notes: typed.notes.slice(1) }, { ...typed, homes: [] }]) {
+    assert.equal(savedLine(saved, later), 'Last saved on Dec 20, 2026. Something is new since then.');
+  }
+});
+
+test('Ask knows when I last saved the file', () => {
+  const said = (question: string, on: string | null = '2026-12-20', fresh = true) => lastSaved(question, () => ({ on, fresh }))?.say ?? null;
+  for (const question of ['When did I last save my file?', 'when did i last back up', 'When was my last backup?', 'Did I save what I typed?', 'Have I backed up my notes?', 'When did I last save everything?', 'Is my file saved?', 'When did I back it up last?']) {
+    assert.equal(said(question), 'I last saved what I typed as a file on Dec 20, 2026. Something is new since then.', question);
+  }
+  assert.equal(said('When was my last backup?', '2026-12-20', false), 'I last saved what I typed as a file on Dec 20, 2026. Nothing is new since then.');
+  assert.equal(said('Have I saved my file yet?', null), "I haven't saved what I typed as a file on this phone yet.");
+  for (const question of ['Когда я последний раз сохраняла файл?', 'Когда была последняя копия?', 'Я сохранила файл?', 'Когда я сохраняла всё последний раз?']) assert.match(said(question) ?? '', /^Файл с тем, что записано здесь, в последний раз сохран[её]н 20 декабря 2026 года\. С тех пор появилось новое\.$/, question);
+  assert.match(said('Когда последняя копия?', null) ?? '', /не сохраняли/);
+  // about my life, or how to do it
+  for (const question of ['Did Anna save my life?', 'How do I save my file?', 'When did I last see Leo?', 'When did I save money?', 'Did I save the cat?']) assert.equal(said(question), null, question);
 });

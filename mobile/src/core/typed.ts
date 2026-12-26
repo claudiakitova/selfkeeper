@@ -36,6 +36,29 @@ function parts({ mine, notes, homes }: Typed): string[] {
 /** How much there is, in words: "12 notes, 2 homes and 30 other lines and marks". Null when I haven't typed anything. */
 export const typedLine = (typed: Typed): string | null => joined(parts(typed)) || null;
 
+/** The last time I saved the file on this phone: the day, and what I had typed by then, as a short print of it (only to see whether
+ * anything is new since). */
+export type Saved = { on: string; print: string };
+
+/** A short print of all I typed: the same words give the same one, whatever order they are kept in. */
+export function typedPrint({ mine, notes, homes, name }: Typed): string {
+  const text = JSON.stringify([Object.keys(mine).filter((key) => said(mine, key)).sort().map((key) => [key, mine[key]]), notes.map(noteKey).sort(), homes.map((home) => [home.place, home.from, home.until]).sort(), name ?? '']);
+  let [a, b] = [0x811c9dc5, 5381];
+  for (let i = 0; i < text.length; i += 1) {
+    const letter = text.charCodeAt(i);
+    a = Math.imul(a ^ letter, 0x01000193);
+    b = Math.imul(b, 33) ^ letter;
+  }
+  return `${text.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+
+/** "Last saved on Dec 20, 2026. Something is new since then." Null when there is nothing to save. */
+export function savedLine(saved: Saved | null, typed: Typed): string | null {
+  if (!typedLine(typed)) return null;
+  if (!saved) return 'Not saved as a file on this phone yet.';
+  return `Last saved on ${when(saved.on)}. ${saved.print === typedPrint(typed) ? 'Nothing is new since then.' : 'Something is new since then.'}`;
+}
+
 const A_TIME = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

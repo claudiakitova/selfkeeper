@@ -10,12 +10,15 @@ import { sampleMove } from './move.ts';
 import type { WaitingReminder } from './phone.ts';
 import type { Towns } from './places.ts';
 import { sampleStories } from './retold.ts';
+import type { Saved } from './typed.ts';
 import { sampleWishes } from './wishes.ts';
 import { dayOf, FileLife, lifeFromJson } from './readers.ts';
 import { decode } from './text.ts';
 import { listZip, readZipEntry } from './zip.ts';
 
 export const SAMPLE_PERSON = 'Irene Brooks';
+/** The day Irene saved what she typed as a file. She wrote more after it. */
+export const SAMPLE_SAVED: Saved = { on: '2026-12-01', print: '' };
 /** What every screen says of the made-up life. */
 export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. You can look around and try things here. Nothing you write is kept.`;
 
