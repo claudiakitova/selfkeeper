@@ -16,6 +16,9 @@ const WHICH_NUMBER = /^(?:cell|mobile|home|work|office|phone|iphone|new|old|what
 /** "Танина", "Лёшин", "Петрова": before a family word it says whose. */
 const WHOSE = /(?:ин|ына|ина|ов|ова|ев|ева)$/u;
 
+/** The service a computer's file puts before a name ("Instagram · Leo Hart"): not a part of the name. */
+export const SERVICE = /^(?:Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · (?=\S)/u;
+
 const bare = (word: string) => word.replace(/[:;,.]+$/u, '') || word;
 const plain = (word: string) => bare(word).toLowerCase().replace(/ё/g, 'е');
 
@@ -25,7 +28,7 @@ const plain = (word: string) => bare(word).toLowerCase().replace(/ё/g, 'е');
  * whole, or they would be Leo and my own mom.
  */
 export function firstOf(name: string): string {
-  const all = name.trim().split(/\s+/), named = all.findIndex((word) => /[\p{L}\p{N}]/u.test(word)); // "❤️ Anna" is Anna
+  const all = name.trim().replace(SERVICE, '').split(/\s+/), named = all.findIndex((word) => /[\p{L}\p{N}]/u.test(word)); // "❤️ Anna" is Anna
   const words = named > 0 ? all.slice(named) : all;
   if (words.length > 1) {
     if (/['’]s$/u.test(words[0]) || plain(words[0]) === 'the' || (WHOSE.test(plain(words[0])) && family(bare(words[1])))) return words.join(' ');
@@ -45,6 +48,6 @@ export const nameless = (name: string): boolean => !/[\p{L}\p{N}\p{Extended_Pict
  * is not one for "My Love", or every line with "my" in it would be about her: there it is what I call them (firstOf).
  */
 export function wordOf(name: string): string {
-  const [word = name] = name.trim().split(/\s+/);
+  const [word = name] = name.trim().replace(SERVICE, '').split(/\s+/);
   return /[\p{L}\p{N}]/u.test(word) && !SAYS_NOTHING.has(plain(word)) ? word : firstOf(name);
 }

@@ -64,7 +64,7 @@ function monthOf(at: Looked, month: string): Map<string, Place> {
     const named = post ? text : `${text}. ${text.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase())}`;
     if (!places.length || hard(text) || PRIVATE.test(text) || !fine(mine, named) || (day && inCare(mine, day))) return;
     for (const { name, at: where } of places) {
-      if (day && awayNear(life, towns, where, day, day)) continue; // written there
+      if (day && awayNear(life, where, day, day)) continue; // written there
       const place = found?.get(name);
       const came = { month, day, text: text.trim(), post, times };
       if (place) place.came.push(came);
@@ -85,11 +85,11 @@ function peopleOf(life: Life): Set<string> {
 }
 
 /** Whether I was near a place in these days, by my trips. */
-function awayNear(life: Life, towns: Towns, at: Named['at'], from: string, until: string): boolean {
-  return life.trips.some((trip) => trip.start <= until && trip.end >= from && trip.places.some((place) => isNear(towns, place, at)));
+function awayNear(life: Life, at: Named['at'], from: string, until: string): boolean {
+  return life.trips.some((trip) => trip.start <= until && trip.end >= from && trip.places.some((place) => isNear(life, place, at)));
 }
-function isNear(towns: Towns, place: string, at: Named['at']): boolean {
-  const where = towns.where(place);
+function isNear(life: Life, place: string, at: Named['at']): boolean {
+  const where = life.whereIs(place);
   return !!where && near(where, at);
 }
 
@@ -128,7 +128,7 @@ function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
       else all.set(name, { ...place });
     }
   if (!all.size) return { top: [], others: [] };
-  const there = [...new Set([...months.flatMap((month) => whereIn(at, month)), homeIn(life, monthAfter(last, 1)) ?? []].flat())].flatMap((place) => [towns.where(place)].filter((one) => one !== null));
+  const there = [...new Set([...months.flatMap((month) => whereIn(at, month)), homeIn(life, monthAfter(last, 1)) ?? []].flat())].flatMap((place) => [life.whereIs(place)].filter((one) => one !== null));
   const places = [...all.values()].filter(({ at: where }) => !there.some((one) => near(one, where)));
   const score = (place: Place) => [monthsOf(place.came).length, place.came.reduce((sum, { times }) => sum + times, 0)];
   const ranked = places.map((place) => ({ place, score: score(place) })).sort((a, b) => b.score[0] - a.score[0] || b.score[1] - a.score[1] || (a.place.name < b.place.name ? -1 : 1));
@@ -185,7 +185,7 @@ export function* wentThere(at: Looked): Generator<void, Went | null> {
     for (const kind of ['top', 'others'] as const)
       for (const place of lists[kind]) {
         count[kind][1] += 1;
-        if (soon.some((trip) => trip.places.some((one) => isNear(towns, one, place.at)))) count[kind][0] += 1;
+        if (soon.some((trip) => trip.places.some((one) => isNear(life, one, place.at)))) count[kind][0] += 1;
       }
   }
   const top = often(count.top[0], count.top[1]);
@@ -215,11 +215,11 @@ const TIMES = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 /** Whether I've been there, by my trips and where I lived. Null when the only trip there was in a time I handle with care: then it
  * says nothing, not that I wasn't. */
 export function beenThere({ life, towns, mine }: Looked, name: string): string | null {
-  const at = towns.where(name);
+  const at = life.whereIs(name);
   if (!at) return null;
-  const lived = [...life.homes].filter(([, place]) => isNear(towns, place, at)).map(([month]) => month).sort().pop();
+  const lived = [...life.homes].filter(([, place]) => isNear(life, place, at)).map(([month]) => month).sort().pop();
   if (lived) return inCare(mine, `${lived}-01`) ? null : `I lived there, until ${monthTitle(lived)}.`;
-  const there = life.trips.filter((trip) => trip.places.some((place) => isNear(towns, place, at)));
+  const there = life.trips.filter((trip) => trip.places.some((place) => isNear(life, place, at)));
   const told = there.filter((trip) => !careWithin(mine, trip.start, trip.end));
   if (!told.length) return there.length ? null : 'Nothing here says I’ve been there.';
   const months = [...new Set(told.map(({ start }) => monthTitle(start.slice(0, 7))))];

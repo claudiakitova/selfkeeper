@@ -23,6 +23,26 @@ test("my calendar's \"X's birthday\" and \"X's birthday party\", in English and 
   assert.equal(who("Met Leo: At Anna's birthday party.", 'my note'), null, 'a note about a party, not the day');
 });
 
+test('a calendar titles it with the name beside it, and the last name says which Sasha', () => {
+  const mine = (name: string) => ['Leo Hart', 'Саша Заречнов'].includes(name);
+  const told = (text: string, kind = 'calendar') => birthdayIn(line(text, kind), mine)?.who ?? null;
+  for (const [text, name] of [
+    ['Birthday: Leo Hart', 'Leo Hart'],
+    ['Leo Hart - Birthday', 'Leo Hart'],
+    ['🎂 Leo Hart (birthday)', 'Leo Hart'],
+    ['День рождения: Саша Заречнов', 'Саша Заречнов'],
+    ['День рождения — Саша Заречнов', 'Саша Заречнов'],
+    ['Саша Заречнов — день рождения', 'Саша Заречнов'],
+    ['Саша Заречнов: др', 'Саша Заречнов'],
+    ['День рождения Саши Заречнова', 'Саша Заречнов'],
+    ['День рождения у Саши Заречнова', 'Саша Заречнов'],
+    ['День рождения Саши Новиковой', 'Саша'],
+    ['День рождения: мама', 'Mom'],
+  ]) assert.equal(told(text), name, text);
+  for (const text of ['Birthday: Dinner', 'Birthday - ideas', "Birthday, party at Kim's", 'Leo Hart: birthday party plans']) assert.equal(told(text), null, text);
+  assert.equal(told('Leo Hart: birthday', 'Facebook post'), null, 'a post is no calendar');
+});
+
 test('a note or post that wishes a named person', () => {
   assert.equal(who('С днём рождения, мама! Happy birthday, Mom.', 'Facebook post'), 'Mom');
   assert.equal(who('Happy birthday, Leo!', 'my note'), 'Leo');

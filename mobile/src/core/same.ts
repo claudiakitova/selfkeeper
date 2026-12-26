@@ -21,6 +21,7 @@ import { realName } from './copies.ts';
 import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
+import { SERVICE } from './names.ts';
 import { casefold, squash } from './text.ts';
 import type { FileLife, Reply } from './readers.ts';
 
@@ -489,8 +490,6 @@ export type Maybe = { keep: string; join: string };
 type Named = Pick<Person, 'name' | 'group' | 'messages'>;
 type Seen = { person: Named; words: string[]; first: string; handle: boolean; service: boolean; letters: string };
 
-/** The service a computer's file puts before a name ("Instagram · Leo Hart"): not a part of the name. */
-const SERVICE = /^(?:Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · /u;
 /** What such a file calls a chat that is not one person with a name: several names, a listing, a closed account. */
 const NOT_ONE = /, | · |^(?:unknown|deleted account|Instagram User|Facebook User|LinkedIn Member)/iu;
 

@@ -936,6 +936,11 @@ def _family_ru(name):
     return FAMILY_RU.get(low) or next((forms for forms in FAMILY_RU.values() if forms[0] == low), None)
 
 
+def is_family(word):
+    """Whether a word is a family word, in English or Russian: "mom", «бабушка»."""
+    return _family_ru(word) is not None
+
+
 def declines(name):
     """Whether a name can stand in any case of a Russian sentence: a family word, whose cases are known, or a name in
     Latin letters, which has none. «Игорь Петров» can't, so the sentence is turned to need no case."""

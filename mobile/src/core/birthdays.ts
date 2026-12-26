@@ -51,7 +51,11 @@ const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'ро�
 /** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", at the start of a line. */
 const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
 /** «День рождения Маши», «др мамы», anywhere in a line. */
-const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(\p{L}[\p{L}-]*)/u;
+const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(?:у\s+)?(\p{L}[\p{L}-]*)(?:\s+(\p{Lu}[\p{L}-]*))?/u;
+/** As a calendar titles it, with the name beside it: "Birthday: Leo Hart", «День рождения — Саша», "Leo Hart (birthday)", «Саша: др». */
+const WHOLE = "(?:[od]['’])?[\\p{L}][\\p{L}-]*\\.?(?:\\s+(?:[od]['’])?[\\p{L}][\\p{L}-]*\\.?){0,2}";
+const TITLE = '(?:birthday|b-?day|день\\s+рождения|др)';
+const TITLED = [new RegExp(`^[^\\p{L}]*${TITLE}\\s*[:—–-]\\s*(${WHOLE})\\s*(?:$|[(,])`, 'iu'), new RegExp(`^[^\\p{L}]*(${WHOLE})\\s*(?:[:—–,]|\\s-|\\()\\s*${TITLE}\\)?[^\\p{L}]*$`, 'iu')];
 /** Men's names as «день рождения Антона» has them. A name that is also a woman's there («Александра», «Валерия») stays as written. */
 const OF_MEN = new Set(
   `антона ивана романа степана артёма артема максима олега виктора владимира михаила дениса руслана тимура егора марка глеба бориса кирилла даниила
@@ -74,6 +78,9 @@ export function nominative(name: string): string {
   if (low.endsWith('ы') || /[кгхшжчщ]и$/u.test(low)) return `${name.slice(0, -1)}а`;
   return low.endsWith('и') ? `${name.slice(0, -1)}я` : name;
 }
+
+/** What a last name in «День рождения Саши Заречнова» may be by itself: Заречнов, Заречнова, as it is written. */
+const lastNames = (written: string) => [written, written.replace(/а$/u, ''), written.replace(/ой$/u, 'а'), written.replace(/ой$/u, 'ая'), written.replace(/ого$/u, 'ий'), written.replace(/я$/u, 'ь'), nominative(written)];
 
 /** "Grandpa turned 90", "Anna Berg turned 30", at the start of a line; «Дедушке исполнилось 90». */
 const TURNED = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)\s+turned\s+\d+(?![\p{L}\p{N}_])/iu;
@@ -211,12 +218,24 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
     if (relation) return { who: relation, how: 'named' };
     if (capitalized(name)) return { who: name, how: 'named' };
   }
+  for (const pattern of trust(line.kind) === 0 ? TITLED : []) {
+    const name = pattern.exec(text)?.[1].split(/\s+/).join(' ');
+    if (!name) continue;
+    const relation = family(name);
+    if (relation) return { who: relation, how: 'named' };
+    if (capitalized(name) && known(name)) return { who: name, how: 'named' };
+  }
   if (/^\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?![\p{L}\p{N}_])/iu.test(text)) return { who: 'me', how: 'turned' };
   const ru = NAMED_RU.exec(text);
   if (ru) {
     const relation = family(ru[1]);
     if (relation) return { who: relation, how: 'named' };
-    if (capitalized(ru[1])) return { who: nominative(ru[1]), how: 'named' };
+    if (capitalized(ru[1])) {
+      const first = nominative(ru[1]);
+      // «День рождения Саши Заречнова»: of several Sashas, the one with that last name
+      const whole = ru[2] ? lastNames(ru[2]).map((last) => `${first} ${last}`).find(known) : undefined;
+      return { who: whole ?? first, how: 'named' };
+    }
   }
   const to = greeted(text);
   if (to?.name) return { who: to.name, how: 'wished' };

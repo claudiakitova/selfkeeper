@@ -665,6 +665,39 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  const answered = await foundFirst(question, at, before);
+  return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
+}
+
+/** Of several people with one first name, an answer says which one it means: "Leo Hart", not "Leo". When the question could be about any of
+ * them and nothing was found, that is why. */
+function sayingWho(question: string, reply: Reply, at: LeadLife): Reply {
+  if ((reply.kind !== 'answer' && reply.kind !== 'unknown') || (reply.kind === 'answer' && !OF_A_CHAT.has(reply.from))) return reply;
+  const russian = ru.isCyrillic(question);
+  const { person } = about(question, at);
+  const someone = person ? at.people.find(({ name, group }) => name === person && !group) : undefined;
+  if (someone) {
+    const [first, whole] = [firstOf(someone.name), shortName(someone, at.people)];
+    const words = reply.kind === 'answer' ? reply.say : reply.why;
+    if (whole === first || words.includes(whole)) return reply;
+    const quoted = words.search(/[“«":]/u);
+    const said = words.replace(new RegExp(`(?<![\\p{L}\\p{N}])${first.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'), (found, place: number) => (quoted >= 0 && place > quoted ? found : whole));
+    return reply.kind === 'answer' ? { ...reply, say: said } : { ...reply, why: said };
+  }
+  if (reply.kind !== 'unknown' || person) return reply;
+  const messages = new Map(at.people.filter(({ group }) => !group).map(({ name, messages }) => [name, messages]));
+  const several = asking(at.found, question, at.today).names.map((names) => names.filter((name) => messages.has(name))).find((names) => names.length > 1);
+  if (!several) return reply;
+  const names = several.sort((a, b) => (messages.get(b) as number) - (messages.get(a) as number));
+  const more = names.length - 2;
+  const why = russian
+    ? `Здесь несколько человек с этим именем: ${more > 0 ? `${names[0]}, ${names[1]} и ещё ${more}` : ru.inWords(names)}. Лучше спросить с фамилией.`
+    : `There is more than one ${firstOf(names[0])} here: ${more > 0 ? `${names[0]}, ${names[1]} and ${more} more` : joined(names)}. I can ask with the last name.`;
+  return { ...reply, why };
+}
+const OF_A_CHAT = new Set(['chats', 'counted', 'data']);
+
+async function foundFirst(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // "Saturday what do I have", «в среду что»: the day first, and not after "What did I do on Friday?"
   const plans = plansThen(question, at.today);
   if (plans && !(before && goesOnFrom(question, before, at.today, (text) => about(text, at)))) return searched(plans, at);
@@ -693,7 +726,7 @@ async function searched(question: string, at: LeadLife, before?: string): Promis
   if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
   // "And in 2024?", "and to Anna?": the question before, about that
   const whole = before ? goesOnFrom(question, before, at.today, (text) => about(text, at)) : null;
-  if (whole) return firstAnswer(whole, at);
+  if (whole) return foundFirst(whole, at);
   const sees = await seeingTheLost(question, at, before);
   if (sees) return { meant: question, matches: { kind: 'nothing' }, reply: sees };
   // "I'm moving on" can be a sad sentence. The day I moved in with somebody is no answer to it

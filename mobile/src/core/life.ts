@@ -140,6 +140,8 @@ export type Life = {
   photosByDay: Map<string, string[]>;
   /** the country of a town, for trips and the countries you've been to */
   countryOf: (place: string) => string;
+  /** where a town of my life is: of two towns of one name, the one I was in */
+  whereIs: (place: string) => [number, number] | null;
   /** every country there is, for the one I type */
   lands: () => readonly string[];
   /** what was read from the downloads, and what wasn't */
@@ -183,6 +185,8 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   // Days in each town: the location history first, then the photos (selfkeeper.py reads them in that order). A snapshot
   // from a computer counts photos too; in months this phone has photos for, the phone's photos count and the snapshot's don't.
   const phoneMonths = new Set(photos.map((photo) => photo.day.slice(0, 7)));
+  // Valencia is the one in Spain when that is where my days there were, though the biggest Valencia is in Venezuela
+  const spots = new Map([...files.spots].map(([town, days]) => [town, new Map(days)]));
   const located: DaysByPlace = new Map(
     [...files.located].map(([town, days]) => [town, new Map([...days].map(([day, n]) => [day, phoneMonths.has(day.slice(0, 7)) ? 0 : n]))]),
   );
@@ -203,6 +207,12 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     if (isTown(place)) {
       let days = located.get(place);
       if (!days) located.set(place, (days = new Map()));
+      const spot = days.has(photo.day) ? '' : towns.spotOf(place, photo.lat, photo.lon);
+      if (spot) {
+        const seen = spots.get(place);
+        if (seen) bump(seen, spot);
+        else spots.set(place, new Map([[spot, 1]]));
+      }
       bump(days, photo.day);
     }
   }
@@ -210,8 +220,13 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     if (!photoMonths.has(month)) photoMonths.set(month, { photos: counted.photos, ids: [], places: new Map(counted.places) });
   }
   const photoTotal = [...photoMonths.values()].reduce((sum, entry) => sum + entry.photos, 0);
-  /** The country of a town: from the town list, or from a snapshot for towns the list doesn't know. */
-  const countryOf = (place: string) => oneName(files.countries.get(place)) || towns.countryOf(place);
+  const mine = new Map([...spots].flatMap(([place, seen]) => towns.atSpot(place, mostCommon(seen, 1)[0]?.[0] ?? '') ?? []).map((town) => [town.name, town]));
+  /** The country of a town: from where I was in it, or from a snapshot, or by its name from the town list. */
+  const countryOf = (place: string) => mine.get(place)?.country || oneName(files.countries.get(place)) || towns.countryOf(place);
+  const whereIs = (place: string): [number, number] | null => {
+    const town = mine.get(place);
+    return town ? [town.lat, town.lon] : towns.where(place, oneName(files.countries.get(place)));
+  };
 
   const fileNotes: Note[] = [];
   for (const [, items] of files.notes) {
@@ -223,7 +238,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     ...files.toldHomes.map(([place, from, until]) => ({ place, from, until })),
     ...myHomes.map(({ place, from, until }) => ({ place, from, until })),
   ];
-  const journeys = located.size ? trips(located, { countryOf, where: (place) => towns.where(place) }, told, noteDays, files.toldTrips) : [];
+  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips) : [];
   // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
   const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
   const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths));
@@ -356,6 +371,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     people,
     photos: photoTotal,
     countryOf,
+    whereIs,
     lands: () => towns.allLands(),
     notes: notes.length,
     messages,

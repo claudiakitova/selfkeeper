@@ -14,6 +14,8 @@ export const HOME_KM = 30; // towns this close to home count as home: a day in t
 
 export type Town = { name: string; lat: number; lon: number; country: string; people: number };
 export type Found = { name: string; country: string; km: number };
+/** What tells two towns of one name apart: where they are. */
+const spot = (town: Town) => `${town.lat},${town.lon}`;
 
 /** town → day → photos taken there that day */
 export type DaysByPlace = Map<string, Map<string, number>>;
@@ -116,32 +118,52 @@ export class Towns {
     return this.lands;
   }
 
-  private countries = new Map<string, string>();
+  private names: Map<string, Town[]> | null = null;
 
-  /** The country of a town by its name. Kept per name: the list has tens of thousands of towns, and a life's places
-   * screen asked for every town of every trip, which took a phone over two seconds. */
-  countryOf(place: string): string {
-    let country = this.countries.get(place);
-    if (country === undefined) {
-      country = '';
+  /** The towns that have a name, the biggest first: Valencia is one in Venezuela and one in Spain. */
+  named(place: string): readonly Town[] {
+    if (!this.names) {
+      this.names = new Map();
       for (const town of this.list) {
-        if (town.name === place) {
-          country = town.country;
-          break;
-        }
+        const same = this.names.get(town.name);
+        if (same) same.push(town);
+        else this.names.set(town.name, [town]);
       }
-      this.countries.set(place, country);
     }
-    return country;
+    return this.names.get(place) ?? [];
+  }
+
+  /** Which of the towns of one name a location is in, as its `spot`. "" when there is only one of that name. */
+  spotOf(place: string | null, lat: number | null | undefined, lon: number | null | undefined): string {
+    const all = place ? this.named(place) : [];
+    if (all.length < 2 || lat == null || lon == null) return '';
+    let [best, km] = [all[0], Infinity];
+    for (const town of all) {
+      const far = distanceKm(lat, lon, town.lat, town.lon);
+      if (far < km) [best, km] = [town, far];
+    }
+    return spot(best);
+  }
+  /** The town of that name at a spot. */
+  atSpot(place: string, at: string): Town | undefined {
+    return this.named(place).find((town) => spot(town) === at);
+  }
+
+  /** The country of a town by its name alone: that of the biggest one. */
+  countryOf(place: string): string {
+    return this.named(place)[0]?.country ?? '';
   }
 
   private found = new Map<string, [number, number] | null>();
 
-  /** Where a town is: by its name, the biggest town of that name, or else the first town whose name starts with it
-   * ("New York" → New York City). Null for a name the list doesn't know. */
-  where(place: string): [number, number] | null {
+  /** Where a town is: by its name, the biggest town of that name (in the country, when I know it), or else the first town
+   * whose name starts with it ("New York" → New York City). Null for a name the list doesn't know. */
+  where(place: string, country = ''): [number, number] | null {
+    const same = this.named(place);
+    const one = (country && same.find((town) => town.country === country)) || same[0];
+    if (one) return [one.lat, one.lon];
     if (!this.found.has(place)) {
-      const town = this.list.find((t) => t.name === place) ?? this.list.find((t) => t.name.startsWith(`${place} `));
+      const town = this.list.find((t) => t.name.startsWith(`${place} `));
       this.found.set(place, town ? [town.lat, town.lon] : null);
     }
     return this.found.get(place) ?? null;

@@ -187,6 +187,7 @@ class Life:
         self.located = defaultdict(dict)        # town → {day: photos taken there that day} (a phone-only day counts 0)
         self.told_homes = []                    # (town, from, until) from my_homes.csv
         self.told_trips = []                    # (from, until, note) from my_trips.csv: days that were one trip
+        self.spots = defaultdict(Counter)       # town → {which of the towns of that name (places.spot_of): days there}
         self.trips = []                         # trips away from home (places.trips)
         self.said = []                          # [day, chat, who wrote it ("" for me), words] of the messages no reply of mine goes with: for Ask (ask.py)
         self.replies = []                       # [day, person, what they wrote, what I answered, the day they wrote when it was another]: for my twin (twin.py)
@@ -288,11 +289,13 @@ class Life:
         place = place_name(lat, lon)
         if place:
             self.places[day[:7]][place] += 1
-            self.locate(day, place, 1)
+            self.locate(day, place, 1, places.spot_of(place, lat, lon))
 
-    def locate(self, day, place, photos=0):
+    def locate(self, day, place, photos=0, spot=None):
         """A day spent in a town: for visits and trips. Only real towns, not "near ..." or coordinates."""
         if place and len(day) == 10 and not place.startswith("near ") and "°" not in place:
+            if spot and day not in self.located[place]:
+                self.spots[place][spot] += 1
             self.located[place][day] = self.located[place].get(day, 0) + photos
 
 
@@ -614,13 +617,13 @@ def whatsapp(life, files):
     find_me(life.me, [chats])
 
 
-def visit_to(life, day, name, town, start):
+def visit_to(life, day, name, town, spot, start):
     """One visit, known by the minute it began: Google may have learned a better name for the place since."""
     at = instant(start)
     if not life.copies.fresh("visits", f"{day} {name}" if at is None else at // 60):
         return 0
     life.visits[day[:7]][name] += 1
-    life.locate(day, town)
+    life.locate(day, town, spot=spot)
     life.hold("location history files", day)
     return 1
 
@@ -634,19 +637,21 @@ def location_history(life, data):
         place = visit.get("location", {})
         duration = visit.get("duration", {})
         day = day_of(duration.get("startTimestamp") or duration.get("startTimestampMs"))
-        town = place_name((place.get("latitudeE7") or 0) / 1e7, (place.get("longitudeE7") or 0) / 1e7)
+        lat, lon = (place.get("latitudeE7") or 0) / 1e7, (place.get("longitudeE7") or 0) / 1e7
+        town = place_name(lat, lon)
         name = place.get("name") or town
         if day and name:
-            found += visit_to(life, day, name, town, duration.get("startTimestamp") or duration.get("startTimestampMs"))
+            found += visit_to(life, day, name, town, places.spot_of(town, lat, lon), duration.get("startTimestamp") or duration.get("startTimestampMs"))
     for segment in data.get("semanticSegments", []):  # the newer Timeline export from the phone
         visit = segment.get("visit")
         day = day_of(segment.get("startTime"))
         latlng = ((visit or {}).get("topCandidate", {}).get("placeLocation", {}) or {}).get("latLng", "")
         numbers = re.findall(r"-?\d+(?:\.\d+)?", latlng)
         if day and len(numbers) == 2:
-            name = place_name(float(numbers[0]), float(numbers[1]))
+            lat, lon = float(numbers[0]), float(numbers[1])
+            name = place_name(lat, lon)
             if name:
-                found += visit_to(life, day, name, name, segment.get("startTime"))
+                found += visit_to(life, day, name, name, places.spot_of(name, lat, lon), segment.get("startTime"))
     if found:
         life.read["location history files"] += 1
     return found
@@ -1738,7 +1743,7 @@ def read_all(root, me, opened):
             life.skipped["unreadable photos"] += 1
     people_in_photos(life, root)
     notes = sorted((day, title) for items in life.notes.values() for day, title, _ in items)
-    life.trips = places.trips(life.located, life.told_homes, notes, life.told_trips) if life.located else []
+    life.trips = places.trips(life.located, life.told_homes, notes, life.told_trips, places.meant(life.spots)) if life.located else []
     life.read["trips"] = len(life.trips)
     return life
 
@@ -2194,7 +2199,7 @@ def snapshot(life):
     pairs = lambda d: [[key, value] for key, value in d.items()]  # noqa: E731
     nested = lambda d: [[key, pairs(value)] for key, value in d.items()]  # noqa: E731
     lists = lambda d: [[key, [list(item) if isinstance(item, tuple) else item for item in items]] for key, items in d.items()]  # noqa: E731
-    towns = {town for town in life.located}
+    towns, mine = {town for town in life.located}, places.meant(life.spots)
     return {"lifekeeper": "snapshot", "version": SNAPSHOT_VERSION, "made": datetime.now().strftime("%Y-%m-%d"),
             "me": sorted(life.me), "visits": nested(life.visits), "sent": pairs(life.sent), "talk": nested(life.talk),
             "people": pairs(life.people), "posts": lists(life.posts), "notes": lists(life.notes), "work": lists(life.work),
@@ -2211,7 +2216,7 @@ def snapshot(life):
             "read": pairs(life.read), "skipped": pairs(life.skipped), "located": nested(life.located),
             "told_homes": [list(home) for home in life.told_homes], "told_trips": [list(trip) for trip in life.told_trips],
             "photo_months": [[month, life.photos[month], pairs(life.places.get(month, {}))] for month in sorted(life.photos)],
-            "countries": sorted([town, places.country_of(town)] for town in towns if places.country_of(town)),
+            "countries": sorted([town, places.country_of(town, mine)] for town in towns if places.country_of(town, mine)),
             **({"encrypted": life.encrypted} if life.encrypted else {})}
 
 

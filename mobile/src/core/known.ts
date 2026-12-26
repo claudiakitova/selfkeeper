@@ -10,6 +10,7 @@ import { caredBy } from './care.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
+import { kinOf } from './kin.ts';
 import { homeRuns } from './life.ts';
 import { mineKey, said, saidUnder } from './mine.ts';
 import { firstOf, wordOf } from './names.ts';
@@ -106,6 +107,10 @@ export function ofAnother(text: string, asked: string): boolean {
   if (!last || casefold(text).includes(last)) return false;
   return [...text.matchAll(/(\p{Lu}\p{L}+)\s+(?=\p{Lu}\p{Ll})/gu)].some((found) => casefold(found[1]) === first);
 }
+/** "Did I lose Dad?" asks about a death, "Did I lose my ring?" doesn't: whom I can lose that way is a person, a pet or a name. */
+const DID_I_LOSE = re(`${B}did\\s+i\\s+lose${E}`);
+const LIVES = re(`${B}(?:husband|wife|partner|boyfriend|girlfriend|fianc[ée]e?|friends?|aunt\\p{L}*|uncle|cousins?|niece|nephew|sons?|daughters?|child(?:ren)?|bab(?:y|ies)|kids?|parents?|twins?|\\p{L}+-in-law|step\\p{L}+|god\\p{L}+|great-\\p{L}+|teacher|neighbou?r|boss|colleague|roommate|patient|cats?|dogs?|pets?|kitten|puppy|pup|horse|pony|hamster|guinea\\s+pig|parrot|budgie|canary|rabbit|bunny|bird|ferret|turtle|tortoise)${E}`);
+const livesAndDies = (one: string) => /^(?!(?:My|The)\s)\p{Lu}/u.test(one) || LIVES.test(one) || one.split(/\s+/u).some((word) => kinOf(word) !== null);
 const DIED_RU: RegExp[] = [
   `${B}(?:умер(?:ла|ли)?|погиб(?:ла)?|скончал(?:ась|ся))\\s+(?:ли\\s+)?(?:мо[йяи]\\s+)?(\\p{L}+(?:\\s+\\p{Lu}\\p{L}*)?)`,
   `${B}(\\p{L}+)\\s+(?:ещё\\s+|еще\\s+|всё\\s+ещё\\s+|все\\s+еще\\s+)?(?:жива?|мертва?|умер(?:ла)?|погиб(?:ла)?)${E}`,
@@ -273,7 +278,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   }
 
   // ---------- someone who died, or didn't ----------
-  const lost = caught(russian ? DIED_RU : DIED, text);
+  const died = caught(russian ? DIED_RU : DIED, text);
+  const lost = died && !name && DID_I_LOSE.test(text) && !livesAndDies(died) ? null : died;
   if (lost && tools.people < 2) {
     const goneName = name && marks.gone.has(name) ? name : [...marks.gone.keys()].find((one) => casefold(one) === casefold(lost.replace(/^my\s+/i, ''))) ?? null;
     if (goneName) {

@@ -1130,13 +1130,15 @@ def messages_of(found):
     return out
 
 
-FAR_MORE = 10  # times the messages of anyone else with the same name: the one a first name means
+FAR_MORE = 10  # times the messages: an old chat called just "Leo" gives way to the Leo I wrote so much more with
+MORE = 3  # times the messages of anyone else with the same name: the one a first name means
 
 
-def who_is_named(names, messages):
+def who_is_named(names, messages, typed):
     """Of the people each word of a question could name, those it means. "Tom" is the Tom whose chat is called just that,
-    not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is. Else, when
-    several are left, the one I wrote with far more than with each of the others. With neither, all of them stay."""
+    not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is; unless there is
+    a Tom I wrote far more with (never for a family word: "Mom" isn't "Mom of Anna"). Else, when several are left, the
+    one I wrote with much more than with each of the others. With neither, all of them stay."""
     if not any(len(each) > 1 for each in names):
         return names
     times = Counter(name for each in names for name in each)  # how many of the question's words name each person
@@ -1144,15 +1146,28 @@ def who_is_named(names, messages):
     def size(name):
         return sum(not word.isdigit() for word in WORD.findall(called(name)))
 
+    def first(name):
+        return next(iter(WORD.findall(called(name))), "").casefold()
+
     out = []
-    for each in names:
+    for each, word in zip(names, typed):
         if len(each) > 1:
             whole = {name for name in each if size(name) <= times[name]}
             longest = max(map(size, whole), default=0)
-            each = {name for name in whole if size(name) == longest} or each
+            left = {name for name in whole if size(name) == longest} or each
+            if longest == 1:
+                had = max(1, *(messages.get(name, 0) for name in left))
+                far = {name for name in each - left if first(name) in set(map(first, left)) and not ru.is_family(first(name))
+                       and messages.get(name, 0) >= FAR_MORE * had}
+                left = far or left
+            written = {name for name in left if first(name) == word}  # "Anna" is an Anna before she is an Аня
+            if written:
+                had = max(1, *(messages.get(name, 0) for name in written))
+                left = {name for name in left if name in written or messages.get(name, 0) >= FAR_MORE * had}
+            each = left
         if len(each) > 1:
             most, second = sorted((messages.get(name, 0) for name in each), reverse=True)[:2]
-            if most >= FAR_MORE * max(1, second):
+            if most >= MORE * max(1, second):
                 each = {name for name in each if messages.get(name, 0) == most}
         out.append(each)
     return out
@@ -1377,7 +1392,7 @@ def people_in(reading, ready):
                     more.add(part_stem)
         names.append(found)
         alts.append(more)
-    return who_is_named(names, ready["messages"]), alts
+    return who_is_named(names, ready["messages"], reading["typed"]), alts
 
 
 # What an apostrophe leaves of a short form is no word: "Why don't I" is not about Don, nor "we'll" about anyone.

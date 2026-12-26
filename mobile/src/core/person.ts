@@ -26,17 +26,17 @@ export type Named = Pick<Person, 'name' | 'group'> & { short?: string; also?: re
  * others). When the page gave a `short` name (shortName), that one. */
 export function firstName(person: Named): string {
   if (person.short) return person.short;
-  return person.group ? person.name.replace(/ \(group\)$/, '') : firstOf(person.name);
+  return person.group || person.name.endsWith(' (group)') ? person.name.replace(/ \(group\)$/, '') : firstOf(person.name);
 }
 
-const firstsKept = new WeakMap<readonly Person[], Map<string, number>>();
+const firstsKept = new WeakMap<readonly Pick<Person, 'name' | 'group'>[], Map<string, number>>();
 
 /**
  * The name a person's page calls someone by: the first name ("Anna"), or the whole name when someone else in my chats
  * has the same first name ("Anna Berg", when there is also an Anna Novak), so "Anna's words to me", "Say that Anna has
  * died" and my notes that name her are never about the other Anna. One count of first names per list of people.
  */
-export function shortName(person: Pick<Person, 'name' | 'group'>, people: readonly Person[]): string {
+export function shortName(person: Pick<Person, 'name' | 'group'>, people: readonly Pick<Person, 'name' | 'group'>[]): string {
   const first = firstName(person);
   if (person.group) return first;
   let firsts = firstsKept.get(people);

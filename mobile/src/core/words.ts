@@ -976,6 +976,9 @@ export const FAMILY_RU = new Map<string, [string, string, string]>([
 /** A family word's Russian forms, by its English name or its Russian one («Мама»). */
 const familyRu = (name: string) => FAMILY_RU.get(name.toLowerCase()) ?? [...FAMILY_RU.values()].find((forms) => forms[0] === name.toLowerCase());
 
+/** Whether a word is a family word, in English or Russian: "mom", «бабушка» (words.py: is_family). */
+export const isFamily = (word: string): boolean => familyRu(word) !== undefined;
+
 /** A person's name inside a Russian sentence (words.py: person_ru): a family word in Russian, in its case (0 who, 1 of
  * whom, 2 with whom), and any other name as it is written. */
 export function personRu(name: string, kase: 0 | 1 | 2 = 0): string {

@@ -828,6 +828,28 @@ class Answers(unittest.TestCase):
         for text in ("Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"):
             self.assertIsNone(who(text), text)
 
+    def test_a_calendar_titles_a_birthday_with_the_name_beside_it(self):
+        """And the last name says which Sasha (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Birthday: Leo Hart", "Leo Hart"),
+                ("Leo Hart - Birthday", "Leo Hart"),
+                ("🎂 Leo Hart (birthday)", "Leo Hart"),
+                ("День рождения: Саша Заречнов", "Саша Заречнов"),
+                ("День рождения — Саша Заречнов", "Саша Заречнов"),
+                ("Саша Заречнов — день рождения", "Саша Заречнов"),
+                ("Саша Заречнов: др", "Саша Заречнов"),
+                ("День рождения Саши Заречнова", "Саша Заречнов"),
+                ("День рождения у Саши Заречнова", "Саша Заречнов"),
+                ("День рождения Саши Новиковой", "Саша"),
+                ("День рождения: мама", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Birthday: Dinner", "Birthday - ideas", "Birthday, party at Kim's", "Leo Hart: birthday party plans"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart: birthday", "Facebook post"))
+
     def test_a_note_that_only_names_someone_does_not_say_when(self):
         """"Met Leo: At Anna's birthday party" is not when I met Anna."""
         note = {"day": "2020-03-14", "kind": "my note", "text": "Met Leo: At Anna's birthday party."}

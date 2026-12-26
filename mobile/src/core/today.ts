@@ -5,7 +5,7 @@
 import { addDays, count, dayNumber, MONTH_NAMES, when } from './dates.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
-import { chatsEnd, firstName } from './person.ts';
+import { chatsEnd, firstName, shortName } from './person.ts';
 import type { Next } from './progress.ts';
 import { ageTold, birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import { casefold } from './text.ts';
@@ -214,7 +214,7 @@ export function yearlyDates(life: Life, today: string, replies: Replied = [], me
     const day = nextTime(date.slice(5), today);
     const russian = told.line.kind !== 'chat' && /\p{Script=Cyrillic}/u.test(told.who) ? yearlyText(told.line.text) : null;
     const said = person
-      ? `${firstName({ name: person, group: false })}'s birthday`
+      ? `${shortName({ name: person, group: false }, life.people)}'s birthday`
       : russian?.name
         ? russian.text
         : told.who === 'Sister' || told.who === 'Brother'

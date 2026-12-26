@@ -673,6 +673,22 @@ class Places(unittest.TestCase):
         self.assertTrue(places.near_home("Potsdam", "Berlin"))  # 27 km: a day out, not a trip
         self.assertFalse(places.near_home("Hamburg", "Berlin"))
 
+    def test_a_town_is_the_one_i_was_in(self):
+        """The biggest Valencia is in Venezuela, and the biggest Cambridge in England (as in places.test.ts)."""
+        life = selfkeeper.Life([])
+        for month in range(1, 13):
+            for day in (3, 10, 17):
+                life.photo(f"2025-{month:02d}-{day:02d}", 42.3736, -71.1097)   # home: Cambridge, Massachusetts
+            life.photo(f"2025-{month:02d}-24", 42.3601, -71.0589)              # Boston, 5 km away
+        for day in (12, 13, 14):
+            life.photo(f"2025-06-{day}", 39.4699, -0.3763)
+        mine = places.meant(life.spots)
+        self.assertEqual([places.country_of(town, mine) for town in ("Cambridge", "Valencia")], ["United States", "Spain"])
+        self.assertEqual([places.country_of(town) for town in ("Cambridge", "Valencia")], ["United Kingdom", "Venezuela"])
+        trips = places.trips(life.located, mine=mine)
+        self.assertEqual([(trip["places"], trip["countries"]) for trip in trips], [(["Valencia"], ["Spain"])])
+        self.assertIn(["Valencia", "Spain"], selfkeeper.snapshot(life)["countries"])
+
     def test_days_you_say_were_one_trip(self):
         located = {"Berlin": {f"2023-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 23)},
                    "Vienna": {"2023-06-02": 3, "2023-06-03": 2}, "Ljubljana": {"2023-06-12": 4}, "Zagreb": {"2023-06-20": 1}}

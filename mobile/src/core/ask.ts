@@ -1247,27 +1247,43 @@ function messagesOf(found: Entry[]): Map<string, number> {
   return out;
 }
 
-/** Ten times the messages of anyone else with the same name: the one a first name means. */
+/** An old chat called just "Leo" gives way to the Leo I wrote ten times as much with. */
 const FAR_MORE = 10;
+/** Three times the messages of anyone else with the same name: the one a first name means. */
+const MORE = 3;
 
 /**
  * Of the people each word of a question could name, those it means (ask.py: who_is_named). "Tom" is the Tom whose chat is
- * called just that, not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is.
- * Else, when several are left, the one I wrote with far more than with each of the others. With neither, all of them stay.
+ * called just that, not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is;
+ * unless there is a Tom I wrote far more with (never for a family word: "Mom" isn't "Mom of Anna"). Else, when several are
+ * left, the one I wrote with much more than with each of the others. With neither, all of them stay.
  */
-function whoIsNamed(names: Set<string>[], messages: Map<string, number>): Set<string>[] {
+function whoIsNamed(names: Set<string>[], messages: Map<string, number>, typed: string[]): Set<string>[] {
   if (!names.some((each) => each.size > 1)) return names;
   const times = new Map<string, number>(); // how many of the question's words name each person
   for (const each of names) for (const name of each) times.set(name, (times.get(name) ?? 0) + 1);
   const size = (name: string) => (called(name).match(WORD) ?? []).filter((word) => !/^\p{Nd}+$/u.test(word)).length;
-  return names.map((each) => {
+  const first = (name: string) => casefold((called(name).match(WORD) ?? [''])[0]);
+  return names.map((each, n) => {
     if (each.size < 2) return each;
     const whole = [...each].filter((name) => size(name) <= (times.get(name) as number));
     const longest = Math.max(0, ...whole.map(size));
-    const left = whole.length ? whole.filter((name) => size(name) === longest) : [...each];
+    let left = whole.length ? whole.filter((name) => size(name) === longest) : [...each];
+    if (longest === 1) {
+      const had = Math.max(1, ...left.map((name) => messages.get(name) ?? 0));
+      const words_ = new Set(left.map(first));
+      const far = [...each].filter((name) => !left.includes(name) && words_.has(first(name)) && !ru.isFamily(first(name)) && (messages.get(name) ?? 0) >= FAR_MORE * had);
+      if (far.length) left = far;
+    }
+    // "Anna" is an Anna before she is an Аня
+    const written = left.filter((name) => first(name) === typed[n]);
+    if (written.length && written.length < left.length) {
+      const had = Math.max(1, ...written.map((name) => messages.get(name) ?? 0));
+      left = left.filter((name) => written.includes(name) || (messages.get(name) ?? 0) >= FAR_MORE * had);
+    }
     if (left.length > 1) {
       const [most, next] = left.map((name) => messages.get(name) ?? 0).sort((a, b) => b - a);
-      if (most >= FAR_MORE * Math.max(1, next)) return new Set(left.filter((name) => messages.get(name) === most));
+      if (most >= MORE * Math.max(1, next)) return new Set(left.filter((name) => messages.get(name) === most));
     }
     return new Set(left);
   });
@@ -1484,7 +1500,7 @@ function peopleIn(reading: Reading, ready: Prepared): { names: Set<string>[]; al
     names.push(found);
     alts.push(more);
   });
-  return { names: whoIsNamed(names, ready.messages), alts };
+  return { names: whoIsNamed(names, ready.messages, reading.typed), alts };
 }
 
 /** What an apostrophe leaves of a short form is no word (ask.py: NOT_WORDS): "Why don't I" is not about Don. */

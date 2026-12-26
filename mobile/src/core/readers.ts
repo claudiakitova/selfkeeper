@@ -26,8 +26,8 @@ type Turn = [string, boolean, string, number | null];
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
  * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
- * second file), so the downloads the phone kept are read again once. */
-export const READERS = 9;
+ * second file; 10: which of two towns of one name a visit was in), so the downloads the phone kept are read again once. */
+export const READERS = 10;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
@@ -139,6 +139,7 @@ export class FileLife {
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
   located = new Map<string, Counter>(); // town → day → photos (0 for a day known from the location history)
+  spots = new Map<string, Counter>(); // town → which of the towns of that name (Towns.spotOf) → days, for names several towns have
   toldHomes: [string, string, string][] = []; // (town, from, until) from my_homes.csv
   toldTrips: [string, string, string][] = []; // (from, until, note) from my_trips.csv: days that were one trip
   photoMonths = new Map<string, { photos: number; places: Counter }>(); // month → photos counted on a computer (from a snapshot)
@@ -272,8 +273,9 @@ export class FileLife {
   }
 
   /** A day spent in a town: for visits and trips. Only real towns, not "near ..." or coordinates. */
-  locate(day: string, place: string | null, photos = 0): void {
+  locate(day: string, place: string | null, photos = 0, spot = ''): void {
     if (place && day.length === 10 && !place.startsWith('near ') && !place.includes('°')) {
+      if (spot && !this.located.get(place)?.has(day)) bump(inner(this.spots, place), spot);
       bump(inner(this.located, place), day, photos);
     }
   }
@@ -678,14 +680,14 @@ function toldWhatsapp(life: FileLife, chat: Chat): void {
 }
 
 /** One visit, known by the minute it began: Google may have learned a better name for the place since. */
-function visitTo(life: FileLife, day: string, name: string, town: string | null, start: unknown): number {
+function visitTo(life: FileLife, day: string, name: string, town: string | null, spot: string, start: unknown): number {
   const at = instant(start);
   const what = 'location history files';
   life.gives(what, day);
   if (!copiesOf(life).fresh('visits', at === null ? `${day} ${name}` : String(Math.floor(at / 60)))) return 0;
   const into = life.at(what, day);
   bump(inner(into.visits, day.slice(0, 7)), name);
-  into.locate(day, town);
+  into.locate(day, town, 0, spot);
   into.hold(what, day);
   return 1;
 }
@@ -699,9 +701,10 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
     const place = dict(dict(visit).location);
     const duration = dict(dict(visit).duration);
     const day = dayOf(duration.startTimestamp || duration.startTimestampMs);
-    const town = towns.placeName((Number(place.latitudeE7) || 0) / 1e7, (Number(place.longitudeE7) || 0) / 1e7);
+    const [lat, lon] = [(Number(place.latitudeE7) || 0) / 1e7, (Number(place.longitudeE7) || 0) / 1e7];
+    const town = towns.placeName(lat, lon);
     const name = text(place.name) || town;
-    if (day && name) found += visitTo(life, day, name, town, duration.startTimestamp || duration.startTimestampMs);
+    if (day && name) found += visitTo(life, day, name, town, towns.spotOf(town, lat, lon), duration.startTimestamp || duration.startTimestampMs);
   }
   for (const segment of list(data.semanticSegments).map(dict)) {
     // the newer Timeline export from the phone
@@ -710,8 +713,9 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
     const latlng = text(dict(dict(dict(visit).topCandidate).placeLocation).latLng);
     const numbers = latlng.match(/-?\d+(?:\.\d+)?/g) ?? [];
     if (day && numbers.length === 2) {
-      const name = towns.placeName(Number(numbers[0]), Number(numbers[1]));
-      if (name) found += visitTo(life, day, name, name, segment.startTime);
+      const [lat, lon] = numbers.map(Number);
+      const name = towns.placeName(lat, lon);
+      if (name) found += visitTo(life, day, name, name, towns.spotOf(name, lat, lon), segment.startTime);
     }
   }
   if (found) bump(life.read, 'location history files');
@@ -1520,6 +1524,7 @@ export function lifeToJson(life: FileLife): unknown {
     read: pairs(life.read),
     skipped: pairs(life.skipped),
     located: nested(life.located),
+    ...(life.spots.size ? { spots: nested(life.spots) } : {}),
     told_homes: life.toldHomes,
     told_trips: life.toldTrips,
     photo_months: [...life.photoMonths].map(([month, { photos, places }]) => [month, photos, pairs(places)]),
@@ -1572,6 +1577,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
+  life.spots = counters('spots');
   life.toldHomes = (data.told_homes ?? []) as [string, string, string][];
   life.toldTrips = (data.told_trips ?? []) as [string, string, string][];
   life.photoMonths = new Map(
@@ -1608,7 +1614,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
 
 const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats']);
 const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
-const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located'] as const;
+const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each
   notes: 'notes of my own', books: 'books read', calendar: 'calendar events', kept: 'Keep notes', asked: 'AI chats', moods: 'mood diary days',
   stories: 'Instagram stories', comments: 'comments I wrote', periods: 'periods (Flo)', did: 'calls',

@@ -858,7 +858,11 @@ TURNED_TODAY = re.compile(r"^\s*(?:(?:i\s+|i['’]ve\s+)?(?:just\s+|finally\s+|o
                           r"|(?:сегодня\s+мне|мне\s+сегодня)\s+(?:исполнилось\s+)?\d{1,3}(?=\s*(?:$|[^\s\w]|лет|год)))(?!\w)", re.IGNORECASE)
 # the first words of such lines, for those with none of BIRTHDAY_WORDS
 MY_FIRST_WORDS = re.compile(r"\s*(?:my \d|i(?:['’]m| am) \d|сегодня мне|мне сегодня|мо[её] \d)", re.IGNORECASE)
-NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(" + _LETTERS + ")")
+NAMED_BIRTHDAY_RU = re.compile(r"(?<!\w)(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(?:у\s+)?(" + _LETTERS + r")(?:\s+((?=[^\W\d_])" + _LETTERS + "))?")
+# as a calendar titles it, with the name beside it: "Birthday: Leo Hart", «День рождения — Саша», "Leo Hart (birthday)", «Саша: др»
+_TITLE = r"(?:birthday|b-?day|день\s+рождения|др)"
+TITLED_BIRTHDAY = (re.compile(r"^[\W\d_]*" + _TITLE + r"\s*[:—–-]\s*" + _WHOLE_NAME + r"\s*(?:$|[(,])", re.IGNORECASE),
+                   re.compile(r"^[\W\d_]*" + _WHOLE_NAME + r"\s*(?:[:—–,]|\s-|\()\s*" + _TITLE + r"\)?[\W\d_]*$", re.IGNORECASE))
 TURNED = re.compile(r"^\s*" + _NAME + r"\s+turned\s+\d+(?!\w)", re.IGNORECASE)
 TURNED_RU = re.compile(r"^\s*(" + _LETTERS + r")\s+исполнил(?:ось|ся|ась)\s+\d+", re.IGNORECASE)
 NTH = re.compile(r"^\s*" + _NAME + r"['’]s\s+\d+(?:st|nd|rd|th)(?!\w)", re.IGNORECASE)
@@ -1006,6 +1010,12 @@ def nominative(name):
     return name[:-1] + "я" if low[-1] == "и" else name
 
 
+def last_names(written):
+    """What a last name in «День рождения Саши Заречнова» may be by itself: Заречнов, Заречнова, as it is written."""
+    ends = (("а", ""), ("ой", "а"), ("ой", "ая"), ("ого", "ий"), ("я", "ь"))
+    return [written] + [written.removesuffix(old) + new if written.endswith(old) else written for old, new in ends] + [nominative(written)]
+
+
 def birthday_in(record, known):
     """Whose birthday one line tells, as (who, how), or None. `known(name)` says whether a name is a person I talk to:
     "X turned 90" is a birthday only for them or a family word. how is "named", "wished", "turned" or "mine"."""
@@ -1026,6 +1036,14 @@ def birthday_in(record, known):
             return family(name), "named"
         if capitalized(name):
             return name, "named"
+    for pattern in TITLED_BIRTHDAY if trust(record["kind"]) == 0 else ():
+        titled = pattern.match(text)
+        if titled:
+            name = " ".join(titled.group(1).split())
+            if family(name):
+                return family(name), "named"
+            if capitalized(name) and known(name):
+                return name, "named"
     if MY_DAY.match(text):
         return "me", "turned"
     said = NAMED_BIRTHDAY_RU.search(text)
@@ -1033,7 +1051,10 @@ def birthday_in(record, known):
         if family(said.group(1)):
             return family(said.group(1)), "named"
         if capitalized(said.group(1)):
-            return nominative(said.group(1)), "named"
+            first, last = nominative(said.group(1)), said.group(2)
+            # «День рождения Саши Заречнова»: of several Sashas, the one with that last name
+            whole = [f"{first} {one}" for one in last_names(last)] if last and last[0].isupper() else []
+            return next(filter(known, whole), first), "named"
     to = greeted(text)
     if to and to[0]:
         return to[0], "wished"
