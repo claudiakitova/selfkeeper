@@ -603,15 +603,17 @@ export const asksWhoToWrite = (given: string) => WRITE_TO.test(given);
 /** Only to write: whoever wants to talk to someone now isn't sent to somebody I haven't written to for years. */
 const ONLY_WRITE = /(?<![\p{L}])(?:i\s+(?:write|text)|написать)(?![\p{L}])/iu;
 
-/** Up to three people I could write to: the ones I chose as my people first, then the ones I wrote with latest, then
+/** Up to three people I could write to: my people first, in the order Me shows them, then the ones I wrote with latest, then
  * most. Never a group, an address or a number nobody has a name for (people.ts: nobody), someone I said has died
  * or a line of mine says so (over.ts), someone I keep out of Today, or whoever never wants to hear from me again
  * (lastwords.ts): this is the app bringing them up. */
-export function writeTo(life: Pick<LeadLife, 'people' | 'mine' | 'parted'>, marks: Marks, limit = 3): string[] {
+export function writeTo(life: Pick<LeadLife, 'people' | 'mine' | 'parted' | 'months' | 'today'>, marks: Marks, limit = 3): string[] {
+  const mine = life.months ? myPeopleList({ months: life.months, people: life.people as Life['people'] }, life.mine, life.today).map(({ name }) => name) : [];
+  const first = (name: string) => (mine.includes(name) ? mine.indexOf(name) : mine.length);
   const close = (name: string) => (said(life.mine, mineKey.personClose(name)) ? 0 : 1);
   const all = life.people
     .filter((person) => !person.group && !nobody(life.mine, person.name) && !marks.gone.has(person.name) && !marks.quiet.has(person.name) && !maybeGone(life.mine, person.name))
-    .sort((a, b) => close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages);
+    .sort((a, b) => first(a.name) - first(b.name) || close(a.name) - close(b.name) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || b.messages - a.messages);
   const out: string[] = [];
   for (const { name } of all) {
     if (out.length >= limit) break;

@@ -184,7 +184,12 @@ test('who I could write to never names someone who has died or that I keep out o
   assert.ok(!held.writeTo.includes('Grandpa') && !held.writeTo.includes('Anna Berg'));
   const call = await first('who should I call', at);
   assert.ok(call.kind === 'held' && call.open && !call.writeTo.includes('Grandpa'));
-  // my people come first
+  // the ones Me calls my people stand first, also when somebody else wrote a day later
+  const [closest] = writeTo(lifeWith({}), NO_MARKS);
+  const later = lifeWith({});
+  const people = later.people.map((person) => (person.name === closest ? { ...person, last: '2026-10-01' } : person));
+  assert.equal(writeTo({ ...later, people }, NO_MARKS)[0], closest);
+  // and whom I chose stands before them
   assert.equal(writeTo(lifeWith(withMine({}, mineKey.personClose('Sofia Lind'), 'yes')), NO_MARKS)[0], 'Sofia Lind');
 });
 

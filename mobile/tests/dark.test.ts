@@ -100,7 +100,7 @@ test('"Do I have friends?": the people I write with most, family aside, each in 
 
 test('"Why am I so tired?" is set beside how I slept, when that is known', () => {
   const nights = (from: string, days: number, minutes: number) => Array.from({ length: days }, (_, i): [string, number] => [addDays(from, i), minutes]);
-  const at = (sleep: [string, number][]) => ({ found: [], mine: {}, today: '2026-12-24', people: [], pairs: [], months: new Map([['2026-12', { sleep: new Map(sleep) }]]) }) as unknown as LeadLife;
+  const at = (sleep: [string, number][]) => ({ found: [], mine: {}, today: '2026-12-24', people: [], pairs: [], months: new Map([['2026-12', { sleep: new Map(sleep), talk: [] }]]) }) as unknown as LeadLife;
   const tired = (sleep: [string, number][], question = 'Why am I so tired?') => said(aboutDark(question, at(sleep), marksOf({})));
   const year = nights('2026-09-01', 60, 440);
   assert.equal(tired([...year, ...nights('2026-12-12', 10, 370)]), 'Maybe because I slept less: 6 h 10 min a night in the last two weeks, and 7 h 20 min in the year before.');
