@@ -15,7 +15,9 @@ test("my calendar's \"X's birthday\" and \"X's birthday party\", in English and 
   for (const name of ['Simon B.', 'Dr. Smith', 'Mary Ann Lee', "Liam O'Neil", 'D’Angelo']) assert.equal(who(`${name}'s birthday`), name);
   for (const text of ["Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"]) assert.equal(who(text), null, text);
   assert.equal(who("mom's birthday"), 'Mom');
-  assert.equal(who('День рождения Маши'), 'Маши');
+  assert.equal(who('День рождения Маши'), 'Маша');
+  for (const [said, name] of [['День рождения Кати', 'Катя'], ['др Оли', 'Оля'], ['День рождения Димы', 'Дима'], ['День рождения Саши', 'Саша'], ['ДР Ольги', 'Ольга'], ['День рождения Марии', 'Мария'], ['День рождения Ильи', 'Илья'], ['День рождения Антона', 'Антон'], ['День рождения Сергея', 'Сергей'], ['День рождения Дмитрия', 'Дмитрий'], ['День рождения Игоря', 'Игорь'], ['День рождения Петра', 'Пётр'], ['День рождения Катя', 'Катя'], ['День рождения Анна', 'Анна'], ['День рождения Софи', 'Софи'], ['День рождения Александра', 'Александра']])
+    assert.equal(who(said), name, said);
   assert.equal(who('др мамы'), 'Mom');
   assert.equal(who('My birthday'), 'me');
   assert.equal(who("Met Leo: At Anna's birthday party.", 'my note'), null, 'a note about a party, not the day');
@@ -79,4 +81,29 @@ test('lines without a birthday word are skipped before any pattern, and the cale
   assert.equal(maybeBirthday("Anna's Birthday"), true);
   const [post, cal] = birthdaysIn([line('Happy birthday, Mom.', 'Facebook post', '2023-05-09'), line("Mom's birthday", 'calendar', '2020-05-08')], known);
   assert.equal([post, cal].sort(byTrust)[0], cal);
+});
+
+// the same two lists as in tests/test_answers.py
+test('my own birthday, with the age in it', () => {
+  for (const text of [
+    "My birthday", "my birthday!", "My 34th birthday", "My 34th birthday: Cake on the balcony.", "My 34th bday", "My 1st birthday",
+    "My 40th birthday party", "My thirtieth birthday", "My twenty-first birthday", "Today is my birthday", "My birthday on the boat", "My birthday in Lisbon",
+    "My 34th birthday was lovely", "Мой день рождения", "Мой 34-й день рождения", "мой 34 день рождения: торт на балконе", "Моё 34-летие", "мое 40-летие",
+    "Сегодня мой день рождения", "Мой др", "My 40th", "My 30th!", "my 50th: Everyone came.", "Turned 34 today",
+    "I turned 34 today", "Just turned 30 today!", "I'm 34 today", "I am 34 years old today", "Мне сегодня 34", "Сегодня мне исполнилось 34",
+  ]) assert.equal(who(text, 'my note'), 'me', text);
+});
+
+test("somebody else's, a line about it on another day, and everything else I count aren't my birthday", () => {
+  for (const text of [
+    "Mom's 60th birthday", "My mom's 60th birthday", "My cat's 3rd birthday", "My sister's birthday", "Leo's 40th", "My birthday wish list",
+    "My 34th birthday plans", "My birthday is in two weeks", "My birthday is on June 3", "My birthday on Saturday", "My 34th birthday next week", "My 40th day in the new city",
+    "My 40th run", "My 30th: the marathon at last", "My 10th", "My 34th", "My 3rd coffee", "Turned 34 pages",
+    "Turned 34 heads", "Turned the heating on today", "I'm 34 weeks today", "I'm 34 minutes late", "I'm 100% sure", "My 34 favorite songs",
+    "My 2 cents", "Birthday", "Мой день рождения через неделю", "Мой день рождения в субботу", "Мой друг и его день рождения", "Мой 34-й день в новом городе",
+    "Мое 34-е письмо", "Мне сегодня 5 писем пришло", "Мне 34 раза звонили", "День рождения моей мамы",
+  ]) assert.notEqual(who(text, 'my note'), 'me', text);
+  assert.equal(who("Mom's 60th birthday", 'my note'), 'Mom');
+  assert.equal(who('My 40th', 'Facebook post'), null, 'in a post it may be anything');
+  assert.equal(who('My 34th birthday', 'Facebook post'), 'me');
 });

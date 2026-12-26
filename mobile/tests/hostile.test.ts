@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { corrected, records, type Entry } from '../src/core/ask.ts';
+import { corrected, type Entry } from '../src/core/ask.ts';
 import { firstAnswer } from '../src/core/asked.ts';
 import { linesFor, pairsFor } from '../src/core/drafting.ts';
 import { mineKey } from '../src/core/mine.ts';
@@ -52,11 +52,11 @@ const SAID: [question: string, first: string][] = [
   ['When did I meet Leo?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party."],
   ['When did I meet Anna?', "I don't know yet. Nothing here says when I met Anna. Our first message is from Jun 1, 2020."],
   ['When did I meet Will?', "I don't know yet. Nothing here says when I met Will. Our first message is from Feb 3, 2018."],
-  ['What did I do in May?', 'On May 4, 2019 I wrote: Planted tomatoes on the balcony: I will water them in the morning. May was warm.'],
+  ['What did I do in May?', "Nothing here is from May 2026. On May 9, 2025, my calendar says: Mom's birthday."],
   ['What did I do in May 2019?', 'On May 4, 2019 I wrote: Planted tomatoes on the balcony: I will water them in the morning. May was warm.'],
   ['Why did I break up with Leo?', "I don't know yet. Nothing here says so."],
   ['When did I marry Leo?', "I don't know yet. Nothing here says so."],
-  ['When did I move in with Leo?', 'On Apr 1, 2022, my note says: “Moved in with Leo: The flat near the park.”'],
+  ['When did I move in with Leo?', 'On April 1, 2022, four years and eight months ago.'],
   ['When did I get promoted?', "On Jun 11, 2024 I wrote: Promotion! Still can't believe it."],
   ["What is my cat's name?", 'On Mar 9, 2024 I wrote: Adopted Roma the cat'],
   ['whats my cats name', 'On Mar 9, 2024 I wrote: Adopted Roma the cat'],
@@ -129,9 +129,9 @@ const SAID: [question: string, first: string][] = [
   ['Who did I write to the most?', 'I wrote most with Leo Hart: 1,200 messages. Then Mom (1,000) and Will (900).'],
   ['кому я писала больше всего?', 'Больше всего я переписывалась с Leo Hart: 1 200 сообщений. Дальше мама (1 000) и Will (900).'],
   ['сколько у меня было домов?', "I don't know yet. Мои дома здесь не записаны."],
-  ['что я читала в мае?', "I don't know yet. Здесь об этом ничего не сказано."],
+  ['что я читала в мае?', "I don't know yet. Здесь нет ни одной книги в мае 2026."],
   ['I love Suicide Squad, when did I watch it?', "I don't know yet. Nothing here says so."],
-  ['я не хочу жить в Берлине', "I don't know yet. Здесь об этом ничего не сказано."],
+  ['я не хочу жить в Берлине', 'held: '], // told, not asked: that my data can't answer it (noanswer.test.ts)
   ['dying to see Leo, when is his birthday?', "I don't know yet. Leo Hart's birthday isn't in my data."],
   ['What happened on March 14, 2021?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party."],
   ['What did Grandpa write to me?', 'Grandpa wrote to me on Jun 4, 2025: “I found your old drawings”'],

@@ -64,7 +64,7 @@ export function withEx(mine: Mine): Mine {
 
 /** What to keep when I tick or untick that box, for setMine one by one. */
 export function quietKept(mine: Mine, name: string, on: boolean): [key: string, words: string | null][] {
-  return [[mineKey.personQuiet(name), on ? 'yes' : null], [mineKey.personMayComeUp(name), !on && isEx(whoIs(mine, name) ?? '') ? 'yes' : null]];
+  return [[mineKey.personQuiet(name), on ? 'yes' : null], [mineKey.personMayComeUp(name), !on && (isEx(whoIs(mine, name) ?? '') || maybeGone(mine, name)) ? 'yes' : null]];
 }
 
 /** True when nothing should suggest getting in touch with this person or count at them: they have died, or I keep them
@@ -73,9 +73,30 @@ export function outOfTouch(mine: Mine, name: string): boolean {
   return isGone(mine, name) || isQuiet(mine, name);
 }
 
+/** The same, and whom a line of mine says I lost or parted from while I marked nobody (over.ts: withDied): for whatever comes up by itself. */
+export const notByItself = (mine: Mine, name: string): boolean => outOfTouch(mine, name) || maybeGone(mine, name);
+
+/** True when I took this person or group chat off People. Typing the name there still finds them, and so does Ask. */
+export const isOff = (mine: Mine, name: string): boolean => marked(mine, mineKey.personOff(name));
+
+/** What to write down to take someone off People, or to put them back as they were. Whoever is off isn't brought up either.
+ * Nothing of theirs is deleted. */
+export function offPeople(mine: Mine, name: string, off: boolean): [key: string, words: string | null][] {
+  const key = mineKey.personOff(name);
+  if (off) return [[key, isQuiet(mine, name) ? 'quiet' : 'yes'], [mineKey.personQuiet(name), 'yes']];
+  return [[key, null], ...(said(mine, key) === 'quiet' ? [] : [[mineKey.personQuiet(name), null] as [string, null]])];
+}
+
+/** What the page of someone I took off People says. */
+export const offWords = (first: string): { take: string; title: string; detail: string } => ({
+  take: `Take ${first} off People`,
+  title: `${first[0].toUpperCase()}${first.slice(1)} is off People.`,
+  detail: `Nothing is deleted. I can still find ${first} there by typing the name, and the app won’t bring ${first} up by itself.`,
+});
+
 /** True when I chose this person as one of my people. */
 export function isClose(mine: Mine, name: string): boolean {
-  return marked(mine, mineKey.personClose(name));
+  return marked(mine, mineKey.personClose(name)) && !isOff(mine, name);
 }
 
 /** The number I typed to call this person, or null: none typed, or they have died (then nothing offers to call; the number
@@ -408,7 +429,7 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine =
 export type BeforeCall = {
   /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that */
   last: string;
-  /** "Before that, on Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
+  /** "From Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
   before: string | null;
   /** "Anna wrote: Happy birthday!!" */
   theirs: string | null;
@@ -421,8 +442,8 @@ export type BeforeCall = {
 /**
  * What I'd want to remember before I call: the last thing we said and when, from my newest reply to them (`latest`, from
  * lastReplies), and how we met. When my newest reply is older than our last message, the words get a line of their own
- * with their date, so they are never taken for the last thing we wrote: "We last wrote on Jun 25, 2024." and then "Before
- * that, on Nov 17, 2023:". The life keeps only the messages I replied to, so the last one's words may not be there.
+ * with their date, so they are never taken for the last thing we wrote: "We last wrote on Jun 25, 2024." and then "From
+ * Nov 17, 2023:". The phone keeps only some of my answers, so we may well have written in between: it doesn't say "before that".
  */
 export function beforeCall(
   person: Named & Pick<Person, 'last'>,
@@ -435,7 +456,7 @@ export function beforeCall(
   const same = latest.day === person.last;
   return {
     last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,
-    before: same ? null : `Before that, on ${when(latest.day)}:`,
+    before: same ? null : `From ${when(latest.day)}:`,
     theirs: `${first} wrote${wroteOn(latest.day, latest.wrote)}: ${latest.said}`,
     mine: `I answered: ${latest.reply}`,
     met: metLine,

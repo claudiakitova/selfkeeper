@@ -18,7 +18,7 @@ import {
 import { monthTitle } from '../../core/dates.ts';
 import type { Reply } from '../../core/lead.ts';
 import { casefold } from '../../core/text.ts';
-import { date, monthLabel } from '../../core/words.ts';
+import { date, declines, monthLabel, personRu } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
 
@@ -182,11 +182,11 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
     lookFor: ru
       ? 'Я ищу похожие сообщения среди тех, на которые у меня уже есть ответ. Другие слова или сообщение короче могут помочь.'
       : 'I look for messages like this one that I answered before. Other words, or a shorter message, may find one.',
-    wrote: (who: string | null) => (ru ? (who ? `Сообщение от ${who}` : 'Сообщение') : `${who ?? 'Someone'} wrote`),
+    wrote: (who: string | null) => (ru ? (who ? (declines(who) ? `Сообщение от ${personRu(who, 1)}` : `Сообщение: ${who}`) : 'Сообщение') : `${who ?? 'Someone'} wrote`),
     // `day` when it isn't the day I answered, which is said under my answer
     theyWrote: (who: string, said: string, day = '') => (ru ? `${who}${day && `, ${day}`}: ${said}` : `${who} wrote${day && ` on ${day}`}: ${said}`),
     answered: (day: string) => (ru ? `Мой ответ, ${day}` : `I answered, ${day}`),
-    myReply: (who: string | null) => (ru ? (who ? `Мой ответ для ${who}` : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
+    myReply: (who: string | null) => (ru ? (who ? (declines(who) ? `Мой ответ для ${personRu(who, 1)}` : `Мой ответ: ${who}`) : 'Мой ответ') : who ? `My reply to ${who}` : 'My reply'),
     written: ru
       ? `Написано ${model} на этом телефоне по моим ответам. Ничего не отправляется: поделиться или скопировать можно только своими руками.`
       : `Written by ${model} on this phone, from my own replies. Nothing is sent: I read it, then share or copy it myself.`,
@@ -207,7 +207,7 @@ export function replyWords(lang: Lang) {
       close: 'Близко, но не ответ',
       more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
-      open: { ahead: 'Все даты, которые я уже знаю', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы', story: 'Моя история' },
+      open: { ahead: 'Все даты, которые я уже знаю', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы', story: 'Моя история', dread: 'Чего я жду со страхом', wishes: 'Мои большие желания', waiting: 'Мой список дел', move: 'Жду ли я переезда', wanted: 'Места, которые повторяются', told: 'Открыть эту историю' },
       openDay: 'Открыть этот день',
       see: (time: string) => `Открыть: ${time.length === 4 ? time : monthLabel(Number(time.slice(0, 4)) * 12 + Number(time.slice(5, 7)) - 1)}`,
       plan: 'Записать план',
@@ -226,6 +226,7 @@ export function replyWords(lang: Lang) {
       good: 'Покажи мне что-то хорошее',
       writeTo: 'Кому я могу написать',
       opens: (name: string) => `Открыть страницу: ${name}`,
+      openTheirs: (name: string) => `Открыть страницу: ${name}`,
       wroteMe: (who: string) => `От: ${who}`,
       answeredOn: (day: string) => `Мой ответ, ${day}`,
       again: 'Спросить ещё раз',
@@ -236,7 +237,7 @@ export function replyWords(lang: Lang) {
     close: 'Close, but not an answer',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
-    open: { ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story' },
+    open: { ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I dreading?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story we tell' },
     openDay: 'Open that day',
     see: (time: string) => (time.length === 4 ? `See my ${time}` : `See ${monthTitle(time)}`),
     plan: 'Write down a plan',
@@ -255,6 +256,7 @@ export function replyWords(lang: Lang) {
     good: 'Show me something good',
     writeTo: 'Who I could write to',
     opens: (name: string) => `Opens ${name}'s page`,
+    openTheirs: (name: string) => `Open ${name}`,
     wroteMe: (who: string) => `${who} wrote to me`,
     answeredOn: (day: string) => `I answered on ${day}`,
     again: 'Ask it again',

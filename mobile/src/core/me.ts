@@ -10,6 +10,7 @@ import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, 
 import type { Mine } from './mine.ts';
 import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
+import { nameless } from './names.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
 import { SECOND_FILE, type Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
@@ -119,7 +120,8 @@ export type Order = 'most' | 'name';
 export function findPeople(people: Person[], query = '', order: Order = 'most'): { people: Person[]; groups: Person[] } {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean).map(typedName);
   const found = people.filter((p) => words.every((word) => nameHasTyped(p.name, word)));
-  const sorted = order === 'name' ? [...found].sort((a, b) => a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
+  // a name that is only dashes or dots comes after Z, not first
+  const sorted = order === 'name' ? [...found].sort((a, b) => Number(nameless(a.name)) - Number(nameless(b.name)) || a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
   return { people: sorted.filter((p) => !p.group), groups: sorted.filter((p) => p.group) };
 }
 

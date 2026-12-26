@@ -68,6 +68,20 @@ test('a wish not to live, and an illness written as one word, are something hard
   for (const line of ['I moved the desk to the window', 'I love where I live', 'We wanted to live by the sea', "Didn't want to leave Lisbon", 'First brush strokes in class', 'Moved in with Leo', 'Ended the year by the sea']) assert.ok(!hurts(line), line);
 });
 
+test('a job or a home that was lost never leads a day, and a job I quit is no date to look forward to', () => {
+  const lost = ['Lost my job', 'I lost the job today', 'Losing our house', 'Laid off after six years', 'Layoffs at the studio', 'I was made redundant', 'Evicted', 'They let me go', 'Robbed on the train', 'Потеряла работу', 'Лишился любимой работы', 'Меня сократили', 'Осталась без работы', 'Нас выселили'];
+  for (const line of lost) assert.ok(hurts(line), line);
+  const fine = ['Got lost in Lisbon', 'Lost track of time at the lake', 'Lost my heart to this city', 'My first job', 'New job at Lumen Studio', 'Let me go first', 'Work from home', 'Moved house', 'Первый день на новой работе', 'Работа над дипломом', 'Домашний хлеб', 'Нашла работу'];
+  for (const line of fine) assert.ok(!hurts(line), line);
+  const { life, files, mine } = irene(all(note('2022-01-20', 'Quit my job'), note('2022-01-21', 'Lost my job'), note('2022-01-22', 'Quit smoking')), {}, '2027-01-20');
+  const texts = sureDates({ life, files, mine, today: '2027-01-10' }, '2027-01-10', '2027-12-31', null).map((one) => one.text).join('\n');
+  assert.doesNotMatch(texts, /my job/i);
+  assert.match(texts, /smoking/i);
+  const cards = memories(life, '2027-01-21', () => undefined, files.replies, mine).cards;
+  assert.ok(cards.length > 1);
+  assert.doesNotMatch(cards[0].title, /Lost my job/);
+});
+
 test('it never comes up by itself: not as an anniversary, not on its own day, not as what a year was', () => {
   for (const [i, line] of DARK.entries()) {
     const day = '2022-01-07';
@@ -129,6 +143,66 @@ test('someone who died and a living person of the same first name are two people
   assert.equal(says(await ask('Is Paul Sommer alive?')), 'Nothing here says that Paul passed away. Our last message is from Mar 8, 2022.');
   assert.match(says(await ask('Who is Paul Sommer?')), /^Paul and I have written 6 messages/);
   assert.ok(!says(await ask('What happened to Paul Sommer?')).includes('died'));
+});
+
+const HER = 'Grandma’s messages aren’t here, and messages don’t say everything.';
+const HER_RU = 'Сообщений от бабушки здесь нет, и сообщения говорят не всё.';
+const GRANDMA = note('2022-11-05', 'Grandma died', 'We were all there.');
+
+test('whether someone who has died loved me: their messages aren’t here, and nothing more is asked of me', async () => {
+  const { ask } = irene(GRANDMA);
+  for (const [one, why] of [
+    ...['Does Grandma love me?', 'Did Grandma love me?', 'did my grandma love me', 'Did Grandma ever say she loves me?', 'Did Grandma ever say she was proud of me?', 'Would Grandma be proud of me?', 'Did Grandma forgive me?', 'Did Grandma know I loved her?', 'Did my granny miss me?', 'What did Grandma write to me?', 'Messages from Grandma', 'When did I last talk to Grandma?'].map((q) => [q, HER]),
+    ...['Бабушка меня любила?', 'бабушка меня любит', 'Любила ли меня бабушка?', 'Бабушка меня простила?', 'Что мне писала бабушка?', 'сообщения от бабушки', 'Бабушка мной гордилась?'].map((q) => [q, HER_RU]),
+  ]) {
+    const reply = await ask(one);
+    assert.equal(says(reply), why, one);
+    assert.ok(reply.kind === 'unknown' && reply.sure && !reply.more && !reply.plan && !reply.noteOn && !reply.rest.length, `${one}: no button, no date, no line`);
+  }
+  // what isn't about the two of us is asked as before, and so is somebody whose chat is here
+  for (const one of ['Is Grandma alive?', 'Did Grandma like coffee?', 'Did Grandma know Leo?', 'When did Grandma die?', 'Does Leo love me?', 'Does Mom love me?', 'Did Dad love me?', 'Would Leo be proud of me?', 'What did Grandpa write to me?', 'Мама меня любит?', 'Что мне писал дедушка?']) assert.ok(![HER, HER_RU].includes(says(await ask(one))), one);
+});
+
+test('what I wrote about her is below it, without her death, an illness, or somebody else’s grandma', async () => {
+  const { ask } = irene(all(
+    note('2019-08-04', 'Sunday with Grandma', 'She taught me her plum cake.'), note('2020-02-02', 'Bought tulips for my granny'), note('2021-05-05', 'Grandma is in the hospital'), note('2021-06-06', "Tea with Leo's grandma"),
+    GRANDMA, note('2023-08-04', 'Made the plum cake Grandma taught me'),
+  ));
+  for (const [one, say] of [['Did Grandma love me?', HER], ['Бабушка меня любила?', HER_RU]]) {
+    const reply = await ask(one);
+    assert.equal(says(reply), say);
+    assert.deepEqual(reply.kind === 'answer' && reply.lines.map(({ text }) => text), ['Bought tulips for my granny', 'Sunday with Grandma: She taught me her plum cake.']);
+  }
+});
+
+test('asked as of someone gone, nothing is said to come, also when no line here says they died', async () => {
+  const { ask } = irene();
+  for (const [one, why] of [
+    ['Did Grandma love me?', 'Grandma’s messages aren’t here, or they’re under another name. Messages don’t say everything.'], ['Would Dad be proud of me?', 'Dad’s messages aren’t here, or they’re under another name. Messages don’t say everything.'],
+    ['Папа меня любил?', 'Сообщений от папы здесь нет, или они под другим именем. Сообщения говорят не всё.'], ['Did Bob love me?', 'Bob’s messages aren’t here, and messages don’t say everything.'],
+  ]) {
+    const reply = await ask(one);
+    assert.equal(says(reply), why);
+    assert.ok(reply.kind === 'unknown' && !reply.more, one);
+  }
+  const still = await ask('Does Dad love me?');
+  assert.ok(still.kind === 'unknown' && still.more && still.why.includes('aren’t here yet'), 'a living one can be added');
+});
+
+test('a Paul who died and a Paul who writes: nobody’s messages are counted for the other', async () => {
+  const { ask } = irene(PAUL);
+  for (const one of ['Does Paul love me?', 'Did Paul love me?', 'did paul love me', 'Did Paul Winter love me?', 'Did Paul miss me?', 'How often did Paul say thank you?', 'Was Paul proud of me?', 'Did Paul forgive me?']) {
+    const reply = await ask(one);
+    assert.equal(says(reply), 'There may be two people called Paul here, and messages don’t say everything.', one);
+    assert.ok(reply.kind === 'unknown' && reply.sure && !reply.rest.length, one);
+  }
+  assert.equal(says(await ask('Paul меня любил?')), 'Под этим именем здесь могут быть два человека, и сообщения говорят не всё.');
+  // the living one by his whole name, what is asked word for word, and everybody else
+  assert.match(says(await ask('Does Paul Sommer love me?')), /Paul and I wrote 6 messages/);
+  assert.ok(!says(await ask('What did Paul write to me?')).includes('two people'), 'his chat is asked for, and it says who he is');
+  assert.match(says(await ask('Does Leo love me?')), /^Leo wrote me “love you”/);
+  // and with only the living Paul here he is the one meant
+  assert.match(says(await irene(chat('Paul', '2022-03-08', 6, 3, [['Paul Sommer', 'The shelves are ready on Friday']])).ask('Does Paul love me?')), /Paul and I wrote 6 messages/);
 });
 
 test('with no chat at all, my line about the death is what I get', async () => {

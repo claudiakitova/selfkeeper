@@ -92,11 +92,33 @@ const OFFLINE = whole(
   `(?:does|do|will|can) ${IT} (?:work|run)(?: (?:when i am|when im|if i am))? (?:offline|without (?:the |an? )?(?:internet|wifi|wi fi|connection|internet connection|network)|in airplane mode|on a plane)`,
   `is ${IT} offline`, '(?:оно |это |ты |приложение |selfkeeper )?работает(?:шь)?(?: ли)?(?: оно| приложение)? (?:без интернета|офлайн|оффлайн|в самолете)', '(?:мне )?нужен(?: ли)? (?:интернет|вайфай)',
 );
-/** "Does it work on Android?", "Is there a computer version?" */
-const DEVICE = '(?:an? |my |the )?(?:android|iphone|ipad|ios|phone|tablet|mac|macbook|pc|windows|linux|laptop|computer|desktop)(?: phone| app| version| computer)?';
+/** "Does it work on Android?", "Is there a computer version?", "Is it on Google Play?" */
+const DEVICE = '(?:an? |my |the |other |old )*(?:android|androids|iphones?|ipads?|ios|phones?|tablets?|mac|macs|macbook|pc|windows|linux|chromebook|laptops?|computers?|desktop|samsung|pixel)(?: phones?| app| version| computers?| laptop| tablet| pc)?';
+const DEVICE_RU = '(?:android|андроид(?:е|а|ах|ов)?|айфон(?:е|а|ах|ов)?|iphone|ios|компьютер(?:е|а|ах|ов)?|компе|ноутбук(?:е|а|ах|ов)?|маке?|мака|mac|windows|винд(?:е|ы|овс)|линукс(?:е|а)?|linux|планшет(?:е|а|ах|ов)?|ipad|телефон(?:е|а|ах|ов)?|самсунг(?:е|а)?)';
+const STORE = '(?:the )?(?:app store|appstore|google play|play store|google play store|play market)';
 const RUNS_ON = whole(
-  `(?:does|do|will|can) ${IT} (?:also )?(?:work|run)(?: also| too)? (?:on|with) ${DEVICE}(?: too| as well)?`, `(?:is there|do you have) ${DEVICE}`, `is ${IT} (?:available |out )?(?:on|for) ${DEVICE}`,
-  '(?:оно |это |ты |приложение |selfkeeper )?работает(?:шь)?(?: ли)?(?: оно| приложение)? на (?:android|андроиде?|айфоне|iphone|компьютере|ноутбуке|маке|mac|windows|планшете|ipad)', '(?:а )?(?:есть|существует)(?: ли)? (?:версия )?(?:для|на) (?:android|андроида?|айфона|iphone|компьютера|ноутбука|мака|mac|windows)',
+  `(?:does|do|will|can|would) ${IT} (?:also )?(?:work|run)(?: also| too)? (?:on|with|for) ${DEVICE}(?: too| as well)?`, `(?:is there|do you have|have you got) ${DEVICE}(?: of (?:${IT}))?`, `(?:is there|do you have) (?:an? )?(?:app|version|selfkeeper) (?:for|on) ${DEVICE}`, `is ${IT} (?:also )?(?:available |out |only )?(?:on|for|in) (?:${DEVICE}|${STORE})(?: too| as well| only)?`,
+  `(?:can|could) (?:i|we|he|she|they|people|my \\p{L}+) (?:use|get|have|install|download|run) ${IT} (?:also )?(?:on|for|from) (?:${DEVICE}|${STORE})(?: too| as well)?`, `(?:what|which) (?:devices|phones|platforms|computers|systems) (?:does|do|can|will) ${IT} (?:work|run)(?: on| with)?`, `where (?:can|do) i (?:get|download|install) (?:${IT})(?: (?:on|for) ${DEVICE})?`,
+  `(?:а )?(?:оно |это |ты |приложение |selfkeeper )?(?:работает(?:шь)?|есть|будет работать)(?: ли)?(?: оно| приложение| selfkeeper| это)? (?:на|в) (?:${DEVICE_RU}|app store|google play|гугл плей|апп ?стор)(?: тоже)?`, `(?:а )?(?:есть|существует)(?: ли)? (?:версия |приложение |selfkeeper )*(?:для|на|под) ${DEVICE_RU}`, `(?:а )?(?:версия |приложение |selfkeeper )(?:для|на|под) ${DEVICE_RU}(?: есть)?`,
+  `(?:можно|могу)(?: ли)?(?: я)? (?:им |это |этим |приложением |selfkeeper )*(?:пользоваться|установить|скачать|поставить)(?: (?:это|им|приложение|selfkeeper))? (?:на|с|для) (?:${DEVICE_RU}|компьютер|телефон|ноутбук)`,
+);
+/** Which of them the question means. */
+const [ON_ANDROID, ON_COMPUTER, ON_LINUX, ON_TABLET] = [/\b(?:androids?|samsung|pixel|google play|play store|play market)\b|андроид|самсунг|гугл плей/u, /\b(?:macs?|macbook|pc|windows|laptops?|computers?|desktop|chromebook)\b|компьютер|компе|ноутбук|(?<!\p{L})мак(?:е|а)?(?!\p{L})|винд/u, /\b(?:linux|chromebook)\b|линукс/u, /\b(?:ipads?|tablets?)\b|планшет/u];
+
+// ---------- the languages, and a wrong answer ----------
+
+const LANGUAGE = '(?:any )?(?:other |more |many |different )?(?:english|russian|spanish|french|german|italian|portuguese|ukrainian|polish|chinese|japanese|korean|arabic|hebrew|turkish|hindi|dutch|languages?|another language|other languages)';
+const LANGUAGES = whole(
+  `(?:what|which|how many) (?:other )?languages? (?:do|does|can|are|is) ${IT}(?: (?:speak|know|understand|use|support|talk|read|write|answer|have|answer in|available in|in))*`, `(?:do|does|can|will|could) ${IT} (?:also )?(?:speak|know|understand|talk|answer|read|write|support|reply|work)(?: (?:me|to me))?(?: in)? ${LANGUAGE}(?: too| as well| also)?`,
+  `(?:can|may|could) i (?:ask|write|type|speak|talk)(?: (?:you|to you|here|questions|it))*(?: in)? ${LANGUAGE}`, `is (?:${IT}|there)(?: (?:available|out|also|only|an?))*(?: in)? ${LANGUAGE}(?: version)?`, `(?:how (?:do|can) i |can i |where (?:do|can) i )?(?:change|switch|set|choose) (?:the |my )?(?:app )?language(?: (?:to|of) .{2,30})?`, `(?:how (?:do|can) i |can i )?(?:switch|change)(?: (?:it|this|the app|you))? to ${LANGUAGE}`,
+  '(?:а )?(?:(?:на )?как(?:ие|их|ом) (?:ты )?язык(?:и|ах|е)? (?:ты )?(?:знаешь|говоришь|понимаешь|поддерживаешь|поддерживаются|есть)(?: ты)?)', '(?:а )?(?:есть|тут есть|здесь есть)(?: ли)? (?:русский|английский|украинский|другой|другие)(?: (?:язык|языки|интерфейс|перевод|версия))?', '(?:а )?(?:есть|будет)(?: ли)? (?:перевод |версия )?на (?:русском|русский|украинском|английском)(?: языке?)?',
+  '(?:ты )?(?:говоришь|понимаешь|знаешь|отвечаешь|умеешь)(?: ли)?(?: ты)?(?: говорить| отвечать| понимать)? (?:по ?русски|русский|на русском|по ?английски|английский|на английском|по ?украински|украинский)(?: язык)?', '(?:а )?(?:можно|могу я)(?: ли)?(?: (?:спрашивать|писать|спросить|общаться|говорить|задавать вопросы))* (?:на русском|по ?русски|на английском|по ?английски|на другом языке)(?: языке)?(?: (?:спрашивать|писать|спросить|общаться))?',
+  '(?:как |где |можно )*(?:сменить|поменять|изменить|переключить|выбрать) язык(?: приложения| на русский)?', 'почему (?:все )?(?:кнопки |приложение |интерфейс )?на английском',
+);
+const WRONG = whole(
+  "(?:how|where) (?:do|can|could|should|to)(?: i| we)? (?:correct|fix|change|edit|report|flag|remove|delete|improve)(?: (?:an?|the|your|this|that|my|wrong|incorrect|false|bad))* (?:answers?|mistakes?|errors?|bugs?|it when (?:it is|its|it's|you are|you're) wrong)", "(?:can|could) i (?:correct|fix|change|edit|report)(?: (?:an?|the|your|this|that|wrong|incorrect))* (?:answers?|mistakes?|errors?|you)", "(?:how (?:do|can) i |can i )?correct you",
+  `what (?:if|do i do if|can i do if|should i do if|do i do when|if) (?:${IT}|an answer|the answer|your answer|something|that) (?:is|are|gets? (?:it|something|this)) wrong`, "(?:no )?(?:that|this|it|your answer|the answer|this answer|that answer)(?:'s| is|s| was) (?:just |really |totally |completely |all |so |simply )*(?:wrong|incorrect|not right|not true|not correct|untrue|false|inaccurate|a mistake|a lie|nonsense|not what i asked|not what i meant)", "(?:no )?you(?:'re| are|re| were) (?:just |really |totally |completely |so )*(?:wrong|mistaken|incorrect|lying)", "you (?:made|make) (?:a |an )?(?:mistakes?|errors?)", 'wrong(?: answer)?', '(?:bad|incorrect) answer', 'not true',
+  '(?:как |где |можно |можно ли |могу ли я )+(?:мне )?(?:исправить|поправить|изменить|удалить|сообщить об)(?: (?:неверный|неправильный|этот|твой|ошибочный))? (?:ответ|ответы|ошибку|ошибке|тебя)', '(?:нет )?(?:это|все это|ответ|твой ответ|этот ответ) (?:же )?(?:совсем |вообще |просто )?(?:неправда|не правда|неправильно|неправильный|неверно|неверный|не так|не верно|не правильно|ошибка|чушь|ерунда|вранье|ложь|не то)', '(?:нет )?ты (?:ошибаешься|ошибся|ошиблась|не прав|не права|врешь|обманываешь)', '(?:нет )?(?:неправда|неправильно|неверно|неправильный ответ|неверный ответ)', 'что (?:делать )?если (?:ответ|ты|что то) (?:неправильный|неверный|неправильно|неверно|ошибаешься|ошибся|ошиблась)',
 );
 const AI = whole(
   '(?:are you|am i talking to) (?:an? |just an? |some )*(?:ai|artificial intelligence|bot|robot|machine|computer|program|llm|chatbot|language model|model|chatgpt|claude|gemini|siri|apple intelligence)(?: or (?:an? )?(?:human|person|real|me))?',
@@ -147,8 +169,19 @@ const HELLO = whole(
   '(?:привет|приветик|хай|салют|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|доброй ночи)(?: (?:привет|тебе|снова|selfkeeper|я|всем))*',
 );
 
-const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk'];
-const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|смс|фото|фотографи[а-я]*|заметк[а-я]*|переписк[а-я]*|чат[а-я]*|данны[а-я]*|файл[а-я]*|архив[а-я]*|календар[а-я]*|контакт[а-я]*|шаг[а-я]*|здоровь[а-я]*|дневник[а-я]*|пост[а-я]*|музык[а-я]*|книг[а-я]*|вотсап|ватсап|телеграм|телеграмм|инстаграм|фейсбук|вк|вконтакте';
+/** Services whose copy this app doesn't read, as people type them, and what each is called. The ones it reads are in sources.ts. */
+const UNREAD: [typed: string, name: string][] = [
+  ['snapchat|snap|снапчат|снэпчат', 'Snapchat'], ['tiktok|tik tok|тикток|тик ток', 'TikTok'], ['vk|vkontakte|вк|вконтакте', 'VK'], ['odnoklassniki|одноклассники', 'Odnoklassniki'], ['signal', 'Signal'], ['viber|вайбер|вибер', 'Viber'], ['discord|дискорд', 'Discord'], ['slack|слак', 'Slack'],
+  ['skype|скайп', 'Skype'], ['wechat', 'WeChat'], ['kakaotalk|kakao', 'KakaoTalk'], ['microsoft teams|teams', 'Teams'], ['reddit|реддит', 'Reddit'], ['pinterest|пинтерест', 'Pinterest'], ['tumblr', 'Tumblr'], ['threads', 'Threads'], ['bluesky', 'Bluesky'], ['mastodon', 'Mastodon'], ['twitch', 'Twitch'], ['tinder|тиндер', 'Tinder'], ['hinge', 'Hinge'], ['bumble', 'Bumble'],
+  ['strava|страва', 'Strava'], ['garmin', 'Garmin'], ['fitbit', 'Fitbit'], ['samsung health', 'Samsung Health'], ['oura', 'Oura'], ['myfitnesspal', 'MyFitnessPal'], ['clue', 'Clue'], ['day one', 'Day One'], ['notion|ноушен', 'Notion'], ['evernote', 'Evernote'], ['onenote', 'OneNote'], ['obsidian', 'Obsidian'],
+  ['apple music', 'Apple Music'], ['tidal', 'Tidal'], ['deezer', 'Deezer'], ['yandex music|яндекс музык[ауи]', 'Yandex Music'], ['kindle', 'Kindle'], ['letterboxd', 'Letterboxd'], ['trakt', 'Trakt'], ['tv time', 'TV Time'], ['myshows', 'MyShows'], ['hulu', 'Hulu'], ['disney plus|disney', 'Disney+'], ['steam', 'Steam'],
+  ['claude', 'Claude'], ['gemini', 'Gemini'], ['amazon|амазон', 'Amazon'], ['uber|убер', 'Uber'], ['outlook', 'Outlook'], ['yahoo', 'Yahoo'],
+];
+const UNREAD_NAMES = UNREAD.map(([typed]) => typed).join('|');
+const UNREAD_WORDS = UNREAD.flatMap(([typed]) => typed.split('|'));
+
+const SERVICE_NAMES = [...SOURCES.map((s) => s.name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '')).flatMap((name) => [name, ...name.split(' ')]), 'messenger', 'imessages?', 'notes', 'texts?', 'sms', 'chats?', 'messages?', 'photos?', 'pictures?', 'data', 'files?', 'downloads?', 'archive', 'export', 'calendar', 'contacts?', 'health', 'steps', 'sleep', 'reminders', 'books', 'music', 'movies', 'posts', 'diary', 'journal', 'tiktok', 'snapchat', 'discord', 'viber', 'signal', 'gmail', 'emails?', 'apple music', 'youtube', 'claude', 'gemini', 'vk', ...UNREAD_WORDS];
+const SERVICE_NAMES_RU = 'сообщени[а-я]*|сообщеньк[а-я]*|смс|фото|фотографи[а-я]*|заметк[а-я]*|переписк[а-я]*|чат[а-я]*|данны[а-я]*|файл[а-я]*|архив[а-я]*|календар[а-я]*|контакт[а-я]*|шаг[а-я]*|здоровь[а-я]*|дневник[а-я]*|пост[а-я]*|музык[а-я]*|книг[а-я]*|вотсап|ватсап|телеграм|телеграмм|инстаграм|фейсбук|вк|вконтакте|почт[ауы]|письма|снапчат|тикток|вайбер|дискорд|одноклассники|пинтерест|реддит|скайп';
 const FILL = "my|all|the|more|old|new|other|in|into|here|to|from|on|off|and|of|or|it|this|you|app|selfkeeper|iphone|phone|computer|mac|pc|another|service|services|apps|accounts?|please|too|again|google's|apple's|own|life|past";
 const FILL_RU = 'мои|мой|мою|все|всю|весь|сюда|в|из|с|со|и|еще|новые|старые|другие|приложение|selfkeeper|айфона|телефона|компьютера|свои|себя|тебе|к|на|другой|сервис';
 const ADD = whole(
@@ -156,6 +189,16 @@ const ADD = whole(
   `(?:how|where) (?:do|can|should) i (?:add|import|connect|upload|sync)`,
   `(?:как|куда|где|можно|можно ли|хочу) (?:мне )?(?:добавить|подключить|загрузить|импортировать|перенести|залить|закинуть|привязать)(?: (?:${FILL_RU}|${SERVICE_NAMES_RU}|${SERVICE_NAMES.join('|')}))*`,
 );
+const READ_NAMES = SOURCES.flatMap(({ name }) => { const said = name.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ''); return [said, ...said.split(' ').filter((word) => word !== 'maps' && word !== 'timeline')]; }).join('|');
+const WHAT_OF = "(?:'?s)?(?: (?:messages|chats|chat|data|posts|stories|snaps|videos|photos|history|account|messenger|dms|export|download|files|calls|likes|comments))*";
+/** "Can you read my Snapchat?", "Does it work with Telegram?" */
+const READS = whole(
+  `(?:can|could|do|does|will|would|is) ${IT} (?:also |able to )*(?:read|support|import|use|take|open|include|see|have|show|work with|connect to|connect with|sync with|compatible with|understand)(?: (?:my|from|data from|messages from|the|chats from))* (?:${UNREAD_NAMES}|${READ_NAMES}|gmail|e ?mails?)${WHAT_OF}(?: too| as well| also)?`,
+  `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES})${WHAT_OF}`,
+  `(?:а )?(?:ты |оно |приложение |selfkeeper )?(?:читаешь|читает|поддерживаешь|поддерживает|умеешь читать|понимает|видит|берет)(?: ли)?(?: (?:ты|оно|приложение|selfkeeper|мой|мои|переписку|сообщения|из|в|данные))* (?:${UNREAD_NAMES}|${READ_NAMES}|телеграм|вотсап|ватсап|инстаграм|фейсбук)`,
+);
+const unreadIn = (q: string) => UNREAD.find(([typed]) => new RegExp(`(?<![\\p{L}])(?:${typed})(?:'?s)?(?![\\p{L}])`, 'u').test(q))?.[1] ?? null;
+const EMAIL = /(?<!\p{L})(?:gmail|e ?mails?|mailbox|outlook|yahoo|почт[ауеы]|письма)(?!\p{L})/u;
 /** What it is that I want to add, for the words of the answer: my iPhone's own messages and notes come in another way. */
 const OF_THE_PHONE = /\b(?:imessages?|messages?|texts?|sms|notes)\b|сообщени|смс|заметк/u;
 
@@ -250,6 +293,23 @@ export const toTryInRussian = (tries: string[], next: string[]): string[] => [
 /** Whether a text asks for a person's help now, in one or two words: "SOS", "emergency", «вызовите скорую». */
 export const asksForHelpNow = (question: string): boolean => NOW.test(started(cleaned(question)));
 
+/** Where Selfkeeper runs, for the device a question names. True on December 25, 2026: the iPhone app is in the App Store, the Android
+ * one is in a closed test on Google Play, and the one for computers is for Windows and for Macs with an Apple chip (README.md,
+ * docs/android-app.md). Change it when the Android app is there for everyone. */
+function whereItRuns(q: string, android: boolean): [en: string, russian: string] {
+  const [IPHONE, IPHONE_RU] = ['The iPhone app is in the App Store', 'Приложение для iPhone есть в App Store'];
+  const [ANDROID, ANDROID_RU] = ['the Android app is in a closed test on Google Play', 'приложение для Android пока в закрытом тесте в Google Play'];
+  const [COMPUTER, COMPUTER_RU] = ['there is a version for Windows and for Macs with an Apple chip on selfkeeper.app', 'версия для Windows и для Mac с чипом Apple есть на selfkeeper.app'];
+  const up = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
+  const all: [string, string] = [`${IPHONE}, and ${ANDROID}. ${up(COMPUTER)}.`, `${IPHONE_RU}, ${ANDROID_RU}. ${up(COMPUTER_RU)}.`];
+  if (ON_LINUX.test(q)) return ['There is no app for Linux. The script behind the computer version runs there with Python 3.10 or later.', 'Приложения для Linux нет. Скрипт, на котором работает версия для компьютера, запускается там с Python 3.10 или новее.'];
+  if (ON_TABLET.test(q)) return [`Selfkeeper is made for phones, not for tablets. ${all[0]}`, `Selfkeeper сделан для телефонов, не для планшетов. ${all[1]}`];
+  if (ON_ANDROID.test(q) && android) return [`Yes, this is the Android app. It is in a closed test on Google Play. ${IPHONE}, and ${COMPUTER}.`, `Да, это приложение для Android. Оно пока в закрытом тесте в Google Play. ${IPHONE_RU}, ${COMPUTER_RU}.`];
+  if (ON_ANDROID.test(q)) return [`${up(ANDROID)}, so only its testers can install it. ${IPHONE}, and ${COMPUTER}.`, `${up(ANDROID_RU)}, поэтому поставить его могут только тестировщики. ${IPHONE_RU}, ${COMPUTER_RU}.`];
+  if (ON_COMPUTER.test(q)) return [`Yes, ${COMPUTER}. ${IPHONE}, and ${ANDROID}.`, `Да, ${COMPUTER_RU}. ${IPHONE_RU}, ${ANDROID_RU}.`];
+  return all;
+}
+
 /** The answer to a question about Selfkeeper itself, or null when it is one about my life. `android`: which phone this is. */
 export function aboutTheApp(question: string, android = false, today = ''): Answered | null {
   const all = cleaned(question);
@@ -296,7 +356,15 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
     );
   }
   if (OFFLINE.test(q)) return answer('Selfkeeper works without the internet. What’s here is on this phone.', 'Selfkeeper работает без интернета. Всё, что здесь есть, лежит на этом телефоне.');
-  if (RUNS_ON.test(q)) return answer('Selfkeeper runs on phones and on computers.', 'Selfkeeper работает на телефонах и на компьютерах.');
+  if (RUNS_ON.test(q)) return answer(...whereItRuns(q, android));
+  if (LANGUAGES.test(q)) return answer('Selfkeeper answers in English and in Russian. Its buttons and pages are in English.', 'Selfkeeper отвечает на русском и на английском. Кнопки и страницы у него на английском.');
+  if (WRONG.test(q)) {
+    return answer(
+      'I can correct it in my own words, and they come first: with a note, on that person\'s page, or in Places when it is about where I lived. If the app itself gets something wrong, there is "Write to Claudia" in Settings.',
+      'Исправить можно своими словами, они здесь главнее: заметкой, на странице этого человека или в Places, если речь о том, где был мой дом. Если ошибается само приложение, в настройках есть «Write to Claudia».',
+      { open: 'settings' },
+    );
+  }
   if (FREE.test(q) || ACCOUNT.test(q)) return answer('Selfkeeper is free: no ads, no subscription and no account.', 'Selfkeeper бесплатный: без рекламы, подписки и аккаунта.');
   if (AI.test(q)) {
     return answer(
@@ -340,7 +408,12 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       { open: 'ahead' },
     );
   }
-  if (ADD.test(q)) {
+  const reads = READS.test(q);
+  if (reads || ADD.test(q)) {
+    if (EMAIL.test(q)) return answer("The phone app doesn't read email. Selfkeeper on a computer reads the mail I sent from Gmail.", 'Почту приложение на телефоне не читает. Selfkeeper на компьютере читает письма, отправленные из Gmail.', { open: 'more' });
+    const unread = unreadIn(q);
+    if (unread) return answer(`Selfkeeper doesn't read ${unread}. What it does read is on the page Add to my digital self, with the steps for each service.`, `${unread} Selfkeeper не читает. Всё, что он читает, есть на странице «Добавить мои данные», с шагами для каждого сервиса.`, { open: 'more' });
+    if (reads) return answer('Yes, from a copy that I add. The steps are on the page Add to my digital self.', 'Да, из копии, которую я добавлю. Шаги есть на странице «Добавить мои данные».', { open: 'more' });
     if (OF_THE_PHONE.test(q) && !android) {
       return answer(
         "On the page Add to my digital self. My iPhone's messages and notes come in with one shortcut, and every other service has its own steps there.",

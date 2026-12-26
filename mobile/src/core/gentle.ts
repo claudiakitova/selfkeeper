@@ -20,9 +20,16 @@ const HURTS = [
   'sadness', 'lonely', 'alone', 'hopeless', 'depress', 'anxi', 'panic', 'afraid', 'scared', 'hospital', 'surgery', 'cancer', 'sick\\b', 'pain', 'hurt', 'worst', 'hate',
   'awful', 'terribl', 'horribl', 'sorry', 'divorc', 'broke up', 'break up', 'breakup', 'fired\\b', 'laid off', 'gave up', 'give up', 'giving up', "can't go on", 'rip\\b', 'rest in peace', 'condolence',
   '(?:mini|micro)[- ]?stroke', '(?:had|having|has|a) (?:a |another )?stroke\\b', 'leuk(?:a)?emia', 'lymphoma', 'melanoma', 'sarcoma', 'carcinoma', 'metasta',
+  // a job, a home or a chance that was taken away, and what others did: "Lost my job" is no memory to open the app on
+  '(?:lost|losing|lose) (?:my|the|his|her|our|their|a) (?:job|work|house|home|flat|apartment|business|baby|license|licence)', 'layoff', 'laying off', 'made redundant', 'redundanc', 'sacked\\b', '(?:they|he|she|company|boss) let me go\\b', '(?:was|were|got|been) let go\\b', 'evict', 'bankrupt', 'foreclos',
+  'coffin', 'casket', 'hearse', "(?:it|cancer|tumou?r)(?:'s| has| had)? spread\\b", '(?:found|have|has|felt) (?:a|another) lump', '(?:on|in) the (?:\\p{L}+ )?ward\\b', '(?:the|my|his|her|your) (?:scan|biopsy)\\b', 'chemo', 'intensive care', 'icu\\b', 'relaps', '(?:drank|drinking|used|using) again', 'off the wagon',
+  '(?:took|taken|taking|takes) (?:the|my|our) (?:kids|children|son|daughter|baby)(?: away)?\\b(?! (?:to|for|on|out|home|swimming|skiing|sledding|camping|there|with|along|and))', 'changed the locks', 'took the house', '(?:sleep|sleeping|slept|live|living) in (?:the|my|a|our) car\\b', '(?:nobody|no one) (?:came|called|knows|cares|remembered)\\b', "(?:does not|doesn't|did not|didn't) (?:know|recogni[sz]e) (?:who i am|me)\\b", "without (?:him|her|them)\\b",
+  'robbed\\b', 'mugged\\b', 'burgl', 'assault', 'arrested\\b', 'car (?:crash|accident)', 'homeless',
   // Russian
   'умер', 'умир', 'смерт', 'похорон', 'мертв', 'мёртв', 'убит', 'убить', 'исчезн', 'плач', 'плак', 'груст', 'печал', 'одинок', 'тоск', 'страшн', 'боюсь', 'больниц', 'операци',
   'болит', 'больно', 'боль\\b', 'болею', 'ненави', 'ужас', 'прости', 'извини', 'развод', 'развел', 'развёл', 'уволили', 'соболезн',
+  '(?:потерял|лишил)\\p{L}* (?:\\p{L}+ )?(?:работ|квартир|дом|жиль)', 'без работы', 'сократили', 'попал\\p{L}* под сокращени', 'выселил', 'выселя', 'обокрал', 'ограбил', 'банкрот', 'арестовал', 'авари', 'бездомн',
+  'гроб(?!\\p{L}*ниц)', 'морг\\b', 'поминк', 'поминал', 'опухол', 'диагноз', 'реанимаци', 'химиотерап', 'рак(?:а|ом)?\\b(?= )', 'напил(?:ась|ся)\\b', '(?:опять|снова) (?:сорвал|запил|пью|пила|пил)', 'в запое', 'забрал\\p{L}* (?:у меня )?(?:детей|сына|дочь|дочку|ребёнка|ребенка)(?! (?:из|с|от|в|на|после))', '(?:сменил|поменял)\\p{L}* замки', '(?:живу|сплю|ночую|жила|спала) в машине', 'никто не (?:пришёл|пришел|позвонил|вспомнил|знает)', 'не узнаёт меня', 'не узнает меня', 'меня не узна', 'без (?:неё|нее|него|них)\\b',
   '(?:микро|пред|мини)?инсульт', '(?:микро)?инфаркт', 'лейкоз', 'лейкеми', 'лимфом', 'меланом', 'саркома', 'карцином', 'метастаз',
 ];
 // \b knows only Latin letters, so the end of a word is spelled out

@@ -100,7 +100,7 @@ test('"Do I have friends?": the people I write with most, family aside, each in 
 
 test('"Why am I so tired?" is set beside how I slept, when that is known', () => {
   const nights = (from: string, days: number, minutes: number) => Array.from({ length: days }, (_, i): [string, number] => [addDays(from, i), minutes]);
-  const at = (sleep: [string, number][]) => ({ found: [], mine: {}, today: '2026-12-24', people: [], pairs: [], months: new Map([['2026-12', { sleep: new Map(sleep) }]]) }) as unknown as LeadLife;
+  const at = (sleep: [string, number][]) => ({ found: [], mine: {}, today: '2026-12-24', people: [], pairs: [], months: new Map([['2026-12', { sleep: new Map(sleep), talk: [] }]]) }) as unknown as LeadLife;
   const tired = (sleep: [string, number][], question = 'Why am I so tired?') => said(aboutDark(question, at(sleep), marksOf({})));
   const year = nights('2026-09-01', 60, 440);
   assert.equal(tired([...year, ...nights('2026-12-12', 10, 370)]), 'Maybe because I slept less: 6 h 10 min a night in the last two weeks, and 7 h 20 min in the year before.');
@@ -118,8 +118,8 @@ test('"he" and "my husband", when nothing here says who that is', async () => {
   assert.equal(said(await ask('Он меня любит?')), 'Здесь не видно, кто «он». С именем ответ может найтись.');
   assert.equal(said(await ask('Does my husband love me?')), 'I haven’t said who my husband is. I can say it on that person’s page.');
   assert.equal(said(await ask('Кто мой муж?')), 'Здесь не сказано, кто мой муж. Это можно указать на странице человека.');
-  // what I tell isn't a question, and a question with a name in it has somebody
-  assert.equal(said(await ask('He yells at me every day')), 'Nothing here says so.');
+  // what I tell isn't a question, and gets a kind line; a question with a name in it has somebody
+  assert.equal((await ask('He yells at me every day')).kind, 'held');
   assert.equal(said(await ask('Does Leo love me?')).startsWith('Leo wrote me “love you”'), true);
   assert.equal(whoIsHe('Where did I put the long letter that he gave me on that evening?'), null);
   assert.equal(unnamed('What is the weather?'), null);

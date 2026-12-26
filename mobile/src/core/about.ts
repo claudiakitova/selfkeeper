@@ -18,7 +18,8 @@ import { hurts } from './gentle.ts';
 import { isEx } from './kin.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
 import { firstOf } from './names.ts';
-import { nobody } from './people.ts';
+import { lostBy } from './over.ts';
+import { isOff, nobody } from './people.ts';
 import { mayMention } from './thisday.ts';
 import type { FileLife } from './readers.ts';
 
@@ -139,7 +140,9 @@ export function homeLine(homes: Map<string, string>, today: string): Draft | nul
   const place = homes.get(month) as string;
   const text = `I live in ${place}.`;
   if (month >= lastMonth(today)) return { text, source: 'from my homes' };
-  return { text, source: `from my homes, as of ${when(month)}`, then: `In ${monthTitle(month)} I lived in ${place}.` };
+  // "In November I lived in Berlin" sounds as if I had moved away since: it is said only of a home my data last saw over a year ago
+  const then = month >= `${Number(today.slice(0, 4)) - 1}${today.slice(4, 7)}` ? `I live in ${place}, as of ${monthTitle(month)}.` : `In ${monthTitle(month)} I lived in ${place}.`;
+  return { text, source: `from my homes, as of ${when(month)}`, then };
 }
 
 // ---------- my people: one list for Me, the hard day and People ----------
@@ -154,7 +157,7 @@ export function chosenPeople(mine: Mine): string[] {
   const out: string[] = [];
   for (const key of Object.keys(mine)) {
     const found = /^person:(.*):close$/.exec(key);
-    if (found && said(mine, key)) out.push(found[1]);
+    if (found && said(mine, key) && !isOff(mine, found[1])) out.push(found[1]);
   }
   return out;
 }
@@ -174,14 +177,15 @@ function chatsEnd(life: Pick<Life, 'months'>, today: string): string | null {
   return end && Number(end.slice(0, 4)) >= Number(now.slice(0, 4)) - CHAT_YEARS ? end : null;
 }
 
-/** The few I wrote with most in the twelve months that end with `end`, never a group chat or a shop's address, the most first. */
-function closest(life: Pick<Life, 'months'>, mine: Mine, end: string): string[] {
+/** The few I wrote with most in the twelve months that end with `end`, never a group chat or a shop's address, the most first.
+ * `but` leaves someone out, and the next one takes the place. */
+function closest(life: Pick<Life, 'months'>, mine: Mine, end: string, but: (name: string) => boolean = () => false): string[] {
   const talk = new Map<string, number>();
   for (const month of lastTwelve(end)) {
     for (const [name, n] of life.months.get(month)?.talk ?? []) talk.set(name, (talk.get(name) ?? 0) + n);
   }
   return [...talk]
-    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)') && !nobody(mine, name))
+    .filter(([name, n]) => n >= ENOUGH && !name.endsWith(' (group)') && !nobody(mine, name) && !but(name))
     .sort((a, b) => b[1] - a[1])
     .slice(0, PEOPLE)
     .map(([name]) => name);
@@ -198,22 +202,27 @@ export type MyPerson = { name: string; shown: string; is: string | null; chosen:
  * screen says it gently. They stay too when newer chats come in, or more people are added, that would count them out:
  * whoever was among the closest in the last year we wrote is still one of my people, until I take them off. Someone I
  * keep out of Today is one of my people as well (Dec 21, 2026: that mark means only that the app won't bring them up).
+ *
+ * Whoever a line of mine says I lost ("Grandpa died" in my notes, over.ts) isn't filled in, and nothing is said about it. Someone
+ * I chose who has died by such a line is left out too, except with `rows`: the rows on People, where I put them and take them
+ * off. Whom I chose and parted from stays, as an ex does.
  */
-export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string): MyPerson[] {
+export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, rows = false): MyPerson[] {
   const names = chosenPeople(mine);
   const chosen = new Set(names);
   const add = (name: string) => {
-    if (!names.includes(name) && !marked(mine, notCloseKey(name))) names.push(name);
+    if (!names.includes(name) && !marked(mine, notCloseKey(name)) && !isOff(mine, name)) names.push(name);
   };
   const end = life ? chatsEnd(life, today) : null;
   // someone I call my ex isn't guessed to be mine: only I can put them here
-  if (life && end) for (const name of closest(life, mine, end)) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
+  if (life && end) for (const name of closest(life, mine, end, (name) => lostBy(mine, name) !== null || isOff(mine, name))) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
   const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
   if (life && gone.size) {
     for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, mine, person.last.slice(0, 7)).includes(person.name)) add(person.name);
   }
-  const shown = firstNames(names);
-  return names.map((name) => ({
+  const kept = rows ? names : names.filter((name) => gone.has(name) || lostBy(mine, name) !== 'died');
+  const shown = firstNames(kept);
+  return kept.map((name) => ({
     name,
     shown: shown.get(name) as string,
     is: said(mine, mineKey.personIs(name)),
@@ -234,10 +243,10 @@ export function addToMyPeople(life: Pick<Life, 'months' | 'people'> | null, mine
     [mineKey.personClose(name), 'yes'],
     [notCloseKey(name), null],
   ];
-  const before = myPeopleList(life, mine, today);
+  const before = myPeopleList(life, mine, today, true);
   // keeping one as mine can leave no room for another the app had filled in, so it looks again until nobody is lost
   for (let round = 0; round < before.length; round++) {
-    const after = new Set(myPeopleList(life, withAll(mine, writes), today).map((person) => person.name));
+    const after = new Set(myPeopleList(life, withAll(mine, writes), today, true).map((person) => person.name));
     const lost = before.find((person) => !after.has(person.name));
     if (!lost) break;
     writes.push([mineKey.personClose(lost.name), 'yes']);
@@ -273,7 +282,8 @@ export function peopleLine(life: Pick<Life, 'months' | 'people'> | null, mine: M
   const end = life ? chatsEnd(life, today) : null;
   const old = end && end < lastMonth(today) ? `, as of ${when(end)}` : '';
   const source = mineOnes === people.length ? CHOSEN : `${mineOnes ? `${CHOSEN}, and` : 'from'} my chats${old}`;
-  return { text, source, people: [...here, ...gone].map((person) => person.name) };
+  const rows = myPeopleList(life, mine, today, true); // on People whoever I chose has a row, to take them off again
+  return { text, source, people: [...rows.filter((person) => !person.gone), ...gone].map((person) => person.name) };
 }
 
 /** "Senior Designer" → "a senior designer", "UX Designer" → "a UX designer", "Engineer" → "an engineer". */
@@ -476,7 +486,9 @@ export function bornYear(mine: Mine, notes: Pick<Note, 'date' | 'title' | 'note'
     const year = inWords(note.title) ?? (/^\d{4}/.test(note.date) ? note.date.slice(0, 4) : null);
     if (year && (!found || year < found)) found = year;
   }
-  return found;
+  // else the year I typed on the page about moving (move.ts), so that I say it once
+  const typed = said(mine, mineKey.part('move', 'me', 'born'));
+  return found ?? (typed && /^(19|20)\d\d$/.test(typed) ? typed : null);
 }
 
 /** The notes from my files as notes, for bornYear: they are few, kept by month. */

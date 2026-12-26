@@ -35,6 +35,10 @@ export type Entry = {
   list?: true;
   /** their words: the day I answered when it was another one */
   replied?: string;
+  /** a book: who wrote it */
+  by?: string;
+  /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
+  plan?: true;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -54,10 +58,11 @@ export const SYSTEM =
 
 /** The person's own account comes first when records are otherwise equal. "my line", "my answer" and "my words" are
  * what I typed on the phone (core/mywords.ts: ownRecords): phone-only, so the computer never has them and its order of
- * the other kinds is the same. */
+ * the other kinds is the same. The title of an AI chat says as little of a time as a search does, so both come after what I wrote,
+ * whom I wrote with and where I was. */
 export const KINDS = ['my note', 'my line', 'my answer', 'my words', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'trip', 'home', 'calendar', 'contact',
-  'LinkedIn', 'book read', 'Keep note', 'workout', 'reminder', 'call', 'AI chat', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
-  'searches', 'music', 'watched', 'sleep', 'steps'];
+  'LinkedIn', 'book read', 'Keep note', 'workout', 'reminder', 'call', 'chat', 'person', 'messages', 'photos', 'location history', 'period', 'mood', 'time',
+  'AI chat', 'searches', 'music', 'watched', 'sleep', 'steps'];
 
 const kindIndex = (kind: string) => (KINDS.includes(kind) ? KINDS.indexOf(kind) : KINDS.length);
 
@@ -94,7 +99,10 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.did.values()) for (const [day, kind, what] of items) add(day, kind, kind === 'reminder' ? `Done: ${what}` : what);
   for (const items of files.kept.values()) for (const [day, text] of items) add(day, 'Keep note', text);
   for (const items of files.books.values()) {
-    for (const [day, title, author] of items) add(day, 'book read', author ? `${title} by ${author}` : title);
+    for (const [day, title, author] of items) {
+      add(day, 'book read', author ? `${title} by ${author}` : title);
+      if (author && day) out[out.length - 1].by = squash(author);
+    }
   }
   for (const items of files.diary.values()) for (const [day, text] of items) add(day, 'diary', text);
   for (const items of files.stories.values()) for (const [day, caption] of items) if (caption) add(day, 'Instagram story', caption);
@@ -155,7 +163,7 @@ export function line(entry: Entry): string {
 /** A line's words as they are shown: a message written the day before my answer says its own day ("Mom, Jul 2, 2025:
  * “Good night” Me: “Good night!”"; ask.py: text_of). `date` says a day in the screen's language. */
 export function textOf(entry: Entry, date: (day: string) => string = when): string {
-  const cut = entry.wrote ? entry.text.indexOf(': “') : -1;
+  const cut = entry.wrote ? entry.text.search(/: [“«]/u) : -1;
   return cut < 0 ? entry.text : `${entry.text.slice(0, cut)}, ${date(entry.wrote as string)}${entry.text.slice(cut)}`;
 }
 
@@ -479,7 +487,7 @@ const EVERYDAY_DATES: [string, RegExp][] = (
     ['recently', `(?<!${W})(?:недавно|в\\s+последнее\\s+время)(?!${W})`],
     ['week', `(?<!${W})(?:на\\s+)?(прошл${W}*|эт${W}*)\\s+недел${W}*`], // на прошлой неделе
     ['day', `(?<!${W})(вчера|сегодня|(?:прошлой|этой)\\s+ночью)(?!${W})`],
-    ['last season', `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*`], // прошлым летом, этой зимой
+    ['last season', `(?<!${W})(прошл${W}*|эт${W}*)\\s+(зим|весн|лет|осен)${W}*(?!${W})(?!\\s+(?:19|20)\\d\\d)`], // прошлым летом, этой зимой; «прошло лето 2025» is that year's
     ['last year', `(?<!${W})(?:в\\s+)?(прошл${W}*|эт${W}*)\\s+(год|месяц)${W}*`], // в прошлом году, в этом месяце
     ['ago', `(?<!${W})(?:${COUNT_RU}\\s+)?(год|года|лет|месяц|месяца|месяцев)\\s+назад(?!${W})`], // 3 года назад, год назад
     ['season year', `(?<!${W})(зим|весн|лет|осен)${W}*\\s+((?:19|20)?[0-9]{2})(?:\\s+(?:года|г\\.?))?(?!${W})`], // весной 2024, летом 22
@@ -2109,7 +2117,7 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
       }
     } else own.push(ru.fold(typed));
   });
-  return summarize(rest, {
+  const asks = {
     text: ru.fold(squash(reading.rest)),
     own,
     kinds: [...reading.kinds].sort(),
@@ -2127,7 +2135,30 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
     top: ASKS_WHEN.test(casefold(question)) ? told(rank(found, question, 1, today)[0] ?? null, reading, names, alts) : null,
     chats,
     ...people,
-  });
+  };
+  const all = summarize(rest, asks);
+  // phone-only: "What was my worst month?" skips the months I handle with care and says so (the owner's decision, Dec 25,
+  // 2026), and so does every sentence that rests on my mood diary, unless the question names that time
+  const cared = (entry: Entry) => entry.kind === 'mood' && !!hidden?.(entry);
+  if (!all?.records.some(({ kind }) => kind === 'mood') || !rest.some(cared)) return all;
+  const without = summarize(rest.filter((entry) => !cared(entry)), asks);
+  if (!without?.records.some(({ kind }) => kind === 'mood')) return { text: CARE_IS_IN[russian ? 'ru' : 'en'], records: [], alone: true };
+  return without.text === all.text ? all : { ...without, text: apartFromCare(without.text, russian) };
+}
+
+/** When there is nothing but such a time to answer with. */
+export const CARE_IS_IN = { en: 'That is from a time I handle with care. It is in My story.', ru: 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' };
+/** How an answer begins that left out my moods from a time I handle with care: said at the end, the sentence before it wasn't true. */
+export const CARE_LEFT_OUT = { en: 'Apart from the times I handle with care, ', ru: 'Если не считать времени, к которому я отношусь бережно, ' };
+const SHORT_MONTH = /\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?= \d{4}\b)/gu;
+/** "Apart from the times I handle with care, my lowest month was January 2025.": asked for the worst month, one is enough. */
+export function apartFromCare(text: string, russian: boolean): string {
+  const said = text
+    .replace(/^(My lowest month was [^.]+\.) Next come [^.]+\.$/u, '$1')
+    .replace(/^My (?:lowest|best) months? [^.]+\./u, (sentence) => sentence.replace(SHORT_MONTH, (short) => MONTH_NAMES.find((name) => name.startsWith(short))!))
+    .replace(/^Мой (самый тяжёлый|лучший) месяц: (\p{L}+ \d{4})\.(?: Дальше ([^.]+)\.)?$/u, (_, which: string, month: string, next?: string) => (which === 'лучший' ? `Лучшим месяцем был ${month} года.${next ? ` Дальше ${next}.` : ''}` : `Самым тяжёлым месяцем был ${month} года.`));
+  const lower = /^(?:My|By|In|From|On|Мо[йия]|По|В|Во|С|За|Самым|Лучши[ме]|Месяцы|Дней)(?!\p{L})/u.test(said);
+  return `${CARE_LEFT_OUT[russian ? 'ru' : 'en']}${lower ? said[0].toLowerCase() + said.slice(1) : said}`;
 }
 
 /** Words of a "when" question that a note needn't have: "when did I get my cat" is answered by "Adopted Pixel the cat"

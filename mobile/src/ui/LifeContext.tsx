@@ -9,8 +9,9 @@ import { buildLife, shownNotes, withoutChanged, type Home, type Life, type Note,
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
+import { lived } from '../core/planned.ts';
 import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
-import { sampleFromJson } from '../core/sample.ts';
+import { sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
@@ -105,6 +106,8 @@ type Value = {
   today: string;
   photos: Map<string, PhotoRecord>;
   notes: Note[];
+  /** with the plans these pages wrote whose day is over, and nobody said yet whether they happened (core/planned.ts) */
+  everyNote: Note[];
   homes: Home[];
   downloads: Download[];
   me: string[];
@@ -135,6 +138,10 @@ type Value = {
   startWithPhotos: () => Promise<void>;
   startWithDownloads: () => Promise<void>;
   startWithSample: () => Promise<void>;
+  /** whether something of my own is here already, also while I look at the made-up life */
+  ownLife: boolean;
+  /** from the made-up life to mine: back to what is here, or to a new one that begins with my photos */
+  startMyOwn: () => Promise<void>;
   readAgain: () => Promise<void>;
   /** null when nothing was picked */
   addDownloads: () => Promise<Adding | null>;
@@ -199,7 +206,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState<string | null>(null);
   // The made-up life's notes and homes can be changed to try things out, but are never saved.
   const [myWords, setMyWords] = useState<Mine>({});
-  const [sampleWords, setSampleWords] = useState<Mine>({}); // tried on the made-up life: kept only until the app closes
+  const [sampleWords, setSampleWords] = useState<Mine>(() => sampleMine(localDay(Date.now()))); // tried on the made-up life: kept only until the app closes
   const [sampleNotes, setSampleNotes] = useState<Note[]>([]);
   const [sampleHomes, setSampleHomes] = useState<Home[]>([]);
   const reading = useRef(false);
@@ -474,6 +481,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, [read, refreshPhone, settings, changePrefs]);
 
+  // open past midnight: "Tomorrow" on a page has to be the right day
+  useEffect(() => {
+    const look = setInterval(() => {
+      if (AppState.currentState === 'active') setToday(localDay(Date.now()));
+    }, 20_000);
+    return () => clearInterval(look);
+  }, []);
+
   const startWithPhotos = useCallback(async () => {
     setProblem(null);
     const now = await askForPhotos();
@@ -682,6 +697,14 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const withMessages = useMemo(() => withShortcuts(files, shortcuts), [files, shortcuts]);
   const mineFiles = useMemo(() => withPhone(withMessages, fromPhone), [withMessages, fromPhone]);
   const allFiles = sample ? SAMPLE.files : mineFiles;
+  // photos, a file, what came from the phone itself, or anything I typed
+  const ownLife = settings.photos || !!downloads.length || !!mineFiles.read.size || !!mineFiles.people.size || !!myNotes.length || !!myHomes.length || !!Object.keys(myWords).length;
+  const startMyOwn = useCallback(async () => {
+    // a no to my photos still leads to my own life, which opens empty with the other ways to begin: nothing happening
+    // at all would leave me in somebody else's
+    if (!ownLife && canReadPhotos && ['all', 'limited'].includes(await askForPhotos())) await startWithPhotos();
+    else await startWithDownloads();
+  }, [ownLife, startWithDownloads, startWithPhotos]);
   // two names I said are one person are one person everywhere (core/same.ts); a string, so the life is rebuilt only
   // when a join changes
   const words = sample ? sampleWords : myWords;
@@ -691,14 +714,16 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   }, [joinsText]);
   const fileLife = useMemo(() => joinSame(withoutChanged(allFiles, keptNotes), joinsText), [allFiles, keptNotes, joinsText]);
   const notes = useMemo(() => shownNotes(keptNotes), [keptNotes]);
+  // a plan one of the pages wrote is no part of my story once its day is over, until I say that it happened
+  const livedNotes = useMemo(() => lived(notes, today), [notes, today]);
   const homes = sample ? sampleHomes : myHomes;
   useEffect(() => {
     typedNow.current = { mine: myWords, notes: myNotes, homes: myHomes };
   }, [myWords, myNotes, myHomes]);
 
   const life = useMemo(
-    () => (towns && settings.source ? buildLife(photos, notes, homes, towns, fileLife) : null),
-    [towns, settings.source, photos, notes, homes, fileLife],
+    () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife) : null),
+    [towns, settings.source, photos, livedNotes, homes, fileLife],
   );
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);
@@ -785,7 +810,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     reading.current = false;
     setMyNotes([]);
     setMyWords((wordsNow.current = {}));
-    setSampleWords({});
+    setSampleWords(sampleMine(localDay(Date.now())));
     setMyHomes([]);
     setChecklist({});
     setDownloads([]);
@@ -806,7 +831,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     setDownloads([]);
     setMyNotes([]);
     setMyWords((wordsNow.current = {}));
-    setSampleWords({});
+    setSampleWords(sampleMine(localDay(Date.now())));
     setMyHomes([]);
     setChecklist({});
     setSampleNotes([]);
@@ -831,7 +856,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     towns,
     today,
     photos: photoMap,
-    notes,
+    notes: livedNotes,
+    everyNote: notes,
     homes,
     downloads,
     me: settings.me,
@@ -856,6 +882,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     startWithPhotos,
     startWithDownloads,
     startWithSample,
+    ownLife,
+    startMyOwn,
     readAgain,
     addDownloads,
     addFromComputer,

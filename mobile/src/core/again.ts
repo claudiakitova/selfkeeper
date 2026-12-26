@@ -12,8 +12,9 @@
 
 import { asking, careHidden, linesWith, timesIn, words, type Entry, type Marks, type Time } from './ask.ts';
 import { fine } from './coming.ts';
-import { addDays, dayNumber, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import { NEVER } from './future.ts';
+import { daysBetween, FIRST_DAY, firstDay, from1, JOB_BEGAN, namesIt } from './jobday.ts';
 import { NOT_YET } from './known.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
 import { casefold } from './text.ts';
@@ -180,18 +181,7 @@ export function askedOf(life: LeadLife, names: string[]): LeadLife {
 }
 
 /** The days between two days; a month counts from its first day. */
-const from1 = (day: string) => (day.length === 7 ? `${day}-01` : day);
-export const daysBetween = (a: string, b: string): number => dayNumber(from1(b)) - dayNumber(from1(a));
-
-const FIRST_DAY = /\bfirst (?:day|morning|shift)\b|\bday one\b|\b(?:started|joined|began)\b|(?<!\p{L})(?:перв\p{L}+ (?:рабоч\p{L}+ )?день|начал\p{L}*|вышл\p{L}* на|вышел на|устроил\p{L}*)/iu;
-/** A line of mine that a job began: "First day at the new job", "Got the job!", "Started at the bookshop". */
-const JOB_BEGAN = /\bfirst (?:day|week) (?:at|in|on) (?:the |my )?(?:new )?(?:job|work|office|team|company)\b|\b(?:started|starting|began) (?:(?:a|my|the) )?(?:new )?(?:\p{L}+ )?(?:job|work|position|role)\b(?! (?:late|early|again|today|by|around|at (?:\d|noon|dawn|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)))|\bnew (?:\p{L}+ )?job\b|\bgot (?:the|a|my|this) (?:new |first )?(?:\p{L}+ )?job\b|^first \p{L}+ job\b|^(?:i )?(?:started|first day|joined) (?:work(?:ing)? )?(?:at|as) (?!(?:the |a |my )?(?:gym|school|colleges?|univers\p{L}*|courses?|class\p{L}*|yoga|pilates|club|choir|lessons?|training|therapy|new school)\b)|(?<!\p{L})(?:(?:перв\p{L}+ день|вышл\p{L}*|вышел) (?:на|в) (?:нов\p{L}+ )?(?:работ\p{L}*|офис\p{L}*)|нов\p{L}+ работ\p{L}*|устроил\p{L}* (?:на работу|в )|начал\p{L}* работать|перв\p{L}+ работ\p{L}*)/iu;
 const STARTED = /^Started (?:as (.+?) )?at (.+)$/u;
-
-/** The words of a company's name that tell it from others: "Lumen" of "Lumen Studio". */
-const COMMON_NAMES = new Set('the a an of and studio studios company co inc llc ltd group gmbh team labs lab school agency design media books shop store bank university institute'.split(' '));
-const nameWords = (name: string) => casefold(name).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !COMMON_NAMES.has(word));
-export const namesIt = (text: string, name: string): boolean => { const said = new Set(casefold(text).split(/[^\p{L}\p{N}]+/u)); return nameWords(name).some((word) => said.has(word)); };
 
 /** Newest first, the ones a few weeks apart as one. */
 function apart(all: Event[], days = 45): Event[] {
@@ -215,8 +205,7 @@ export function jobs(life: LeadLife): Event[] {
   const told = past.flatMap((entry): Event[] => {
     const at = entry.kind === 'LinkedIn' ? STARTED.exec(entry.text)?.[2] : null;
     if (!at) return [];
-    const near = own.filter(({ day, text }) => { const off = daysBetween(entry.day, day); return day.length === 10 && off >= -20 && off <= 45 && FIRST_DAY.test(text) && (namesIt(text, at) || JOB_BEGAN.test(text)); });
-    const first = near.sort((a, b) => (a.day < b.day ? -1 : 1))[0];
+    const first = firstDay(entry.day, at, own);
     return [{ day: first?.day ?? entry.day, at, lines: [...(first ? [first] : []), entry] }];
   });
   const alone = own.filter((entry) => JOB_BEGAN.test(entry.text)).map((entry): Event => ({ day: entry.day, lines: [entry] }));
@@ -267,7 +256,11 @@ const bare = (text: string) => casefold(text.normalize('NFD').replace(/\p{M}/gu,
 let table: { names: string[]; ways: { stems: string[]; capital: boolean }[] }[] | null = null;
 const places = () => (table ??= ru.PLACES.map(([russian, english]) => ({
   names: english,
-  ways: [...english.map((name) => ({ stems: words(bare(name)), capital: false })), ...russian.map((name) => ({ stems: words(name.replace(/\*$/, '')), capital: name.endsWith('*') }))],
+  ways: [...english.map((name) => ({ stems: words(bare(name)), capital: false })), ...russian.flatMap((name) => {
+    const [plain, capital] = [name.replace(/\*$/, ''), name.endsWith('*')];
+    // «Краков» loses its end as if it were a case, and «в Кракове» keeps it
+    return [plain, ...(/[а-я]$/u.test(plain) && !/[аеиоуыэюяйь]$/u.test(plain) ? [`${plain}е`] : [])].map((way) => ({ stems: words(way), capital }));
+  })],
 })));
 
 /** Whether a question names a place: as the records write it, or by any name it has in the place table, in English or
@@ -460,7 +453,11 @@ function tripAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, a
   // "How was the weather in Lisbon?" is about the weather
   const of = new Set([...place.stems, ...named.flatMap((one) => [...one.places, one.country].flatMap((name) => words(bare(name)))), ...TRIP_STEMS]);
   if (!alone && asked.about.split(/[^\p{L}\p{N}']+/u).some((word) => words(bare(word)).some((stem) => !of.has(stem) && !/^\d+$/u.test(stem)) && !people.some((name) => sameName(name, word)))) return null;
-  const trip = (named.length ? named : all).find((one) => !hide?.(one.entry) && !hide?.({ ...one.entry, day: one.end }) && tellable(life, one.title));
+  const mayTell = (one: TripTold) => !hide?.(one.entry) && !hide?.({ ...one.entry, day: one.end }) && tellable(life, one.title);
+  const some = named.length ? named : all;
+  // "How was my first trip to Lisbon?" is about the oldest one; when that one stays closed, no other is called the first
+  const first = !asked.next && FIRST_TRIP.test(asked.about);
+  const trip = first ? some.slice(-1).find(mayTell) : some.find(mayTell);
   if (!trip) return null;
   const places = trip.places.map((one) => (russian ? ru.placeRu(one) : one));
   const wrote_ = life.found.filter((entry) => wrote(entry) && entry.day >= trip.start && entry.day <= addDays(trip.end, 3) && !hide?.(entry) && tellable(life, entry.text))
@@ -472,16 +469,17 @@ function tripAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, a
   const start = named.length
     ? asked.loose && (at || named.length === 1)
       ? russian ? `${where}, ${dates}, ${days}.` : `It was ${where} for ${days}, ${dates}.`
-      : russian ? `В прошлый раз, ${dates}: ${where}, ${days}.` : `Last time, ${dates}, it was ${where} for ${days}.`
-    : russian ? `Последняя поездка: ${where}, ${dates}, ${days}.` : `My last trip was to ${where}, ${dates}, ${days}.`;
+      : russian ? `${first ? 'В первый раз' : 'В прошлый раз'}, ${dates}: ${where}, ${days}.` : `${first ? 'The first' : 'Last'} time, ${dates}, it was ${where} for ${days}.`
+    : russian ? `${first ? 'Первая' : 'Последняя'} поездка: ${where}, ${dates}, ${days}.` : `My ${first ? 'first' : 'last'} trip was to ${where}, ${dates}, ${days}.`;
   const said = wrote_[0] ? (russian ? ` Мои слова: ${quote(wrote_[0].text, true)}` : ` I wrote: ${quote(wrote_[0].text, false)}`) : '';
   return { kind: 'answer', say: `${before}${start}${said}`, from: 'trips', lines: [trip.entry, ...wrote_.slice(1, 3)], rest: [], sure: true, day: trip.start, ...(before ? {} : { apart: true as const }) };
 }
+const FIRST_TRIP = /\bfirst (?:(?:\p{L}+ )?(?:trip|vacation|holiday|journey|travel\p{L}*|weekend|week)|time|visit|flight)\b|(?<!\p{L})перв\p{L}+ (?:раз|поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*|полет\p{L}*)|(?<!\p{L})впервые(?!\p{L})/u;
 const A_TRIP_WITH = /(?<!\p{L})(?:trip|vacation|holiday|journey|travel\p{L}*|поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)(?!\p{L}).*(?<!\p{L})(?:with|с|со)(?!\p{L})/u;
 export const TRIP_STEMS = words('trip trips travel traveling travelling vacation holiday journey visit visiting visited flying flight fly flew going went go gone being been weekend week days time last next new second first long short big whole tour abroad there with family friends поездка поездки путешествие отпуск съездить съездила съездил ездила ездил поехать поехала поехал поеду поедем полет лечу полечу полететь слетать была был были неделя выходные дни раз прошлая последняя следующая новая вторая первая семьей друзьями');
 const GOING = /\b(?:trip|travel\w*|vacation|holiday|journey|visit\w*|fly|flying|flight|go|going|week|weekend|days)\b|(?<!\p{L})(?:поездк\p{L}*|путешеств\p{L}*|отпуск\p{L}*|поед\p{L}*|полет\p{L}*|полеч\p{L}*|съезж\p{L}*)/u;
 /** "Apr 5–18, 2025", from the trip's own line. */
-const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)/u.exec(entry.text)?.[1] ?? when(entry.day);
+export const whenSpan = ({ entry }: TripTold) => /, (\w{3} \d.*?, \d{4})(?:, \d+ days?)/u.exec(entry.text)?.[1] ?? when(entry.day);
 
 // ---------- any other thing ----------
 

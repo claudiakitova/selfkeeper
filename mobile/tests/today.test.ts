@@ -13,8 +13,9 @@ import { FileLife, type Reply } from '../src/core/readers.ts';
 import { myMessages, type Said } from '../src/core/said.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
-  addMonths, backInTouch, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, nextStep, keepOutLine, personNamed, QUESTION_LABEL, strangersBorn, upcoming, yearlyDates, yearlyText,
+  addMonths, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, nextStep, keepOutLine, personNamed, QUESTION_LABEL, quiet, strangersBorn, upcoming, yearlyDates, yearlyText,
 } from '../src/core/today.ts';
+import { lastWrote } from '../src/core/silence.ts';
 import { askLife, cardToday } from '../src/core/questions.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
@@ -142,26 +143,7 @@ test('coming up: every row opens something', () => {
   assert.equal(anna.person, 'Anna Berg'); // opens her page
 });
 
-test('someone to get back in touch with: by the end of my data, one to one, another each day and each time I open the app', () => {
-  const card = backInTouch(life, '2026-12-13');
-  assert.deepEqual(card, { name: 'Daniel Ross', title: 'Write to Daniel Ross', detail: 'The last message I have is from June 2024' });
-  // my chats go up to these days, so it is true that we haven't written since
-  assert.equal(backInTouch(life, '2025-09-13')?.detail, 'We last wrote in June 2024');
-  // Sofia's last message is four days before the end of the data, the book club is a group: never them
-  for (let n = 0; n < 60; n++) assert.equal(backInTouch(life, new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10))?.name, 'Daniel Ross');
-  // two people who fit: they take turns by the day
-  const two = { ...life, people: [...life.people, { name: 'Eva Stone', first: '2019-02-01', last: '2023-01-10', messages: 400, mine: 200, busiest: '2020', group: false }] };
-  const days = [0, 1, 2, 3].map((n) => backInTouch(two, new Date(Date.UTC(2026, 11, 14 + n)).toISOString().slice(0, 10))?.name);
-  assert.deepEqual(new Set(days), new Set(['Eva Stone', 'Daniel Ross']));
-  assert.notEqual(backInTouch(two, '2026-12-14')?.name, backInTouch(two, '2026-12-14', {}, null, 1)?.name, 'and each time I open the app');
-  assert.equal(backInTouch(buildLife([], [], [], towns), '2026-12-13'), null);
-});
-
-test('someone I marked gone or quiet: never in Get back in touch, and their birthday is not coming up', () => {
-  const daniel = { [mineKey.personGone('Daniel Ross')]: 'June 2024' };
-  assert.equal(backInTouch(life, '2026-12-13', daniel), null);
-  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.personQuiet('Daniel Ross')]: 'yes' }), null);
-  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.personQuiet('Anna Berg')]: 'yes' })?.name, 'Daniel Ross', 'only the one I marked');
+test('someone I marked gone or quiet: their birthday is not coming up', () => {
   assert.equal(upcoming(life, '2026-03-10', 3, files.replies, files.me)[0]?.person, 'Anna Berg');
   for (const key of [mineKey.personGone('Anna Berg'), mineKey.personQuiet('Anna Berg')]) {
     assert.deepEqual(upcoming(life, '2026-03-10', 3, files.replies, files.me, undefined, { [key]: 'yes' }), []);
@@ -190,10 +172,9 @@ test('new photos and notes say nothing about how far my chats and the rest go', 
   assert.equal(dataEndLine(copiesEnd(now, '2026-12-13'), '2026-12-13'), 'What I added goes to Aug 28, 2025.');
   assert.equal(copiesEnd(buildLife(fresh, [], [], towns), '2026-12-13'), null, 'photos alone are never old');
   // everyone I wrote with until last summer is still only where my chats stop
-  for (let n = 0; n < 60; n++) {
-    const card = backInTouch(now, addDays('2026-12-13', n));
-    assert.deepEqual([card?.name, card?.detail], ['Daniel Ross', 'The last message I have is from June 2024']);
-  }
+  const silent = quiet(now.people, null);
+  assert.deepEqual(silent.map(({ name }) => name), ['Daniel Ross']);
+  assert.equal(lastWrote({ life: now }, silent[0], '2026-12-13'), 'The last message I have is from June 2024');
   // a calendar's copy has the days that were to come: they don't make the rest newer
   const later = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString())).files;
   later.calendar.set('2026-11', [['2026-11-20', 'Dentist']]);
@@ -217,7 +198,9 @@ test('a newer copy of one service says nothing about people I write with in anot
   ];
   const two = { ...life, people };
   const ends = new Map([['Mom', '2025-08-20'], ['Nina', '2026-12-10'], ['Leo', '2026-12-10']]);
-  for (let n = 0; n < 28; n += 7) assert.deepEqual(backInTouch(two, addDays('2026-12-13', n), {}, ends), { name: 'Nina', title: 'Write to Nina', detail: 'We last wrote in March 2024' });
+  const silent = quiet(people, ends);
+  assert.deepEqual(silent.map(({ name }) => name), ['Nina']);
+  assert.equal(lastWrote({ life: two, ends }, silent[0], '2026-12-13'), 'We last wrote in March 2024');
 });
 
 test('the next step in building my digital self, in a sentence', () => {
@@ -243,13 +226,6 @@ test('coming up: nothing from a year or a month I handle with care, on any day o
   assert.ok(!soon.includes('The operation'), soon.join(' | '));
   assert.ok(soon.includes('Dinner in Brno'));
   assert.ok(upcoming(planned, '2026-12-22', 3, files.replies, files.me).some((c) => c.text === 'The operation'));
-});
-
-test('get back in touch: never someone whose last message is in a time I handle with care', () => {
-  assert.equal(backInTouch(life, '2026-12-13')?.name, 'Daniel Ross');
-  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024')]: 'yes' }), null, 'Daniel and I last wrote in June 2024');
-  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024-06')]: 'yes' }), null);
-  assert.equal(backInTouch(life, '2026-12-13', { [mineKey.care('2024-07')]: 'yes' })?.name, 'Daniel Ross');
 });
 
 test('the marks Today reads include the years and months in care', () => {

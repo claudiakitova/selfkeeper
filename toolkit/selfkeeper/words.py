@@ -75,9 +75,12 @@ TO_CYRILLIC = [("shch", "щ"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("ch", 
                ("z", "з")]
 
 
+BARRED = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ð": "d", "ı": "i", "æ": "ae", "œ": "oe", "þ": "th"})
+
+
 def plain(word):
-    """A Latin word without its accents: "kraków" → "krakow"."""
-    return "".join(letter for letter in unicodedata.normalize("NFD", word) if not unicodedata.combining(letter))
+    """A Latin word without its accents: "kraków" → "krakow", "łódź" → "lodz"."""
+    return "".join(letter for letter in unicodedata.normalize("NFD", word) if not unicodedata.combining(letter)).translate(BARRED)
 
 
 def latin(word):

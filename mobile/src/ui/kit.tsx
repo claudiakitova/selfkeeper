@@ -256,12 +256,15 @@ export function TapCard({
 
 export function Button({
   title,
+  label,
   onPress,
   kind = 'primary',
   disabled,
   icon,
 }: {
   title: string;
+  /** what a screen reader says instead, when two buttons on a page have the same words: "Remove The dentist" */
+  label?: string;
   onPress: () => void;
   /** `outline` has an edge that shows on any card, in light and dark */
   kind?: 'primary' | 'plain' | 'outline' | 'quiet';
@@ -277,6 +280,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -291,7 +295,7 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
-      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: 'center', flexShrink: 1 }]}>
+      <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: quiet ? 'left' : 'center', flexShrink: 1 }]}>
         {whole(title)}
       </Text>
     </Pressable>
@@ -387,7 +391,8 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
       hitSlop={4}
       style={[styles.chip, { backgroundColor: on ? c.accent : c.field }]}
     >
-      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
+      {on ? <Icon name="check" size={13} color={c.onAccent} /> : null}
+      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
     </Pressable>
   );
 }
@@ -636,7 +641,7 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16, paddingRight: 16 },
-  chip: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, borderCurve: 'continuous', paddingVertical: 9, paddingHorizontal: 15, minHeight: 38, maxWidth: '100%', justifyContent: 'center' },
   title: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
   segments: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 10, padding: 2, gap: 2 },

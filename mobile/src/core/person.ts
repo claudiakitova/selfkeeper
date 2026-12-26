@@ -10,7 +10,7 @@ import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
 import { birthdaysIn, byTrust, CONTACT, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
-import { firstOf } from './names.ts';
+import { firstOf, nameless } from './names.ts';
 import { personNamed } from './today.ts';
 import { wroteOn } from './theirday.ts';
 import { latest, type Pair } from './twin.ts';
@@ -52,6 +52,10 @@ export function shortName(person: Pick<Person, 'name' | 'group'>, people: readon
   return (firsts.get(first.toLocaleLowerCase()) ?? 0) > 1 ? person.name.trim() : first;
 }
 
+/** What a person's own page calls them: shortName, or "this person" when the name is only dashes or dots. */
+export const calledHere = (person: Pick<Person, 'name' | 'group'>, people: readonly Person[]): string =>
+  nameless(person.name.replace(/ \(group\)$/, '')) ? (person.group ? 'this group' : 'this person') : shortName(person, people);
+
 /** "Since Mar 14, 2021 · 1,122 messages · last on Aug 28, 2025", or "3 messages on Mar 14, 2021" for a single day. */
 export function personLine(person: Pick<Person, 'first' | 'last' | 'messages'>): string {
   if (person.first === person.last) return `${count(person.messages, 'message')} on ${when(person.first)}`;
@@ -71,7 +75,7 @@ export function ourChat(person: Pick<Person, 'name' | 'first' | 'last' | 'messag
   const most = years.size > 2 && top[1] >= second[1] * 1.15 && !careOf(mine, top[0]) ? top[0] : null;
   if (russian) {
     const n = `${ru.thousandsRu(messages)} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}`;
-    const us = !who ? 'Мы' : ru.declines(who) ? `Мы с ${ru.personRu(who, 2)}` : `${who} и я`;
+    const us = !who ? 'Мы' : ru.declines(who) ? `Мы с ${ru.personRu(who, 2)}` : `${who}: мы`;
     return `${us} написали друг другу ${n}${gone ? `, первое в ${ru.IN_MONTHS[m]} ${year}` : ` с ${ru.OF_MONTHS[m]} ${year}, последнее ${ru.date(when(last))}`}.${most ? ` Больше всего в ${most} году.` : ''}`;
   }
   const us = who ? `${who} and I` : 'We';
@@ -338,7 +342,7 @@ export function namesOneOf(words: string[]): (text: string) => boolean {
 export function mentions(lines: Entry[], person: Named, marks: Mine = {}): Entry[] {
   const whole = firstName({ name: person.name, group: true });
   const also = person.also ?? [];
-  const words = [...new Set([whole, firstName(person), ...also])]
+  const words = [...new Set([...(nameless(whole) ? [] : [whole, firstName(person)]), ...also])] // dashes name nobody
     .filter((word) => [...word].length >= 2)
     .map((word) => wanted(word, also.includes(word) && word === word.toLowerCase()));
   if (!words.length) return [];

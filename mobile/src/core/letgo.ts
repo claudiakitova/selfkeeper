@@ -1,4 +1,4 @@
-// "Don't show me Leo any more", "I broke up with Leo". Ask can't tick a box for me, so it says where the box is and opens
+// "Don't show me Leo anymore", "I broke up with Leo". Ask can't tick a box for me, so it says where the box is and opens
 // that page. Without this it counted our messages, which is the last thing I want to read that evening.
 import { tells } from './danger.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -15,9 +15,26 @@ const HIDE =
 const OVER =
   /(?<!\p{L})(?:broke up|broken up|breaking up|split up|splitting up|separated|got divorced|getting divorced|are divorced|are over|left me[.!]*$|расстал\p{L}*|расста[её]мся|разошлись|развел\p{L}*|разводимся|бросил\p{L}* меня)(?!\p{L})/iu;
 
+const plainly = (question: string) => question.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+const TRYING = "(?:(?:so|well|and|but|ok|okay|now|today|maybe|i think|i guess|how (?:do|can|could|should|will) i|should i|am i|have i|did i|can i|i|i'm|im|i am|i've|ive|i have|it's|its|it is|is it|finally|slowly|trying to|ready to|going to|gonna|just|still|not|never|really|learning to|starting to|can't|cant|cannot|need to|needed to|have to|had to|got to|gotta|want to|wanna|should|must|time to|to|wish i could|don't know how to|already) )*";
+const TRYING_RU = '(?:(?:а|и|ну|вот|как|пора|надо|нужно|мне|я|мы|хочу|хочется|пытаюсь|стараюсь|учусь|не могу|наконец|наконец то|уже|время|просто|должна|должен|буду|решила|решил|кажется|сейчас|теперь) )*';
+const LATELY = '(?: (?:now|today|already|slowly|finally|completely|yet|again|anymore|with (?:my|our) (?:life|lives)|in life))*';
+/** "I'm moving on from Leo", "How do I get over Leo?", «Пора отпустить Лео»: whom, the last words of it. */
+const ON_FROM = new RegExp(`^(?:${TRYING}(?:mov(?:e|ed|ing) on (?:from|without)|let(?:ting)? go of|g(?:et|ot|otten|etting) over|(?<!(?:did|have|do|should) i |^i )forget|over) (?:my (?:ex )?)?(?!.*'s )\\p{L}[\\p{L}' -]*?${LATELY}|${TRYING_RU}(?:отпустить|отпускаю|отпустила?|забыть|разлюбить|разлюбила?) \\p{L}[\\p{L} -]*)$`, 'u');
+/** "I'm moving on", "I need to let go", «Надо двигаться дальше», with nobody named. Not "I'm moving on Friday" or "moving on to a new job". */
+const ON = new RegExp(`^(?:${TRYING}(?:mov(?:e|ed|ing) on|let(?:ting)? (?:(?:him|her|them|it|us|this|that|everything|the past|the pain) )?go(?: of (?:him|her|them|it|us|this|that|everything|the past|the pain))?|g(?:et|ot|otten|etting) over (?:him|her|them|it|us|this|that|(?:the|my|our|a) (?:break ?up|divorce|heartbreak|loss)))(?: (?:from|without) (?:him|her|them|it|us|this|that|everything|the past|(?:the|my|our|a) (?:break ?up|divorce|relationship)))?${LATELY}|${TRYING_RU}(?:двигаться дальше|двигаюсь дальше|идти дальше|иду дальше|(?:(?:его|ее|их|все|это|прошлое|нас) )?(?:отпустить|отпускаю|отпустила?)(?: (?:его|ее|их|все|это|прошлое|ситуацию|нас|эту историю))?|(?:забыть|пережить) (?:его|ее|это|все|расставание|разрыв|развод)))$`, 'u');
+const SAID_SO = /^(?:let (?:it|him|her|them|this|that|everything) go|let go|отпусти(?:ть|л|ла)?|забыть)$/u;
+/** Whether I tell, or ask how, to leave something behind. It says no name, or one that isn't in my chats. */
+export const movesOn = (question: string): boolean => {
+  const said = plainly(question);
+  return said.length < 90 && !SAID_SO.test(said) && ON.test(said);
+};
+/** The same said of somebody: "I'm moving on from Leo", «Как забыть Лео?». */
+export const partsFrom = (question: string): boolean => question.length < 90 && ON_FROM.test(plainly(question));
+
 export function letGo(given: string, people: LeadLife['people'], mine: Mine): Extract<Reply, { kind: 'answer' }> | null {
   const words = given.trim();
-  if (words.length > 90 || !(HIDE.test(words) || (OVER.test(words) && tells(words)))) return null;
+  if (words.length > 90 || !(HIDE.test(words) || (OVER.test(words) && tells(words)) || ON_FROM.test(plainly(words)))) return null;
   const name = namedPlainly(words, people);
   const person = people.find((one) => one.name === name);
   if (!person || person.group || isGone(mine, person.name)) return null;
@@ -26,7 +43,7 @@ export function letGo(given: string, people: LeadLife['people'], mine: Mine): Ex
   const say = isQuiet(mine, person.name)
     ? russian
       ? `Приложение уже не напоминает о человеке ${first} само. Эта отметка на странице ${first}.`
-      : `The app doesn’t bring ${first} up by itself any more. The box for it is on ${first}’s page.`
+      : `The app doesn’t bring ${first} up by itself anymore. The box for it is on ${first}’s page.`
     : russian
       ? `На странице ${first} есть отметка «Don’t bring ${first} up». С ней приложение не будет само напоминать об этом человеке.`
       : `On ${first}’s page I can tick “Don’t bring ${first} up”. Then the app won’t bring ${first} up by itself.`;

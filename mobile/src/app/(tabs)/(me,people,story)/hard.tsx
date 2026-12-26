@@ -17,6 +17,7 @@ import { keepTheirWords, outOfCare } from '../../../core/people.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { pairs } from '../../../core/twin.ts';
 import { CallButton } from '../../../ui/Call';
+import { Reach } from '../../../ui/ask/Reach';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -72,8 +73,9 @@ export default function HardDay() {
         </Card>
       ) : null}
       <OtherPeople people={day.others} remembered={day.remembered} onOpen={pageOf} />
+      <Reach />
 
-      <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} />
+      {life?.years.length ? <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} /> : null}
       {/* how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
       <Button title="I need urgent help" icon="phone" kind="outline" onPress={() => goTo('/help')} />
 

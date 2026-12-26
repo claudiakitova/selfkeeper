@@ -33,6 +33,11 @@ CHOSE = re.compile(r"\b(?:i|we)\s+(?:(?:finally|just|have|had)\s+)?(?:decided|ch
                    r"turned down|gave up|handed in)\b"
                    r"|\b(?:я|мы)\s+(?:решил\w*|выбрал\w*|уволил\w*|согласил\w*|отказал\w*)", re.IGNORECASE)
 
+# a job that was taken away is no choice of mine, whatever LinkedIn calls it
+TAKEN = re.compile(r"\b(?:(?:lost|losing) my (?:job|work|position)|laid off|layoffs?|(?:was|were|got|been) (?:fired|let go|sacked|made redundant)|"
+                   r"let me go|closed (?:the|our) (?:studio|office|company|shop|team)|уволили|сократили|потерял\w* работу|"
+                   r"попал\w* под сокращени\w*)\b", re.IGNORECASE)
+
 # a sentence where I say what matters to me: "I want to lead projects of my own", "для меня важно"
 MATTERS = re.compile(r"\b(?:i|we)\s+(?:really\s+|still\s+|just\s+)?(?:want|need|love|believe|hope|care about|value|wish|miss)\w*"
                      r"|\b(?:matters?|important|proud)\b"
@@ -69,8 +74,8 @@ def days_apart(one, other):
 
 def thinking(found):
     """{"choices": [{day, kind, text, why: [quotes]}], "values": [quotes]}, oldest first. A choice is a step in my notes,
-    a job LinkedIn says I left, or a sentence where I say I chose; its "why" are my own sentences from the month before to
-    the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
+    a job LinkedIn says I left (unless I wrote around then that I lost it), or a sentence where I say I chose; its "why" are
+    my own sentences from the month before to the month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
     choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
     LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
     sentence in my voice: "I left Studio Kran", not "Left Studio Kran", which reads like a place's name."""
@@ -85,10 +90,13 @@ def thinking(found):
             values.append(quote(other, sentence))
         if len(other["day"]) >= 7 and (matters or mine(sentence, BECAUSE)):
             reasons.setdefault(ask.month_number(other["day"]), []).append((n, other, sentence))
+    taken = {ask.month_number(record["day"]) + off for record in found if record["kind"] in VOICE and len(record["day"]) >= 7
+             and TAKEN.search(record["text"]) for off in (-1, 0, 1)}
     steps = []
     for record in found:
         step = ((record["kind"] == "my note" and STEP.search(record["text"]))
-                or (record["kind"] == "LinkedIn" and record["text"].startswith("Left "))
+                or (record["kind"] == "LinkedIn" and record["text"].startswith("Left ")
+                    and not (len(record["day"]) >= 7 and ask.month_number(record["day"]) in taken))
                 or (record["kind"] in VOICE and mine(record["text"], CHOSE)))
         if not step or len(record["day"]) < 7:
             continue

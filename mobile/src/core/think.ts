@@ -27,6 +27,9 @@ const CHOSE = new RegExp(
   'iu',
 );
 
+/** A job that was taken away is no choice of mine, whatever LinkedIn calls it. */
+const TAKEN = /(?<!\p{L})(?:(?:lost|losing) my (?:job|work|position)|laid off|layoffs?|(?:was|were|got|been) (?:fired|let go|sacked|made redundant)|let me go|closed (?:the|our) (?:studio|office|company|shop|team)|уволили|сократили|потерял\p{L}* работу|попал\p{L}* под сокращени\p{L}*)(?!\p{L})/iu;
+
 /** A sentence where I say what matters to me: "I want to lead projects of my own", "для меня важно". */
 const MATTERS = new RegExp(
   `${start}(?:i|we)\\s+(?:really\\s+|still\\s+|just\\s+)?(?:want|need|love|believe|hope|care about|value|wish|miss)${W}*` +
@@ -44,6 +47,7 @@ const MATTERS_OR_BECAUSE = [
   'хоч', 'хот', 'нужно', 'люблю', 'верю', 'надеюсь', 'ценю', 'важно', 'горжусь', 'мечтаю', 'скучаю', 'потому что', 'чтобы',
 ];
 const CHOSE_ONE = ['decided', 'chose', 'quit', 'resigned', 'said yes', 'said no', 'accepted', 'turned down', 'gave up', 'handed in', 'решил', 'выбрал', 'уволил', 'согласил', 'отказал'];
+const TAKEN_ONE = ['lost my', 'losing my', 'laid off', 'layoff', 'fired', 'let go', 'let me go', 'sacked', 'redundant', 'closed', 'уволили', 'сократили', 'потерял', 'сокращени'];
 
 /**
  * Which of the lines have one of these pieces in them. All lines are searched as one long text, which a phone does many
@@ -85,7 +89,7 @@ export type Mind = { choices: Choice[]; values: Quote[] };
 
 /**
  * My big choices and what matters to me, oldest first (think.py: thinking). A choice is a step in my notes, a job
- * LinkedIn says I left, or a sentence where I say I chose; its `why` are my own sentences from the month before to the
+ * LinkedIn says I left (unless I wrote around then that I lost it), or a sentence where I say I chose; its `why` are my own sentences from the month before to the
  * month after that say what I wanted or give a reason, the nearest first (three at most). A sentence explains the
  * choice nearest to it in time, so a note I add in the same month doesn't borrow the reason I gave for another. A job
  * LinkedIn says I left has no day, only a month, so it keeps every reason from around that month. Its title is a
@@ -101,7 +105,7 @@ export function thinking(found: Entry[]): Mind {
     length += text.length + 1;
   }
   const all = low.join('\n');
-  const [telling, choosing] = [having(all, starts, MATTERS_OR_BECAUSE), having(all, starts, CHOSE_ONE)];
+  const [telling, choosing, losing] = [having(all, starts, MATTERS_OR_BECAUSE), having(all, starts, CHOSE_ONE), having(all, starts, TAKEN_ONE)];
   const own: [Entry, string][] = [];
   const mayChoose = new Set<Entry>();
   voiced.forEach((entry, i) => {
@@ -126,10 +130,11 @@ export function thinking(found: Entry[]): Mind {
   });
   type Near = { far: number; other: Entry; sentence: string; n: number };
   const steps: [Entry, Near[]][] = [];
+  const taken = new Set(voiced.filter((entry, i) => losing[i] && entry.day.length >= 7 && TAKEN.test(entry.text)).flatMap((entry) => [-1, 0, 1].map((off) => monthNumber(entry.day) + off)));
   for (const entry of found) {
     const step =
       (entry.kind === 'my note' && STEP.test(entry.text)) ||
-      (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ')) ||
+      (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !(entry.day.length >= 7 && taken.has(monthNumber(entry.day)))) ||
       (mayChoose.has(entry) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;
     const month = monthNumber(entry.day);

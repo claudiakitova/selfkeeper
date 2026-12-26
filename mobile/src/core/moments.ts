@@ -7,7 +7,8 @@ import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { countriesOf } from './countries.ts';
 import type { Mine } from './mine.ts';
-import { isGone, outOfTouch } from './people.ts';
+import { isGone, notByItself } from './people.ts';
+import { toCome } from './planned.ts';
 import type { Trip } from './places.ts';
 
 /** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. `wrote`
@@ -88,7 +89,7 @@ export function onThisDay(life: Life, today: string, replies: Replied = NO_REPLI
   for (const [day, moments] of days) {
     const y = Number(day.slice(0, 4));
     if (y >= thisYear || inCare(mine, day)) continue;
-    const kept = moments.filter((m) => !(m.kind === 'reply' && touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote })) && !(m.kind === 'reply' && m.person && outOfTouch(mine, m.person)) && !(m.kind === 'first' && outOfTouch(mine, m.text.replace('First message with ', ''))));
+    const kept = moments.filter((m) => !(m.kind === 'reply' && touchesCare((one) => inCare(mine, one), { day, wrote: m.wrote })) && !(m.kind === 'reply' && m.person && notByItself(mine, m.person)) && !(m.kind === 'first' && notByItself(mine, m.text.replace('First message with ', ''))));
     if (kept.length) out.push({ year: day.slice(0, 4), yearsAgo: thisYear - y, day, moments: kept });
   }
   return out.sort((a, b) => (a.year < b.year ? 1 : a.year > b.year ? -1 : 0));
@@ -196,7 +197,7 @@ export function lately(life: Life, today: string, mine: Mine = {}, ends: Readonl
     }
     return total;
   };
-  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !outOfTouch(mine, name));
+  const talk = (m: NonNullable<ReturnType<typeof life.months.get>>) => m.talk.filter(([name]) => !notByItself(mine, name));
   const talkNow = sum(window, talk);
   const talkThen = sum(before, talk);
   const drifted = mostCommon(talkThen)
@@ -218,8 +219,9 @@ export function lately(life: Life, today: string, mine: Mine = {}, ends: Readonl
   };
 }
 
-/** Notes dated after today: plans, in the order they come. A plan for "2027" counts; one for this year doesn't. */
+/** Notes for a time to come, and what I planned for today or for this month: plans, in the order they come. A plan for "2027" counts; one for
+ * this year doesn't. */
 export function plans(life: Life, today: string): Note[] {
   const all = [...life.months.values()].flatMap((m) => m.notes).concat(life.years.flatMap((y) => y.yearNotes));
-  return all.filter((note) => note.date > today).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return all.filter((note) => toCome(note, today)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

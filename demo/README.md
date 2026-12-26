@@ -6,7 +6,7 @@ Irene Brooks is a made-up person. Her exports in [`exports/`](exports/) are gene
 - a Google Takeout zip with photos (and their .json files), location history and Keep notes, plus the newer phone Timeline export
 - Facebook, Instagram and X posts (with two retweets, which are left out as other people's words)
 - a calendar, Spotify streaming history, Netflix viewing, Goodreads books and LinkedIn jobs
-- Google searches, ChatGPT chat titles, a time tracker and a mood diary
+- Google searches that turn from English to German over six years, ChatGPT chat titles, a time tracker and a mood diary
 - eight notes of her own
 
 Open [`life.html`](life.html) to see the result, or make it again:

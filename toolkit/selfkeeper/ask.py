@@ -53,7 +53,7 @@ SYSTEM = (
 
 # The person's own account comes first when records are otherwise equal.
 KINDS = ["my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "trip", "home", "calendar", "LinkedIn", "book read",
-         "Keep note", "call", "AI chat", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "searches", "music", "watched",
+         "Keep note", "call", "chat", "person", "messages", "photos", "location history", "period", "mood", "time", "AI chat", "searches", "music", "watched",
          "sleep", "steps"]
 
 
@@ -515,7 +515,7 @@ EVERYDAY_DATES = [(kind, re.compile(pattern)) for kind, pattern in (
     ("recently", r"(?<!\w)(?:недавно|в\s+последнее\s+время)(?!\w)"),
     ("week", r"(?<!\w)(?:на\s+)?(прошл\w*|эт\w*)\s+недел\w*"),                                 # на прошлой неделе
     ("day", r"(?<!\w)(вчера|сегодня|(?:прошлой|этой)\s+ночью)(?!\w)"),
-    ("last season", r"(?<!\w)(прошл\w*|эт\w*)\s+(зим|весн|лет|осен)\w*"),                      # прошлым летом, этой зимой
+    ("last season", r"(?<!\w)(прошл\w*|эт\w*)\s+(зим|весн|лет|осен)\w*(?!\w)(?!\s+(?:19|20)\d\d)"),  # прошлым летом, этой зимой; «прошло лето 2025» is that year's
     ("last year", r"(?<!\w)(?:в\s+)?(прошл\w*|эт\w*)\s+(год|месяц)\w*"),                       # в прошлом году, в этом месяце
     ("ago", r"(?<!\w)(?:" + COUNT_RU + r"\s+)?(год|года|лет|месяц|месяца|месяцев)\s+назад(?!\w)"),  # 3 года назад, год назад
     ("season year", r"(?<!\w)(зим|весн|лет|осен)\w*\s+((?:19|20)?[0-9]{2})(?:\s+(?:года|г\.?))?(?!\w)"),  # весной 2024, летом 22

@@ -27,12 +27,14 @@ import { Bar, Fold } from '../../../ui/me/parts';
 import { useColors } from '../../../ui/theme';
 
 export default function More() {
-  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startWithDownloads, stops, mine, notes, homes, files, today, later, putOff, mark } =
+  const { checklist, life, source, usesPhotos, canAddFiles, canReadPhotos, startWithPhotos, addDownloads, importing, downloads, removeDownload, startMyOwn, ownLife, stops, mine, notes, homes, files, today, later, putOff, mark } =
     useLife();
   const c = useColors();
   const [result, setResult] = useState<{ n: number; adding: Adding | null }>({ n: 0, adding: null });
   const [showSkipped, setShowSkipped] = useState(false);
-  const [chat, setChat] = useState(useLocalSearchParams<{ chat?: string }>().chat === '1');
+  // `first`: the service I came here for, open on top (People: "Add my chats")
+  const { chat: withChat, first } = useLocalSearchParams<{ chat?: string; first?: string }>();
+  const [chat, setChat] = useState(withChat === '1');
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
@@ -62,7 +64,9 @@ export default function More() {
   const last = sample
     ? 'When the file is on this phone, I tap Add the file below and pick it. In the made-up life the button is off.'
     : 'When the file is on this phone, I tap Add the file below and pick it.';
+  const cameFor = sample ? undefined : SOURCES.find((s) => s.id === first && !onTimeline(s));
   const card = (part: Part) => {
+    if (part.id === cameFor?.id) return null; // it is on top
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
     const s = SOURCES.find((x) => x.id === part.id);
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
@@ -100,6 +104,8 @@ export default function More() {
             <Steps source={askedFor} read={onTimeline(askedFor)} add={canAdd} last={last} />
           </Asking.Provider>
         </Card>
+      ) : cameFor ? (
+        <SourceCard source={cameFor} read={false} add={canAdd} last={last} startOpen />
       ) : null}
     </>
   );
@@ -304,19 +310,18 @@ export default function More() {
         {sample ? (
           <>
             <T kind="small">
-              This is the made-up life, with everything added. My own starts with my photos, or with a file I downloaded. Irene stays
-              here to look at, under Me.
+              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with my photos, or with a file I downloaded.'} Irene stays here to look at, in Settings.`}
             </T>
             {/* the one button that works here, so it's the one that stands out */}
             <Button
-              title="Start my own life"
-              icon={canReadPhotos ? 'camera' : undefined}
-              onPress={canReadPhotos ? startWithPhotos : startWithDownloads}
-              disabled={!canReadPhotos && !canAddFiles}
+              title={ownLife ? 'Back to my own life' : 'Start with my own data'}
+              icon={canReadPhotos && !ownLife ? 'camera' : undefined}
+              onPress={startMyOwn}
+              disabled={!canReadPhotos && !canAddFiles && !ownLife}
             />
-            {!canReadPhotos && !canAddFiles ? (
+            {!canReadPhotos && !canAddFiles && !ownLife ? (
               <T kind="tiny" soft>
-                Starting my own life works on a phone.
+                Starting with my own data works on a phone.
               </T>
             ) : null}
           </>

@@ -8,6 +8,7 @@ import { countdown, saidDates, untilWords, type Sure } from './coming.ts';
 import { addDays, count } from './dates.ts';
 import { longDate } from './day.ts';
 import { soonAsked, yearAsked } from './future.ts';
+import { birthdaysSaid } from './hadbirthday.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { casefold } from './text.ts';
@@ -63,7 +64,7 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
   const party = !yearly && CELEBRATE.test(q);
   const keep = !yearly && !party && REMEMBER.test(q);
   const birthdays = !yearly && !party && BIRTHDAYS.test(q);
-  if (!life.coming || (!yearly && !party && !keep && !birthdays) || ANOTHER.test(q.replace(/\bdo (?:i|we) have\b/u, ''))) return null;
+  if (!life.coming || (!yearly && !party && !keep && !birthdays) || ANOTHER.test(q.replace(/\bdo (?:i|we) have\b|\bwho(?: all)? (?:has|have|(?:is )?(?:having|celebrating))(?= (?:a |an |their |his |her )?(?:birthday|b-?day))/u, ''))) return null;
   const now = Number(life.today.slice(0, 4));
   const soon = soonAsked(q, life.today);
   const year = soon ? null : yearAsked(q, life.today);
@@ -90,9 +91,19 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
     if (ru.isCyrillic(q)) return told(`${saidDates(theirs, true).replace(/\.$/u, '')}, ${DAYS_RU[weekday(day!)]}.`);
     return told(`${text}${/ turns? \d+$/u.test(text) ? '' : ' is'} on ${longDate(day!)}.`);
   }
+  if (whose && !theirs.length) return null; // theirs is over, or isn't written down: the birthdays of others are no answer
   const some = theirs.length ? theirs : every;
   const next = !ours && /\b(?:next|coming|upcoming|soon|ahead)\b|скоро|впереди|ближайш|следующ/u.test(q) && year === null;
-  if (some.length) return { kind: 'answer', say: saidDates(some, russian, { next }), from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
+  // asked in June, the birthdays of this year that are over aren't here: the answer says which ones these are
+  const over = birthdays && !theirs.length && year === now && right(life.coming(`${now + 1}-01-01`, `${now + 1}${addDays(life.today, -1).slice(4)}`)).length > 0;
+  const lead = !over ? '' : russian ? `В ${now} году ещё впереди: ` : `Still to come in ${now}: `;
+  if (some.length) return { kind: 'answer', say: `${lead}${saidDates(some, russian, { next, near: year === now ? 2 : 0 })}`, from: 'data', lines: [], rest: [], sure: true, apart: true, open: 'ahead' };
+  if (birthdays && !whose && year === now) {
+    const gone = right(life.coming(`${now + 1}-01-01`, `${now + 1}-12-31`)).filter(({ day }) => day && day.slice(5) < life.today.slice(5));
+    if (gone.length) {
+      return told(russian ? `Все дни рождения ${now} года уже прошли: ${birthdaysSaid(gone, true)}.` : `All birthdays of ${now} are over: ${birthdaysSaid(gone, false)}.`);
+    }
+  }
   const near = soon || year !== null ? right(life.coming(addDays(until, 1), addDays(until, 366))) : [];
   const then = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
   const none = russian

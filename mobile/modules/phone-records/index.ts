@@ -4,7 +4,7 @@
 
 import { requireOptionalNativeModule } from 'expo';
 
-import type { PhoneCalendar, RawContact, RawEvent, RawHealth, RawReminders } from '../../src/core/phone.ts';
+import type { PhoneCalendar, RawContact, RawEvent, RawHealth, RawReminders, RawWaiting } from '../../src/core/phone.ts';
 
 export type Access = 'all' | 'none' | 'not asked';
 
@@ -19,6 +19,8 @@ type PhoneRecords = {
   remindersAccess(): Access;
   askReminders(): Promise<Access>;
   reminders(since: number, until: number): Promise<RawReminders>;
+  /** not in a build before 0.2.1 */
+  waitingReminders?(): Promise<RawWaiting[]>;
   contactsAccess(): Access;
   askContacts(): Promise<Access>;
   contacts(): Promise<RawContact[]>;

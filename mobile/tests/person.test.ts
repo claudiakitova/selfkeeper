@@ -35,7 +35,7 @@ import {
 import { whoIsMeant } from '../src/core/kin.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { beforeCall, goneLine, isGone, whoWords } from '../src/core/people.ts';
-import { backInTouch, personNamed } from '../src/core/today.ts';
+import { personNamed } from '../src/core/today.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
@@ -130,10 +130,8 @@ test('the button writes first when we have not written for months, else drafts m
     assert.doesNotMatch(`${title} ${line}`, /draft|write to/i);
     assert.match(line, /Nothing is sent\.$/);
   }
-  // whoever Today asks me to get back in touch with is someone to write to first
-  const nudge = backInTouch(life, '2026-12-13');
-  assert.ok(nudge);
-  assert.equal(writeFirst(who(nudge.name), end), true);
+  // whoever Today names is someone to write to first
+  assert.equal(writeFirst(who('Daniel Ross'), end), true);
   // three months before the end of my chats is the line, not today: an old copy doesn't make everyone lost
   assert.equal(writeFirst({ last: '2025-05-28' }, end), false);
   assert.equal(writeFirst({ last: '2025-05-27' }, end), true);

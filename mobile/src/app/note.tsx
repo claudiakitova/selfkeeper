@@ -12,6 +12,7 @@ import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-nat
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { savedByMe } from '../core/planned.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
 import { forgotten, load, save } from '../data/store';
 import { goTo } from '../ui/go';
@@ -149,7 +150,7 @@ export default function NoteEditor() {
     const wrong = birthday ? (date?.length === 10 ? null : birthdayProblem(month, day)) : dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
-    saveNote({ ...mine(), date, title: called, note: text.trim() });
+    saveNote(savedByMe(existing, { ...mine(), date, title: called, note: text.trim() }, today));
     dropDraft();
     // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
     const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);

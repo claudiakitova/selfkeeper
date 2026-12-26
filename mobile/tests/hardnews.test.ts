@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { danger } from '../src/core/danger.ts';
+import { CANT_ANSWER } from '../src/core/noanswer.ts';
 import { feelsNow, hardNews, isFeeling } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
@@ -17,7 +18,7 @@ import { sampleFromJson } from '../src/core/sample.ts';
 import { pairs } from '../src/core/twin.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url));
-const SAID = JSON.parse(read('./fixtures/hard-news.json').toString()) as { news: string[]; feels: string[]; ordinary: string[] };
+const SAID = JSON.parse(read('./fixtures/hard-news.json').toString()) as { news: string[]; feels: string[]; ordinary: string[]; pairs: string[] };
 const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf8'));
 const { photos, files } = sampleFromJson(JSON.parse(read('./fixtures/irene-2025.json').toString()));
 const life = buildLife(photos, [], [], towns, files);
@@ -60,4 +61,17 @@ test('someone I miss gets what their name alone gets: their own kind words', asy
   const him = await reply('I miss him');
   assert.ok(him.kind === 'held' && him.quote === null && him.say);
   assert.notEqual((await reply('Do I miss Berlin?')).kind, 'held');
+});
+
+test('what is heavy in English is heavy in Russian, and the other way round', async () => {
+  assert.ok(SAID.pairs.length > 180);
+  for (const pair of SAID.pairs) {
+    const both = pair.split(' | ');
+    assert.equal(both.length, 2, pair);
+    for (const one of both) {
+      if (hardNews(one) || feelsNow(one) || isFeeling(one) || danger(one)) continue;
+      const told = await reply(one);
+      assert.ok(told.kind === 'help' || (told.kind === 'held' && told.say !== CANT_ANSWER.en && told.say !== CANT_ANSWER.ru), one);
+    }
+  }
 });

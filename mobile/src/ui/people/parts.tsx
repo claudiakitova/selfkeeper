@@ -27,6 +27,9 @@ import {
   numberProblem,
   numberWords,
   phoneOf,
+  isOff,
+  offPeople,
+  offWords,
   quietKept,
   sourceWords,
   whoIs,
@@ -38,8 +41,9 @@ import {
 import { namesKey } from '../../core/same.ts';
 import { keepOutLine } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
+import { DoneLine } from '../ahead/parts';
 import { CallButton } from '../Call';
-import { goTo } from '../go';
+import { firstTap, goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
@@ -427,6 +431,7 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
           accessibilityRole="button"
           accessibilityLabel={`Keep ${name} among my people`}
           onPress={() => {
+            if (!firstTap()) return; // the list sorts itself anew under my finger
             add(person.name);
             onAdded(person.name);
           }}
@@ -530,7 +535,7 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
 
 /**
  * The quiet marks, low on the page and each undone in the same place: one of my people (`ofMine`, the same people as on Me
- * and on People, says when the app guessed), and keep them out of Today.
+ * and on People, says when the app guessed), keep them out of what the app brings up, and take them off People.
  */
 export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) {
   const { mine, setMine } = useLife();
@@ -541,42 +546,46 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
   const close = isClose(mine, person.name);
   const quiet = isQuiet(mine, person.name);
   const gone = isGone(mine, person.name);
+  const off = offWords(first);
+  const say = (writes: [key: string, words: string | null][]) => writes.forEach(([key, words]) => setMine(key, words));
+  if (isOff(mine, person.name)) return <DoneLine title={off.title} detail={off.detail} onUndo={() => say(offPeople(mine, person.name, false))} />;
   return (
-    <Group>
-      {guessed ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
-          <View style={{ gap: 2 }}>
-            <T>{asks.title}</T>
-            <T kind="small" soft>
-              {asks.detail}
-            </T>
+    <View style={{ gap: 4 }}>
+      <Group>
+        {guessed ? (
+          <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
+            <View style={{ gap: 2 }}>
+              <T>{asks.title}</T>
+              <T kind="small" soft>
+                {asks.detail}
+              </T>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <Button title="Yes" kind="outline" onPress={() => add(person.name)} />
+              <Button title="No" kind="outline" onPress={() => takeOff(person.name)} />
+            </View>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Button title="Yes" kind="outline" onPress={() => add(person.name)} />
-            <Button title="No" kind="outline" onPress={() => takeOff(person.name)} />
-          </View>
-        </View>
-      ) : (
-        <Tick
-          title="One of my people"
-          on={close}
-          label={whoWords(first, gone).close}
-          detail={closeWords(ofMine, person.name, gone)}
-          onPress={() => (close ? takeOff(person.name) : add(person.name))}
-        />
-      )}
-      {gone ? null : (
-        <Tick
-          title={`Don’t bring ${first} up`}
-          on={quiet}
-          label={`Don’t bring ${first} up`}
-          detail={keepOutLine(first)}
-          onPress={() => {
-            for (const [key, words] of quietKept(mine, person.name, !quiet)) setMine(key, words);
-          }}
-        />
-      )}
-    </Group>
+        ) : (
+          <Tick
+            title="One of my people"
+            on={close}
+            label={whoWords(first, gone).close}
+            detail={closeWords(ofMine, person.name, gone)}
+            onPress={() => (close ? takeOff(person.name) : add(person.name))}
+          />
+        )}
+        {gone ? null : (
+          <Tick
+            title={`Don’t bring ${first} up`}
+            on={quiet}
+            label={`Don’t bring ${first} up`}
+            detail={keepOutLine(first)}
+            onPress={() => say(quietKept(mine, person.name, !quiet))}
+          />
+        )}
+      </Group>
+      <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />
+    </View>
   );
 }
 

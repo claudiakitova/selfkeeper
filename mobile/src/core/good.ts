@@ -26,7 +26,9 @@ import { names } from './person.ts';
 import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
 import { theirDay, type TheirDay } from './theirday.ts';
-import { mayMention } from './thisday.ts';
+import { MAYBE_GONE, maybeGone } from './same.ts';
+import { letRest } from './themes.ts';
+import { mayMention, namesGone } from './thisday.ts';
 import { lowMonths, moodMonths } from './well.ts';
 
 /**
@@ -206,20 +208,30 @@ export function goneWithWords(goods: Good[], mine: Mine): { name: string; shown:
   return [...found].map((name) => ({ name, shown: firstName(name), chosen: marked(mine, goneWordsKey(name)) }));
 }
 
-/** The names I said have died and whose words I didn't choose to see here. */
-const goneUnchosen = (mine: Mine): string[] =>
-  saidUnder(mine, 'person:')
+/** The names I said have died and whose words I didn't choose to see here, and whom my own lines say I lost (over.ts: withDied). */
+const goneUnchosen = (mine: Mine): string[] => [
+  ...saidUnder(mine, 'person:')
     .filter(([id]) => id.endsWith(':gone'))
     .map(([id]) => id.slice(0, -':gone'.length))
-    .filter((name) => !marked(mine, goneWordsKey(name)));
+    .filter((name) => !marked(mine, goneWordsKey(name))),
+  ...saidUnder(mine, MAYBE_GONE).map(([name]) => name),
+];
+
+/** My words without the marks of the dead whose words I did choose: then what I wrote about them may show too. */
+const chosen = new WeakMap<Mine, Mine>();
+function withoutChosen(mine: Mine): Mine {
+  let left = chosen.get(mine);
+  if (!left) chosen.set(mine, (left = Object.fromEntries(Object.entries(mine).filter(([key]) => !/^person:.*:gone$/su.test(key) || !marked(mine, goneWordsKey(key.slice('person:'.length, -':gone'.length)))))));
+  return left;
+}
 
 /** Whether this good thing may show, by my marks: see the rules at the top of this file. */
 export function allowed(good: Good, mine: Mine, gone: string[] = goneUnchosen(mine)): boolean {
   if (marked(mine, notThisKey(good)) || touchesCare((day) => inCare(mine, day), good)) return false;
   if (good.kind === 'trip') return !inCare(mine, good.until);
-  if (good.kind === 'mine') return mayMention(mine, good.text) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
+  if (good.kind === 'mine') return mayMention(mine, good.text) && !letRest(mine, good.text) && !(gone.length && namesGone(withoutChosen(mine), good.text)) && !gone.some((name) => names(good.text, name) || names(good.text, firstName(name)));
   if (good.kind === 'photo') return true;
-  if (isQuiet(mine, good.person)) return false;
+  if (isQuiet(mine, good.person) || maybeGone(mine, good.person) || letRest(mine, good.said)) return false;
   return !isGone(mine, good.person) || (marked(mine, goneWordsKey(good.person)) && !ASKS_RE.test(good.said));
 }
 

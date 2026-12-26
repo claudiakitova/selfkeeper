@@ -9,6 +9,7 @@
 //   "samegave:<joined name>" → which of its words the kept name was given when they were joined, so parting takes
 //                          exactly those back and nobody is left with someone else's number
 //   "notsame:<a>\n<b>"   → "yes": I said these two are different people (a and b in code-point order), never asked again
+//   "sameskip:<a>\n<b>"  → the day I skipped the question about these two: I wasn't sure, and it is never asked again
 //   "named:<name in my chats>" → the name I gave them instead, next to a "same:" that joins the two: a new name is a join
 //                          to a name nobody in my chats has, so it holds everywhere a join does (renaming)
 // Suggestions are only suggestions, each joined by my own tap. What joins without it is one chat that has another name in
@@ -80,12 +81,13 @@ export type SaidAbout = { said(name: string): boolean; apart(a: string, b: strin
 
 const GROUP = ' (group)';
 
-/** Every "these two are different people" of mine, by the names the two show under now (`to`: joins(mine)), as notSameKey. */
-function different(mine: Mine, to: Map<string, string>): Set<string> {
+/** Every "these two are different people" of mine, or every pair I skipped (`under`), by the names the two show under now (`to`:
+ * joins(mine)), as notSameKey. */
+function different(mine: Mine, to: Map<string, string>, under = NOT_SAME): Set<string> {
   const out = new Set<string>();
   for (const key of Object.keys(mine)) {
-    if (!key.startsWith(NOT_SAME) || !mine[key].trim()) continue;
-    const [a, b] = key.slice(NOT_SAME.length).split('\n');
+    if (!key.startsWith(under) || !mine[key].trim()) continue;
+    const [a, b] = key.slice(under.length).split('\n');
     if (a && b) out.add(notSameKey(to.get(a) ?? a, to.get(b) ?? b));
   }
   return out;
@@ -295,7 +297,7 @@ export function hideJoined(mine: Mine, text: string): Mine {
 }
 
 /** The kinds of words a person has in mine.ts, which follow the kept name when two are joined. */
-const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personMayComeUp, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`];
+const PERSON_WORDS = [mineKey.personIs, mineKey.personClose, mineKey.personNotClose, mineKey.personGoodWords, mineKey.personQuiet, mineKey.personOff, mineKey.personMayComeUp, mineKey.personGone, mineKey.personPhone, namesKey, (name: string) => `${NEVER_ASK}${name}`];
 
 /**
  * What to write to my words store to join `joined` to `kept`: the join itself, and the other name's words copied to the
@@ -310,7 +312,10 @@ export function joining(mine: Mine, joined: string, kept: string): [string, stri
   const target = keptName(mine, kept);
   if (joined === target || isGroup(joined) !== isGroup(target)) return [];
   const out: [string, string][] = [];
+  // one I took off People doesn't take the other off with it
+  const off = said(mine, mineKey.personOff(joined));
   for (const key of PERSON_WORDS) {
+    if (off && (key === mineKey.personOff || (key === mineKey.personQuiet && off !== 'quiet'))) continue;
     const theirs = said(mine, key(joined));
     if (theirs && !said(mine, key(target))) out.push([key(target), theirs]);
   }
@@ -606,18 +611,25 @@ export function pairsOf(life: Life): Maybe[] {
 
 /**
  * The pairs People asks me about, in order: not one I said no to (also when one of the two was joined to a third name
- * since), never someone I said has died with someone I haven't, and not one I put off less than a month before `today`.
+ * since) or skipped, never someone I said has died with someone I haven't, nobody I took off People, and not one I put off ("Later",
+ * a button until version 0.2.1) less than a month before `today`.
  */
 export function sameSuggestions(pairs: Maybe[], mine: Mine, today: string): Maybe[] {
-  const no = different(mine, joins(mine));
+  const to = joins(mine);
+  const no = new Set([...different(mine, to), ...different(mine, to, SKIPPED)]);
+  const off = (name: string) => marked(mine, mineKey.personOff(name));
   const gone = (name: string) => marked(mine, mineKey.personGone(name));
   return pairs.filter((pair) => {
     const key = notSameKey(pair.keep, pair.join);
     const put = said(mine, laterKey(pair.keep, pair.join));
     const waits = put !== null && dayNumber(today) - dayNumber(put) < LATER_DAYS;
-    return !marked(mine, key) && !no.has(key) && !waits && gone(pair.keep) === gone(pair.join);
+    return !marked(mine, key) && !no.has(key) && !waits && !off(pair.keep) && !off(pair.join) && gone(pair.keep) === gone(pair.join);
   });
 }
+
+const SKIPPED = 'sameskip:';
+/** "Skip" to a pair: I'm not sure, or don't want to see it. Never asked again, and nothing is said about whether they are one person. */
+export const skipKey = (a: string, b: string): string => `${SKIPPED}${notSameKey(a, b).slice(NOT_SAME.length)}`;
 
 const LATER_DAYS = 30;
 /** "Later" to a pair, with the day I said it: asked again a month after, not each time the app opens. */
@@ -631,11 +643,26 @@ export const laterKey = (a: string, b: string): string => `samelater:${notSameKe
 export function oneQuestion(ask: Maybe[]): { keep: string; join: string[] } | null {
   const first = ask[0];
   if (!first) return null;
-  const spelled = (name: string) => nameWords(name.replace(SERVICE, ''));
-  const words = spelled(first.join);
-  if (words.length < 2) return { keep: first.keep, join: [first.join] };
-  const same = ask.filter((pair) => pair.keep === first.keep && spelled(pair.join).join(' ') === words.join(' '));
-  return { keep: first.keep, join: same.map((pair) => pair.join) };
+  const card = cardOf(first);
+  return { keep: first.keep, join: ask.filter((pair) => cardOf(pair) === card).map((pair) => pair.join) };
+}
+
+/** Pairs with the same words here are one question. */
+function cardOf({ keep, join }: Maybe): string {
+  const words = nameWords(join.replace(SERVICE, ''));
+  return `${keep}\n${words.length < 2 ? join : words.join(' ')}`;
+}
+
+/** So many messages a name has before People asks whether it is somebody else too. */
+const ENOUGH = 3;
+/**
+ * The pairs worth a question on People: a name with only one or two messages isn't asked about, unless it is spelled the
+ * same as one on a card that is asked anyway. On a person's page I can still join them. `messages` is how many a name has.
+ */
+export function worthAsking(ask: Maybe[], messages: (name: string) => number): Maybe[] {
+  const enough = (name: string) => messages(name) >= ENOUGH;
+  const cards = new Set(ask.filter((pair) => enough(pair.keep) && enough(pair.join)).map(cardOf));
+  return ask.filter((pair) => cards.has(cardOf(pair)));
 }
 
 /** What to write when all the names of a question are one person: each joined in turn (joining), the later ones knowing

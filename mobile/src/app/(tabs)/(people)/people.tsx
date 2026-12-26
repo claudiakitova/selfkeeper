@@ -8,7 +8,8 @@
 // newest chats are months old, the heading says when they are from instead of "Lately". The top block shows or not by the
 // same rule whatever the sort, so the screen keeps its shape; at large text names get rows of their own. Long lists show a
 // first part, also while I search: one letter finds a thousand people. Under My people, one "Same person?" card asks about
-// one likely pair of names at a time (ui/people/same.tsx).
+// one likely pair of names at a time (ui/people/same.tsx). Whom I took off People is in no list here, only behind the last row
+// of the page, where I put them back, and when I type the name.
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -17,20 +18,22 @@ import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
 import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
-import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople } from '../../../core/mypeople.ts';
-import { isGone, numberFor, numberWords, stillInTouch } from '../../../core/people.ts';
+import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople, takenOff } from '../../../core/mypeople.ts';
+import { isGone, numberFor, numberWords, offPeople, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
+import { BackRow } from '../../../ui/ahead/parts';
+import { AYearLater, WaitingForMe } from '../../../ui/ahead/people';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
-import { FindField, PersonRow } from '../../../ui/me/parts';
+import { Fold, FindField, PersonRow } from '../../../ui/me/parts';
 import { MyPersonRow } from '../../../ui/people/parts';
 import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
 export default function People() {
-  const { life, files, ends, today, mine, phone } = useLife();
+  const { life, files, ends, today, mine, setMine, phone } = useLife();
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
@@ -56,6 +59,7 @@ export default function People() {
   // the same people as on Me, my choice and the app's guess
   const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
   const guess = guessWords(ofMine);
+  const off = useMemo(() => takenOff(life?.people ?? [], mine), [life, mine]);
   const [added, setAdded] = useState<string | null>(null); // whom I just added, to offer a phone number for them
   const toCall = ofMine.find((one) => one.person.name === added && one.chosen && !isGone(mine, one.person.name) && !numberFor(mine, one.person.name, files.phones))?.person;
   const inMyWords = myPeopleWords(mine);
@@ -81,7 +85,7 @@ export default function People() {
               {`The people I talked to show here once my ${phone.offersShortcut ? 'messages' : 'WhatsApp, Telegram, Messenger or Instagram chats'} are in: who I’m close to now, who I’ve drifted from, and everyone since the first message.`}
             </T>
             {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
-            <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo('/more')} />
+            <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo({ pathname: '/more', params: { first: 'whatsapp' } })} />
           </View>
         </Card>
       </Screen>
@@ -123,6 +127,8 @@ export default function People() {
           ) : null}
         </>
       ) : null}
+
+      {!searching ? <WaitingForMe /> : null}
 
       {/* one likely pair at a time: the same person under two names, joined only when I say yes */}
       {!searching ? <SameCard life={life} stacked={stacked} /> : null}
@@ -244,6 +250,16 @@ export default function People() {
         </>
       ) : null}
       {groups.length < found.groups.length ? <Button title={`Show all ${found.groups.length} group chats`} kind="plain" onPress={showAll} /> : null}
+      {!searching ? <AYearLater /> : null}
+      {!searching && off.length ? (
+        <Fold title="What I took off People" detail={count(off.length, 'name')} icon="archive" tint="plain">
+          <Group>
+            {off.map((person, i) => (
+              <BackRow key={person.name} title={chatName(person)} last={i === off.length - 1} onPress={() => offPeople(mine, person.name, false).forEach(([key, words]) => setMine(key, words))} />
+            ))}
+          </Group>
+        </Fold>
+      ) : null}
     </Screen>
   );
 }

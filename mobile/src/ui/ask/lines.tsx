@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { textOf, type Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
+import { lineRu } from '../../core/linesru.ts';
 import { goTo } from '../go';
 import { Button, Group, Icon, IconTile, T, type IconName } from '../kit';
 import { useColors, type Hue } from '../theme';
@@ -92,7 +93,7 @@ function Line({ entry, n, last, big, lang }: { entry: Entry; n?: number; last?: 
   const cut = entry.kind === 'person' ? entry.text.indexOf(': ') : -1;
   const sums = cut > 0 ? entry.text.slice(cut + 2) : '';
   const day = sums ? entry.text.slice(0, cut) : entry.day ? dateIn(lang, when(entry.day)) : '';
-  const words = sums ? sums[0].toUpperCase() + sums.slice(1) : textOf(entry, (at) => dateIn(lang, when(at)));
+  const words = sums ? sums[0].toUpperCase() + sums.slice(1) : textOf(lang === 'ru' ? { ...entry, text: lineRu(entry) } : entry, (at) => dateIn(lang, when(at)));
   const kind = kindName(lang, entry.kind);
   const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
   const { path, hint } = opens(entry);

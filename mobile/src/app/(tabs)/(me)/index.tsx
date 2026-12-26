@@ -21,6 +21,7 @@ import { anyoneGone, memoryWords, quietDays } from '../../../core/thisday.ts';
 import { dateLabel, memories, upcoming, type Coming, type MemoryCard } from '../../../core/today.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { yearEnd } from '../../../core/yearend.ts';
+import { AheadOfMe } from '../../../ui/ahead/me';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -31,12 +32,12 @@ import { useLargeText } from '../../../ui/me/parts';
 import { useQuestions } from '../../../ui/me/questions';
 import { useTyping } from '../../../ui/me/typing';
 import { useColors } from '../../../ui/theme';
-import { datesOf } from '../../../ui/today/dates';
+import { datesOf, nearDates } from '../../../ui/today/dates';
 import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, startWithPhotos, phone, usesPhotos, access } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, notes, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const large = useLargeText();
@@ -68,8 +69,8 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const soon = upcoming(life, today, 1, myMessages(files), files.me, datesOf(life, today, files), words)[0] ?? null;
-      setNear({ key, soon, ending: yearEnd(life, words, today, (id) => photos.get(id))?.year ?? null });
+      const soon = upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null;
+      setNear({ key, soon, ending: yearEnd(life, files, words, today, (id) => photos.get(id))?.year ?? null });
     }, 50);
     return () => clearTimeout(wait);
   }, [life, today, files, photos, words, key]);
@@ -125,25 +126,28 @@ export default function Me() {
           </T>
         ) : null}
       </View>
-      {sample && canReadPhotos ? <Button title="Start with my own data" kind="plain" onPress={startWithPhotos} /> : null}
+      {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
       <MyLines naming={name ? null : <NameLine sample={sample} onKeep={(typed) => changePrefs({ name: typed })} />} />
 
       {hasData ? (
         <>
           <AskMyself question={shows.question ? question : undefined} />
           <HardDay />
-          <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} />
         </>
       ) : (
         <>
           <Card tint="accent">
-            <T kind="subheading">Nothing in yet</T>
+            <T kind="subheading">No photos or chats yet</T>
             <T kind="small">My digital self starts with my photos. Then my chats, posts and music, a part at a time.</T>
-            <Button title="Add to my digital self" onPress={() => goTo('/more')} />
+            <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
           </Card>
           <HardDay />
         </>
       )}
+      {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
+      <AheadOfMe quiet={hasData && !shows.question}>
+        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} /> : null}
+      </AheadOfMe>
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
         <Row icon="diary" tint="note" title="How I think" detail="My big choices, in my own words" onPress={() => goTo('/think')} />

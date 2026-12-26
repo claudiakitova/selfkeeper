@@ -172,6 +172,10 @@ export function healthTogether(had: Health, now: Health, from: string | null): H
 /** What the module reads from Reminders: the ones I ticked off, and the ones not done yet that have a day. */
 export type RawReminders = { done: { title: string; at: number }[]; due: RawDue[] };
 export type RawDue = { title: string; at: number; allDay: boolean };
+/** A reminder not done yet that has no day, as the module gives it: `made` is when I wrote it down, `list` its list's name. */
+export type RawWaiting = { id: string; title: string; made: number; list?: string };
+/** The same, with its day. */
+export type WaitingReminder = { id: string; title: string; since: string };
 /** A reminder I ticked off, on the day I did. */
 export type DoneReminder = [day: string, title: string];
 
@@ -208,6 +212,25 @@ export function dueSoon(due: RawDue[], now: number): RawEvent[] {
     if (day < today || day > tomorrow || !squash(title)) return [];
     return [{ calendar: 'reminders', title, from: at, until: dayStart(addDays(day, 1)), allDay, repeats: false, reminder: true }];
   });
+}
+
+/** A list that isn't there to be done: what to buy, to pack, to give, to watch, to read or to cook. "Milk" from last spring is
+ * nothing that has been waiting for me. */
+const COLLECTS = /(?<!\p{L})(?:grocer|shopping|supermarket|(?:to|things to|stuff to|what to) (?:buy|get|watch|see|read|cook|pack|try|eat)(?!\p{L})|buy(?!\p{L})|wish ?list|gifts?(?!\p{L})|presents?(?!\p{L})|packing|movies?(?!\p{L})|films?(?!\p{L})|tv(?!\p{L})|shows(?!\p{L})|series(?!\p{L})|watch ?list|books(?!\p{L})|reading|recipes?(?!\p{L})|meals(?!\p{L})|restaurants?(?!\p{L})|music(?!\p{L})|songs(?!\p{L})|quotes(?!\p{L})|bucket|продукт|покуп|магазин|супермаркет|купить|закуп|подарк|фильм|сериал|кино(?!\p{L})|посмотреть|книг|почитать|прочитать|прочесть|рецепт|ресторан|музык|цитат|вещи (?:в|на|с)(?!\p{L})|собрать|einkauf|compras?(?!\p{L})|courses(?!\p{L})|spesa(?!\p{L})|zakupy|alışveriş|покупк|boodschappen)/iu;
+
+/** The reminders that wait without a day, the oldest first; the same words twice count once, from the first time. Those from a list
+ * of things to buy, to pack or to watch are left out. */
+export function remindersWaiting(raw: RawWaiting[], today: string): WaitingReminder[] {
+  const seen = new Set<string>();
+  return raw
+    .flatMap(({ id, title, made, list }): WaitingReminder[] => {
+      if (list && COLLECTS.test(list)) return [];
+      const words = squash(title);
+      const since = localDay(made);
+      return id && words && since <= today ? [{ id, title: words, since }] : [];
+    })
+    .sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0))
+    .filter(({ title }) => !seen.has(casefold(title)) && seen.add(casefold(title)));
 }
 
 // ---------- contacts ----------

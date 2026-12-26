@@ -97,7 +97,7 @@ test('what someone writes again and again is counted, and a promise is in their 
   await each(irene(), [
     ['Who wrote “love you” last?', /^Grandpa wrote it last, on Nov 23, 2026: “Love you, sweetheart”$/],
     ['What does Grandpa write most?', /^Of Grandpa’s messages here, “All good, the knee is better” comes most, 106 times\. Then “Come visit soon”/],
-    ['How often did Grandpa write “Come visit soon”?', /^Grandpa wrote it \d+ times here, first on Mar 7, 2020 and last on Nov 2, 2026\.$/],
+    ['How often did Grandpa write “Come visit soon”?', /^Grandpa wrote me “Come visit soon” 92 times here, 91 of them with nothing else, first on Mar 7, 2020 and last on Nov 2, 2026\.$/],
     ['How often did Grandpa write “purple elephants”?', '? No message from Grandpa here says “purple elephants”.'],
     // I promised her, she promised nothing
     ['What did Mom promise me?', '? No message from Mom here says “I promise”.'],
@@ -114,7 +114,7 @@ test('words from a time I handle with care stay closed', async () => {
 test('a day to come: what is over says so first', async () => {
   await each(irene(), [
     ['When is the dentist?', 'I have no date ahead for it here. On Jan 15, 2020, my calendar says: Dentist'],
-    ['When is my next trip?', '? I have no date ahead for it here.'],
+    ['When is my next trip?', /^No trip is written down yet\. /u],
     ["When is Mom's birthday?", /^Mom's birthday is on May 9/],
     ['When did I go to the dentist?', 'On Jan 15, 2020, my calendar says: Dentist'],
   ]);

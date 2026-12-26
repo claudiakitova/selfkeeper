@@ -15,6 +15,7 @@ import { careWithin } from './chapters.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
+import { firstDay } from './jobday.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { plans } from './moments.ts';
@@ -96,7 +97,7 @@ const BIG_RU = /^(?:я |мы )?(?:познакомил|встретил|вышл
 const NOT_THIS = new RegExp(
   `(?<!\\p{L})(?:${[
     // what went wrong
-    'lost|broke\\p{L}*|failed|robbed|stolen|mugged|accident\\p{L}*|crash\\p{L}*|lawsuit|lawyer\\p{L}*|court|fight|fought|argu\\p{L}*|cheat\\p{L}*|separat\\p{L}*|bankrupt\\p{L}*|debt\\p{L}*|evict\\p{L}*|layoffs?|unemploy\\p{L}*|jail|prison|arrest\\p{L}*|police',
+    'lost|broke\\p{L}*|failed|robbed|stolen|mugged|accident\\p{L}*|crash\\p{L}*|lawsuit|lawyer\\p{L}*|court|fight|fought|argu\\p{L}*|cheat\\p{L}*|separat\\p{L}*|bankrupt\\p{L}*|debt\\p{L}*|evict\\p{L}*|layoffs?|unemploy\\p{L}*|quit(?! (?:smoking|vaping))|resign\\p{L}*|redundan\\p{L}*|jail|prison|arrest\\p{L}*|police',
     // illness and what helps against it, and what a body goes through
     'diagnos\\p{L}*|therap\\p{L}*|chemo\\p{L}*|radiation|radio\\p{L}*therap\\p{L}*|dialysis|treatment\\p{L}*|medicat\\p{L}*|medicine|meds|pills?|antidepress\\p{L}*|insulin|dos(?:e|es|age)|inject\\p{L}*|surger\\p{L}*|operat\\p{L}+|hospi\\p{L}*|clinic\\p{L}*|rehab\\p{L}*|detox\\p{L}*|relaps\\p{L}*|overdos\\p{L}*|seizure\\p{L}*|stroke|heart attack|tumou?rs?|biops\\p{L}*|infect\\p{L}*|covid|quarantine|psych\\p{L}*|counsel\\p{L}*|support group|dementia|alzheimer\\p{L}*|pregnan\\p{L}*|ivf|ultrasound|due date|period',
     'sober|sobriety|drink\\p{L}*|drunk|alcohol\\p{L}*|gambl\\p{L}*|diet\\p{L}*|keto|fasting|weight|pounds',
@@ -137,7 +138,7 @@ const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
 
 /** Whether a line of mine from that day tells of what has ended since, or names someone, or a pet, who has died since. */
 export function isOver({ life, files, mine }: Known, day: string, text: string): boolean {
-  const { died, ended } = over(life, files);
+  const { died, ended } = over(life, files, mine);
   if (ended(day, text)) return true;
   return [...new Set([...whoIn(text), ...whoIn(asOne(text))])].some((name) => {
     const person = personNamed(life.people, name);
@@ -214,7 +215,7 @@ const FRESH = 60; // days: a chat that begins this soon after my copy of it does
 /** The first message with the people I write with most now. Not with family, whom I didn't meet in a chat, and not with
  * someone a note of mine says I met. */
 function fromChats({ life, files, mine, ends = null }: Known, from: string, until: string, notes: Item[]): Item[] {
-  const { ended } = over(life, files);
+  const { ended } = over(life, files, mine);
   const starts = chatStarts(files, life.people);
   const end = endWith(life.people, ends);
   const met = notes.filter(({ kind }) => kind === 'since').map(({ why }) => why.toLowerCase());
@@ -272,8 +273,18 @@ function fromTrips(known: Known, from: string, until: string): Item[] {
   return all.sort((a, b) => Number(b.n % 5 === 0) - Number(a.n % 5 === 0) || Number(b.n === 1) - Number(a.n === 1) || b.days - a.days).slice(0, TRIPS).map(({ item }) => item);
 }
 
-/** Jobs as LinkedIn has them, by the month: "Three years since I started at Lumen Studio". One I left counts only in round numbers. */
-function fromWork({ files, mine }: Known, from: string, until: string, notes: Item[]): Item[] {
+/** My own lines of the month a job began and the ones beside it: the first day there is in them. */
+function linesAround({ life, files }: Known, month: string): { day: string; text: string }[] {
+  return [addMonths(`${month}-01`, -1).slice(0, 7), month, addMonths(`${month}-01`, 1).slice(0, 7)].flatMap((at) => {
+    const notes = life.months.get(at)?.notes ?? [];
+    return [...notes.map(({ date, title }) => ({ day: date, text: title })), ...[...(files.diary.get(at) ?? []), ...(files.stories.get(at) ?? [])].map(([day, text]) => ({ day, text })), ...(files.posts.get(at) ?? []).map(([day, , text]) => ({ day, text }))];
+  });
+}
+
+/** Jobs: "Three years since I started at Lumen Studio", on the day a line of mine tells, as Ask says it (jobday.ts), or by the
+ * month LinkedIn has. One I left counts only in round numbers. */
+function fromWork(known: Known, from: string, until: string, notes: Item[]): Item[] {
+  const { files, mine } = known;
   // what a note of mine says of that very month: its key begins with "since 2024-06"
   const noted = new Set(notes.flatMap(({ kind, key, why }) => (kind === 'since' && /(?<!\p{L})(?:started|began|joined|first day|job|work)(?!\p{L})/iu.test(why) ? [key.slice(6, 13)] : [])));
   const left = new Set([...files.work.values()].flat().flatMap(([, text]) => /^Left (.+)$/.exec(text)?.[1] ?? []));
@@ -281,8 +292,9 @@ function fromWork({ files, mine }: Known, from: string, until: string, notes: It
     const at = /^Started as (.+) at (.+)$|^Started at (.+)$/.exec(text);
     const company = at?.[2] ?? at?.[3];
     if (!company || month.length < 7 || inCare(mine, month) || !fine(mine, company)) return [];
-    return each(month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
-      ...blank, key: `work ${company} ${day}`, kind: 'work', day: null, month: day, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
+    const first = firstDay(month.slice(0, 7), company, linesAround(known, month.slice(0, 7)).filter(({ day }) => day.length === 10 && !inCare(mine, day)))?.day;
+    return each(first ?? month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
+      ...blank, key: `work ${company} ${day.slice(0, 7)}`, kind: 'work', day: first ? day : null, month: day.slice(0, 7), from: first ?? null, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
       why: `${files.read.has('LinkedIn positions') ? 'LinkedIn says' : 'My list of jobs says'} I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,
     }));
   });
@@ -455,10 +467,11 @@ export function mostOf(dates: Sure[], most = 6): Sure[] {
 
 /** Some of the dates as sentences, in the order they come, and how many more there are: "Anna's birthday is on March 13. On
  * March 14 it's six years since I met Leo. And 9 more dates." They are the ones that matter most, or, asked what is `next`,
- * the nearest ones. With `more` off nothing is said of the others. Empty when there are none. */
-export function saidDates(dates: Sure[], russian: boolean, { most = 4, next = false, more = true } = {}): string {
+ * the nearest ones; the first `near` of them are said too, beside the ones that matter most: a list of this year that begins in the
+ * middle of March and leaves out two dates before it looks wrong. With `more` off nothing is said of the others. Empty when there are none. */
+export function saidDates(dates: Sure[], russian: boolean, { most = 4, next = false, more = true, near = 0 } = {}): string {
   if (!dates.length) return '';
-  const some = next ? new Set(dates.slice(0, most)) : telling(dates, most);
+  const some = next ? new Set(dates.slice(0, most)) : new Set([...dates.slice(0, near), ...telling(dates, most)]);
   const first = dates.filter((one) => some.has(one));
   const words = first.map((one) => `${capital(russian ? sentenceRu(one) : sentence(one))}.`).join(' ');
   const others = dates.length - first.length;

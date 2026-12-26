@@ -1,7 +1,7 @@
 // The first and the last words of a chat, and what someone keeps writing: "What did Leo and I write first?", "Who wrote
 // first, me or Leo?", "What was the last message in Book club?", "Who wrote “love you” last?", "What does Grandpa write
-// most?", "How often did Grandpa write “Come visit soon”?", "What did Mom promise me?", "Which is my oldest chat?", in
-// English and Russian. The search gave the line whose words are closest, which can be any line of the chat, as if it were
+// most?", "What do my friends always write?", "What did Mom promise me?",
+// "What did I promise Mom?", "Which is my oldest chat?", in English and Russian. The search gave the line whose words are closest, which can be any line of the chat, as if it were
 // the first or the last.
 //
 // A phone keeps the newest words of my chats, and a line has its day but no hour. So a first word is said to be the first
@@ -9,12 +9,16 @@
 //
 // Phone-only.
 
-import { careHidden, type Entry, type Marks } from './ask.ts';
+import { CARE_IS_IN, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { count, joined, thousands, when } from './dates.ts';
+import { kinOf } from './kin.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
-import { firstOf } from './names.ts';
+import { firstOf, wordOf } from './names.ts';
 import type { Moment } from './said.ts';
-import { casefold } from './text.ts';
+import { bareOf, saying } from './saidso.ts';
+import { maybeGone } from './same.ts';
+import type { Pair } from './twin.ts';
+import { theirsBeside } from './self.ts';
 import * as ru from './words.ts';
 
 const B = '(?<!\\p{L})';
@@ -35,6 +39,14 @@ const OUR_FIRST = [
 const OURS = re(`${B}(?:we|our|мы|наш\\p{L}*)${E}`);
 /** "Who wrote first, me or Leo?" */
 const WHO_FIRST = re(`^\\W*(?:who\\s+(?:${VERB}|started)\\s+(?:to\\s+(?:who|whom)\\s+)?(?:first|it|our\\s+chat|the\\s+chat)|did\\s+(?:i|.+)\\s+(?:write|text|message)\\s+first)${E}|^[^\\p{L}]*(?:кто\\s+(?:из\\s+нас\\s+)?(?:(?:на)?писал\\s+)?перв(?:ым|ый)|кто\\s+начал\\s+(?:нашу\\s+)?переписку)`);
+/** "Who writes first more often, me or Anna?", "Do I always text first?", «Кто обычно пишет первым?»: which of us begins, day after day. */
+const HABIT = '(?:usually|always|mostly|normally|often|generally|typically)';
+const BEGINS = [
+  `^\\W*(?:(?:so|and)\\s+)*(?:who|which\\s+of\\s+us)\\s+(?:${HABIT}\\s+)?(?:(?:writes|texts|messages|reaches\\s+out|says\\s+hi)(?:\\s+(?:to\\s+)?(?:me|whom?))?\\s+first|(?:starts|initiates|begins)(?:\\s+(?:(?:the|our|a|most|of|all|more)\\s+)*(?:chats?|conversations?|talks?|talking|texting)|\\s+first(?=[\\s?.!,]*(?:$|me|i${E})))?(?=[\\s?.!,]*(?:$|more|most|me|i${E}|between|with|usually|or|and)))${E}`,
+  `^\\W*(?:(?:so|and)\\s+)*(?:who|which\\s+of\\s+us)\\s+(?:${HABIT}\\s+)?(?:write|wrote|text|texted|messaged?|started)\\s+(?:me\\s+)?(?:first\\s+(?:more|most|usually|mostly)|(?:more|most)\\s+(?:chats|conversations|often\\s+first))`,
+  `^\\W*(?:(?:do|did)\\s+i|does\\s+.+?|am\\s+i|is\\s+it|how\\s+often\\s+(?:do|does)\\s+.+?)\\s+(?:(?:${HABIT}|ever|never|the\\s+(?:only\\s+)?one|me|who|to|that|has|is|always|have)\\s+)*(?:write|text|message|writes|texts|messages|writing|texting|reach(?:es|ing)?\\s+out)(?:\\s+(?:to\\s+)?(?:me|.+?))?\\s+first(?:\\s+(?:more|most|all\\s+the\\s+time).*)?[\\s?.!]*$`,
+  `^[^\\p{L}]*(?:(?:а|и)\\s+)*(?:кто|как\\s+часто|всегда\\s+ли|я\\s+всегда|.+\\s+всегда)(?!.*(?:${B}начал|писал)).*(?:пи(?:шет|шу)\\s+(?:.*\\s)?перв(?:ым|ой|ый|ая)${E}|перв(?:ым|ой|ый|ая)\\s+(?:.*\\s)?пи(?:шет|шу)${E}|начина(?:ет|ю)\\s+(?:наш\\p{L}*\\s+)?(?:разговор|переписк|общени|чат))`,
+].map(re);
 /** "What was the last message in Book club?" */
 const OF_GROUP = re(`${B}(?:(first|earliest|oldest|перв\\p{L}+|сам\\p{L}+\\s+стар\\p{L}+)|last|latest|newest|most\\s+recent|последн\\p{L}+)\\s+(?:message|text|thing|word|line|сообщени|слов|запис)`);
 /** "Who wrote “love you” last?", "Who said it first?" is not one. */
@@ -45,32 +57,41 @@ const WHO_SAID = [
 /** "What does Grandpa write most?", "What does my mom always text me?" */
 const KEEPS_SAYING = [
   `^\\W*what\\s+(?:does|did|do|has|have)\\s+(?!i${E}|we${E}).+\\s+(?:(?:always|usually|constantly|mostly|keeps?|most\\s+often)\\s+(?:write|say|text|tell|send|writing|saying|texting|telling|sending|written|said|texted)|(?:write|say|text|tell|send|written|said|texted)(?:\\s+(?:to\\s+)?me)?\\s+(?:the\\s+)?(?:most(?:\\s+often)?|all\\s+the\\s+time|again\\s+and\\s+again|over\\s+and\\s+over|every\\s+(?:day|time)))(?:\\s+(?:to\\s+)?me)?[\\s?.!]*$`,
-  `^[^\\p{L}]*что\\s+(?:(?:мне|чаще|всего|всегда|обычно|постоянно|мо[йя])\\s+)*(?!я${E}|мы${E}).*(?:чаще\\s+всего|всегда|обычно|постоянно|вс[её]\\s+время).*(?:пи(?:шет|сал\\p{L}*)|говорит|говорил\\p{L}*)|^[^\\p{L}]*что\\s+.*(?:пи(?:шет|сал\\p{L}*)|говорит|говорил\\p{L}*).*(?:чаще\\s+всего|всегда|обычно|постоянно|вс[её]\\s+время)`,
+  `^[^\\p{L}]*что\\s+(?:(?:мне|чаще|всего|всегда|обычно|постоянно|мо[йя])\\s+)*(?!я${E}|мы${E}).*(?:чаще\\s+всего|всегда|обычно|постоянно|вс[её]\\s+время).*(?:пи(?:шет|шут|сал\\p{L}*)|говор[ия]т|говорил\\p{L}*)|^[^\\p{L}]*что\\s+.*(?:пи(?:шет|шут|сал\\p{L}*)|говор[ия]т|говорил\\p{L}*).*(?:чаще\\s+всего|всегда|обычно|постоянно|вс[её]\\s+время)`,
 ].map(re);
-/** "How often did Grandpa write “Come visit soon”?" */
-const HOW_OFTEN = [
-  re(`^\\W*how\\s+(?:often|many\\s+times)\\s+(?:did|does|has|have)\\s+(?!i${E}|we${E}).+?\\s+(?:ever\\s+)?(?:write|wrote|written|say|said|text|texted|tell|told|send|sent)(?:\\s+(?:to\\s+)?me)?\\s+(.+?)[\\s?.!]*$`),
-  re(`^[^\\p{L}]*(?:сколько\\s+раз|как\\s+часто)\\s+(?:.+\\s)?(?:(?:на)?писал\\p{L}*|пишет|сказал\\p{L}*|говорит|говорил\\p{L}*)(?:\\s+мне)?\\s+(.+?)[\\s?.!]*$`),
-];
-/** Words after "how often did X write" that ask about a time or a topic, and are no words of theirs. */
-const NO_PHRASE = re(`^(?:(?:to|in|on|at|about|during|since|before|after|between|last|this|every|per|a|when|around|from|and|with|me|back|first|в|во|на|о|об|про|за|с|со|до|после|когда|мне|этой|этом|прошл\\p{L}+|кажд\\p{L}+)(?!\\p{L})|\\d)`);
+/** Whose words those are when it is nobody's name: "my friends", "people", "everyone", and "my family". */
+const EVERYBODY = re(`^\\W*what\\s+(?:do|does|did|have|has)\\s+(?:(?:all|most|of|my|the|other)\\s+)*(?:friends?|people|everyone|everybody|others|they|(family|relatives|folks|parents))${E}|^[^\\p{L}]*что\\s.*${B}(?:друзья|подруги|люди|(семья|родные|родственники|родители)|пишут|говорят)${E}`);
+/** "What do people say about me?" asks for something else. */
+const ABOUT_ME = re(`${B}(?:about|of|обо?|про)${E}`);
 /** "What did Mom promise me?" */
-const PROMISED = re(`^\\W*(?:what|which|did|has)\\s+(?:(?:did|has|have|was|things?)\\s+)*(?!i${E}|we${E}).+\\s+promised?\\s*(?:(?:to\\s+)?(?:me|us))?[\\s?.!]*$|^[^\\p{L}]*что\\s+(?:.+\\s)?(?:мне\\s+)?(?:.+\\s)?(?:по)?обеща(?:л|ла|ли|ет)(?:\\s+(?:мне|нам|\\p{L}+))*[\\s?.!]*$`);
-const PROMISE = re(`${B}(?:i\\s+(?:\\p{L}+\\s+)?promise|promised|we\\s+promise|обеща(?:ю|ем|л|ла|ли))${E}`);
+const PROMISED = re(`^\\W*(?:what|which|did|has)\\s+(?:(?:did|has|have|was|things?)\\s+)*(?!i${E}|we${E}).+\\s+promised?\\s*(?:(?:to\\s+)?(?:me|us))?(?:\\s+(?:anything|something))?[\\s?.!]*$|^[^\\p{L}]*что\\s+(?!.*${B}(?:я|мы)${E})(?:.+\\s)?(?:по)?обеща(?:л|ла|ли|ет)(?:\\s+(?:мне|нам|\\p{L}+))*[\\s?.!]*$`);
+/** "What did I promise Mom?", "Did I promise Leo anything?", «Что я обещала маме?», «Что обещала маме?»: the promise is mine, and it was to
+ * them. "Did I promise to call Mom?" asks for one thing, and the search has it. */
+const I_PROMISED = [
+  re(`^\\W*(?:(?:so|and|but)\\s+)*(?:what|which)\\s+(?:(?:else|all|things?|exactly|(promises))\\s+)*(?:(?:did|have|had)\\s+)?i\\s+(?:(?:ever|once|already|last)\\s+)*(?:promised?|(?:make|made|give|given))(?:\\s+to(?!\\s+do${E}))?(?:\\s+(?!to${E})(.+?))?(?:\\s+(?:to\\s+do|that\\s+i\\s+would\\s+do|last|recently|lately))?[\\s?.!]*$`),
+  re(`^\\W*(?:(?:so|and|but)\\s+)*(?:did|have)\\s+i\\s+(?:(?:ever|already)\\s+)*()promised?\\s+(?:to\\s+)?(?:(.+?)\\s+)?(?:anything|something)(?:\\s+to\\s+(?!do${E}).+)?[\\s?.!]*$`),
+  re(`^[^\\p{L}]*(?:(?:а|и|так)\\s+)*(?:что|чего)\\s+()(?:(?:.+\\s)?(?:я|мы)\\s+(?:.+\\s)?(?:по)?обещ(?:ал[аи]?|аю)|(?:по)?обещал[аи]?(?=\\s+(?:мо\\p{L}+\\s+|сво\\p{L}+\\s+)?\\p{L}*[еую]${E}))(?:\\s+(.+?))??(?:\\s+(?:сделать|я|в\\s+последний\\s+раз))*[\\s?.!]*$`),
+  re(`^[^\\p{L}]*(?:(?:а|и)\\s+)*()(?:я\\s+(?:(.+?)\\s+)?(?:по)?обещал[аи]?|(?:по)?обещал[аи]?\\s+ли\\s+я)\\s+(?:.+\\s+)?(?:что-?\\s?(?:нибудь|то|либо))[\\s?.!]*$`),
+];
+const PROMISING = new RegExp(`${B}(?:so|and|but|what|which|else|all|things?|exactly|promises?|promised|did|have|had|i|ever|once|already|last|make|made|give|given|to|do|that|would|recently|lately|any(?:one|body|thing)|some(?:one|body|thing)|people|everyone|а|и|так|ч[её]го|что|я|мы|ли|(?:по)?обещ\\p{L}+|сделать|в|последний|раз|нибудь|то|либо|кому|всем|людям)${E}`, 'giu');
+const NOT_EVERYBODY = /\p{L}/u;
+/** "What did people promise me?", "What was I promised?", «Что мне обещали?»: by anybody. */
+const PROMISED_BY_ANY = re(`^\\W*what\\s+(?:(?:did|have|has)\\s+(?:people|anyone|anybody|everyone|everybody|they|someone|my\\s+friends?)\\s+(?:ever\\s+)?promised?\\s+(?:to\\s+)?me|(?:was|were|have|had)\\s+i\\s+(?:been\\s+|ever\\s+)*promised)[\\s?.!]*$|^[^\\p{L}]*что\\s+(?:мне\\s+)?(?:(?:люди|друзья|все)\\s+)?(?:мне\\s+)?(?:по)?обещали(?:\\s+(?:мне|люди|друзья|все))*[\\s?.!]*$`);
+/** What a promise says of itself, and not "I can't promise" nor somebody's "You promised". */
+const PROMISE = re(`(?<!${B}(?:not|never|cannot|don't|don’t|can't|can’t|didn't|didn’t|won't|won’t|не|никогда|не\\s+могу)\\s+)${B}(?:i\\s+(?:(?:do|really|absolutely|solemnly|swear\\s+and|had|have|already)\\s+)*promised?|i['’]ve\\s+promised|we\\s+promised?|promise(?=\\W*$)|обеща(?:ю|ем)|(?:я|мы)\\s+(?:\\p{L}+\\s+)?(?:по)?обещал[аи]?)${E}`);
 /** "Which is my oldest chat?" */
 const OLDEST = re(`^\\W*(?:(?:which|what|who)(?:['’]s|\\s+is|\\s+was)?\\s+)?my\\s+(?:oldest|first|longest|earliest)\\s+(?:chat|conversation|messages?\\s+thread)${E}|^\\W*which\\s+chat\\s+(?:is|goes\\s+back)\\s+(?:the\\s+)?(?:oldest|furthest|farthest)|^[^\\p{L}]*(?:как(?:ая|ой)\\s+)?(?:у\\s+меня\\s+|мо[йя]\\s+)?сам(?:ый|ая)\\s+(?:старый|старая|первый|первая|давняя|давний)\\s+(?:чат|переписка)`);
 /** "When did we meet?", with nobody named: with whom is all that is missing. */
 const WE_WHEN = re(`^\\W*(?:when|where|how)\\s+did\\s+we\\s+(?:(?:first|two|all|even|actually)\\s+)*(?:meet|start\\s+(?:talking|writing|texting|chatting|dating)|get\\s+together|become\\s+friends|stop\\s+(?:talking|writing|texting))(?:\\s+(?:for\\s+the\\s+first\\s+time|first|each\\s+other))?[\\s?.!]*$|^[^\\p{L}]*(?:когда|где|как)\\s+мы\\s+(?:уже\\s+)?(?:познакомились|встретились|начали\\s+(?:общаться|переписываться|встречаться)|перестали\\s+(?:общаться|переписываться))[\\s?.!]*$`);
 
-const bareOf = (text: string) => casefold(text).replace(/ё/gu, 'е').replace(/[’‘`´]/gu, "'").replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 /** What stands in quotation marks, or the words as typed. */
 const phraseOf = (typed: string) => bareOf(/["“«„'‘](.+?)["”»“'’](?!\p{L})/u.exec(typed)?.[1] ?? typed);
-const says = (text: string, phrase: string) => ` ${bareOf(text)} `.includes(` ${phrase} `);
 
 type Line = { day: string; by: string; text: string };
 
-/** The answer to such a question, or null. `person` is who it is about, by the name in my chats. */
-export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, person: () => string | null): Reply | null {
+/** The answer to such a question, or null. `person` is who it is about, by the name in my chats. `given` is the question as I typed it: a
+ * Russian word for the family still has its case there, which says who promised whom. */
+export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, person: () => string | null, given = question): Reply | null {
   const talks = life.talks;
   if (!talks) return null;
   const russian = ru.isCyrillic(question);
@@ -81,7 +102,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   const shown = (name: string) => name.replace(/ \(group\)$/u, '');
   const told = (say: string, lines: Entry[] = []): Reply => ({ kind: 'answer', say, from: 'chats', lines, rest: [], sure: true });
   const none = (why: string): Reply => ({ kind: 'unknown', why, rest: [], sure: true });
-  const inCare = () => none(russian ? 'Это относится ко времени, к которому я отношусь бережно. Оно в «Моей истории».' : 'That is from a time I handle with care. It is in My story.');
+  const inCare = () => none(CARE_IS_IN[russian ? 'ru' : 'en']);
   const entry = ({ day, by, text }: Line, chat: string): Entry => ({ day, kind: 'chat', text: `${by || (russian ? 'Я' : 'Me')}${chat.endsWith(' (group)') ? ` ${russian ? 'в' : 'in'} ${shown(chat)}` : ''}: ${quote(text)}` });
   /** "Leo wrote: “Hi” I answered: “Hello”" */
   const saidIn = ({ lines }: Moment) => lines.filter(({ text }) => text.trim()).map(({ by, text }, n) => (russian
@@ -92,6 +113,30 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
     const all = talks(chat); // the latest first
     const day = (last ? all[0] : all[all.length - 1])?.day;
     return day ? { day, that: all.filter((one) => one.day === day).reverse() } : null;
+  };
+
+  /** What of these words comes again and again: one person's (`name`), my family's (null), or everybody's. */
+  const keepsSaying = (some: Line[], name: string | 'everybody' | null): Reply => {
+    const each = new Map<string, { n: number; text: string; day: string }>();
+    for (const { text, day } of some) {
+      const key = bareOf(text);
+      if (!key) continue;
+      const had = each.get(key);
+      if (!had) each.set(key, { n: 1, text, day });
+      else {
+        had.n++;
+        if (day > had.day) [had.text, had.day] = [text, day]; // as it was written last
+      }
+    }
+    const again = [...each].filter(([, { n }]) => n > 1).sort((a, b) => b[1].n - a[1].n || (a[1].day < b[1].day ? 1 : -1));
+    const longer = again.filter(([key]) => key.includes(' ')); // "ok" says nothing, unless nothing else repeats
+    const [top, second, ...more] = (longer.length ? longer : again).map(([, one]) => one);
+    const one = name !== null && name !== 'everybody';
+    if (!top) return none(russian ? one && !ru.declines(name) ? `${name}: одни и те же слова в сообщениях здесь не повторяются.` : `Одни и те же слова в сообщениях ${one ? `от ${ru.personRu(name, 1)}` : name ? 'ко мне' : 'от моей семьи'} здесь не повторяются.` : one ? `No sentence of ${name}’s comes twice here.` : `No sentence comes twice in the messages ${name ? 'to me' : 'from my family'} here.`);
+    const whose = one ? `Of ${name}’s messages here` : name ? 'Of all the messages to me here' : 'Of my family’s messages here';
+    return told(russian ? `Чаще всего ${one ? `${ru.personRu(name)} пишет` : name ? 'мне пишут' : 'моя семья пишет'} ${quote(top.text)}, ${timesRu(top.n)}.${second ? ` Потом ${quote(second.text)}, ${timesRu(second.n)}.` : ''}`
+      : `${whose}, ${quote(top.text)} comes most, ${count(top.n, 'time')}.${second ? ` Then ${quote(second.text)}, ${count(second.n, 'time')}.` : ''}`,
+    more.slice(0, 3).map(({ n, text, day }) => ({ day, kind: 'chat', text: `${one ? `${name}: ` : ''}${quote(text)}, ${russian ? timesRu(n) : count(n, 'time')}` })));
   };
 
   // ---------- one group
@@ -127,7 +172,8 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   if (whoSaid && which) {
     const phrase = phraseOf(whoSaid[2]);
     if (phrase && !/^(?:it|that|this|to|me|first|last|это|мне)$/u.test(phrase)) {
-      const every = life.people.flatMap(({ name, group }) => talks(name).filter(open).flatMap((one) => one.lines.filter(({ by, text }) => by && says(text, phrase)).map((line): Line & { chat: string } => ({ ...line, day: one.lines.length > 1 ? one.days[0] : one.day, chat: group ? name : line.by }))));
+      const said = saying(phrase);
+      const every = life.people.flatMap(({ name, group }) => talks(name).filter(open).flatMap((one) => one.lines.filter(({ by, text }) => by && said.says(text)).map((line): Line & { chat: string } => ({ ...line, day: one.lines.length > 1 ? one.days[0] : one.day, chat: group ? name : line.by }))));
       if (!every.length) return none(russian ? `Слов ${quote(phrase)} в сообщениях ко мне здесь нет.` : `Nobody’s messages here say ${quote(phrase)}.`);
       if (/most|чаще/iu.test(which)) {
         const n = new Map<string, number>();
@@ -148,11 +194,52 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   const first = OUR_FIRST.some((one) => one.test(question));
   const whoFirst = WHO_FIRST.test(question);
   const keeps = KEEPS_SAYING.some((one) => one.test(question));
-  const often = HOW_OFTEN.map((one) => one.exec(question)?.[1]).find(Boolean);
-  const promised = PROMISED.test(question);
+  const mine = [given, question].flatMap((text) => I_PROMISED.map((one) => one.exec(text))).find((found) => found && (found[1] || /promise|обеща/iu.test(found[0])));
+  const anyPromised = !mine && PROMISED_BY_ANY.test(question);
+  const promised = !mine && PROMISED.test(question);
   const weWhen = WE_WHEN.test(question);
-  if (!first && !whoFirst && !keeps && !often && !promised && !weWhen) return null;
+  if (BEGINS.some((one) => one.test(question))) {
+    // a line has its day but no hour, so which of us began that day can't be told
+    const why = russian ? 'У моих сообщений здесь есть день, но нет часа, поэтому кто пишет первым, не видно.' : 'My messages have their day here but no hour, so who writes first isn’t in my data.';
+    const both = life.people.find((one) => one.name === person() && !one.group);
+    const [all, my] = [both?.messages ?? 0, both?.mine ?? 0];
+    if (!both || my <= 0 || my >= all) return none(why);
+    return none(russian ? `${why} Из ${timesOf(all)} сообщений ${theirsBeside(timesOf(my), firstOf(both.name), timesOf(all - my))}.` : `${why} Of our ${thousands(all)} messages ${firstOf(both.name)} wrote ${thousands(all - my)} and I wrote ${thousands(my)}.`);
+  }
+  if (!first && !whoFirst && !keeps && !promised && !anyPromised && !mine && !weWhen) return null;
   const name = person();
+  if (mine) {
+    // "What did I promise the landlord?": nobody here, so not what I promised to everybody else
+    if (!name && (mine[2] || ru.isCyrillic(given)) && NOT_EVERYBODY.test(given.replace(PROMISING, ' '))) return null;
+    const every = (life.toThem?.() ?? []).filter((one) => (name ? one.person === name : !outOfTouch(marks, one.person) && !maybeGone(life.mine, one.person)) && PROMISE.test(one.said));
+    const those = every.filter(({ day }) => !hide?.({ day })).reverse(); // the latest first
+    const [last] = those;
+    if (!last && every.length) return inCare();
+    if (!last) return none(russian ? `Слова «обещаю» в моих сообщениях${name ? ` (${ru.personRu(name)})` : ''} здесь нет.` : `No message of mine${name ? ` to ${name}` : ''} here says “I promise”.`);
+    const said = talks(last.person).find(({ day, lines }) => day === last.day && lines.some(({ by, text }) => !by && text === last.said));
+    const alone = !said || said.lines.filter(({ text }) => text.trim()).length < 2;
+    const same = bareOf(last.said);
+    const again = those.filter((one) => one.person === last.person && bareOf(one.said) === same).length;
+    const seen = new Set([same]);
+    const others = those.filter((one) => { const key = bareOf(one.said); return !seen.has(key) && !!seen.add(key); });
+    const words = russian ? `${on(last.day)}. ${alone ? `Мои слова (${ru.personRu(last.person)}): ${quote(last.said)}` : saidIn(said)}` : `On ${on(last.day)} ${alone ? `I wrote to ${last.person}: ${quote(last.said)}` : saidIn(said)}`;
+    return told(again > 1 ? `${words} ${russian ? `Эти слова здесь ${timesRu(again)}.` : `I wrote it ${count(again, 'time')} here.`}` : words, others.slice(0, 3).map((one) => ({ day: one.day, kind: 'chat', text: `${russian ? 'Я' : 'Me'} ${russian ? `(${ru.personRu(one.person)})` : `to ${one.person}`}: ${quote(one.said)}` })));
+  }
+  const everybody = !name && keeps && !ABOUT_ME.test(question) ? EVERYBODY.exec(question) : null;
+  if (everybody) {
+    // nothing here knows who is a friend, so it is everyone who writes to me; family is called by its words
+    const family = !!(everybody[1] ?? everybody[2]);
+    const theirs = (life.theirs ?? life.pairs).filter((one) => one.said.trim() && !outOfTouch(marks, one.person) && !maybeGone(life.mine, one.person) && !hide?.({ day: one.wrote || one.day }) && (!family || !!kinOf(wordOf(one.person))));
+    if (new Set(theirs.map((one) => one.person)).size < 2) return null;
+    return keepsSaying(theirs.map((one) => ({ day: one.wrote || one.day, by: one.person, text: one.said })), family ? null : 'everybody');
+  }
+  if (!name && anyPromised) {
+    const those = (life.theirs ?? life.pairs).filter((one) => PROMISE.test(one.said) && !outOfTouch(marks, one.person) && !maybeGone(life.mine, one.person) && !hide?.({ day: one.wrote || one.day })).reverse();
+    if (!those.length) return none(russian ? 'Слова «обещаю» в сообщениях ко мне здесь нет.' : 'No message to me here says “I promise”.');
+    const line = ({ day, wrote, person: by, said: text }: Pair): Line => ({ day: wrote || day, by, text });
+    const [{ day, by, text }, ...others] = those.map(line);
+    return told(russian ? `${on(day)}, ${ru.personRu(by)}: ${quote(text)}` : `On ${on(day)} ${by} wrote: ${quote(text)}`, others.slice(0, 3).map((one) => entry(one, one.by)));
+  }
   if (!name) {
     if (!weWhen && !((first || whoFirst) && (OURS.test(question) || whoFirst))) return null;
     const known = life.people.filter((one) => !one.group && !marks.gone.has(one.name) && !marks.quiet.has(one.name)).sort((a, b) => b.messages - a.messages)[0];
@@ -173,12 +260,12 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
       // one line, or one of theirs with my answer: then it is known which came first. Of several from a day it isn't
       if (!before && !others.length) {
         const [one] = at.that[0].lines.filter(({ text }) => text.trim());
-        return told(russian ? `${one.by ? `Первое сообщение от ${ru.personRu(one.by, 1)}` : 'Первое сообщение моё'}, ${on(at.day)}: ${quote(one.text)}` : `${one.by ? firstOf(one.by) : 'I'} wrote first, on ${on(at.day)}: ${quote(one.text)}`);
+        return told(russian ? `${!one.by ? 'Первое сообщение моё' : ru.declines(one.by) ? `Первое сообщение от ${ru.personRu(one.by, 1)}` : `${one.by}, первое сообщение`}, ${on(at.day)}: ${quote(one.text)}` : `${one.by ? firstOf(one.by) : 'I'} wrote first, on ${on(at.day)}: ${quote(one.text)}`);
       }
       return told(russian ? `Переписка (${ru.personRu(name)}) началась ${on(before ?? at.day)}. Кто написал первым, здесь не видно.` : `The first messages between ${name} and me are from ${on(before ?? at.day)}. Which of us wrote first isn’t in my data.`, others.length || !before ? at.that.flatMap(({ lines }) => lines).slice(0, 3).map((one) => entry({ ...one, day: at.day }, name)) : []);
     }
     const say = russian
-      ? `${others.length ? 'Одни из первых' : 'Первые'} наших слов здесь, ${on(at.day)} (${ru.personRu(name)}). ${saidIn(at.that[0])}${before ? ` Переписка началась раньше, ${on(before)}.` : ''}`
+      ? `${others.length ? 'Одни из первых наших слов' : 'Наши первые слова'} здесь, ${on(at.day)} (${ru.personRu(name)}). ${saidIn(at.that[0])}${before ? ` Переписка началась раньше, ${on(before)}.` : ''}`
       : `The first words between ${name} and me here are from ${on(at.day)}. ${others.length ? 'Some of them: ' : ''}${saidIn(at.that[0])}${before ? ` We first wrote on ${on(before)}.` : ''}`;
     return told(say, others.flatMap(({ lines }) => lines).filter(({ text }) => text.trim()).slice(0, 3).map((one) => entry({ ...one, day: at.day }, name)));
   }
@@ -189,37 +276,12 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
 
   if (promised) {
     const those = theirs.filter(({ text }) => PROMISE.test(text));
-    if (!those.length) return none(russian ? `Слова «обещаю» в сообщениях от ${ru.personRu(name, 1)} здесь нет.` : `No message from ${name} here says “I promise”.`);
+    if (!those.length) return none(russian ? (ru.declines(name) ? `Слова «обещаю» в сообщениях от ${ru.personRu(name, 1)} здесь нет.` : `${name}: слова «обещаю» в сообщениях здесь нет.`) : `No message from ${name} here says “I promise”.`);
     return told(russian ? `${on(those[0].day)}, ${ru.personRu(name)}: ${quote(those[0].text)}` : `On ${on(those[0].day)} ${name} wrote: ${quote(those[0].text)}`, those.slice(1, 4).map((one) => entry(one, name)));
   }
 
-  if (often) {
-    const phrase = phraseOf(often);
-    const quotedThere = /["“«„]/u.test(often);
-    if (!phrase || (!quotedThere && NO_PHRASE.test(often))) return null;
-    const those = theirs.filter(({ text }) => says(text, phrase));
-    if (!those.length) return quotedThere || phrase.includes(' ') ? none(russian ? `Слов ${quote(phrase)} в сообщениях от ${ru.personRu(name, 1)} здесь нет.` : `No message from ${name} here says ${quote(phrase)}.`) : null;
-    const [newest, oldest] = [those[0].day, those[those.length - 1].day];
-    return told(russian ? `${ru.personRu(name)}, слова ${quote(phrase)}: ${timesRu(those.length)}${those.length > 1 ? `, первый раз ${on(oldest)}, последний ${on(newest)}` : `, ${on(newest)}`}.`
-      : those.length > 1 ? `${name} wrote it ${count(those.length, 'time')} here, first on ${on(oldest)} and last on ${on(newest)}.` : `${name} wrote it once here, on ${on(newest)}.`);
-  }
-
-  // ---------- what they keep writing
-  const each = new Map<string, { n: number; text: string; day: string }>();
-  for (const { text, day } of theirs) {
-    const key = bareOf(text);
-    if (!key) continue;
-    const had = each.get(key);
-    if (had) had.n++;
-    else each.set(key, { n: 1, text, day }); // as they wrote it last
-  }
-  const again = [...each].filter(([, { n }]) => n > 1).sort((a, b) => b[1].n - a[1].n || (a[1].day < b[1].day ? 1 : -1));
-  const longer = again.filter(([key]) => key.includes(' ')); // "ok" says nothing, unless nothing else repeats
-  const [top, second, ...more] = (longer.length ? longer : again).map(([, one]) => one);
-  if (!top) return none(russian ? `Одни и те же слова в сообщениях от ${ru.personRu(name, 1)} здесь не повторяются.` : `No sentence of ${name}’s comes twice here.`);
-  return told(russian ? `Чаще всего ${ru.personRu(name)} пишет ${quote(top.text)}, ${timesRu(top.n)}.${second ? ` Потом ${quote(second.text)}, ${timesRu(second.n)}.` : ''}`
-    : `Of ${name}’s messages here, ${quote(top.text)} comes most, ${count(top.n, 'time')}.${second ? ` Then ${quote(second.text)}, ${count(second.n, 'time')}.` : ''}`,
-  more.slice(0, 3).map((one) => ({ day: one.day, kind: 'chat', text: `${name}: ${quote(one.text)}, ${russian ? timesRu(one.n) : count(one.n, 'time')}` })));
+  return keepsSaying(theirs, name);
 }
 
+const timesOf = (n: number) => thousands(n).replace(/,/gu, ' ');
 const timesRu = (n: number) => `${thousands(n).replace(/,/gu, ' ')} ${ru.plural(n, 'раз', 'раза', 'раз')}`;

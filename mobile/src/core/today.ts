@@ -2,7 +2,7 @@
 // plan when it is near, and where my data ends. Also the questions and the example Ask can use (Today no longer shows
 // them: asking lives on Me). Plain rules, so they can be tested.
 
-import { addDays, count, dayNumber, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { addDays, count, dayNumber, MONTH_NAMES, when } from './dates.ts';
 import type { Life, Note, Person } from './life.ts';
 import { plans, type Replied } from './moments.ts';
 import { chatsEnd, firstName } from './person.ts';
@@ -306,7 +306,7 @@ export function upcoming(
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
-  const { died, ended } = over(life); // what other lines of mine say, also when I marked nothing
+  const { died, ended } = over(life, null, mine); // what other lines of mine say, also when I marked nothing
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
     if (!item.day || item.day > limit) continue;
@@ -325,9 +325,10 @@ export function upcoming(
     items.push({ ...item, person, from: cared ? null : item.from, at: item.day });
   }
   for (const note of plans(life, today) as Note[]) {
-    if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title)) continue;
+    if (yearly(note.title) || inCare(mine, note.date) || !mayMention(mine, note.title) || namesGone(mine, note.title)) continue; // no plan with someone who has died
     const day = note.date.length === 10 ? note.date : null;
-    const at = day ?? (note.date.length === 7 ? `${note.date}-01` : `${note.date}-01-01`);
+    // this month's plan stands after what has a day in it
+    const at = day ?? (note.date.length === 7 ? (note.date < today ? [addDays(today, 13), limit].sort()[0] : `${note.date}-01`) : `${note.date}-01-01`);
     if (at > limit) continue;
     items.push({ key: `plan${note.id}`, day, at, text: note.title, when: `plan · ${day ? howSoon(day, today) : when(note.date)}`, plan: true, person: null, who: null, birthday: false, from: day, note: note.id });
   }
@@ -335,33 +336,6 @@ export function upcoming(
     .sort((a, b) => dayNumber(a.at) - dayNumber(b.at) || a.text.localeCompare(b.text))
     .slice(0, n)
     .map(({ at: _, ...item }) => item);
-}
-
-// ---------- someone to get back in touch with ----------
-
-/** `title` is what the row asks ("Write to Daniel Ross"), `detail` when we last wrote. */
-export type BackInTouch = { name: string; title: string; detail: string };
-
-/**
- * One person to get back in touch with: one to one, at least 50 messages, and the last one more than six months
- * before the end of my chats with them (not before today: when the copies are old, everyone would look lost, and photos
- * come in by themselves, so they say nothing about chats). Another one each day and each time I open the app (`turn`). Never
- * someone I marked gone or quiet (`mine`), nor one whose last message falls in a year or month I handle with care. Null
- * when nobody fits. `ends` is how far my chats go. "We last wrote in" is said only while they reach the last three
- * months; before that it is only the last message I have.
- */
-export function backInTouch(life: Life, today: string, mine: Mine = {}, ends: ChatEnds = null, turn = 0): BackInTouch | null {
-  // nor someone whose last message is in a time I handle with care: the line would name that month
-  const people = quiet(life.people, ends).filter((p) => speaksToday(mine, p.name) && !inCare(mine, p.last));
-  if (!people.length) return null;
-  const n = dayNumber(today) + turn;
-  const person = people[((n % people.length) + people.length) % people.length];
-  const fresh = endWith(life.people, ends)(person.name) >= addMonths(today, -STALE);
-  return {
-    name: person.name,
-    title: `Write to ${person.name}`,
-    detail: `${fresh ? 'We last wrote in' : 'The last message I have is from'} ${monthTitle(person.last.slice(0, 7))}`,
-  };
 }
 
 // ---------- where my data ends ----------

@@ -4,10 +4,10 @@
 // Mom.", «С днём рождения, мама!»), by "Grandpa turned 90" when the one who turned is a person I talk to or a family
 // word, and by my own greeting in a chat: "Happy birthday, Leo!" to Leo at once, "Happy birthday!" or "happy bday bro" when
 // it comes on the same day in two years. Never by a greeting somebody sent me, and my own birthday is never guessed: only
-// a line that says "my birthday" is mine.
+// a line that says "my birthday" ("My 34th birthday", "My 40th") is mine.
 //
-// No pattern runs on a line that has none of the few words a birthday needs: a life of 45,000 lines is read in one
-// cheap pass.
+// A line that has none of the few words a birthday needs, and doesn't begin as my own does, is passed over at once: a life
+// of 45,000 lines is read in one cheap pass.
 
 import { casefold } from './text.ts';
 
@@ -48,16 +48,50 @@ const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear'
 /** The words without which no line tells a birthday: a plain substring test before any pattern runs. */
 const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'родил', 'рожден', 'юбиле', 'др', 'днюх', 'исполн'];
 
-/** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", "My birthday", at the start
- * of a line. */
-const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])|^\s*(my)\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
+/** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", at the start of a line. */
+const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
 /** «День рождения Маши», «др мамы», anywhere in a line. */
 const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(\p{L}[\p{L}-]*)/u;
+/** Men's names as «день рождения Антона» has them. A name that is also a woman's there («Александра», «Валерия») stays as written. */
+const OF_MEN = new Set(
+  `антона ивана романа степана артёма артема максима олега виктора владимира михаила дениса руслана тимура егора марка глеба бориса кирилла даниила
+данила константина вадима богдана фёдора федора эдуарда станислава ярослава вячеслава владислава святослава ростислава мстислава германа арсена
+рустама альберта роберта артура игната семёна семена родиона филиппа захара макара назара платона давида леонида всеволода мурата мурада марата
+ильдара азата айдара эльдара мирона демьяна лукьяна трофима ефима клима савелия николая сергея андрея алексея матвея тимофея дмитрия юрия виталия
+анатолия василия григория геннадия аркадия георгия игоря лазаря`.split(/\s+/),
+);
+const OF_OTHERS = new Map([['петра', 'Пётр'], ['павла', 'Павел'], ['льва', 'Лев'], ['любови', 'Любовь']]);
+/** Names that end like that and never change. */
+const AS_WRITTEN = new Set('софи мари наоми лили генри энди анри мэри бэтси али рави нури кэти джули'.split(' '));
+/** Whose birthday «День рождения Кати» is: «Катя». «День рождения Катя» stays as it is. */
+export function nominative(name: string): string {
+  const low = name.toLowerCase();
+  if (AS_WRITTEN.has(low)) return name;
+  const other = OF_OTHERS.get(low);
+  if (other) return other;
+  if (OF_MEN.has(low)) return /[её]я$/u.test(low) || /[аи]я$/u.test(low) ? `${name.slice(0, -1)}й` : low.endsWith('я') ? `${name.slice(0, -1)}ь` : name.slice(0, -1);
+  if (low.length < 3) return name;
+  if (low.endsWith('ы') || /[кгхшжчщ]и$/u.test(low)) return `${name.slice(0, -1)}а`;
+  return low.endsWith('и') ? `${name.slice(0, -1)}я` : name;
+}
+
 /** "Grandpa turned 90", "Anna Berg turned 30", at the start of a line; «Дедушке исполнилось 90». */
 const TURNED = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)\s+turned\s+\d+(?![\p{L}\p{N}_])/iu;
 const TURNED_RU = /^\s*(\p{L}[\p{L}-]*)\s+исполнил(?:ось|ся|ась)\s+\d+/iu;
 /** "Grandpa's 90th" at the start of a line. */
 const NTH = /^\s*([\p{L}][\p{L}-]*(?:\s+[\p{L}][\p{L}-]*)?)['’]s\s+\d+(?:st|nd|rd|th)(?![\p{L}\p{N}_])/iu;
+/** My own, said as mine: "My birthday", "My 34th birthday", "My thirtieth birthday", «Мой 34-й день рождения», «Моё 34-летие». Not a line
+ * about it on another day: "My birthday wish list", "My birthday is in two weeks". "Mom's 60th birthday" is Mom's. */
+const AGE_TH = '(?:\\d{1,3}(?:st|nd|rd|th)|(?:six|eigh)teenth|(?:twen|thir|for|fif|six|seven|eigh|nine)tieth|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\\s-]\\p{L}+)';
+const MINE = new RegExp(`^\\s*(?:(?:today\\s+(?:is|was)\\s+)?my\\s+(?:${AGE_TH}\\s+)?(?:birthday|bday)|(?:сегодня\\s+)?(?:мой\\s+(?:\\d{1,3}(?:\\s*-?\\s*(?:ый|ой|ий|й))?\\s+)?(?:день\\s+рождения|др)|мо[её]\\s+\\d{1,3}\\s*-?\\s*летие))(?![\\p{L}\\p{N}_])`, 'iu');
+const DAYS_EN = '(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)';
+const ANOTHER_DAY = new RegExp(`^\\s+(?:(?:party|dinner|trip|cake|подарок|подарки)\\s+)?(?:wish|list|gift|present|plan|idea|invit|menu|budget|to-?do|shopping|soon|next|last|coming|tomorrow|yesterday|will|(?:is|was)\\s+(?:in|on|coming|next|last|soon|tomorrow|yesterday|${DAYS_EN}|\\d)|in\\s+(?:\\d|an?\\s|${DAYS_EN}|\\p{L}+\\s+(?:days|weeks|months))|on\\s+(?:the\\s+)?(?:${DAYS_EN}|\\d)|скоро|через|завтра|вчера|был\\s+вчера|будет|\\d|в\\s+(?:понедельник|вторник|сред|четверг|пятниц|суббот|воскресень|январ|феврал|март|апрел|ма[ейя]|июн|июл|август|сентябр|октябр|ноябр|декабр)|план|список|идеи)`, 'iu');
+/** "My 40th", "My 30th!" with nothing else, in my calendar, a note or my diary: the ages people name that way. */
+const MY_ROUND = /^\s*my\s+(?:16th|18th|21st|[3-9]0th)\s*(?:$|[!.:]+(?!.*(?<!\p{L})(?:run|race|marathon|parkrun|day|flight|book|country|concert|game|match)(?!\p{L})))/iu;
+/** "Turned 34 today", "I'm 34 today", «Мне сегодня 34». */
+const TURNED_TODAY = /^\s*(?:(?:i\s+|i['’]ve\s+)?(?:just\s+|finally\s+|officially\s+)?turned\s+\d{1,3}\s+today|i(?:['’]m|\s+am)\s+\d{2}\s+(?:years\s+old\s+)?today|(?:сегодня\s+мне|мне\s+сегодня)\s+(?:исполнилось\s+)?\d{1,3}(?=\s*(?:$|[^\s\p{L}\p{N}_]|лет|год)))(?![\p{L}\p{N}_])/iu;
+/** The first words of such lines, for those with none of the words above. */
+const MY_FIRST_WORDS = /^\s*(?:my \d|i(?:['’]m| am) \d|сегодня мне|мне сегодня|мо[её] \d)/iu;
 const WISH = '(?:happy\\s+(?:birthday|b-?day)|hbd|(?:поздравляю\\s+(?:(?:тебя|вас)\\s+)?)?с\\s+(?:дн[её]м\\s+рождения|др|днюхой))(?![\\p{L}\\p{N}_])';
 /** A greeting at the start of a line, with the word after it: "Happy birthday, Mom!", «С днём рождения, мама!». */
 const GREETING = new RegExp(`^\\s*${WISH}(?:,?\\s+(to\\s+)?(?:my\\s+)?([\\p{L}-]+))?`, 'iu');
@@ -147,7 +181,7 @@ function wished(text: string, person: string | null | undefined, known: (name: s
 /** True when the line has one of the words a birthday needs: the cheap test before any pattern. */
 export function maybeBirthday(text: string): boolean {
   const low = text.toLowerCase();
-  return NEEDED.some((word) => low.includes(word));
+  return NEEDED.some((word) => low.includes(word)) || MY_FIRST_WORDS.test(text);
 }
 
 /** The end of a line made from my contacts (phone.ts): the name before it is the person's whole name, however long. */
@@ -166,9 +200,12 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
   const { text } = line;
   if (line.kind === 'contact') return text.endsWith(CONTACT) ? { who: text.slice(0, -CONTACT.length), how: 'named' } : null;
   if (line.kind === 'chat') return wished(text, line.person, known); // only my own words
+  const mine = MINE.exec(text);
+  if (mine) return ANOTHER_DAY.test(text.slice(mine[0].length)) ? null : { who: 'me', how: 'mine' };
+  if (trust(line.kind) === 0 && MY_ROUND.test(text)) return { who: 'me', how: 'mine' };
+  if (TURNED_TODAY.test(text)) return { who: 'me', how: 'turned' };
   const named = NAMED.exec(text);
   if (named) {
-    if (named[2]) return { who: 'me', how: 'mine' };
     const name = named[1].split(/\s+/).join(' ');
     const relation = family(name);
     if (relation) return { who: relation, how: 'named' };
@@ -179,7 +216,7 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
   if (ru) {
     const relation = family(ru[1]);
     if (relation) return { who: relation, how: 'named' };
-    if (capitalized(ru[1])) return { who: ru[1], how: 'named' };
+    if (capitalized(ru[1])) return { who: nominative(ru[1]), how: 'named' };
   }
   const to = greeted(text);
   if (to?.name) return { who: to.name, how: 'wished' };

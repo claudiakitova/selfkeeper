@@ -11,11 +11,13 @@ import { Linking, View } from 'react-native';
 
 import { helpWords, nearestFirst, regionOf, type Way } from '../../core/danger.ts';
 import { telLink } from '../../core/call.ts';
+import { parted } from '../../core/lastwords.ts';
 import { help } from '../../core/lead.ts';
 import { marksOf } from '../../core/mywords.ts';
 import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
+import { Reach } from './Reach';
 import type { Lang } from './say.ts';
 
 const open = (link: string) => void Linking.openURL(link).catch(() => undefined);
@@ -25,10 +27,10 @@ const NO_PEOPLE: never[] = [];
  * opened it myself, with a button, so it doesn't answer words I never said. `hurt`: someone hurts me, so the lines are the
  * ones for that, and nobody of mine is offered to call: it may be the one who does it. `now`: a heart attack or a fire can't
  * wait, so the emergency numbers come before everyone. */
-export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, now = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** it can't wait */ now?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
+export function Help({ lang = 'en', worried = false, calm = true, came = false, hurt = false, now = false, writing = false, who = null }: { lang?: Lang; worried?: boolean; calm?: boolean; came?: boolean; /** someone hurts me */ hurt?: boolean; /** it can't wait */ now?: boolean; /** I'm writing to someone right here */ writing?: boolean; /** who wrote the message I'm worried about: their number comes first */ who?: string | null }) {
   const { life, files, mine, today } = useLife();
   const say = helpWords(lang === 'ru');
-  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
+  const { call, near } = useMemo(() => help({ people: life?.people ?? NO_PEOPLE, months: life?.months, mine, today, phones: files.phones, parted: (name) => parted(files, name, today) }, marksOf(mine), hurt && !worried, who), [life, files, mine, today, hurt, worried, who]);
   const region = useMemo(() => regionOf(Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''), []);
   return (
     <View style={{ gap: 14 }}>
@@ -57,6 +59,7 @@ export function Help({ lang = 'en', worried = false, calm = true, came = false, 
           </Group>
         </View>
       ) : null}
+      {now || hurt || worried || writing ? null : <Reach lang={lang} />}
       {now ? null : <Ways title={say.now} ways={nearestFirst(say.emergency, region)} />}
       <Ways title={say.talk} ways={nearestFirst(hurt ? say.hurt : say.lines, region)} />
       <T kind="small" soft>

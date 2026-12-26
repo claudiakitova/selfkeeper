@@ -8,6 +8,7 @@ import { careOf } from '../../../core/chapters.ts';
 import { thousands } from '../../../core/dates.ts';
 import { undatedLine } from '../../../core/undated.ts';
 import { choosePhotos } from '../../../data/photos';
+import { LookingBack, NameAStory } from '../../../ui/ahead/story';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Screen, Segmented, T, Title } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -85,7 +86,7 @@ export default function MyStory() {
             fills in year by year.
           </T>
           {!usesPhotos && canReadPhotos ? <Button title="Use my photos" icon="camera" onPress={startWithPhotos} /> : null}
-          <Button title="Add to my digital self" icon="download" kind="plain" onPress={() => goTo('/more')} />
+          <Button title="Add to my digital self" icon="download" kind={!usesPhotos && canReadPhotos ? 'plain' : 'primary'} onPress={() => goTo('/more')} />
           <Button title="Write a note" icon="note" kind="plain" onPress={() => goTo('/note')} />
         </Card>
       ) : view === 'trips' ? (
@@ -93,7 +94,11 @@ export default function MyStory() {
       ) : view === 'places' ? (
         <PlacesView life={life} />
       ) : (
-        <YearNumbers life={life} />
+        <>
+          <LookingBack />
+          <YearNumbers life={life} />
+          <NameAStory />
+        </>
       )}
 
       {empty && undated ? (
