@@ -506,8 +506,8 @@ async function toldTheyDied(question: string, at: LeadLife): Promise<Awaited<Ret
   const wrote = person ? noted(person) : null;
   if (!person || !wrote) return null;
   const russian = ru.isCyrillic(question);
-  // by their name in it, and asked in English: "Is Leo alive?" finds that line itself, and "Who is Leo?" has it among the others
-  if (!wrote.role && (alive || !russian || /^[^\p{L}]*(?:(?:а|и)\s+)?кто/iu.test(question))) return null;
+  // by their name in it: "Is Leo alive?" finds that line itself, and "Who is Leo?" has it among the others. "How is Leo?" doesn't
+  if (!wrote.role && (alive || /^[^\p{L}]*(?:(?:so|and|but|а|и)\s+)?(?:who|кто)(?!\p{L})/iu.test(question))) return null;
   const line = at.found.find(({ kind, day, text }) => OWN.has(kind) && day === wrote.day && (deathIn(text) !== null || /(?<!\p{L})(?:gone|dead|passed|нет|стало)(?!\p{L})/iu.test(text)));
   const past = line ? phrase(line, russian) : null;
   if (!past) return null;

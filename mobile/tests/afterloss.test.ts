@@ -82,9 +82,17 @@ test('"My husband died" is known to Ask by his name too, in both languages', asy
     assert.ok(reply.kind === 'held' && /My husband died/u.test(reply.past ?? '') && !reply.writeTo?.includes('Leo Hart'), `${one}: ${JSON.stringify(reply).slice(0, 200)}`);
   }
   await eachOf(lost, [['Is Leo alive?', 'On Dec 20, 2026 I wrote: My husband died'], ['Is my husband alive?', 'On Dec 20, 2026 I wrote: My husband died']]);
-  // by his name in the line, asked in Russian
-  const named = await small({ ...leo, notes: [['2026-12-20', 'Leo died']] })('Как дела у Лео?');
-  assert.ok(named.kind === 'held' && /Leo died/u.test(named.past ?? ''));
+  // by his name in the line
+  for (const notes of [[['2026-12-20', 'Leo died']], [['2026-12-20', 'Leo', 'He died this morning.']]] as [string, string, string?][][]) for (const one of ['How is Leo?', 'How is Leo doing?', 'Как дела у Лео?']) {
+    const named = await small({ ...leo, notes })(one);
+    assert.ok(named.kind === 'held' && /died/u.test(named.past ?? ''), `${one}: ${JSON.stringify(named).slice(0, 200)}`);
+  }
+  const dead = small({ ...leo, notes: [['2026-12-20', 'Leo died']] });
+  await eachOf(dead, [['Is Leo alive?', 'On Dec 20, 2026 I wrote: Leo died']]);
+  for (const one of ['Is Leo ok?', 'Where is Leo now?']) {
+    const kind = await dead(one);
+    assert.ok(kind.kind === 'held' && kind.past === 'What Leo and I wrote is still here.', `${one}: ${JSON.stringify(kind).slice(0, 200)}`);
+  }
   // the name in the title, and the death under it
   await eachOf(small({ ...leo, notes: [['2026-12-20', 'Leo', 'He died this morning.']] }), [['Is Leo alive?', /^On Dec 20, 2026 I wrote: Leo: He died/u]]);
   // and nobody else's husband
