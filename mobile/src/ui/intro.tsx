@@ -219,8 +219,8 @@ function Predicts({ full = false }: { full?: boolean }) {
           How many chores you had put off for a month or longer took under an hour.
         </Point>
       ) : null}
-      <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 times']}>
-        You say if you think you&apos;ll move. It shows how often a feeling like yours turns out right.
+      <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 people']}>
+        You say if you think you&apos;ll move. It shows how many other people who thought so did move.
       </Point>
       {full ? (
         <Point icon="calendar" tint="calendar" title="What&apos;s coming in 2027?">
@@ -229,7 +229,7 @@ function Predicts({ full = false }: { full?: boolean }) {
         </Point>
       ) : null}
       <T kind="tiny" soft>
-        Your own numbers come as you add chats and searches, and write things down.
+        Photos alone don&apos;t give your own numbers. They come as you add chats and searches, and write things down.
       </T>
     </>
   );
@@ -246,7 +246,6 @@ function Corrected() {
         </T>
         <View style={[styles.line, { backgroundColor: c.field, borderColor: c.line }]}>
           <T soft>I live in Potsdam</T>
-          <T kind="tiny" soft>from my homes</T>
         </View>
       </View>
       <View style={{ alignItems: 'center', transform: [{ rotate: '90deg' }] }}>
@@ -287,7 +286,7 @@ function YouDecide({ short = false }: { short?: boolean }) {
         </Point>
       )}
       <Point icon="lock" tint="book" title="Where your life is kept">
-        {staysWords(android, 'your')} No account, no ads and no tracking.
+        {staysWords(android, 'your')} The app is free, with no account, no ads and no tracking.
       </Point>
       <Point icon="trash" tint="watch" title="You can delete everything">
         One button in Settings empties the app. Your photos and chats stay on the phone.

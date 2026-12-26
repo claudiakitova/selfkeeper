@@ -48,7 +48,7 @@ test("Irene's counts are the ones on her pages, and the page says that they are 
   assert.ok(words.includes(`share={[${done?.yes}, ${done?.all}, '${done?.yes} of ${done?.all} chores']}`));
   // moving is counted from other people: this is what the page shows somebody of her age who says yes
   assert.deepEqual(study(Number(mine[BORN_KEY]), 'yes', TODAY)?.count, { yes: 70, all: 100 });
-  assert.ok(words.includes("share={[7, 10, '7 of 10 times']}"));
+  assert.ok(words.includes("share={[7, 10, '7 of 10 people']}"));
   assert.ok(words.includes('The numbers here are an example from a made-up life.'));
   assert.doesNotMatch(intro, /share=\{\[[^\]]*Irene/u);
   // "her" alone left people asking who that is
