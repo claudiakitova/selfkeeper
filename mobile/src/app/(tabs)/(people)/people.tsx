@@ -11,6 +11,7 @@
 // one likely pair of names at a time (ui/people/same.tsx). Whom I took off People is in no list here, only behind the last row
 // of the page, where I put them back, and when I type the name.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, type ScrollViewInstance, useWindowDimensions, View } from 'react-native';
 
 import { count } from '../../../core/dates.ts';
@@ -38,7 +39,13 @@ export default function People() {
   const c = useColors();
   const [query, setQuery] = useState('');
   // A to Z by default: who matters is not who wrote most (her call to confirm)
-  const [order, setOrder] = useState<Order>('name');
+  const { order: cameFor } = useLocalSearchParams<{ order?: string }>(); // from how many messages there are, on My life so far
+  const [order, setOrder] = useState<Order>(cameFor === 'most' ? 'most' : 'name');
+  const [came, setCame] = useState(cameFor);
+  if (came !== cameFor) {
+    setCame(cameFor);
+    if (cameFor === 'most') setOrder('most');
+  }
   // the search I asked to see all of ("" for everyone), else null: another letter starts short again
   const [openFor, setOpenFor] = useState<string | null>(null);
   // never names someone who has died or that I keep out of Today

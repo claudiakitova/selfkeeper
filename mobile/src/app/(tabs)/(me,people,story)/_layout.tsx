@@ -93,6 +93,7 @@ function Body() {
       <Stack.Screen name="contacts" options={{ title: 'Contacts' }} />
       <Stack.Screen name="shortcuts" options={{ title: 'Messages' }} />
       <Stack.Screen name="sofar" options={{ title: 'My life so far' }} />
+      <Stack.Screen name="counted" options={{ title: '' }} />
       <Stack.Screen name="undated" options={{ title: 'Date unknown' }} />
       <Stack.Screen name="wrote" options={{ title: 'Everything I wrote' }} />
       <Stack.Screen name="out" options={{ title: 'Take out a chat or a service' }} />

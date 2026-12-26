@@ -1,6 +1,6 @@
 // My life so far: since when, where my data ends (and the kinds that end sooner, like sleep and steps), a few firsts
 // and mosts, then all the numbers (photos, people, messages, trips, countries, homes, posts, notes). The numbers live
-// here and not on Me. It opens from "My life so far" on Me. A first or most that my marks keep out (someone who has
+// here and not on Me, and each opens what it counts. It opens from "My life so far" on Me. A first or most that my marks keep out (someone who has
 // died or that I keep quiet, a time I keep with care) is left out, not replaced (core/me.ts: soFarShown).
 
 import type { Href } from 'expo-router';
@@ -18,17 +18,17 @@ import { Section } from '../../../ui/me/parts';
 import { Loading } from '../../../ui/start';
 import type { Hue } from '../../../ui/theme';
 
-/** How a number looks, and the page that has what it counts, when there is one. */
-const LOOK: Record<string, [IconName, Hue, Href?]> = {
-  photo: ['photo', 'photo'],
+/** How a number looks, and the page that has what it counts. */
+const LOOK: Record<string, [IconName, Hue, Href]> = {
+  photo: ['photo', 'photo', '/counted?what=photos'],
   person: ['people', 'people', '/(people)/people'],
   people: ['people', 'people', '/(people)/people'],
-  message: ['message', 'people'],
+  message: ['message', 'people', '/(people)/people?order=most'],
   trip: ['trip', 'trip', '/(story)/story?view=trips'],
   countr: ['globe', 'place', '/(story)/story?view=places'],
   home: ['home', 'home', '/homes'],
-  post: ['post', 'post'],
-  note: ['note', 'note'],
+  post: ['post', 'post', '/counted?what=posts'],
+  note: ['note', 'note', '/counted?what=notes'],
 };
 
 export default function SoFar() {
@@ -118,7 +118,7 @@ export default function SoFar() {
       <Section>In numbers</Section>
       <Group>
         {numbers.map((item, i) => (
-          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} onPress={item.open ? () => goTo(item.open as Href) : undefined} last={i === numbers.length - 1} />
+          <Row key={item.what} icon={item.icon} tint={item.tint} title={`${item.n} ${item.what}`} onPress={() => goTo(item.open)} last={i === numbers.length - 1} />
         ))}
       </Group>
     </Screen>
