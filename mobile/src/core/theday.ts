@@ -9,7 +9,7 @@
 // Phone only, like lead.ts: it speaks of the day's page, and it leaves out the times I handle with care, unless the
 // question says the day with its year.
 
-import { CARE_IS_IN, CARE_LEFT_OUT, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
+import { apartFromCare, CARE_IS_IN, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
@@ -496,7 +496,7 @@ type Holds = { day: string; view: DayView; people: string[]; entries: Entry[] };
 function holding(life: LeadLife, days: string[], hidden: ((entry: Entry) => boolean) | null, out: ((name: string) => boolean) | null = null): Map<string, Holds> {
   const wanted = new Map(days.map((day) => [day, { entries: [] as Entry[], people: new Map<string, number>() }]));
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || entry.kind === 'person') continue;
+    if (entry.day.length !== 10 || entry.kind === 'person' || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
     const at_ = wanted.get(entry.day) ?? (entry.wrote ? wanted.get(entry.wrote) : undefined);
     if (at_ && !hidden?.(entry) && !(out && entry.kind === 'chat' && out(chatOf(entry) ?? ''))) at_.entries.push(entry);
   }
@@ -624,7 +624,13 @@ function linesOf({ entries }: Holds, used: Entry | null): Entry[] {
 
 const WEEKDAY_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const wordsIn = (text: string) => text.match(/[\p{L}\p{N}']+/gu) ?? [];
-const isName = (name: string | null, word: string) => name !== null && ru.nameHas(name, word.replace(/'s$/u, ''));
+const isName = (name: string | null, word: string) => name !== null && (ru.nameHas(name, word.replace(/'s$/u, '')) || inACase(name, word));
+/** Whether a word is a Russian name in one of its cases: «светы» and «свете» are Света, «соколова» is Соколов. */
+const CASE = /^(?:[аяуюыие]|[оеы][ймю]|ого|ому|ую|ая|ых)$/u;
+const inACase = (name: string, word: string) => ru.isCyrillic(word) && wordsIn(casefold(name)).some((part) => {
+  const [stem, said] = [part.replace(/ё/gu, 'е').replace(/[аяьй]$/u, ''), word.replace(/ё/gu, 'е')];
+  return stem.length > 1 && ru.isCyrillic(part) && said.startsWith(stem) && CASE.test(said.slice(stem.length));
+});
 /** "I wrote to Anna on Christmas", but "at New Year". */
 const onDay = (name: string) => `${name === 'New Year' ? 'at' : 'on'} ${name}`;
 /** What a day is called after «за» and «на»: «Пасху», «мой день рождения». */
@@ -756,7 +762,7 @@ const COUNTED_WORDS = /\b(?:many|number|texts|get|got|gotten|receive|received)\b
 
 /** How many steps I walked, or how I slept: "How many steps did I walk on May 9?", "How did I sleep last week?", «Сколько я прошла вчера?». */
 const WALKED = /\b(?:steps?|walk(?:ed|ing)?|(?:most|least) active (?:week)?day)\b|(?<![а-яё])(?:шаг(?:а|ов|и|ам|ами|ах)?(?![а-яё])|сам[а-я]+ (?:активн|ленив)[а-я]+ д(?:ень|ня)|(?:сколько|много|мало|больше|меньше)(?![а-яё]).*(?:прош(?:ла|[её]л|ли)|ходил[аи]?|хожу)(?![а-яё])|(?:прош(?:ла|[её]л|ли)|ходил[аи]?|хожу)(?![а-яё]).*(?<![а-яё])(?:много|мало|больше|меньше)(?![а-яё]))/u;
-const SLEPT = /\b(?:sle(?:ep|pt|eping)|asleep|(?:long|short)est night)\b|(?<![а-яё])(?:сам[а-я]+ (?:длинн|коротк)[а-я]+ ночь|сон|сна|спал(?:а|ось|и)?|сплю|поспал[аи]?|выспал(?:ся|ась))(?![а-яё])/u;
+const SLEPT = /\b(?:sle(?:ep|pt|eping)|asleep|(?:(?:long|short)est|worst) night)\b|(?<![а-яё])(?:сам[а-я]+ (?:длинн|коротк)[а-я]+ ночь|ночь (?:была )?сам[а-я]+ (?:длинн|коротк)[а-я]+|худш[а-я]+ ночь|сон|сна|спал(?:а|ось|и)?|сплю|поспал[аи]?|выспал(?:ся|ась))(?![а-яё])/u;
 /** The hour something was, which neither has here. */
 const HOUR = /\b(?:when|(?:at )?what (?:time|hour))\b|(?<![а-яё])(?:когда|во сколько|в котором часу)(?![а-яё])/u;
 const TO_BED = /\b(?:go|going|went|gone|get|got) to (?:bed|sleep)\b|\b(?:wake|woke|waking|get|got) up\b|(?<![а-яё])(?:л[её]г(?:ла)? спать|легла|просну(?:лся|лась)|встал[аи]?|у?снул[аи]?|заснул[аи]?)(?![а-яё])/u;
@@ -766,8 +772,8 @@ lot lots more less fewer better worse longer shorter than compared normal usual 
 сколько много часов часа как хорошо плохо шаг шага шагов шаги прошла прошел прошёл прошли сделала сделал сделали ходила ходил сон сна спала спал спалось поспала поспал выспалась выспался всего среднем
 мало больше меньше лучше хуже дольше чем обычного обычном сплю спать легла лёг лег проснулась проснулся встала встал уснула уснул заснула заснул`.split(/\s+/),
 );
-const THE_MOST = /\b(?:most|best|longest)\b|(?<![а-яё])(?:больше|лучше|дольше) всего(?![а-яё])/u;
-const THE_LEAST = /\b(?:least|fewest|worst|shortest)\b|(?<![а-яё])(?:меньше|хуже) всего(?![а-яё])/u;
+const THE_MOST = /\b(?:most|best|longest)\b|(?<![а-яё])(?:(?:больше|лучше|дольше) всего|лучш(?:ая|ую|ий|ей) (?:ночь|сон))(?![а-яё])/u;
+const THE_LEAST = /\b(?:least|fewest|worst|shortest)\b|(?<![а-яё])(?:(?:меньше|хуже) всего|худш(?:ая|ую|ий|ей) (?:ночь|сон))(?![а-яё])/u;
 type Daily = 'steps' | 'sleep';
 /** Which of the two a question about a day asks for, when my life has any of it. */
 function dailyAsked(said: string, life: LeadLife): Daily | null {
@@ -905,19 +911,19 @@ function numbersOf(kind: Daily, { every, name, week, weekend, groups: all, itsel
   return answered(`${start.en} I walked ${count(sum, 'step')}, ${average} a day on average.${k < days ? ` ${k} of the ${days} days are here.` : ''}`, lines);
 }
 
-const WHICH_DAY = /\b(?:which|what) (?:day|night|date)\b(?! of the week)|\bin (?:a|one|1|a single|any) (?:day|night)\b|\brecord\b|\b(?:most|least) active day\b|\b(?:longest|shortest) (?:walk|sleep|night)\b|(?<![а-яё])(?:как(?:ой|ая|ую) (?:день|ночь)(?! недели)|рекорд[а-я]*|сам(?:ый|ая|ую) (?:активн|ленив|спокойн|длинн|коротк|долг)[а-я]+ (?:день|ночь)|за (?:один )?день)(?![а-яё])/u;
+const WHICH_DAY = /\b(?:which|what) (?:day|night|date)\b(?! of the week)|\bin (?:a|one|1|a single|any) (?:day|night)\b|\brecord\b|\b(?:most|least) active day\b|\b(?:longest|shortest|best|worst) (?:walk|sleep|night)\b(?! (?:month|week|year))|(?<![а-яё])(?:как(?:ой|ая|ую) (?:день|ночь)(?! недели)|рекорд[а-я]*|сам(?:ый|ая|ую) (?:активн|ленив|спокойн|длинн|коротк|долг)[а-я]+ (?:день|ночь)|(?:лучш|худш)[а-я]+ (?:ночь|сон)|ночь (?:была )?сам[а-я]+ (?:длинн|коротк)[а-я]+|за (?:один )?день)(?![а-яё])/u;
 const WHICH_WEEKDAY = /\b(?:which|what) (?:day of the week|weekday)\b|(?<![а-яё])как(?:ой|ие|им) (?:день|дни|дням) недели(?![а-яё])/u;
 const ON_WEEKENDS = /\bweekends\b|\b(?:do|am|does) (?:i|we)\b.*\bweekend\b|\busually\b.*\bweekend\b|\bweekend\b.*\busually\b|(?<![а-яё])(?:по выходным|в выходные обычно|обычно в выходные)(?![а-яё])/u;
 const TIME_SAID = new RegExp(`${B}(?:(?:in|of|during|over|for|since) )?(?:(?:this|last|past|the past) (?:year|month)|(?:19|20)\\d\\d|${ANY_MONTH})${E}|${B}(?:(?:в|за) )?(?:(?:эт|прошл)[а-я]+ (?:год|месяц)[а-я]*|(?:январ|феврал|март|апрел|ма|июн|июл|август|сентябр|октябр|ноябр|декабр)[еьй]?|года?|году)${E}`, 'gu');
-const OVER_DAYS = new Set(`record active day days night nights single one any ever high highest lowest which when date weekday weekdays weekend weekends week usually always time on in of than or during compared recorded
+const OVER_DAYS = new Set(`лучшая лучшую лучшей худшая худшую худшей лучший худший была у меня моя record active day days night nights single one any ever high highest lowest which when date weekday weekdays weekend weekends week usually always time on in of than or during compared recorded
 рекорд рекорду активный ленивый спокойный длинная короткая долгая самый самая самую день дни дням ночь недели неделю выходным выходные будням будни обычно хожу сплю когда по или чем какой какая какую какие каким какому шагам сну`.split(/\s+/));
 const WEEKDAYS_ON = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const WEEKDAYS_PO = ['воскресеньям', 'понедельникам', 'вторникам', 'средам', 'четвергам', 'пятницам', 'субботам'];
 const NIGHT_TO = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу'];
 
-const BEST_DAY = /\b(?:best|happiest|greatest|nicest) days?\b(?! of the week)|(?<![а-яё])(?:лучш|счастлив)[а-я]+ (?:день|дни)(?! недели)/u;
-const WORST_DAY = /\b(?:worst|saddest|hardest) days?\b(?! of the week)|(?<![а-яё])(?:худш|грустн|тяж[её]л)[а-я]+ (?:день|дни)(?! недели)/u;
-const DAY_WORDS = new Set('best happiest greatest nicest worst saddest hardest day days ever so far is one which so лучший лучшие счастливый счастливые самый самые худший худшие грустный грустные тяжелый тяжёлый тяжелые тяжёлые день дни какой какие был были'.split(' '));
+const BEST_DAY = /\b(?:best|happiest|greatest|nicest) days?\b(?! of the week)|(?<![а-яё])(?:лучш|счастлив)[а-я]+ (?:день|дни)(?! недели)|(?<![а-яё])какой день был (?:самым )?(?:лучш|счастлив|хорош)[а-я]+/u;
+const WORST_DAY = /\b(?:worst|saddest|hardest) days?\b(?! of the week)|(?<![а-яё])(?:худш|грустн|тяж[её]л)[а-я]+ (?:день|дни)(?! недели)|(?<![а-яё])какой день был (?:самым )?(?:худш|грустн|тяж[её]л|плох)[а-я]+/u;
+const DAY_WORDS = new Set('самым тяжелым тяжёлым худшим грустным плохим лучшим счастливым хорошим best happiest greatest nicest worst saddest hardest day days ever so far is one which so лучший лучшие счастливый счастливые самый самые худший худшие грустный грустные тяжелый тяжёлый тяжелые тяжёлые день дни какой какие был были'.split(' '));
 /** "What was my best day this year?": by the moods I marked. A good day is told with what it was; of the hard ones only how many
  * there were, and the last of them. */
 function bestDay(question: string, said: string, life: LeadLife, marks: Marks, russian: boolean): Reply | null {
@@ -935,12 +941,13 @@ function bestDay(question: string, said: string, life: LeadLife, marks: Marks, r
   const top = (best ? Math.max : Math.min)(...all.map(({ n }) => n));
   const days = all.filter(({ n }) => n === top).sort((a, b) => (a.day < b.day ? 1 : -1));
   // a worst day in a time I handle with care isn't counted, and the answer says so (ask.ts: summary does the same for months)
-  const without = !best && marked_.length > all.length && marked_.some(({ day, n }) => n <= top && !all.some((one) => one.day === day)) ? ` ${CARE_LEFT_OUT[russian ? 'ru' : 'en']}` : '';
+  const without = !best && marked_.length > all.length && marked_.some(({ day, n }) => n <= top && !all.some((one) => one.day === day));
   const mood = days[0].mood;
   const marked = russian ? `Дней с настроением «${moodRu(mood)}»${when_}: ${days.length}` : `I marked ${days.length === 1 ? 'one day' : count(days.length, 'day')} as ${mood}${when_}`;
   if (!best) {
     const [{ day }] = days;
-    return { kind: 'answer', say: russian ? `${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.${without}` : `${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.${without}`, from: 'counted', lines: [], rest: [], sure: true, day };
+    const apart = (said: string) => (without ? apartFromCare(said, russian) : said);
+    return { kind: 'answer', say: russian ? apart(`${marked}, ${days.length === 1 ? 'это' : 'последний из них'} ${dateSaid(day, true)}.`) : apart(`${marked}${days.length === 1 ? ':' : ', the last of them'} ${when(day)}.`), from: 'counted', lines: [], rest: [], sure: true, day };
   }
   const out = marks.gone.size || marks.quiet.size ? (one: string) => outOfTouch(marks, one) : null;
   const held = holding(life, days.map(({ day }) => day), careHidden(marks, plain ? question : '', life.today), out);
@@ -1125,7 +1132,7 @@ const spanOf = ({ weekend, week, groups }: Pick<DayAsked, 'weekend' | 'week' | '
 /** That there is nothing from a day, or from some days that end with it, and the nearest day that has something: never one in care. */
 function nothingFrom(day: string, life: LeadLife, russian: boolean, span: Say | null = null): Reply {
   const away = (one: string) => Math.abs(dayNumber(one) - dayNumber(day));
-  const [nearest] = (life.days?.() ?? []).filter((one) => away(one) <= NEAR && !careOf(life.mine, one)).sort((a, b) => away(a) - away(b));
+  const [nearest] = (life.days?.() ?? []).filter((one) => away(one) <= NEAR && (one <= life.today || day > life.today) && !careOf(life.mine, one)).sort((a, b) => away(a) - away(b));
   const near = nearest ? holding(life, [nearest], null).get(nearest) : undefined;
   const time = span ? (russian ? span.ru : span.en) : day === life.today ? (russian ? 'сегодня' : 'today') : dateSaid(day, russian);
   const still = day === life.today && !/^the last/u.test(span?.en ?? '');
@@ -1295,7 +1302,7 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   if ((mine || someone) && !born) {
     if (whoElse(said.replace(UNTIL, ' ').replace(WEEK_BY, ' ').replace(MINE, ' ').replace(BIRTHDAY, ' '), someone, () => null, COMING) !== '') return null;
     const them = someone && callThem(life, [someone])[0];
-    return { kind: 'unknown', why: russian ? (them ? `Дня рождения (${ru.personRu(them)}) нет в моих данных.` : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
+    return { kind: 'unknown', why: russian ? (them ? ru.noBirthday(them) : 'Моего дня рождения нет в моих данных.') : `${them ? `${them}'s` : 'My own'} birthday isn't in my data.`, rest: [], sure: true, birthdayOf: someone ?? 'me' };
   }
   const calendar = asked && (daysUntil(said, asked, someone, life.today, russian) ?? dateOf(said, asked, someone, life.today, russian));
   // a calendar knows it, not my data, unless it is somebody's birthday
@@ -1369,7 +1376,7 @@ function daysUntil(said: string, asked: DayAsked, someone: string | null, today:
   const day = dayOfIt(asked, today);
   if (!day || !UNTIL.test(said) || whoElse(asked.rest.replace(UNTIL, ' '), someone, () => null, COMING) !== '') return null;
   const left = dayNumber(day) - dayNumber(today);
-  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
+  if (russian) return left ? `Осталось ${left} ${ru.plural(left, 'день', 'дня', 'дней')}. ${asked.name && !/\d/u.test(asked.name.ru) ? `${upper(asked.name.ru)}: ` : ''}${ru.dayLabel(day)}, ${WEEKDAY_RU[weekdayOf(day)]}.` : 'Это сегодня.';
   const called = asked.name && !/\d/u.test(asked.name.en) ? asked.name.en : null;
   return left ? `${count(left, 'day')} until ${called ? `${called}, ${longDate(day)}` : longDate(day)}.` : `${called ? upper(called) : longDate(day)} is today.`;
 }

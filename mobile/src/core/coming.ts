@@ -15,6 +15,7 @@ import { careWithin } from './chapters.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
+import { firstDay } from './jobday.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { plans } from './moments.ts';
@@ -272,8 +273,18 @@ function fromTrips(known: Known, from: string, until: string): Item[] {
   return all.sort((a, b) => Number(b.n % 5 === 0) - Number(a.n % 5 === 0) || Number(b.n === 1) - Number(a.n === 1) || b.days - a.days).slice(0, TRIPS).map(({ item }) => item);
 }
 
-/** Jobs as LinkedIn has them, by the month: "Three years since I started at Lumen Studio". One I left counts only in round numbers. */
-function fromWork({ files, mine }: Known, from: string, until: string, notes: Item[]): Item[] {
+/** My own lines of the month a job began and the ones beside it: the first day there is in them. */
+function linesAround({ life, files }: Known, month: string): { day: string; text: string }[] {
+  return [addMonths(`${month}-01`, -1).slice(0, 7), month, addMonths(`${month}-01`, 1).slice(0, 7)].flatMap((at) => {
+    const notes = life.months.get(at)?.notes ?? [];
+    return [...notes.map(({ date, title }) => ({ day: date, text: title })), ...[...(files.diary.get(at) ?? []), ...(files.stories.get(at) ?? [])].map(([day, text]) => ({ day, text })), ...(files.posts.get(at) ?? []).map(([day, , text]) => ({ day, text }))];
+  });
+}
+
+/** Jobs: "Three years since I started at Lumen Studio", on the day a line of mine tells, as Ask says it (jobday.ts), or by the
+ * month LinkedIn has. One I left counts only in round numbers. */
+function fromWork(known: Known, from: string, until: string, notes: Item[]): Item[] {
+  const { files, mine } = known;
   // what a note of mine says of that very month: its key begins with "since 2024-06"
   const noted = new Set(notes.flatMap(({ kind, key, why }) => (kind === 'since' && /(?<!\p{L})(?:started|began|joined|first day|job|work)(?!\p{L})/iu.test(why) ? [key.slice(6, 13)] : [])));
   const left = new Set([...files.work.values()].flat().flatMap(([, text]) => /^Left (.+)$/.exec(text)?.[1] ?? []));
@@ -281,8 +292,9 @@ function fromWork({ files, mine }: Known, from: string, until: string, notes: It
     const at = /^Started as (.+) at (.+)$|^Started at (.+)$/.exec(text);
     const company = at?.[2] ?? at?.[3];
     if (!company || month.length < 7 || inCare(mine, month) || !fine(mine, company)) return [];
-    return each(month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
-      ...blank, key: `work ${company} ${day}`, kind: 'work', day: null, month: day, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
+    const first = firstDay(month.slice(0, 7), company, linesAround(known, month.slice(0, 7)).filter(({ day }) => day.length === 10 && !inCare(mine, day)))?.day;
+    return each(first ?? month.slice(0, 7), from, until).filter(({ n }) => n > 0 && !noted.has(month.slice(0, 7)) && (left.has(company) ? n % 10 === 0 : tells(n))).map(({ day, n }): Item => ({
+      ...blank, key: `work ${company} ${day.slice(0, 7)}`, kind: 'work', day: first ? day : null, month: day.slice(0, 7), from: first ?? null, text: `${years(n)} since I started at ${company}`, ru: `будет ${yearsRu(n)} с начала работы: ${company}`,
       why: `${files.read.has('LinkedIn positions') ? 'LinkedIn says' : 'My list of jobs says'} I started in ${monthTitle(month)}${at?.[1] ? ` as ${at[1]}` : ''}.`, weight: 62,
     }));
   });

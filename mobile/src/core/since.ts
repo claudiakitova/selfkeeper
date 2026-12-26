@@ -9,11 +9,12 @@
 //
 // Phone-only.
 
-import { askedOf, jobs, moves, namesIt, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
+import { askedOf, jobs, moves, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
 import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
 import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
+import { namesIt } from './jobday.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
@@ -296,10 +297,13 @@ function apart(from: string, to: string): { months: number; days: number } {
   return { months, days: dayNumber(b) - dayNumber(a) };
 }
 
-/** "two years and nine months", "11 years", "five weeks", "12 days"; in Russian «два года и девять месяцев». */
-export function howLong(from: string, to: string, unit: Unit, russian: boolean): string {
+const SMALL_OF = ['', 'одного', 'двух', 'трёх', 'четырёх', 'пяти', 'шести', 'семи', 'восьми', 'девяти', 'десяти', 'одиннадцати'];
+/** "two years and nine months", "11 years", "five weeks", "12 days"; in Russian «два года и девять месяцев», and with `of`
+ * «двух лет и девяти месяцев», as after «не меньше». */
+export function howLong(from: string, to: string, unit: Unit, russian: boolean, of = false): string {
   const { months, days } = apart(from, to);
   const said = (n: number, one: string, few: string, many: string, en: string, digits = false) => {
+    if (russian && of) return `${digits || n > 11 ? ru.thousandsRu(n) : n === 1 && one === 'неделя' ? 'одной' : SMALL_OF[n] || String(n)} ${ru.plural(n, few, many, many)}`;
     if (russian) return `${digits || n > 11 ? ru.thousandsRu(n) : n === 1 && one === 'неделя' ? 'одна' : n === 2 && one === 'неделя' ? 'две' : SMALL_RU[n] || String(n)} ${ru.plural(n, one, few, many)}`;
     return `${digits || n > 11 ? thousands(n) : SMALL[n]} ${en}${n === 1 ? '' : 's'}`;
   };
@@ -365,6 +369,6 @@ function told(start: Start, asked: Asked, life: LeadLife, russian: boolean): Rep
   if (asked.on) return { ...base, say: russian ? `${day.length === 10 ? full(day, true) : upper(`в ${ru.IN_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)} года`)}, ${long} назад.${more}` : `${day.length === 10 ? 'On' : 'In'} ${full(day, false)}, ${long} ago.${more}`, ...opens };
   if (asked.ago) return { ...base, say: russian ? `${upper(long)} назад, ${day.length === 10 ? full(day, true) : `в ${ru.IN_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)} года`}.${more}` : `${upper(long)} ago, ${day.length === 10 ? 'on' : 'in'} ${full(day, false)}.${more}`, ...opens };
   const far = asked.far ? (russian ? 'Пока ' : ' so far') : '';
-  if (start.least) return { ...base, say: russian ? `${upper(`${far}не меньше`)}: ${long}. Мои данные начинаются с ${full(day, true, true)}.` : `At least ${long}${far}: my data begins in ${full(day, false)}.`, ...opens };
+  if (start.least) return { ...base, say: russian ? `${upper(`${far}не меньше`)} ${howLong(day, life.today, asked.unit, true, true)}. Мои данные начинаются с ${full(day, true, true)}.` : `At least ${long}${far}: my data begins in ${full(day, false)}.`, ...opens };
   return { ...base, say: `${russian ? upper(`${far}${long}`) : `${upper(long)}${far}`}, ${russian ? `с ${full(day, true, true)}` : `since ${full(day, false)}`}.${more}`, ...opens };
 }

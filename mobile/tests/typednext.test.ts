@@ -138,7 +138,7 @@ test('who writes first, day after day, isn’t in my data, and which of us wrote
   await each(irene(), [
     ...['Who writes first more often, me or Anna?', 'who usually texts first, anna or me', 'Who starts our conversations, me or Anna?', 'Does Anna ever write first?'].map((q): [string, string] => [q, `? ${why} Of our 1,502 messages Anna wrote 759 and I wrote 743.`]),
     ...['Who writes first?', 'Do I always text first?', 'Am I always the one who texts first?', 'Who usually starts the chat?'].map((q): [string, string] => [q, `? ${why}`]),
-    ['Кто чаще пишет первым, я или Аня?', '? У моих сообщений здесь есть день, но нет часа, поэтому кто пишет первым, не видно. Из 1 502 сообщений моих 743, а 759 пишет Anna.'], ['Я всегда пишу первой?', /^\? У моих сообщений/], ['Кто обычно начинает разговор?', /^\? У моих сообщений/],
+    ['Кто чаще пишет первым, я или Аня?', '? У моих сообщений здесь есть день, но нет часа, поэтому кто пишет первым, не видно. Из 1 502 сообщений моих 743, от Anna 759.'], ['Я всегда пишу первой?', /^\? У моих сообщений/], ['Кто обычно начинает разговор?', /^\? У моих сообщений/],
   ]);
   await none(irene(), ['Who wrote first, me or Leo?', 'Did Leo write first?', 'Кто написал первым, я или Лео?', 'What did Leo and I write first?', 'When did Leo write me first?', 'Who starts work first?', 'Who starts at Lumen?', 'Who writes the best messages?', 'What do I do first?', 'Кто первый поздравил маму?'], /no hour|нет часа/u);
 });

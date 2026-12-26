@@ -49,7 +49,7 @@ test('how long it was, when it still goes on', async () => {
   await each(irene(), [
     ['How long did I live in Berlin?', 'At least eight years so far: my data begins in January 2019.'], ['how long did i work at lumen studio', 'Two years and seven months so far, since June 3, 2024.'],
     ['How long did I work at Studio Kran?', 'Three years and six months, from December 1, 2020 to May 2024.'], ['How long have I lived in Berlin?', /^At least eight years: /],
-    ['Сколько я прожила в Берлине?', /^Пока не меньше: восемь лет/], ['Сколько я проработала в Lumen Studio?', 'Пока два года и семь месяцев, с 3 июня 2024.'],
+    ['Сколько я прожила в Берлине?', /^Пока не меньше восьми лет/], ['Сколько я проработала в Lumen Studio?', 'Пока два года и семь месяцев, с 3 июня 2024.'],
     // the shop I left, by the words of my own line about it
     ['how long since i left the bookshop', 'Six years and two months, since November 2020.'], ['How long did I work at the bookshop?', 'One year and nine months, from March 1, 2019 to November 2020.'],
   ]);

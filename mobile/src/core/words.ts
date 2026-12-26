@@ -68,8 +68,9 @@ const TO_LATIN = new Map<string, string>(Object.entries({'а': 'a', 'б': 'b', '
 /** Latin letters to Cyrillic: the longer spellings first ("shch" before "sh" before "s"). */
 const TO_CYRILLIC: [string, string][] = [['shch', 'щ'], ['zh', 'ж'], ['kh', 'х'], ['ts', 'ц'], ['ch', 'ч'], ['sh', 'ш'], ['yu', 'ю'], ['ya', 'я'], ['yo', 'е'], ['ye', 'е'], ['iu', 'ю'], ['a', 'а'], ['b', 'б'], ['c', 'к'], ['d', 'д'], ['e', 'е'], ['f', 'ф'], ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'дж'], ['k', 'к'], ['l', 'л'], ['m', 'м'], ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'], ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'в'], ['x', 'кс'], ['z', 'з']];
 
-/** A Latin word without its accents: "kraków" → "krakow". */
-export const plain = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '');
+const BARRED = new Map([['ł', 'l'], ['ø', 'o'], ['đ', 'd'], ['ð', 'd'], ['ı', 'i'], ['æ', 'ae'], ['œ', 'oe'], ['þ', 'th']]);
+/** A Latin word without its accents: "kraków" → "krakow", "łódź" → "lodz". */
+export const plain = (word: string) => (/^[\x00-\x7f]*$/.test(word) ? word : word.normalize('NFD').replace(/\p{M}/gu, '').replace(/[łøđðıæœþ]/gu, (letter) => BARRED.get(letter) ?? letter));
 
 /** A casefolded word in Latin letters, by the practical table above: "лео" → "leo", "щука" → "shchuka". */
 export function latin(word: string): string {
@@ -985,6 +986,8 @@ export function personRu(name: string, kase: 0 | 1 | 2 = 0): string {
 /** Whether a name can stand in any case of a Russian sentence (words.py: declines): a family word, whose cases are
  * known, or a name in Latin letters, which has none. «Игорь Петров» can't, so the sentence is turned to need no case. */
 export const declines = (name: string) => Boolean(familyRu(name)) || !CYRILLIC.test(name);
+/** Whose birthday isn't in my data: «Дня рождения Leo нет в моих данных.», «Катя: дня рождения нет в моих данных.». */
+export const noBirthday = (name: string) => (declines(name) ? `Дня рождения ${personRu(name, 1)} нет в моих данных.` : `${name}: дня рождения нет в моих данных.`);
 
 /** An English place name, lowercased → its Russian name: "tokyo" → "Токио". */
 const RUSSIAN_PLACE = (() => {

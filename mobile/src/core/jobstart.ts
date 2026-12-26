@@ -4,8 +4,9 @@
 //
 // Phone-only.
 
-import { jobs, namesIt, tellable, tidy } from './again.ts';
+import { jobs, tellable, tidy } from './again.ts';
 import { careHidden, words, type Entry, type Marks } from './ask.ts';
+import { namesIt } from './jobday.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { full, howLong } from './since.ts';
 import * as ru from './words.ts';

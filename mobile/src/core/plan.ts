@@ -263,7 +263,7 @@ function wholeYear(said: string, time: string, tools: Tools): Reply | null {
   const { life, russian } = tools;
   const now = Number(life.today.slice(0, 4));
   // "my year" in November and December is the one that comes, as on its own page
-  const year = yearAsked(time, life.today) ?? (/(?<!\p{L})(?:year|год)(?!\p{L})/u.test(time) && !/(?:this|last)|эт\p{L}+|прошл/u.test(time) ? (monthOf(life.today) >= 11 ? now + 1 : now) : null);
+  const year = (/\bthis year\b|эт\p{L}+ год/u.test(time) ? null : yearAsked(time, life.today)) ?? (/(?<!\p{L})(?:year|год)(?!\p{L})/u.test(time) && !/(?:this|last)|эт\p{L}+|прошл/u.test(time) ? (monthOf(life.today) >= 11 ? now + 1 : now) : null);
   if (year === null || year < now) return null;
   const plan = year > now ? `${year}-01-01` : addDays(life.today, 1);
   const lines = planned(life, year);

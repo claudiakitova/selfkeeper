@@ -40,7 +40,7 @@ test('a year of the made-up life: every date it has, in order, and nothing guess
     ['2027-04-05', 'Two years since Japan'],
     ['2027-05-09', "Mom's birthday"],
     ['2027-05-14', 'One year since Kraków'],
-    ['2027-06', 'Three years since I started at Lumen Studio'],
+    ['2027-06-03', 'Three years since I started at Lumen Studio'],
     ['2027-06-18', 'Grandpa turns 94'],
     ['2027-07-02', 'Five years since Lisbon and Cascais'],
     ['2027-09-22', '2,000 days since I moved in with Leo'],
@@ -136,6 +136,16 @@ test('trips, a job and a move', () => {
   assert.ok(jobs.every(({ day, month }) => day === null && month === '2027-04'));
   // a note of mine about it that month says it better
   assert.deepEqual(words(of(made([note('2022-04-04', 'Started at New Firm')], work))), ['Ten years since I started at Old Firm', 'Five years since I started at New Firm']);
+  // a line of mine about the first day gives it the day that Ask says too, and a line about another first day doesn't
+  const diary = (...lines: [string, string][]) => (f: FileLife) => { work(f); for (const [day, text] of lines) f.diary.set(day.slice(0, 7), [[day, text]]); };
+  const days = (known: Known) => of(known).map(({ day, month, text }) => [day ?? month, text]);
+  const old = ['2027-04', 'Ten years since I started at Old Firm'];
+  const byMonthOnly = [['2027-04', 'Five years since I started at New Firm'], old];
+  assert.deepEqual(days(made([], diary(['2022-04-04', 'First day at the new job. My desk has a window.']))), [old, ['2027-04-04', 'Five years since I started at New Firm']]);
+  assert.deepEqual(days(made([], diary(['2022-03-28', 'Joined the firm at last, first day at work']))), [['2027-03-28', 'Five years since I started at New Firm'], old]);
+  for (const text of ['First day of spring', 'Started a book about bees', 'Lunch with the new neighbors']) assert.deepEqual(days(made([], diary(['2022-04-04', text]))), byMonthOnly, text);
+  // from a time I handle with care the line isn't read
+  assert.deepEqual(days(made([], diary(['2022-03-28', 'First day at the new job']), { mine: { 'care:2022-03': 'yes' } })), byMonthOnly);
   // homes I typed: not the first one, where I was to begin with
   const homes = [{ place: 'Prague', from: '2010-01', until: '2022-05-09' }, { place: 'Berlin', from: '2022-05-10', until: '' }] as unknown as Known['homes'];
   assert.deepEqual(words(of(made([], () => {}, { homes }))), ['Five years since I moved to Berlin']);
@@ -161,12 +171,12 @@ test('in sentences: the ones that matter most, no more than two of a kind, and h
   assert.equal(saidDates(all, false), "On March 14 it's six years since I met Leo. On April 1 it's five years since I moved in with Leo. Mom's birthday is on May 9. Grandpa turns 94 on June 18. And 8 more dates.");
   assert.equal(saidDates(all, false, { next: true, most: 2 }), "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. And 10 more dates.");
   assert.equal(saidDates(all, false, { next: true, most: 1, more: false }), "On March 9 it's three years since I adopted Pixel the cat.");
-  assert.equal(saidDates(all.slice(7, 9), false), "In June it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18.");
+  assert.equal(saidDates(all.slice(7, 9), false), "On June 3 it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18.");
   assert.equal(saidDates(all.slice(0, 5), false), "Anna's birthday is on March 13. On March 14 it's six years since I met Leo. On April 1 it's five years since I moved in with Leo. On April 5 it's two years since Japan. And 1 more date.");
   assert.equal(saidDates(all.slice(0, 3), false), "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo.");
   assert.equal(saidDates([], false), '');
   assert.equal(saidDates(all, true), '14 марта будет 6 лет: «Met Leo». 1 апреля будет 5 лет: «Moved in with Leo». 9 мая день рождения: мама. 18 июня день рождения: дедушка, 94 года. И ещё 8 дат.');
-  assert.equal(saidDates([all[7], all[4], all[10]], true), 'В июне будет 3 года с начала работы: Lumen Studio. 5 апреля будет 2 года поездке: Япония. 22 сентября будет 2 000 дней: «Moved in with Leo».'.replace('2 000', all[10].ru.match(/\d+.\d+/u)![0]));
+  assert.equal(saidDates([all[7], all[4], all[10]], true), '3 июня будет 3 года с начала работы: Lumen Studio. 5 апреля будет 2 года поездке: Япония. 22 сентября будет 2 000 дней: «Moved in with Leo».'.replace('2 000', all[10].ru.match(/\d+.\d+/u)![0]));
 });
 
 test('the words of the page', () => {

@@ -16,6 +16,9 @@ import { apart } from './theday.ts';
 import { addMonths } from './today.ts';
 import * as ru from './words.ts';
 
+/** Whom I write with most. Not every Russian name has its cases here (words.ts: declines): then they are only named. */
+const mostWithRu = (names: string[]) => (names.every(ru.declines) ? `Больше всего переписки с ${ru.inWords(names.map((name) => ru.personRu(name, 2)))}` : `Больше всего сообщений: ${ru.inWords(names.map((name) => ru.personRu(name)))}`);
+
 const re = (pattern: string) => new RegExp(pattern, 'u');
 const answered = (say: string, from: 'counted' | 'trips' = 'counted'): Reply => ({ kind: 'answer', say, from, lines: [], rest: [], sure: true, apart: true });
 
@@ -195,8 +198,8 @@ function usualDay(said: string, tools: Tools): Reply | null {
   const lines = ownLines(tools, EVERY).slice(0, 3);
   const more = { lines, sure: true as const };
   if (russian) {
-    const whom = names.length ? `Больше всего переписки с ${ru.inWords(people.map((name) => ru.personRu(calls(name), 2)))}` : '';
-    const heard = artist ? (whom ? `, а слушаю чаще всего ${artist}` : `Чаще всего слушаю ${artist}`) : '';
+    const whom = names.length ? mostWithRu(names) : '';
+    const heard = artist ? (!whom ? `Чаще всего слушаю ${artist}` : names.every(ru.declines) ? `, а слушаю чаще всего ${artist}` : `. Чаще всего слушаю ${artist}`) : '';
     return { ...answered(`${done.length ? `${start} в среднем ${ru.inWords(done)}. ` : ''}${whom || heard ? `${whom}${heard}.` : ''}`.trim()), ...more } as Reply;
   }
   const whom = names.length ? `wrote most with ${joined(names)}` : '';
@@ -293,7 +296,7 @@ function eachYear(said: string, tools: Tools): Reply | null {
   if (russian) {
     const start = at >= 0 ? `В ${when}` : upper(when);
     const went = trips.length ? `${start} поездки были в ${away} ${ru.plural(away, 'году', 'годах', 'годах')} из ${years.length}: ${ru.inWords(where)}.` : `${start} за ${years.length} ${ru.plural(years.length, 'год', 'года', 'лет')} ни одной поездки${homes.length ? `, дом: ${ru.inWords(homes.slice(-2).map(ru.placeRu))}` : ''}.`;
-    return { ...answered(`${went}${people.length ? ` Больше всего переписки с ${ru.inWords(people.map((name) => ru.personRu(calls(name), 2)))}.` : ''}`), lines } as Reply;
+    return { ...answered(`${went}${people.length ? ` ${mostWithRu(people.map(calls))}.` : ''}`), lines } as Reply;
   }
   const name = upper(when);
   const called = at >= 0 ? monthsNamed(name) : `${when}s`;
@@ -321,7 +324,7 @@ function story(said: string, tools: Tools): Reply | null {
   if (russian) {
     const lived = homes.length ? `Дома: ${ru.inWords(homes.slice(-4).map(ru.placeRu))}.` : '';
     const went = trips ? `Поездок: ${trips}.` : '';
-    const wrote = people.length ? `Больше всего переписки с ${ru.inWords(people.map((name) => ru.personRu(calls(name), 2)))}.` : '';
+    const wrote = people.length ? `${mostWithRu(people.map(calls))}.` : '';
     return { ...answered([`Моя история здесь идёт с ${ru.OF_MONTHS[Number(first.slice(5)) - 1]} ${first.slice(0, 4)} по ${ru.MONTHS[Number(last.slice(5)) - 1]} ${last.slice(0, 4)}.`, lived, went, wrote].filter(Boolean).join(' ')), lines, open: 'story' } as Reply;
   }
   const did = [homes.length ? `lived in ${joined(homes.slice(-4))}` : '', trips ? `went on ${count(trips, 'trip')}` : '', people.length ? `wrote most with ${joined(people.map(calls))}` : ''].filter(Boolean);

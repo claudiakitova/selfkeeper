@@ -186,6 +186,9 @@ export const answered = (say: string, from: Extract<Reply, { kind: 'answer' }>['
 const nothing = (russian: boolean): Reply => ({ kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true });
 export const times = (n: number, russian: boolean) => (russian ? `${ru.thousandsRu(n)} ${ru.plural(n, 'раз', 'раза', 'раз')}` : count(n, 'time'));
 
+/** Mine and theirs side by side: «моих 450, от мамы 429», «моих 690, Катя: 710» for a name that doesn't decline. */
+export const theirsBeside = (mine: string, them: string, theirs: string): string => `моих ${mine}, ${ru.declines(them) ? `от ${ru.personRu(them, 1)} ${theirs}` : `${them}: ${theirs}`}`;
+
 /** "Who writes more, Anna or me?", "How many messages did Anna write to me?": how many of our messages are mine. */
 function share(said: string, tools: Tools, named: () => string | null): Reply | null {
   const { life, russian, calls } = tools;
@@ -217,11 +220,12 @@ function share(said: string, tools: Tools, named: () => string | null): Reply | 
   const them = calls(who);
   if (russian) {
     const [all, my, other] = [messages, mine, theirs].map(ru.thousandsRu);
-    if (year) return answered(`В ${year} году у нас ${all} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}: моих ${my}, а ${other} пишет ${them}.`, 'counted');
-    if (mineAsked) return answered(`Моих сообщений ${my}. Всего у нас ${all}, остальные ${other} пишет ${them}.`, 'counted');
+    const both = theirsBeside(my, them, other);
+    if (year) return answered(`В ${year} году у нас ${all} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}: ${both}.`, 'counted');
+    if (mineAsked) return answered(ru.declines(them) ? `Моих сообщений ${my}. Всего у нас ${all}, остальные ${other} от ${ru.personRu(them, 1)}.` : `Моих сообщений ${my}, ${them}: ${other}. Всего у нас ${all}.`, 'counted');
     if (theirsAsked) return answered(`${them}: ${other} ${ru.plural(theirs, 'сообщение', 'сообщения', 'сообщений')}. Всего у нас ${all}, моих ${my}.`, 'counted');
-    if (Math.abs(mine - theirs) <= messages * 0.04) return answered(`Почти поровну: из ${all} сообщений моих ${my}, а ${other} пишет ${them}.`, 'counted');
-    return answered(mine > theirs ? `Чаще пишу я: из ${all} сообщений моих ${my}, а ${other} пишет ${them}.` : `Чаще пишет ${them}: ${other} из ${all} сообщений, а моих ${my}.`, 'counted');
+    if (Math.abs(mine - theirs) <= messages * 0.04) return answered(`Почти поровну: из ${all} сообщений ${both}.`, 'counted');
+    return answered(mine > theirs ? `Чаще пишу я: из ${all} сообщений ${both}.` : `Чаще пишет ${them}: ${other} из ${all} сообщений, а моих ${my}.`, 'counted');
   }
   const [all, my, other] = [messages, mine, theirs].map(thousands);
   if (year) return answered(theirsAsked ? `In ${year} ${them} wrote me ${count(theirs, 'message')}, and I wrote ${my}.` : `In ${year} I wrote ${them} ${count(mine, 'message')}, and ${them} wrote me ${other}.`, 'counted');
