@@ -365,6 +365,21 @@ function guessHomes(daysByPlace: DaysByPlace, told: ToldHome[], through: string,
   return new Map([...result.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+/** The places of one trip, in the order I came to them, and after them those I only passed through, like an airport on the way: one day,
+ * a photo or three, in a country where I stopped nowhere else. A trip is named after its first places, and Doha isn't where I went. */
+const PASSED = 3; // photos
+export function placesOf(journey: Visit[], countryOf: (place: string) => string): string[] {
+  const places = [...new Set(journey.map((visit) => visit.place))];
+  const brief = new Set(places.filter((place) => journey.every((visit) => visit.place !== place || (visit.start === visit.end && visit.photos <= PASSED))));
+  const passed = (place: string) => {
+    const country = countryOf(place);
+    return brief.has(place) && !!country && places.every((other) => other === place || countryOf(other) !== country);
+  };
+  const stayed = places.filter((place) => !passed(place));
+  // only when the rest is more than that
+  return stayed.some((place) => !brief.has(place)) ? [...stayed, ...places.filter(passed)] : places;
+}
+
 /** Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.
  * notes: [day, text] of your own, sorted; one that falls inside a trip describes it.
  * toldTrips: [from, until, note] from my_trips.csv: visits within those days are one trip, however long the gaps
@@ -398,7 +413,7 @@ export function trips(
     }
   }
   return journeys.map((journey) => {
-    const places = [...new Set(journey.visits.map((visit) => visit.place))];
+    const places = placesOf(journey.visits, (place) => towns.countryOf(place));
     const countries = [...new Set(places.map((place) => towns.countryOf(place)).filter(Boolean))];
     const said = toldTrips.find(([start, end, text]) => text && start <= journey.start && journey.end <= end);
     const note = notes.find(([day]) => day.length === 10 && journey.start <= day && day <= journey.end);

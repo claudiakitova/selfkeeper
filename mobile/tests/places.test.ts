@@ -51,6 +51,18 @@ test('visits, homes and trips come out as in the toolkit', () => {
   }
 });
 
+test('an airport on the way names no trip', () => {
+  // as in test_page.py
+  const berlin = new Map(Array.from({ length: 12 }, (_, m) => ['03', '17'].map((day) => [`2021-${String(m + 1).padStart(2, '0')}-${day}`, 1] as [string, number])).flat());
+  const stay = new Map(Array.from({ length: 7 }, (_, n) => [`2021-04-${String(n + 6).padStart(2, '0')}`, 4] as [string, number]));
+  const there = (away: Record<string, Map<string, number>>) => trips(new Map([['Berlin', berlin], ...Object.entries(away)]), towns).map((trip) => trip.places);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 2]]), Phuket: stay }), [['Phuket', 'Doha']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 1], ['2021-04-13', 2]]), Phuket: stay }), [['Phuket', 'Doha']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 9]]), Phuket: stay }), [['Doha', 'Phuket']]);
+  assert.deepEqual(there({ Lisbon: new Map([['2021-04-05', 1]]), Porto: stay }), [['Lisbon', 'Porto']]);
+  assert.deepEqual(there({ Doha: new Map([['2021-04-05', 1]]), Vienna: new Map([['2021-04-06', 2]]) }), [['Doha', 'Vienna']]);
+});
+
 test('a home I said counts for every month of its time, with photos or without', () => {
   // a childhood home has no photos with a place, and is home all the same
   const photos: DaysByPlace = new Map([['Berlin', new Map([['2021-05-02', 3]])]]);

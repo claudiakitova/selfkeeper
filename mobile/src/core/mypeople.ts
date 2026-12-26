@@ -6,6 +6,7 @@
 // Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
 
 import { peopleLine } from './about.ts';
+import { kinOf } from './kin.ts';
 import type { Life, Person } from './life.ts';
 import { findPeople, type Order } from './me.ts';
 import { mineKey, said, type Mine } from './mine.ts';
@@ -94,12 +95,15 @@ export function searchPeople(everyone: Person[], query: string, order: Order, mi
   const typed = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (typed.join('').length < 2) return found;
   const other = otherWords(mine);
-  if (!other.size) return found;
+  // "granddad" and «дедушка» find Grandpa
+  const kin = typed.length === 1 ? kinOf(typed[0]) : null;
+  if (!other.size && !kin) return found;
   const words = typed.map(typedName);
   const names = new Set([...found.people, ...found.groups].map((person) => person.name));
   const had = names.size;
   for (const person of people) {
     const more = other.get(person.name);
+    if (kin && !person.group && kinOf(person.name.split(/\s+/u)[0]) === kin) names.add(person.name);
     if (more && words.every((word) => nameHasTyped(person.name, word) || nameHasTyped(more, word))) names.add(person.name);
   }
   return names.size === had ? found : findPeople(people.filter((person) => names.has(person.name)), '', order);

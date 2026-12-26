@@ -81,6 +81,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
+import { doingAsked, doneLines } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import * as ru from './words.ts';
 import { daysOver } from './daysover.ts';
@@ -732,9 +733,29 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const first = await foundFirst(question, at, before);
   const mine = someoneElses(question, first.reply, at) ? { ...first, matches: { kind: 'nothing' as const }, reply: { kind: 'unknown' as const, why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: first.reply.kind === 'answer' ? first.reply.lines : [], sure: true as const } } : first;
-  const answered = mine.reply.kind === 'unknown' ? ((await byOldName(mine.meant, at)) ?? mine) : mine;
+  const answered = onceMore(question, mine.reply.kind === 'unknown' ? ((await byOldName(mine.meant, at)) ?? mine) : mine, at);
   if (answered.reply.kind === 'unknown' && !answered.reply.sure && /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u.test(answered.reply.why) && (await isInCare(question, at, before))) return { ...answered, reply: { ...answered.reply, why: CARE_IS_IN[ru.isCyrillic(question) ? 'ru' : 'en'], sure: true } };
   return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
+}
+
+const SOMEONE_LOST = /(?<!\p{L})(?:bab(?:y|ies)|child\p{L}*|kids?|twins?|pregnan\p{L}*|friends?|pet|puppy|kitten|реб[её]н\p{L}*|малыш\p{L}*|беременн\p{L}*|друг\p{L}*|подруг\p{L}*)(?!\p{L})/iu;
+/** "When did I last lose my keys?" by the newest line of mine that says I did; and after the first time, the last one (oncemore.ts). */
+function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>>, at: LeadLife): Awaited<ReturnType<typeof foundFirst>> {
+  const { reply } = found;
+  if (reply.kind !== 'unknown' && !(reply.kind === 'answer' && FROM_A_LINE.has(reply.from))) return found;
+  const asked = doingAsked(question);
+  if (!asked || (!asked.last && reply.kind === 'unknown')) return found;
+  const hide = careHidden(marksOf(at.mine), question, at.today);
+  const every = doneLines(asked, at.found.filter((entry) => OWN.has(entry.kind) && !at.over?.(entry.day, entry.text)), at.today, !asked.last);
+  const lines = every.filter((entry) => !hide?.(entry));
+  const russian = ru.isCyrillic(question);
+  // the last time is in a time I handle with care: the one before it isn't the last
+  if (asked.last && every.length && every[0] !== lines[0]) return { ...found, reply: { kind: 'unknown', why: CARE_IS_IN[russian ? 'ru' : 'en'], rest: [], sure: true } };
+  const told = reply.kind === 'answer' ? (reply.lines.find((line) => lines.includes(line)) ?? lines.find(({ text }) => reply.say.includes(text))) : undefined;
+  if (asked.last && lines.length && (reply.kind === 'unknown' || (told && told.day < lines[0].day))) return { ...found, reply: { kind: 'answer', say: phrase(lines[0], russian), from: 'note', lines: lines.slice(1, 3), rest: lines.slice(3), sure: true } };
+  // a loss is told once, the one I asked about
+  if (reply.kind !== 'answer' || asked.last || !told || told.day >= lines[0].day || SOMEONE_LOST.test(question) || namesOne(question, at)) return found;
+  return { ...found, reply: { ...reply, say: `${reply.say.replace(/(?<![.!?…”»])$/u, '.')} And again on ${when(lines[0].day)}.` } };
 }
 
 /** Whether what was found for "When did I lose my job?" is somebody else's doing (mydoing.ts). */

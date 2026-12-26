@@ -48,7 +48,8 @@ import { Thread } from '../../../ui/ask/thread';
 import { useHideTabBar } from '../../../ui/tabs';
 import { TwinTurn, type Said } from '../../../ui/ask/twin';
 import { LIFE_WORDS, TWIN_WORDS, UNHEARD } from '../../../ui/ask/words';
-import { Chip, Label, T } from '../../../ui/kit';
+import { goTo } from '../../../ui/go';
+import { Button, Chip, Label, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import type { Tell } from '../../../ui/ask/reply';
 import { sharedRecords } from '../../../ui/records';
@@ -413,10 +414,17 @@ function AskPage() {
           ) : (
             <>
               {gone ? <T>{`${gone} What we wrote is still here, to ask about.`}</T> : null}
-              <T kind="small" soft>
-                Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what we wrote in my chats and
-                more.
-              </T>
+              {leadLife && !found.length && !undatedLine(files, mine) ? (
+                <>
+                  <T>There is nothing here to look through yet. What I write in Selfkeeper, and the photos and chats I add, can be asked about here.</T>
+                  <Button title="Add to my digital self" icon="download" kind="outline" onPress={() => goTo('/more')} />
+                </>
+              ) : (
+                <T kind="small" soft>
+                  Selfkeeper looks through everything it has on this phone: my notes, posts, photos, what we wrote in my chats and
+                  more.
+                </T>
+              )}
               {tries.length ? (
                 <View style={{ gap: 10 }}>
                   <Label>Try asking</Label>
