@@ -12,6 +12,7 @@
 
 import { birthdayIn, maybeBirthday } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
+import { dateOff } from './comesup.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
@@ -377,7 +378,7 @@ export function sureDates(known: Known, from: string, until: string, born: strin
   const whole = ({ day, month }: Item) => day !== null || month === null || until >= addDays(addMonths(`${month}-01`, 1), -1);
   const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar];
   const at = (one: Item) => one.day ?? one.month ?? '';
-  return all.filter(whole).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
+  return all.filter((one) => whole(one) && !dateOff(mine, one.key)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
 }
 
 // ---------- the page and its words ----------

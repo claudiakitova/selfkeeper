@@ -10,10 +10,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { dayOff, setDayOff } from '../../../../core/comesup.ts';
 import { count, monthTitle, SHORT, when } from '../../../../core/dates.ts';
 import { careToAsk, carriedOpen, dayHeading, daysWithSomething, dayView, neighbors, realDay, talkDays } from '../../../../core/day.ts';
 import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
+import { DoneLine } from '../../../../ui/ahead/parts';
 import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { goTo } from '../../../../ui/go';
 import { Icon, Screen, T, type IconName } from '../../../../ui/kit';
@@ -37,7 +39,7 @@ const DID: Record<string, { label: string; icon: IconName; tint: Hue }> = {
 export default function DayScreen() {
   // `opened`: the time in care I already chose to open, carried by a step to the day before or after inside it
   const { day: given, opened: carried } = useLocalSearchParams<{ day: string; opened?: string }>();
-  const { life, files, photos, today, mine } = useLife();
+  const { life, files, photos, today, mine, setMine } = useLife();
   const c = useColors();
   const day = realDay(given);
   const placeOf = useCallback((id: string) => photos.get(id)?.place, [photos]);
@@ -192,6 +194,14 @@ export default function DayScreen() {
       ) : null}
 
       {day === today || view.empty ? <Link title="Write a note" hint="Opens a note with this date" onPress={() => goTo({ pathname: '/note', params: { date: day } })} /> : null}
+
+      {day < today && !view.empty ? (
+        dayOff(mine, day) ? (
+          <DoneLine title="This day doesn’t come up by itself." detail="It stays in My story and in Ask." onUndo={() => setMine(...setDayOff(day, false))} />
+        ) : (
+          <Link title="Don’t bring this day up" hint="It won’t be a memory on Me and Today. It stays in My story and in Ask" onPress={() => setMine(...setDayOff(day, true))} />
+        )
+      ) : null}
 
       <DaySteps
         before={before ? { title: near(before), go: () => step(before) } : undefined}

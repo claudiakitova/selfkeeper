@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Keyboard, StyleSheet, View } from 'react-native';
 
 import {
-  anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, toldAs, undoPutOff, yearProblem,
+  anotherQuestion, askKey, doneToday, doneWith, landing, pickQuestion, putOff, questionById, TIRED, timesPutOff, toldAs, undoPutOff, yearProblem,
   type AskLife, type Landing, type Question, type Told,
 } from '../../core/questions.ts';
 import { goTo } from '../go';
@@ -53,13 +53,13 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
     return (
       <Card>
         <T kind="subheading">{done.question.words}</T>
-        <T kind="small">{done.outcome === 'later' ? 'Another day, then. It will come back some time.' : 'I won’t ask that again.'}</T>
+        <T kind="small">{done.outcome === 'never' ? 'I won’t ask that again.' : timesPutOff(done.question.id, mine) >= TIRED ? 'Then I won’t ask it for a few months.' : 'Another day, then. It will come back some time.'}</T>
         <View style={styles.row}>
           <Button
             title="Undo"
             kind="quiet"
             onPress={() => {
-              for (const key of undoPutOff(done.question)) setMine(key, null);
+              for (const [key, words] of undoPutOff(done.question, mine)) setMine(key, words);
             }}
           />
           <Another onPress={askAnother} />
@@ -120,7 +120,7 @@ export function QuestionCard({ a, onShown }: { a: AskLife; onShown: (id: string 
         AccessibilityInfo.announceForAccessibility(land.home ? `${land.said} ${land.home.ask}` : land.said);
       }}
       onPutOff={(never) => {
-        for (const [key, value] of putOff(question, today, never)) setMine(key, value);
+        for (const [key, value] of putOff(question, today, never, mine)) setMine(key, value);
         Keyboard.dismiss();
       }}
     />

@@ -23,7 +23,9 @@ type View3 = 'years' | 'trips' | 'places';
 const VIEWS: View3[] = ['years', 'trips', 'places'];
 
 export default function MyStory() {
-  const { files, mine, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing } = useLife();
+  const { files, mine, source, access, usesPhotos, canReadPhotos, startWithPhotos, readAgain, importing, checklist, mark, today } = useLife();
+  const noPhotos = checklist.photos?.status === 'skip'; // also: the few I picked are enough
+  const enough = () => mark('photos', { status: 'skip', on: today });
   const story = useStory();
   const life = story?.life;
   const params = useLocalSearchParams<{ view?: string }>();
@@ -52,7 +54,7 @@ export default function MyStory() {
         />
       ) : null}
 
-      {!sample && usesPhotos && access === 'limited' ? (
+      {!sample && usesPhotos && access === 'limited' && !noPhotos ? (
         <Card tint="note">
           <T kind="small">
             Selfkeeper sees only the photos I picked. To see my whole story, allow all photos in Settings, under Selfkeeper →
@@ -61,6 +63,7 @@ export default function MyStory() {
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
             <Button title="Open Settings" kind="plain" onPress={() => Linking.openSettings()} />
             <Button title="Pick photos" kind="plain" onPress={() => choosePhotos().then(readAgain)} />
+            <Button title="That’s how I want it" kind="quiet" onPress={enough} />
           </View>
         </Card>
       ) : null}
@@ -107,13 +110,14 @@ export default function MyStory() {
         </RowCard>
       ) : null}
 
-      {!empty && view === 'years' && !sample && !usesPhotos && canReadPhotos ? (
+      {!empty && view === 'years' && !sample && !usesPhotos && canReadPhotos && !noPhotos ? (
         <Card>
           <T kind="subheading">Add my photos</T>
           <T kind="small" soft>
             Photos give each year its picture, and show where I lived and my trips. Selfkeeper reads only their day and place.
           </T>
           <Button title="Use my photos" icon="camera" kind="plain" onPress={startWithPhotos} />
+          <Button title="Not my photos" kind="quiet" onPress={enough} />
         </Card>
       ) : null}
     </Screen>

@@ -145,7 +145,7 @@ export function PhotosCard({ part, photos, onRead }: { part: Part; photos: numbe
         <View style={{ flex: 1, gap: 3 }}>
           <T kind="subheading">Photos</T>
           <T kind="small">Where and when I was, from the day and place of each photo</T>
-          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : 'Ready right away, on this phone'}</Status>
+          <Status tone={isIn ? 'book' : null}>{isIn ? (photos ? `In: ${count(photos, 'photo')}` : 'In my digital self') : part.state === 'skip' ? 'I said no to my photos' : 'Ready right away, on this phone'}</Status>
         </View>
       </View>
       {!isIn && onRead ? <Button title="Read my photos" icon="camera" onPress={onRead} /> : null}

@@ -69,6 +69,11 @@ export default function Settings() {
         </View>
       </Group>
 
+      <Section>What it shows me</Section>
+      <Group>
+        <Row icon="star" tint="mood" title="What comes up by itself" detail="Memories, dates, people to write to and questions, each on or off, and everything I hid" onPress={() => goTo('/comesup')} last />
+      </Group>
+
       {canLock ? (
         <>
           <Section>Lock</Section>

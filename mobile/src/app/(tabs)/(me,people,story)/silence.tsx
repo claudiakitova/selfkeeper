@@ -13,6 +13,7 @@ import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 
 import { inDanger } from '../../../core/ahead-me.ts';
 import { timesNow, type Read } from '../../../core/ahead-people.ts';
+import { comesUp, setComesUp } from '../../../core/comesup.ts';
 import { helpWords, hurtBy, urgent } from '../../../core/danger.ts';
 import type { Person } from '../../../core/life.ts';
 import { mineKey, said } from '../../../core/mine.ts';
@@ -98,7 +99,7 @@ function Letter({ read, person }: { read: Read; person: Person }) {
   const [sent, setSent] = useState(''); // what I wrote just now: here until I leave the page, and nowhere else
   const words = typing.words.trim();
   const on = said(mine, key);
-  const hidden = hideWriting(name, first);
+  const hidden = hideWriting(name, first, today);
   const offKey = mineKey.part(hidden.kind, hidden.id, hidden.part);
   const off = notSuggested(mine, name);
   const danger = useDanger(words || sent);
@@ -198,9 +199,9 @@ function Letter({ read, person }: { read: Read; person: Person }) {
       )}
       {help}
       {off ? (
-        <DoneLine title={hidden.title} detail={hidden.detail} onUndo={() => setMine(offKey, null)} />
+        <DoneLine title={hidden.title} detail={hidden.detail} onUndo={() => setMine(offKey, null)} also={comesUp(mine, 'people') ? { title: 'Don’t suggest writing to anyone', go: () => setMine(...setComesUp('people', false)) } : undefined} />
       ) : (
-        <QuietLink strong title={`Don’t ask me to write to ${first}`} onPress={() => setMine(offKey, 'yes')} />
+        <QuietLink strong title={`Don’t ask me to write to ${first}`} onPress={() => setMine(offKey, today)} />
       )}
       <QuietLink strong title={`Don’t bring ${first} up`} onPress={() => quiet(true)} />
     </>

@@ -7,11 +7,12 @@
 // Phone only, so there is no Python twin.
 
 import { inCare } from './chapters.ts';
+import { comesUp } from './comesup.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, monthTitle } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import type { Life, Person } from './life.ts';
-import { mineKey, said, type Mine } from './mine.ts';
+import { mineKey, said, thingsOf, type Mine } from './mine.ts';
 import { ENOUGH } from './often.ts';
 import type { Hide } from './onething.ts';
 import { ofParting } from './over.ts';
@@ -128,7 +129,7 @@ const wroteAlready = (mine: Mine, { name, last }: Pick<Person, 'name' | 'last'>)
 
 /** "Hide this" on "Write to Oliver": nobody suggests writing to them anymore. They stay on People and everywhere else. */
 export const notSuggested = (mine: Mine, name: string): boolean => said(mine, mineKey.part('letter', name, 'off')) !== null;
-export const hideWriting = (name: string, first: string): Hide => ({ kind: 'letter', id: name, part: 'off', title: `I won’t be asked to write to ${first}.`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
+export const hideWriting = (name: string, first: string, today: string): Hide & { ask: string } => ({ ask: `Don’t ask me to write to ${first}`, kind: 'letter', id: name, part: 'off', value: today, title: `I won’t be asked to write to ${first}.`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
 
 let lastTime: { know: Know; out: Person[] } | null = null;
 const same = (a: Know, b: Know) => a.life === b.life && a.files === b.files && a.mine === b.mine && (a.ends ?? null) === (b.ends ?? null);
@@ -154,8 +155,10 @@ export function longSilent(know: Know): Person[] {
   return out;
 }
 
-/** The one of today: they take turns by the day. */
+/** The one of today: they take turns by the day. Nobody when I hid someone today, so that the next one doesn't stand there at once, and
+ * nobody at all once I turned that off (comesup.ts). */
 export function silentToday(know: Know, today: string): Person | null {
+  if (!comesUp(know.mine, 'people') || thingsOf(know.mine, 'letter').some(({ parts }) => parts.off === today)) return null;
   const all = longSilent(know);
   return all.length ? all[dayNumber(today) % all.length] : null;
 }

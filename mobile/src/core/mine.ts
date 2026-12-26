@@ -42,6 +42,10 @@ export const mineKey = {
   day: (day: string) => `day:${day}`,
   /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */
   when: (kind: string, title: string) => `when:${kind}:${title}`,
+  /** something that doesn't come up by itself anymore: "yes"; `what` is one of COMES_UP (comesup.ts) */
+  upOff: (what: string) => `up:off:${what}`,
+  /** one memory ("memory", its day: "yes") or one date ("date", what it is about: how the page says it) that doesn't come up anymore */
+  upNot: (kind: 'memory' | 'date', id: string) => `up:not:${kind}:${id}`,
   /** something of mine with a few parts of its own (KINDS_OF_MINE), each part under its own key: "dread:k3x:text" */
   part: (kind: KindOfMine, id: string, part: string) => `${kind}:${id}:${part}`,
 };
@@ -61,7 +65,7 @@ export const mineKey = {
  *   with the id "theme:<id>:<day>", a change I kept one with "shifted:<id>:<year>"
  * - story: a story I named (`name`, `on`, and `not`, the days that aren't it)
  * - noday: a plan with no day yet (`offered`, `day`, or `gone` and `back`)
- * - letter: someone I wrote to after a long silence (`on`), or whom I don't want to be asked to write to (`off`)
+ * - letter: someone I wrote to after a long silence (`on`), or whom I don't want to be asked to write to (`off`, the day I said so)
  * - planned: a plan one of these pages wrote, once its day is over (the day Me `asked` whether it happened); `id` is the note's
  * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, `on`, the
  *   year or month I was first there; `id` is the town as my photos call it, or as I typed it

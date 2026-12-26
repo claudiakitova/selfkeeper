@@ -294,7 +294,7 @@ test('a big life is read in a moment', () => {
 });
 
 test('someone I hid is not suggested again, until I turn it on', () => {
-  const one = hideWriting('Daniel', 'Daniel');
+  const one = hideWriting('Daniel', 'Daniel', '2027-01-04');
   const key = mineKey.part(one.kind, one.id, one.part);
   assert.deepEqual(names(know({ Daniel: OLD, Nora: OLD }, { [key]: 'yes' })), ['Nora']);
   assert.equal(silentToday(know({ Daniel: OLD }, { [key]: 'yes' }), '2027-01-05'), null);

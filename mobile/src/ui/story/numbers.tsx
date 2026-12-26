@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { careOf, chapterKey, chapterParts, chapterWords, inCare, openYear, ownOf, turned, yearsSpan } from '../../core/chapters.ts';
 import { yearComing } from '../../core/coming.ts';
 import { homeRuns, type Life } from '../../core/life.ts';
+import { homesNotAsked } from '../../core/questions.ts';
 import { chapterLine, chapterTitle, mayStand, ownSaid, shorten, yearPictures, yearSaid, type Chapter } from '../../core/story.ts';
 import { undatedLine } from '../../core/undated.ts';
 import { goTo } from '../go';
@@ -69,6 +70,7 @@ export function YearNumbers({ life }: { life: Life }) {
     return null;
   };
   const only = story.length === 1;
+  const notAsked = homesNotAsked(mine); // "I'd rather not say" to where I lived then
   const next = yearComing(today); // the year its page opens on: this one, and from November the next
   // that I was born, said once at the end, when its year has nothing else; never when I handle that year with care
   const born = told?.born && !life.years.some((year) => year.year === told.born?.year) && !careOf(mine, told.born.year || '0000') ? told.born : null;
@@ -108,7 +110,7 @@ export function YearNumbers({ life }: { life: Life }) {
                   />
                 );
               })}
-              {!chapter.place && !chapter.before ? <SayWhere only={only} /> : null}
+              {!chapter.place && !chapter.before && !notAsked.some(([from, until]) => from <= Number(chapter.years[0]) && until >= Number(chapter.years[chapter.years.length - 1])) ? <SayWhere only={only} /> : null}
             </View>
           );
         })}

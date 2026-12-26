@@ -36,7 +36,7 @@ export const noDayToday = (given: Given): OneThing | null => noDayNow(readPeople
 export function writeNow(read: Read): OneThing | null {
   const person = silentToday(read, read.today);
   if (!person) return null;
-  return { key: 'write', title: `Write to ${person.name}`, detail: `${lastWrote(read, person, read.now)}.`, button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name }, hide: hideWriting(person.name, shortName(person, read.life.people)) };
+  return { key: 'write', title: `Write to ${person.name}`, detail: `${lastWrote(read, person, read.now)}.`, button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name }, hide: hideWriting(person.name, shortName(person, read.life.people), read.today) };
 }
 
 /** "Coffee with Kai has no day yet": the one we said last. */

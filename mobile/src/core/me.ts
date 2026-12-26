@@ -415,14 +415,14 @@ export function meToday<M>(
 
 /** What the row "Today" on Me says is behind it, at most two things: what is next in my calendar, the nearest birthday or plan, the
  * year that is ending. With none of them, what is there on any day. */
-export function todayRow(has: { plan: { title: string; when: string } | null; soon: { text: string; when: string } | null; ending: string | null; years: boolean }): string {
+export function todayRow(has: { plan: { title: string; when: string } | null; soon: { text: string; when: string } | null; ending: string | null; years: boolean; /** whether Today asks me something */ question?: boolean }): string {
   const small = (words: string) => words[0].toLowerCase() + words.slice(1);
   const parts: string[] = [];
   if (has.plan) parts.push(`${has.plan.title}, ${small(has.plan.when)}`);
   // the same dentist in my calendar and in a note of mine is said once
   if (has.soon && has.soon.text.toLowerCase() !== has.plan?.title.toLowerCase()) parts.push(`${has.soon.text}, ${has.soon.when.replace(/^plan · /, '')}`);
   if (has.ending) parts.push(`My ${has.ending} in a few lines`);
-  return parts.length ? parts.slice(0, 2).join(' · ') : has.years ? 'This day in my other years' : 'A question for me';
+  return parts.length ? parts.slice(0, 2).join(' · ') : has.years ? 'This day in my other years' : has.question === false ? 'My photos, messages and notes of today' : 'A question for me';
 }
 
 /** The calm line on Me on a quiet day: "Today I remember Grandpa." Names as I'd say them. */

@@ -204,7 +204,7 @@ export function choreThings(all: Chore[], today: string, others = 0): OneThing[]
   return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
     ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
-    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'Me won’t show this again.', detail: 'It stays on my list.', with: one.reminder ? kept(one) : undefined },
+    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'This won’t show on Me again.', detail: 'It stays on my list.', with: one.reminder ? kept(one) : undefined },
   }));
 }
 

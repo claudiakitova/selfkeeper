@@ -11,6 +11,7 @@
 
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
+import { dayOff, upMarks } from './comesup.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
 import { hurts, isDark } from './gentle.ts';
@@ -310,7 +311,7 @@ function picker(life: Life, replies: Replied, mine: Mine, may: (pick: Pick, day:
   return (day) => {
     let pick = kept.get(day);
     if (pick === undefined) {
-      pick = inCare(mine, day) ? null : pickOf(life, day, replies, mine, calm);
+      pick = inCare(mine, day) || dayOff(mine, day) ? null : pickOf(life, day, replies, mine, calm);
       if (pick && !may(pick, day)) pick = null;
       kept.set(day, pick);
     }
@@ -661,6 +662,7 @@ export function marksOf(mine: Mine): string {
   for (const { id, parts } of thingsOf(mine, 'theme')) if (parts.done) out[mineKey.part('theme', id, 'done')] = parts.done;
   for (const [name, kept] of saidUnder(mine, SAME)) out[`${SAME}${name}`] = kept; // the other names they go by
   for (const [name, lost] of saidUnder(mine, MAYBE_GONE)) out[`${MAYBE_GONE}${name}`] = lost;
+  for (const [key, words] of upMarks(mine)) out[key] = words; // what doesn't come up by itself
   return JSON.stringify(out);
 }
 
@@ -703,7 +705,7 @@ export function weekInOtherYears(
     let trip = '';
     for (let back = 6; back >= 0; back--) {
       const day = addDays(end, -back);
-      if (inCare(mine, day)) continue;
+      if (inCare(mine, day) || dayOff(mine, day)) continue;
       for (const m of momentsOn(life, day, replies)) {
         if (m.kind === 'photos') for (const id of m.photoIds ?? []) {
           const place = placeOf(id);

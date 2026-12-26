@@ -65,7 +65,7 @@ export function DidISend({ onYes, onNo }: { onYes: () => void; onNo: () => void 
 }
 
 /** What I just did, with the way back. */
-export function DoneLine({ title, detail, onUndo }: { title: string; detail?: string; onUndo: () => void }) {
+export function DoneLine({ title, detail, onUndo, also }: { title: string; detail?: string; onUndo: () => void; also?: { title: string; go: () => void } }) {
   useSaid(title);
   return (
     <Card>
@@ -75,7 +75,10 @@ export function DoneLine({ title, detail, onUndo }: { title: string; detail?: st
           {detail}
         </T>
       ) : null}
-      <Button title="Undo" kind="quiet" onPress={onUndo} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+        <Button title="Undo" kind="quiet" onPress={onUndo} />
+        {also ? <Button title={also.title} kind="quiet" onPress={also.go} /> : null}
+      </View>
     </Card>
   );
 }

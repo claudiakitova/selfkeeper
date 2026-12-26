@@ -17,11 +17,12 @@ import { count } from '../../../core/dates.ts';
 import type { Person } from '../../../core/life.ts';
 import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.ts';
 import { lately } from '../../../core/moments.ts';
+import { mineKey } from '../../../core/mine.ts';
 import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
 import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople, takenOff } from '../../../core/mypeople.ts';
 import { isGone, numberFor, numberWords, offPeople, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
-import { BackRow } from '../../../ui/ahead/parts';
+import { BackRow, DoneLine } from '../../../ui/ahead/parts';
 import { AYearLater, WaitingForMe } from '../../../ui/ahead/people';
 import { goTo } from '../../../ui/go';
 import { Avatar, Button, Card, Group, IconTile, Label, Screen, Segmented, T } from '../../../ui/kit';
@@ -60,6 +61,7 @@ export default function People() {
   const ofMine = useMemo(() => (life ? myPeopleNow(life, mine, today) : []), [life, mine, today]);
   const guess = guessWords(ofMine);
   const off = useMemo(() => takenOff(life?.people ?? [], mine), [life, mine]);
+  const [notMine, setNotMine] = useState<Person | null>(null); // whom I just said no to, to take that back
   const [added, setAdded] = useState<string | null>(null); // whom I just added, to offer a phone number for them
   const toCall = ofMine.find((one) => one.person.name === added && one.chosen && !isGone(mine, one.person.name) && !numberFor(mine, one.person.name, files.phones))?.person;
   const inMyWords = myPeopleWords(mine);
@@ -115,7 +117,7 @@ export default function People() {
           {inMyWords ? <T kind="small">{`What I wrote on Me: ${inMyWords}`}</T> : null}
           <Group>
             {ofMine.map((one, i) => (
-              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} onAdded={setAdded} />
+              <MyPersonRow key={one.person.name} one={one} last={i === ofMine.length - 1} stacked={stacked} onAdded={setAdded} onNo={setNotMine} />
             ))}
           </Group>
           {/* asked on a good day, right after I chose them, so the hard day can call */}
@@ -126,6 +128,10 @@ export default function People() {
             </T>
           ) : null}
         </>
+      ) : null}
+
+      {!searching && notMine && !ofMine.some((one) => one.person.name === notMine.name) ? (
+        <DoneLine title={`${firstName(notMine)} isn’t one of my people.`} detail={`On ${firstName(notMine)}’s page I can change that.`} onUndo={() => (setMine(mineKey.personNotClose(notMine.name), null), setNotMine(null))} />
       ) : null}
 
       {!searching ? <WaitingForMe /> : null}

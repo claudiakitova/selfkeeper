@@ -7,10 +7,12 @@
 // calm line (core/me.ts: meToday). The memory and that check are worked out a moment after Me shows, and their page is
 // there from the start, so nothing moves under my thumb.
 
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { meToday, myName, quietLine, todayRow, topNumbers } from '../../../core/me.ts';
+import { comesUp, setDayOff } from '../../../core/comesup.ts';
 import type { Mine } from '../../../core/mine.ts';
 import { firstOf } from '../../../core/names.ts';
 import { nextPlans } from '../../../core/phone.ts';
@@ -36,7 +38,7 @@ import { useNow } from '../../../ui/useNow';
 import { clock } from '../../../ui/usePhone';
 
 export default function Me() {
-  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
+  const { source, life, photos, files, ends, me, today, myNameTyped, changePrefs, mine, checklist, canReadPhotos, canAddFiles, ownLife, startMyOwn, phone, usesPhotos, access } = useLife();
   const sample = source === 'sample';
   const c = useColors();
   const large = useLargeText();
@@ -55,7 +57,7 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const cards = memories(life, today, placeOf, files.replies, words).cards;
+      const cards = comesUp(words, 'memories') ? memories(life, today, placeOf, files.replies, words).cards : [];
       const quiet = gone ? quietDays(life, today, words, [], datesOf(life, today, files), ends).map((day) => day.name) : [];
       setTold({ key, cards, quiet });
     }, 0);
@@ -68,17 +70,18 @@ export default function Me() {
   useEffect(() => {
     if (!life) return undefined;
     const wait = setTimeout(() => {
-      const soon = upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null;
+      const soon = comesUp(words, 'dates') ? (upcoming(life, today, 1, myMessages(files), files.me, nearDates(life, today, files), words)[0] ?? null) : null;
       setNear({ key, soon, ending: yearEnd(life, files, words, today, (id) => photos.get(id))?.year ?? null });
     }, 50);
     return () => clearTimeout(wait);
   }, [life, today, files, photos, words, key]);
   const time = useNow();
   const plan = useMemo(() => (sample ? null : nextPlans(phone.next, time, words, clock).plans[0] ?? null), [sample, phone, time, words]);
-  const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length });
+  const row = todayRow({ plan, soon: near?.key === key ? near.soon : null, ending: near?.key === key ? near.ending : null, years: !!ready?.cards.length, question: comesUp(mine, 'questions') });
+  const { notThis, drop, next } = useNotThis();
   const { question, tapped } = useReadyQuestion();
   const { copy, old } = useNewer();
-  const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited');
+  const waits = !!copy || !!old || (!sample && usesPhotos && access === 'limited' && checklist.photos?.status !== 'skip');
 
   return (
     <Screen tab>
@@ -143,7 +146,7 @@ export default function Me() {
       )}
       {/* writing down what is ahead of me needs nothing of mine to be in: on the first evening it is what I can already do */}
       <AheadOfMe quiet={hasData && !shows.question}>
-        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} /> : null}
+        {hasData ? <Notebook key={key} cards={shows.row === 'wait' ? null : ready?.cards ?? null} quiet={shows.row === 'quiet' && ready ? quietLine(ready.quiet) : null} today={today} sample={sample} placeOf={placeOf} alone={!comesUp(mine, 'memories')} notThis={notThis} onNotThis={drop} onNext={next} /> : null}
       </AheadOfMe>
       <Group>
         {hasData && shows.row !== 'quiet' ? <Row icon="calendar" tint="calendar" title="Today" detail={row} onPress={() => goTo('/today')} /> : null}
@@ -152,6 +155,19 @@ export default function Me() {
       </Group>
     </Screen>
   );
+}
+
+/** The memory I said "Not this one" to just now: its place has the way back until I leave Me. */
+function useNotThis() {
+  const { setMine } = useLife();
+  const [notThis, setNotThis] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => () => setNotThis(null), []));
+  const drop = (day: string | null) => {
+    const at = day ?? notThis;
+    if (at) setMine(...setDayOff(at, day !== null));
+    setNotThis(day);
+  };
+  return { notThis, drop, next: () => setNotThis(null) };
 }
 
 /** The one place for asking on this page: a button that opens Ask, and under it one question that is ready to tap. */

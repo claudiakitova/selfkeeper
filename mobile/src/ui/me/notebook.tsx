@@ -6,7 +6,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { MONTH_NAMES } from '../../core/dates.ts';
+import { MONTH_NAMES, when } from '../../core/dates.ts';
 import { shorten } from '../../core/story.ts';
 import { keptLine, notebookTitle, type MemoryCard } from '../../core/thisday.ts';
 import { goTo } from '../go';
@@ -22,13 +22,19 @@ const GAP = 10;
 /** A page narrower than this holds only a word or two on a line. */
 const NARROW = 150;
 
-/** `cards` is null while they are being found; `quiet` is the calm line for a day that belongs to someone I marked gone. */
-export function Notebook({ cards, quiet, today, sample, placeOf }: {
+/** `cards` is null while they are being found; `quiet` is the calm line for a day that belongs to someone I marked gone. `alone`: I don't
+ * want memories to come up, so there is only today's page. `notThis`: the day I just said "Not this one" to. */
+export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis, onNotThis, onNext }: {
   cards: MemoryCard[] | null;
   quiet: string | null;
   today: string;
   sample: boolean;
   placeOf: (id: string) => string | null | undefined;
+  alone: boolean;
+  notThis: string | null;
+  /** the day that shouldn't come up again, or null to take that back */
+  onNotThis: (day: string | null) => void;
+  onNext: () => void;
 }) {
   const c = useColors();
   const large = useLargeText();
@@ -43,6 +49,7 @@ export function Notebook({ cards, quiet, today, sample, placeOf }: {
     setAt(at + 1);
     if (cards) AccessibilityInfo.announceForAccessibility(cards[(at + 1) % cards.length].label);
   };
+  if (alone && !quiet) return <Today today={today} width={across} />;
   return (
     <View style={{ flexDirection: under ? 'column' : 'row', gap: GAP, alignItems: 'stretch' }}>
       <Page color={c.card} shadow={c.shadow} width={page}>
@@ -50,6 +57,17 @@ export function Notebook({ cards, quiet, today, sample, placeOf }: {
           <>
             <T style={{ flexGrow: 1 }}>{quiet}</T>
             <Link title="Open this day" hint="Opens Today, quiet, with their words to me" onPress={() => goTo('/today')} />
+          </>
+        ) : notThis ? (
+          <>
+            <View accessibilityLiveRegion="polite" aria-live="polite" style={{ flexGrow: 1, gap: 4 }}>
+              <T>{`${when(notThis)} won’t come up again.`}</T>
+              <T kind="small" soft>
+                It stays in My story. Settings has everything I hid.
+              </T>
+            </View>
+            <Link title="Undo" onPress={() => onNotThis(null)} />
+            {card ? <Link title="Show another" hint="Shows this time in another year" onPress={onNext} /> : null}
           </>
         ) : card ? (
           <>
@@ -81,7 +99,10 @@ export function Notebook({ cards, quiet, today, sample, placeOf }: {
                 </>
               )}
             </Pressable>
-            {cards && cards.length > 1 ? <Link title="Show another" hint="Shows this time in another year" onPress={another} /> : null}
+            <View>
+              {cards && cards.length > 1 ? <Link title="Show another" hint="Shows this time in another year" onPress={another} /> : null}
+              <Link title="Not this one" hint="This day won’t come up by itself again" onPress={() => onNotThis(card.day)} />
+            </View>
           </>
         ) : cards ? (
           <T kind="small" soft>

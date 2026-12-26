@@ -1,0 +1,82 @@
+// What comes up by itself, from Settings: memories, dates, people to write to, the card for today and the question for me, each
+// on or off, and under them everything I hid, with the way back in the same tap (core/comesup.ts, core/hidden.ts). What I bring back
+// keeps its place with Undo until I leave the page.
+
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+
+import { fileNotes } from '../../../core/about.ts';
+import { offNow } from '../../../core/ahead-people.ts';
+import { COMES_UP, COMES_UP_WORDS, comesUp, setComesUp } from '../../../core/comesup.ts';
+import { count } from '../../../core/dates.ts';
+import { hiddenThings, type Hidden } from '../../../core/hidden.ts';
+import { askLife } from '../../../core/questions.ts';
+import { BackRow, RemovedRow } from '../../../ui/ahead/parts';
+import { usePeopleAhead } from '../../../ui/ahead/waiting';
+import { Button, Group, Screen, T } from '../../../ui/kit';
+import { useLife } from '../../../ui/LifeContext';
+import { Section } from '../../../ui/me/parts';
+import { Tick } from '../../../ui/people/parts';
+
+const FIRST = 20;
+
+export default function WhatComesUp() {
+  const { life, notes, files, mine, setMine } = useLife();
+  const read = usePeopleAhead();
+  const asks = useMemo(() => askLife(life, [...notes, ...fileNotes(files)]), [life, notes, files]);
+  const plans = useMemo(() => (read ? offNow(read) : []), [read]);
+  // what I brought back just now, each with what was kept before, to put it away again: it stays in its place
+  const [back, setBack] = useState<{ one: Hidden; was: Hidden['back'] }[]>([]);
+  const [all, setAll] = useState(false);
+  const list = useMemo(() => {
+    const before = Object.fromEntries(back.flatMap(({ was }) => was.filter((each): each is [string, string] => each[1] !== null)));
+    const undone = back.flatMap(({ one }) => (one.key.startsWith('plan ') ? [{ id: one.key.slice('plan '.length), title: one.title }] : []));
+    return hiddenThings({ ...mine, ...before }, asks, [...undone, ...plans.filter(({ id }) => !undone.some((one) => one.id === id))]);
+  }, [mine, asks, plans, back]);
+  const shown = all ? list : list.slice(0, FIRST);
+  const keep = (writes: Hidden['back']) => writes.forEach(([key, words]) => setMine(key, words));
+  return (
+    <Screen padTop={false}>
+      <T>What Selfkeeper shows me without being asked. What I turn off here stays in My story and in Ask.</T>
+      <Group>
+        {COMES_UP.map((what) => {
+          const on = comesUp(mine, what);
+          const { title, detail } = COMES_UP_WORDS[what];
+          return <Tick key={what} title={title} detail={detail} label={title} on={on} onPress={() => keep([setComesUp(what, !on)])} />;
+        })}
+      </Group>
+
+      <Section>What I hid</Section>
+      {list.length ? (
+        <Group>
+          {shown.map((one, i) => {
+            const now = back.find((each) => each.one.key === one.key);
+            const last = i === shown.length - 1;
+            return now ? (
+              <RemovedRow key={one.key} title={`${one.title} is back.`} detail="" last={last} onUndo={() => (keep(now.was), setBack(back.filter((each) => each !== now)))} />
+            ) : (
+              <BackRow
+                key={one.key}
+                title={one.title}
+                detail={one.detail}
+                back="Bring it back"
+                last={last}
+                onPress={() => {
+                  setBack([...back, { one, was: one.back.map(([key]) => [key, mine[key] ?? null]) }]);
+                  keep(one.back);
+                }}
+              />
+            );
+          })}
+        </Group>
+      ) : (
+        <View style={{ paddingHorizontal: 4 }}>
+          <T kind="small" soft>
+            Nothing yet. A memory, a date, a question or a person I hide waits here, to bring back.
+          </T>
+        </View>
+      )}
+      {list.length > FIRST && !all ? <Button title={`Show all ${count(list.length, 'thing')}`} kind="plain" onPress={() => setAll(true)} /> : null}
+    </Screen>
+  );
+}

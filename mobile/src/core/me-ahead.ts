@@ -7,6 +7,7 @@
 
 import { dateIn, type Page, type RowKey } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
+import { comesUp } from './comesup.ts';
 import { choreThings, runningChore, startedOn, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
 import { addDays } from './dates.ts';
 import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './dread.ts';
@@ -55,6 +56,7 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
       ...(dread.asked === null ? { asks: { kind: 'dread', id: dread.id } } : {}),
     };
   }
+  if (!comesUp(mine, 'card')) return null; // the clock and what I closed until today are mine to come back to
   const move = moveToday(moves, today);
   if (move) {
     return { label: 'A year has passed', title: 'Do I expect to move?', detail: `${saidWords(move, today)}.`, button: 'Say how it went', to: '/move', ...(move.asked === null ? { asks: { kind: 'move', id: move.id } } : {}) };

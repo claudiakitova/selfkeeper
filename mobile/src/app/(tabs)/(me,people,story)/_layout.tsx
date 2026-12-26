@@ -97,6 +97,7 @@ function Body() {
       <Stack.Screen name="kept" options={{ title: "What's kept, and privacy" }} />
       <Stack.Screen name="remembered" options={{ title: 'People I remember' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="comesup" options={{ title: 'What comes up by itself' }} />
       <Stack.Screen name="wanted" options={{ title: 'Places that keep coming up' }} />
       <Stack.Screen name="move" options={{ title: 'Do I expect to move?' }} />
       <Stack.Screen name="dread" options={{ title: 'What am I dreading?' }} />

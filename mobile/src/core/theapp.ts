@@ -215,6 +215,24 @@ const REMINDS = whole(
   '(?:(?:ты|можешь|можешь ли|умеешь|будешь|selfkeeper|приложение) )+(?:мне )?(?:(?:напоминать|напомнить|напоминаешь|напоминает)(?: (?:мне )?(?:о|об|про) (?:дн(?:е|ях|и|ень) рождени[яй]|дат\\p{L}*|годовщин\\p{L}*|праздник\\p{L}*))?|присылать уведомления|присылаешь уведомления)', '(?:есть|есть ли) (?:(?:тут|здесь) )?(?:напоминания|уведомления)',
 );
 
+/** "Stop asking me questions", "Don't show me memories", "What did I hide?": the page in Settings where that is chosen. */
+const STOP_IT = "(?:(?:please|can you|could you|will you|would you|can i|how do i|how can i|how to|i want (?:you )?to|let me) )*(?:stop|don't|dont|do not|never|no more|turn off|switch off|disable|hide|get rid of|(?:i )?(?:don't|dont|do not) (?:want|like|need)(?: (?:to (?:see|get|have)|you to|any more|any))?)";
+const DOING_IT = '(?: (?:ask|asking|show|showing|bring|bringing|suggest|suggesting|remind|reminding|send|sending|give|giving))?(?: me)?(?: (?:up|about|of|with|any|any more|all|all the|all these|the|my|these|those|so many|more|daily|old|your))*';
+const COMING_UP = '(?:questions?|memories|birthdays?|dates|suggestions|(?:people|someone|anyone|friends) to (?:write to|text|call)|one thing for today)';
+const FOR_GOOD = '(?: (?:up|anymore|any more|every day|all the time|again|please|at all|by itself|on me|on today|here))*';
+const STOP_UP = whole(
+  `${STOP_IT}${DOING_IT} ${COMING_UP}${FOR_GOOD}`,
+  `(?:please )?(?:stop|don't|dont|do not) (?:ask|asking) me(?: (?:anything|stuff|things|so much|so many things))?${FOR_GOOD}`,
+  // not "I don't want to call anyone": that is about me, not about the app
+  `(?:please )?(?:stop|don't|dont|do not) (?:suggest|suggesting|ask|asking|tell|telling|remind|reminding)(?: me)?(?: to)? (?:write|writing|text|texting|call|calling|message|messaging)(?: to)? (?:people|anyone|anybody|someone|friends|old friends)${FOR_GOOD}`,
+  '(?:пожалуйста )?(?:больше )?(?:не|хватит|перестань|прекрати)(?: (?:мне|меня))?(?: (?:надо|нужно|хочу))?(?: (?:задавай|задавать|спрашивай|спрашивать|показывай|показывать|видеть|предлагай|предлагать|напоминай|напоминать))+(?: (?:мне|меня|больше|мои|свои|эти))*(?: (?:вопросы|вопросов|воспоминания|даты|дни рождения|кому написать|писать (?:людям|друзьям|кому то)|ни о чем))?(?: больше)?',
+  '(?:как |можно )?(?:отключить|выключить|убрать|отключи|выключи|убери) (?:вопросы|воспоминания|даты|предложения(?: написать)?|подсказки)',
+);
+const HID = whole(
+  "(?:what|which (?:things|people|dates|memories|questions)|who|whom) (?:did i|have i|i|i've|ive) (?:hide|hidden|hid|take out|taken out|put away|turn off|turned off|switch off|switched off|mute|muted|remove|removed)(?: (?:here|so far|before|from (?:me|today|people)))?", '(?:show me |where (?:is|are) )?(?:everything|the things|things|what|all) (?:that )?(?:i|i\'ve|ive) (?:hid|hidden|took out|put away)',
+  "(?:where|how) (?:can|do) i (?:find|see|bring back|get back|unhide|restore) (?:what|the things|things|everything) (?:that )?i (?:hid|have hidden|took out)", 'что (?:я )?(?:скрыла?|спрятала?|убрала?|отключила?)(?: здесь)?', '(?:где|как вернуть) то что я (?:скрыла?|спрятала?|убрала?)', 'как вернуть (?:скрытое|спрятанное)',
+);
+
 const DELETE = whole(
   `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
   '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
@@ -384,6 +402,14 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       'Selfkeeper reads what I give it and searches and counts it when I ask, all on this phone. Under an answer it says where it comes from.',
       'Selfkeeper читает то, что я ему даю, а когда я спрашиваю, ищет и считает, всё на этом телефоне. Под ответом сказано, откуда он.',
       { open: 'kept' },
+    );
+  }
+  if (HID.test(q)) return answer('Everything I hid is on one page, with the way back.', 'Всё скрытое есть на одной странице, и там же его можно вернуть.', { open: 'comesup' });
+  if (STOP_UP.test(q)) {
+    return answer(
+      'I choose that in Settings, under What comes up by itself: memories, dates, people to write to, one thing for today and questions, each on or off.',
+      'Это выбирается в настройках, на странице «What comes up by itself»: воспоминания, даты, кому написать, одно дело на сегодня и вопросы. Каждое можно включить или выключить.',
+      { open: 'comesup' },
     );
   }
   if (DELETE.test(q)) {

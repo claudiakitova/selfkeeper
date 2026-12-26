@@ -1,0 +1,47 @@
+// Everything I hid, as one list with the way back (Settings, "What comes up by itself"): lines about me, people, memories, dates,
+// questions, what is on my list and what I let rest. Each is hidden where it stands, with the page's own button; here they are only
+// gathered. What was taken out of Something good, How I think and the list of countries has its own place there.
+//
+// Phone only: it reads what I typed on the phone (mine.ts), so there is no Python twin.
+
+import { ASKS, hiddenKey, hiddenSlots } from './about.ts';
+import { datesOff, daysOff, setDayOff } from './comesup.ts';
+import { when } from './dates.ts';
+import { mineKey, saidUnder, thingsOf, type Mine } from './mine.ts';
+import { isGone, isOff, isQuiet, offPeople, quietKept } from './people.ts';
+import { askKey, questionById, type AskLife } from './questions.ts';
+import { doneThemes, unmark } from './quiet.ts';
+import { notSuggested } from './silence.ts';
+
+/** One thing I hid: what it is, what was said about it, and what to keep so that it is back. */
+export type Hidden = { key: string; title: string; detail: string; back: [key: string, words: string | null][] };
+
+const byName = (a: Hidden, b: Hidden) => a.title.localeCompare(b.title);
+
+/** All of it, in the order the page has it. `asks` is for the words of a question; `plans` are the ones I took off (ahead-people.ts:
+ * offNow), which need my chats. */
+export function hiddenThings(mine: Mine, asks: AskLife, plans: readonly { id: string; title: string }[] = []): Hidden[] {
+  const names = (part: string) => saidUnder(mine, 'person:').flatMap(([rest]) => (rest.endsWith(`:${part}`) ? [rest.slice(0, -part.length - 1)] : []));
+  const people = [...new Set([...names('quiet'), ...names('off')])].filter((name) => !isGone(mine, name)).map((name): Hidden =>
+    isOff(mine, name)
+      ? { key: `off ${name}`, title: name, detail: 'Off People', back: offPeople(mine, name, false) }
+      : { key: `quiet ${name}`, title: name, detail: 'Doesn’t come up by itself', back: quietKept(mine, name, false) });
+  const letters = thingsOf(mine, 'letter').filter(({ id }) => notSuggested(mine, id) && !isGone(mine, id) && !isQuiet(mine, id)).map(({ id }): Hidden => ({
+    key: `letter ${id}`, title: `Writing to ${id}`, detail: 'Not suggested anymore', back: [[mineKey.part('letter', id, 'off'), null]],
+  }));
+  const questions = saidUnder(mine, askKey.never('')).map(([id]): Hidden => ({
+    key: `ask ${id}`, title: questionById(id, asks, mine)?.words ?? 'A question', detail: 'I’d rather not say', back: [[askKey.never(id), null]],
+  }));
+  return [
+    ...hiddenSlots(mine).map((slot): Hidden => ({ key: `about ${slot}`, title: ASKS[slot].title, detail: 'A line on Me', back: [[hiddenKey(slot), null]] })),
+    ...people.sort(byName),
+    ...letters.sort(byName),
+    ...plans.map(({ id, title }): Hidden => ({ key: `plan ${id}`, title, detail: 'A plan with no day yet', back: [[mineKey.part('noday', id, 'gone'), null], [mineKey.part('noday', id, 'back'), 'yes']] })),
+    ...daysOff(mine).map((day): Hidden => ({ key: `day ${day}`, title: when(day), detail: 'A memory', back: [setDayOff(day, false)] })),
+    ...datesOff(mine).map(([key, text]): Hidden => ({ key, title: text, detail: 'A date', back: [[key, null]] })),
+    ...questions,
+    ...thingsOf(mine, 'chore').filter(({ parts }) => parts.hidden && parts.text && !parts.done && !parts.gone && !parts.apart).map(({ id, parts }): Hidden => ({ key: `chore ${id}`, title: parts.text, detail: 'Still on my list', back: [[mineKey.part('chore', id, 'hidden'), null]] })),
+    ...doneThemes(mine).map(({ id, name }): Hidden => ({ key: `theme ${id}`, title: name, detail: 'I let it rest', back: unmark(id) })),
+    ...thingsOf(mine, 'place').filter(({ parts }) => parts.out).map(({ id }): Hidden => ({ key: `place ${id}`, title: id, detail: 'A place that keeps coming up', back: [[mineKey.part('place', id, 'out'), null]] })).sort(byName),
+  ];
+}

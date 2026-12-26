@@ -39,8 +39,8 @@ import {
   type Warm,
 } from '../../core/people.ts';
 import { maybeGone, namesKey } from '../../core/same.ts';
-import { notSuggested } from '../../core/silence.ts';
-import { keepOutLine } from '../../core/today.ts';
+import { hideWriting, notSuggested } from '../../core/silence.ts';
+import { addMonths, keepOutLine, STALE } from '../../core/today.ts';
 import { theirDaySaid } from '../../core/theirday.ts';
 import { DoneLine } from '../ahead/parts';
 import { CallButton } from '../Call';
@@ -397,9 +397,9 @@ function useMyPeople() {
 
 /** One of my people on People: name and line open their page; beside a guess, Keep makes them my choice. With large text it
  * is under the name, or "Grandpa" has no room and breaks. */
-export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void }) {
+export function MyPersonRow({ one, last, stacked, onAdded, onNo }: { one: OfMine; last: boolean; stacked: boolean; onAdded: (name: string) => void; onNo: (person: Person) => void }) {
   const { mine } = useLife();
-  const { add } = useMyPeople();
+  const { add, takeOff } = useMyPeople();
   const c = useColors();
   const { person, chosen } = one;
   const name = chatName(person);
@@ -428,20 +428,36 @@ export function MyPersonRow({ one, last, stacked, onAdded }: { one: OfMine; last
         {chosen ? <Icon name="chevron" size={14} color={c.faint} /> : null}
       </Pressable>
       {chosen ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Keep ${name} among my people`}
-          onPress={() => {
-            if (!firstTap()) return; // the list sorts itself anew under my finger
-            add(person.name);
-            onAdded(person.name);
-          }}
-          style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
-        >
-          <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-            Yes, mine
-          </T>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Keep ${name} among my people`}
+            onPress={() => {
+              if (!firstTap()) return; // the list sorts itself anew under my finger
+              add(person.name);
+              onAdded(person.name);
+            }}
+            style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+              Yes, mine
+            </T>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`No, ${name} isn’t one of my people`}
+            onPress={() => {
+              if (!firstTap()) return;
+              takeOff(person.name);
+              onNo(person);
+            }}
+            style={({ pressed }) => [styles.add, { backgroundColor: c.field, opacity: pressed ? 0.75 : 1 }]}
+          >
+            <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
+              No
+            </T>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -507,7 +523,7 @@ export function TheirWords({ words }: { words: Warm[] }) {
 }
 
 /** A row I can tick on and off, said as a checkbox: a box with a check mark when on, never told by color alone. */
-function Tick({ title, on, label, onPress, detail }: { title: string; on: boolean; label: string; onPress: () => void; detail?: string }) {
+export function Tick({ title, on, label, onPress, detail }: { title: string; on: boolean; label: string; onPress: () => void; detail?: string }) {
   const c = useColors();
   return (
     <Pressable
@@ -539,7 +555,7 @@ function Tick({ title, on, label, onPress, detail }: { title: string; on: boolea
  * and on People, says when the app guessed), keep them out of what the app brings up, and take them off People.
  */
 export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) {
-  const { mine, setMine } = useLife();
+  const { mine, setMine, today } = useLife();
   const { add, takeOff } = useMyPeople();
   const first = firstName(person);
   const guessed = ofMine.some((one) => one.person.name === person.name && !one.chosen);
@@ -585,7 +601,12 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
           />
         )}
       </Group>
-      {notSuggested(mine, person.name) && !gone && !quiet && !maybeGone(mine, person.name) ? <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), null)} /> : null}
+      {/* the smaller choice, for someone I haven't written to in a while: nobody else is suggested in the first place */}
+      {gone || quiet || maybeGone(mine, person.name) ? null : notSuggested(mine, person.name) ? (
+        <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), null)} />
+      ) : !person.group && person.last < addMonths(today, -STALE) ? (
+        <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => setMine(mineKey.part('letter', person.name, 'off'), today)} />
+      ) : null}
       <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />
     </View>
   );

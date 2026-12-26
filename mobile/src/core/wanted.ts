@@ -118,7 +118,7 @@ const threeMonths = (last: string) => Array.from({ length: MONTHS }, (_, i) => m
 
 /** What came up in the three months that end with `last`: the list, and the other places. Without where I lived or was then. */
 function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
-  const { life, towns } = at;
+  const { life } = at;
   const months = threeMonths(last);
   const all = new Map<string, Place>();
   for (const month of months)
@@ -170,7 +170,7 @@ export type Went = { top: Often; others: Often | null };
  * cases, or when it tells nothing: when I never went, or no more often than to the others. It reads all my years, so it stops after
  * each month. */
 export function* wentThere(at: Looked): Generator<void, Went | null> {
-  const { life, towns, mine } = at;
+  const { life, mine } = at;
   const months = [...life.months.keys(), ...(at.more ?? []).map(([month]) => month)].sort();
   const located = [...life.months.values()].filter(({ places, visited }) => places.length || visited.length).map(({ month }) => month).sort().pop();
   if (!located || !months.length) return null;

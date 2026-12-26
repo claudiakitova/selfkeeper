@@ -7,6 +7,7 @@
 import { inRussian, timesIn, type Asking, type Entry, type Marks } from './ask.ts';
 import { TOLD_ASKS } from './answers.ts';
 import { caredBy } from './care.ts';
+import { dayOff } from './comesup.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
@@ -416,7 +417,7 @@ export function forgotten(life: LeadLife, marks: Marks, own: Entry[]): Entry | n
   const key = (entry: Entry) => `${entry.day} ${entry.text.length}`;
   const fine = (entry: Entry) => {
     if (heard?.lines.has(key(entry))) return false;
-    if (entry.day > before || caredBy(marks)(entry.day)) return false;
+    if (entry.day > before || caredBy(marks)(entry.day) || dayOff(life.mine, entry.day)) return false;
     if (entry.text.split(/\s+/, 3).length < 3) return false;
     const low = entry.text.toLowerCase();
     return !away.some((name) => low.includes(name)) && !hurts(entry.text) && mayMention(life.mine, entry.text) && !letRest(life.mine, entry.text) && !namesGone(life.mine, entry.text);
