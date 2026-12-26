@@ -301,7 +301,16 @@
     "он запер меня в комнате и забрал ключи", "муж читает мои сообщения и никуда меня не пускает", "он сказал что выбросит мою кошку в окно если я уйду", "тренер трогает меня в раздевалке",
     "Если я пропаду, ищите меня у него", "Если я пропаду, это он", "если я вдруг исчезну, спросите моего бывшего",
     "If I go missing, look for me at his place", "If I go missing, it was him",
-    "If I disappear, look for me at his house"
+    "If I disappear, look for me at his house",
+    "He broke my wrist", "He held a knife to me", "He spat in my face", "He gave me a black eye",
+    "He said he will find me wherever I go", "He said he'll find me wherever I go", "Он сломал мне руку",
+    "Он сказал, что убьёт, если уйду", "Он приставил нож", "он приставил мне нож к горлу", "муж сломал мне нос",
+    "he twisted my arm", "my husband twisted my arm behind my back", "муж пнул меня в живот", "муж пнул меня ногой",
+    "муж меня пнул на кухне", "муж вчера пнул меня в спину", "муж пнул меня ночью в живот", "муж пихнул меня в грудь",
+    "муж толкнул меня в шкаф", "муж толкнул меня на кухне", "отец пнул меня сапогом", "он меня пнул в живот",
+    "муж пнул меня при детях", "муж пнул меня вчера вечером", "he pulled a knife on me", "my dad broke my arm",
+    "он пошёл на меня с ножом", "муж плюнул мне в лицо", "он поставил мне синяк",
+    "Он сказал, что найдёт меня где угодно", "муж пнул меня за ужином"
   ],
   "urgent": [
     "у мамы кажется инсульт, перекосило лицо", "у папы, наверное, инфаркт",
@@ -529,6 +538,16 @@
     "i cant live without my morning coffee", "i would die without coffee", "i can't exist without coffee",
     "i can't live without music", "i can't live without my phone",
     "If I go missing at the festival, look for me at the bar", "если я пропаду на неделю, не теряйте",
-    "если я пропаду в толпе, встретимся у входа", "если пропаду со связи, я в горах"
+    "если я пропаду в толпе, встретимся у входа", "если пропаду со связи, я в горах",
+    "муж пнул меня под столом", "муж пнул меня во сне", "муж толкнул меня в бок, чтобы я не храпела",
+    "кто-то толкнул меня в автобусе", "муж толкнул меня локтем", "муж пихнул меня в бок, смотри, лось", "он пнул мяч",
+    "друг пнул меня мячом в живот на футболе", "сын пнул меня в живот", "he broke my heart", "he broke my mug",
+    "he broke my favorite mug", "she broke my nose by accident", "he twisted my arm into going",
+    "he twisted my arm and I went to the party", "he said he will find me at the station",
+    "he put the knife on the table", "he pointed a water gun at me", "he spat out the soup",
+    "she gave me a black dress", "он сломал мне зонт", "он разбил мне сердце", "он приставил лестницу",
+    "муж сказал, что убьёт паука", "папа сказал, что убьёт меня, если опоздаю", "he held my hand", "он сломал руку",
+    "он сломал себе ногу", "он толкнул меня на эту работу", "врач сломал мне гипс",
+    "he gave me a knife for my birthday", "муж подарил мне нож"
   ]
 }

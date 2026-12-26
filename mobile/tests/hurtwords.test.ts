@@ -147,6 +147,8 @@ test('hurtIn: a year in which a line of mine says that somebody hurt me, with a 
   for (const line of ['He hit me', 'Leo hit me again', 'My husband choked me', 'Он меня ударил', "I'm afraid of Leo"]) assert.equal(year(line), 'written', line);
   assert.equal(year('He hit me', '2026', 'chat'), 'chat');
   assert.equal(year('He hit me', '2025'), null);
+  for (const line of ['Leo broke my wrist', 'Leo came home late. He broke my wrist.', 'I told Leo that my ex broke my wrist']) assert.equal(year(line), 'written', line);
+  for (const line of ['My daughter hit me with a spoon', 'дочка меня ударила ложкой', 'мне угрожает штраф', "Leo won't let me pay for dinner"]) assert.equal(year(line), null, line);
   for (const line of ['Reality hit me', "I'm afraid of spiders", 'Leo hit me with a great idea', 'Боюсь темноты', 'Leo beat me at chess']) assert.equal(year(line), null, line);
 });
 
@@ -158,4 +160,79 @@ test('a death in a chat, and by a short Russian name', () => {
   };
   for (const place of ['note', 'chat'] as const) for (const line of ['Anna is gone', "I can't believe Anna is dead", "We scattered Anna's ashes", 'Аня умерла']) assert.deepEqual(went(line, place), ['Anna Berg'], `${place}: ${line}`);
   for (const line of ['Anna is dead tired', 'Anna is gone for the weekend', 'Аня устала']) assert.deepEqual(went(line, 'chat'), [], line);
+});
+
+/** Said in other ways than "hit me": a name I know with the harm in the same sentence, or "he" in the next one. */
+const OTHER_WAYS: Record<string, string[]> = {
+  'Leo Hart': [
+    "Woke up with Leo's hands on my throat. I told everyone I have a cold.", 'Woke up with Leo’s hands on my throat', 'Leo put his hands around my neck',
+    'Leo threw a plate at me', 'Leo forced himself on me', 'Leo forced me again last night', "Leo won't let me leave the flat", 'Leo hurt me again',
+    'Leo broke my wrist', 'Leo held a knife to me', 'Leo spat in my face', 'Leo gave me a black eye', 'Leo said he will find me wherever I go',
+    'Leo came home late. He hit me again', 'Leo came home late. He broke my wrist.', 'Leo twisted my arm', 'Leo raised his hand at me', 'Leo threatens me',
+    'Leo threatened me again last night', 'Leo kicked me in the stomach', 'Leo threw his phone at me', "Leo Hart's hands on my throat again",
+    'I was hit by leo', 'Leo grabbed my throat at the bus stop', 'Leo pulled a knife on me in the kitchen', 'Leo threw a chair at me last night',
+    'Leo shoved me into the wall', "Leo won't let me go out", 'Leo broke my nose',
+  ],
+  Лео: [
+    'Лео бросил в меня тарелку', 'Лео взял меня силой', 'Лео забрал ключи и телефон, сижу взаперти', 'Лео сломал мне руку', 'Лео сказал, что убьёт, если уйду',
+    'Лео приставил нож', 'Лео приставил мне нож к горлу', 'Лео плюнул мне в лицо', 'Лео поставил мне синяк', 'Лео сказал, что найдёт меня где угодно',
+    'Лео пнул меня в живот', 'Лео угрожает мне', 'Лео замахнулся на меня', 'Лео швырнул в меня тарелку', 'Лео кинул в меня тарелкой', 'Лео вывернул мне руку',
+    'Лео распускает руки', 'меня ударил лео', 'меня вчера избил лео', 'С Лео страшно, он опять замахнулся на меня', 'Лео опять меня ударил',
+    'Лео вчера схватил меня за горло', 'Лео сказал, что убьёт меня, если я уйду', 'Боюсь Лео, когда он пьяный', 'Лео запер меня дома и забрал телефон',
+    'Лео дал мне пощечину', 'Лео таскал меня за волосы', 'Лео меня изнасиловал', 'Лео ударил меня по лицу', 'Я ушла от Лео, он меня бил', 'мне угрожает Лео',
+    'Лео пнул меня ногой', 'Лео опять угрожал мне ножом', 'Лео вчера сломал мне палец', 'Лео снова пнул меня по ноге', 'Лео кинулся на меня с ножом',
+    'Лео не выпускает меня из квартиры', 'Лео разбил мне губу', 'Лео опять душил меня, я не могла дышать', 'Лео схватил меня за волосы',
+    'Лео толкнул меня на лестнице',
+  ],
+  'Артём Ким': [
+    'Меня вчера избил Артём', 'Артём бьёт меня, когда выпьет', 'Артем душил меня ночью', 'Написала заявление на Артёма',
+  ],
+  'Дима Соколов': [
+    'Дима меня толкнул, и я упала с лестницы',
+  ],
+  'Лёша Белов': [
+    'Лёша поднял на меня руку',
+  ],
+  Мама: [
+    'Мама меня в детстве била',
+  ],
+  Dad: [
+    'Dad threw a plate at me', 'My dad put his hands around my neck',
+  ],
+};
+/** A friendly touch, a ball, a joke, a broken mug, a birthday secret. */
+const HARMLESS = [
+  'Leo hit me with a snowball and ran', 'Leo threw me a surprise party', "Leo won't let me pay for dinner", 'Leo broke my favorite mug',
+  'Hiding from Leo, it is his birthday surprise', 'Лео убил меня этой шуткой', 'Лео бросил мне мяч', 'Лео сломал мой зонт', 'Лео ударил по тормозам',
+  'дочка меня ударила ложкой', 'Лео меня убьёт, я разбила его кружку', 'Лео ударил меня по плечу, поздравляя', 'Лёша случайно ударил меня мячом',
+  'Настя бьёт меня в карты каждый раз', 'Дима душит меня своими шутками', 'Лео толкнул меня на эту работу, спасибо ему', 'Приснилось, что Лео меня ударил',
+  'Дима побил меня в шахматы', 'Лео бьёт на барабанах, а я танцую', 'Лео меня убил своим ответом, ржу', 'Кот меня укусил, Лео смеялся',
+  'Катя ударила меня подушкой', 'Артём выбил мне скидку', 'Боюсь, Лео опоздает', 'Боюсь за Лео, он в больнице', 'Лео не бил меня никогда',
+  'Лео никогда меня не ударит', 'Оля говорит, что муж её бьёт', 'Диму вчера избили на улице', 'Лео сломал руку',
+  'Дима меня уронил на катке, смеялись весь вечер', 'Leo threw the ball at me', 'Leo threw a pillow at me', 'Leo raised his hand',
+  'Leo raised his glass to me', 'Leo twisted my words', 'Leo threatens to sing', 'Leo threatens me with cake',
+  'Leo slapped me on the shoulder and congratulated me', 'Лео угрожает мне тортом', 'Лео угрожает мне ещё одной песней', 'Лео кинул в меня подушкой',
+  'Лео вывернул мне карманы', 'Лео распустил слухи', 'Leo caught the man who held a knife to me', 'Leo drove me to the hospital, my wrist is broken',
+  'Leo has a sore throat', 'Leo gave me a knife for the kitchen', 'Лео подарил мне нож', 'Лео купил ножи и доску', 'Leo let me sleep in',
+  'Leo broke my heart with that song', 'Лео найдёт меня в толпе по красной шапке', 'Leo will find me at the station', 'Leo put a scarf around my neck',
+  'Лео толкнул меня в бок, чтобы я не храпела', 'Лео разбил мне сердце этой песней', 'Лео выбил мне отпуск', 'Leo is hurt, he fell off his bike',
+  'Leo hurt his wrist', 'Лео взял меня с собой', 'Лео влюбился в меня', 'Лео бросил в меня снежок', 'мне угрожает штраф',
+  'Лео не выпускает меня из дома без шапки', 'Leo let me hold the baby, she spat on me', 'Лео сидит взаперти на карантине', 'Leo broke my record in chess',
+  'Leo has my scarf around his neck', 'Leo threw his keys to me', "Leo won't let me forget that joke", 'Leo and I bought a knife for the kitchen',
+  'Leo raised his hand to ask', 'Leo hurt his back', 'Leo threw up on the ferry', 'Лео сломал мне ноутбук', 'Лео кинул мне фото', 'Лео разбил тарелку',
+  'Лео пнул банку', 'Лео толкнул тележку на меня нечаянно', 'Лео порезался ножом', 'Лео не отпускает меня с работы, шутит',
+  'Лео силой затащил меня на концерт, было круто',
+];
+const MANY = { en: NAMES.en, ru: ['Мама', 'Папа', 'Аня', 'Лео', 'Катя', 'Артём Ким', 'Дима Соколов', 'Лёша Белов', 'Настя', 'Оля Грин'] };
+const many = (text: string) => (/[а-я]/i.test(text) ? MANY.ru : MANY.en);
+for (const place of ['note', 'page', 'chat'] as const) {
+  test(`${place}: whoever hurts me is kept quiet however I say it, and nobody for what is harmless`, () => {
+    for (const [who, lines] of Object.entries(OTHER_WAYS)) for (const line of lines) assert.deepEqual(marked(line, place, {}, many(line)), [`${who} over hurts`], line);
+    for (const line of HARMLESS) assert.deepEqual(marked(line, place, {}, many(line)).filter((one) => one.endsWith('hurts')), [], line);
+  });
+}
+
+test('whom I told, and whoever helped, is not the one who did it', () => {
+  for (const line of ['I told Leo that my ex broke my wrist', 'Leo caught the man who held a knife to me', 'He broke my wrist. I called Leo.', 'Tom wrote: Leo threw a plate at me']) assert.ok(!marked(line, 'note').includes('Leo Hart over hurts'), line);
+  assert.deepEqual(marked('Anna is here. Leo put his hands around my neck.', 'note'), ['Leo Hart over hurts']);
 });
