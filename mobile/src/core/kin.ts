@@ -110,6 +110,9 @@ const CLOSE_ONES: Record<string, string> = {
   fiancé: 'fiance fiancé жених жениха женихом невеста невесты невесту невестой', son: 'son сын сына сыну сыном сынок', daughter: 'daughter дочь дочери дочерью дочка дочки дочку',
   cousin: 'cousin', nephew: 'nephew племянник племянника', niece: 'niece племянница племянницу', 'best friend': 'friend друг друга подруга подругу подруги',
 };
+/** Whether a word is one of those: "husband", «мужа». */
+const CLOSE_WORDS = new Set(Object.values(CLOSE_ONES).join(' ').split(' '));
+export const isCloseWord = (word: string): boolean => CLOSE_WORDS.has(word);
 /** What my words about someone say they are ("my husband, since 2019"), with the forms of the word; null for anyone else, and for an ex. */
 export function closeOne(words: string): { role: string; forms: string[] } | null {
   const told = fold(words.split(/[,.;:(!?\n]/)[0].trim());
