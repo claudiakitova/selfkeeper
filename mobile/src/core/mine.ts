@@ -77,6 +77,7 @@ export const mineKey = {
  * - story: a story I named (`name`, `on`, and `not`, the days that aren't it)
  * - noday: a plan with no day yet (`offered`, `day`, or `gone` and `back`)
  * - letter: someone I wrote to after a long silence (`on`), or whom I don't want to be asked to write to (`off`, the day I said so)
+ * - toself: a letter to myself (`text`, written `on`, the day it `opens`, the day I had `seen` it)
  * - planned: a plan one of these pages wrote, once its day is over (the day Me `asked` whether it happened); `id` is the note's
  * - town: a town on my list of countries and towns, put right by me: `off`, `as` another name, `in` a country, `add` when I added it, `on`, the
  *   year or month I was first there; `id` is the town as my photos call it, or as I typed it
@@ -85,7 +86,7 @@ export const mineKey = {
  *   on a locked phone); `id` is a mark of the date (remind.ts)
  * `apart` on any of them: something hard, or about someone gone. It stays on its page, is not counted and never comes up.
  */
-export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'planned', 'town', 'land', 'remind'] as const;
+export const KINDS_OF_MINE = ['dread', 'wish', 'move', 'chore', 'place', 'theme', 'story', 'noday', 'letter', 'toself', 'planned', 'town', 'land', 'remind'] as const;
 export type KindOfMine = (typeof KINDS_OF_MINE)[number];
 
 /** What I said under a key, trimmed, or null. */

@@ -13,6 +13,7 @@ import { namesOf, rowsOf, type RowKey } from '../../core/ahead-me.ts';
 import { inCare } from '../../core/chapters.ts';
 import { setComesUp } from '../../core/comesup.ts';
 import { dreads } from '../../core/dread.ts';
+import { letters } from '../../core/letters.ts';
 import type { Note } from '../../core/life.ts';
 import { meCard, mePages, type MeCard } from '../../core/me-ahead.ts';
 import { mineKey } from '../../core/mine.ts';
@@ -31,12 +32,13 @@ import { useWaitingThings } from './waiting';
 import { useWanted } from './wanted';
 import { useApart, useAway, useHalfWritten, useParts } from './writing';
 
-const LOOKS: Record<RowKey, { icon: IconName; tint: Hue; to: '/dread' | '/wishes' | '/wanted' | '/move' | '/waiting' }> = {
+const LOOKS: Record<RowKey, { icon: IconName; tint: Hue; to: '/dread' | '/wishes' | '/wanted' | '/move' | '/waiting' | '/letters' }> = {
   dread: { icon: 'lock', tint: 'time', to: '/dread' },
   wishes: { icon: 'star', tint: 'book', to: '/wishes' },
   wanted: { icon: 'place', tint: 'place', to: '/wanted' },
   move: { icon: 'home', tint: 'trip', to: '/move' },
   waiting: { icon: 'check', tint: 'photo', to: '/waiting' },
+  letters: { icon: 'mail', tint: 'note', to: '/letters' },
 };
 
 export function AheadOfMe({ quiet, children }: { quiet: boolean; children?: ReactNode }) {
@@ -62,7 +64,7 @@ function Ahead({ children }: { children: ReactNode }) {
   const [skipped, setSkipped] = useState(0);
   const [all, setAll] = useState(false);
 
-  const mineNow = useMemo(() => ({ dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
+  const mineNow = useMemo(() => ({ letters: letters(mine, today, apart), dreads: dreads(mine, today, apart), wishes: wishes(mine, today, apart, away), moves: moves(mine, today) }), [mine, today, apart, away]);
   const card = meCard({ ...mineNow, chores, things, notes: everyNote, mine, today }, skipped);
   const pages = mePages({ ...mineNow, chores, places: places ? wantedLine(places, said) : null, born: myBirthYear(mine, notes), mine, today, half });
   const { rows, more } = rowsOf(pages, today, inCare(mine, today));

@@ -23,7 +23,7 @@ import { RemindMe, useReminderLine } from './remind';
 
 const ICON: Record<Kind, [IconName, Hue]> = {
   birthday: ['cake', 'calendar'], yearly: ['heart', 'mood'], since: ['heart', 'people'], friend: ['message', 'post'], days: ['star', 'trip'], trip: ['trip', 'trip'],
-  work: ['work', 'work'], home: ['home', 'home'], plan: ['note', 'note'], calendar: ['calendar', 'place'],
+  work: ['work', 'work'], home: ['home', 'home'], plan: ['note', 'note'], calendar: ['calendar', 'place'], letter: ['mail', 'note'],
 };
 const SIZE = 44;
 
@@ -96,7 +96,7 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
                 <RemindMe date={date} />
                 {date.plan ? (
                   <Button title="Change my plan" icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { id: date.note! } })} />
-                ) : (
+                ) : date.kind === 'letter' ? null : (
                   <Button title={date.day ? 'Plan something for this day' : 'Plan something for it'} icon="note" kind="outline" onPress={() => goTo({ pathname: '/note', params: { date: (date.day && date.day > today ? date.day : date.day ? today : date.month) ?? year } })} />
                 )}
                 {life ? <Where date={date} life={life} /> : null}
@@ -117,7 +117,8 @@ export function Dates({ dates: every, year, name, memories, before, isOff, onOff
 }
 
 /** The way to where a date comes from: the person, the trip, or the day itself. */
-function Where({ date: { person, trip, from }, life }: { date: Sure; life: Life }) {
+function Where({ date: { kind, person, trip, from }, life }: { date: Sure; life: Life }) {
+  if (kind === 'letter') return <Button title="My letters to myself" icon="mail" kind="quiet" onPress={() => goTo('/letters')} />;
   if (person) return <Button title={`My page about ${shortName({ name: person, group: false }, life.people)}`} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: person } })} />;
   if (trip) return <Button title="See that trip" icon="trip" kind="quiet" onPress={() => goTo({ pathname: '/trip/[id]', params: { id: trip } })} />;
   if (from) return <Button title="See that day" icon="calendar" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day: from } })} />;

@@ -11,6 +11,7 @@ import { comesUp } from './comesup.ts';
 import { choreThings, runningChore, startedOn, waitingLine, WAITING_INVITE, type Chore } from './chores.ts';
 import { addDays } from './dates.ts';
 import { askedToday, DREAD_INVITE, dreadInvite, dreadLine, type Dread } from './dread.ts';
+import { LETTERS_CALM, LETTERS_INVITE, lettersLine, unread, wroteWords, type Letter } from './letters.ts';
 import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { moveInvite, moveLine, moveToday, saidWords, type Move } from './move.ts';
@@ -36,10 +37,10 @@ export type MeCard = {
   hide?: Hide;
 };
 
-type Has = { dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; /** my own notes: a plan of these pages whose day is over is asked about once */ notes?: readonly Note[]; mine: Mine; today: string };
+type Has = { letters?: Letter[]; dreads: Dread[]; moves: Move[]; chores: Chore[]; /** what waits for a word from me, and a plan with no day yet; null while they are looked for */ things: OneThing[] | null; /** my own notes: a plan of these pages whose day is over is asked about once */ notes?: readonly Note[]; mine: Mine; today: string };
 
 /** The one card, or null. What I dreaded doesn't stand here in my words: whoever sits next to me sees this page too. */
-export function meCard({ dreads, moves, chores, things, notes = [], mine, today }: Has, skipped = 0): MeCard | null {
+export function meCard({ letters = [], dreads, moves, chores, things, notes = [], mine, today }: Has, skipped = 0): MeCard | null {
   const clock = runningChore(chores);
   // one that was forgotten doesn't keep the card: its row says since when it runs
   if (clock?.plain && startedOn(clock) >= addDays(today, -1)) return { label: 'The clock is running', title: clock.text, detail: '', button: 'Open it', to: '/waiting', params: { id: clock.id } };
@@ -55,6 +56,10 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
       params: { id: dread.id },
       ...(dread.asked === null ? { asks: { kind: 'dread', id: dread.id } } : {}),
     };
+  }
+  const letter = unread(letters).find(({ waits }) => waits);
+  if (letter) {
+    return { label: letter.opens === today ? 'Opened today' : `Opened on ${dateIn(letter.opens, today)}`, title: 'A letter from me is open', detail: `${wroteWords(letter, today)}.`, button: 'Read it', to: '/letters', params: { id: letter.id } };
   }
   if (!comesUp(mine, 'card')) return null; // the clock and what I closed until today are mine to come back to
   const move = moveToday(moves, today);
@@ -81,12 +86,13 @@ export function meCard({ dreads, moves, chores, things, notes = [], mine, today 
 /** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found
  * where it was yesterday. `places` are the ones I haven't decided about, in one line, or null. `half`: the pages where something of
  * mine is typed and not kept yet. */
-export function mePages({ dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things' | 'notes'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
+export function mePages({ letters = [], dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things' | 'notes'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
   const pages: Page[] = [
     { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes), invite: WISHES_INVITE, calm: WISHES_INVITE, used: wishes.length > 0 },
     { key: 'dread', title: 'What am I dreading?', short: 'what I dread', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
     { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE, calm: WAITING_INVITE, used: chores.length > 0 },
     { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today), calm: moveInvite(born, today), used: moves.length > 0 },
+    { key: 'letters', title: 'A letter to myself', short: 'a letter to myself', line: lettersLine(letters, today), invite: LETTERS_INVITE, calm: LETTERS_CALM, used: letters.length > 0 },
     { key: 'wanted', title: 'Places that keep coming up', short: 'places', line: places, invite: null, calm: 'Towns I searched for or wrote about', used: false },
   ];
   return half ? pages.map((page) => (half.has(page.key) ? { ...page, used: true } : page)) : pages;

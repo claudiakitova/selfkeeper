@@ -292,7 +292,7 @@ function stoppedHard({ life, files, mine, themes }: At, id: string, last: string
     if (mineThen.some(isHard) || [...(files.searches.get(key)?.keys() ?? [])].some(hardSaid)) return true;
   }
   // what I wrote down on the pages about what is ahead of me, and beside a day: "Mom's funeral" among my dreads is a line of mine too
-  for (const kind of ['dread', 'wish', 'chore'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
+  for (const kind of ['dread', 'wish', 'chore', 'toself'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
   if (saidUnder(mine, 'day:').some(([day, text]) => near(day) && isHard(text))) return true;
   // "duets with Dad": the last year of it names someone who has died or whom I keep out, or was with them, or tells itself why it stopped
   const year = addMonths(`${last.slice(0, 7)}-01`, -12);

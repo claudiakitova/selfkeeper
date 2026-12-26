@@ -658,7 +658,7 @@ function pageLines(mine: Mine): Line[] {
     if (day && A_DAY.test(day) && text.trim()) out.push({ day, text, chat: false, ...(fear ? { fear } : {}) });
   };
   for (const key of Object.keys(mine)) {
-    const page = /^(dread|wish|chore|story|day|chapter):(.+?)(?::(text|line|step|name))?$/su.exec(key);
+    const page = /^(dread|wish|chore|story|toself|day|chapter):(.+?)(?::(text|line|step|name))?$/su.exec(key);
     if (!page) continue;
     const [, kind, id, part] = page;
     if (kind === 'day') add(id, mine[key]);

@@ -21,11 +21,11 @@ import { saidItems } from './undated.ts';
 import { whenSaid } from './when.ts';
 
 /** The parts of the page, in its order. */
-export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'wish', 'chore', 'story', 'move', 'when', 'fix'] as const;
+export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'letters', 'wish', 'chore', 'story', 'move', 'when', 'fix'] as const;
 export type PartOfMine = (typeof PARTS)[number];
 export const PART_TITLES: Record<PartOfMine, string> = {
   notes: 'My notes and plans', days: 'A line about a day', answers: 'What I was asked, and answered', self: 'Notes to myself', people: 'About my people', about: 'About me', homes: 'Where I lived',
-  places: 'Countries and towns', times: 'Times of my life', dread: 'What I dreaded', wish: 'Big things I want', chore: 'On my list', story: 'Stories we tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
+  places: 'Countries and towns', times: 'Times of my life', dread: 'What I dreaded', letters: 'Letters to myself', wish: 'Big things I want', chore: 'On my list', story: 'Stories we tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
 };
 
 /** One thing I wrote. */
@@ -118,6 +118,12 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
     const closed = opens > today && !parts.how && parts.apart === undefined ? `Closed until ${when(opens)}` : null;
     const day = at(parts.day) || (opens ? addDays(opens, -1) : '');
     put('dread', id, parts.text, { more: [parts.how ?? '', parts.line ?? ''], under: closed ?? (day ? `For ${when(day)}` : wroteOn(at(parts.on))), at: day || at(parts.on), closed, instead: closed ? 'Something I dread' : null, key, gone, page: { to: '/dread', title: 'What am I dreading?' } });
+  }
+  for (const { id, parts, key, gone } of things('toself')) {
+    if (!parts.text) continue;
+    const opens = at(parts.opens);
+    const closed = opens > today && parts.apart === undefined ? `Closed until ${when(opens)}` : null;
+    put('letters', id, parts.text, { under: [wroteOn(at(parts.on)), closed ?? ''].filter(Boolean).join('. '), at: at(parts.on), closed, instead: closed ? 'A letter to myself' : null, key, gone, page: { to: '/letters', title: 'Letters to myself' } });
   }
   for (const { id, parts, key, gone } of things('wish')) {
     if (!parts.text) continue;

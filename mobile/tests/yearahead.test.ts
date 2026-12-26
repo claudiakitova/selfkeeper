@@ -21,14 +21,14 @@ const EN = [
   ['What I dread will go better', 'It went better than I wrote', '6/9', '6 of 9 times', 'dread'],
   ['An old friend will write back', 'The same day, if I write first', '8/14', '8 of 14 times', 'silence'],
   ['Some of my wishes will come true', '“A garden of my own”, “See the northern lights” and 5 more', '3/5', 'about 3 of 5 in two years', 'wishes'],
-  ['12 dates are sure', 'Grandpa turns 94 on June 18', '', '', 'ahead'],
+  ['13 dates are sure', 'Grandpa turns 94 on June 18', '', '', 'ahead'],
 ];
 const RU = [
   ['Скорее всего, впереди поездка: Лиссабон', 'Это место повторялось в ноябре, декабре и январе. Такие места становились поездкой за полгода.', '4/5', 'примерно 4 раза из 5', 'wanted'],
   ['То, что меня пугает, пройдёт лучше', 'Выходило лучше, чем мне казалось', '6/9', '6 раз из 9', 'dread'],
   ['Давний друг ответит', 'В тот же день, если первое сообщение моё', '8/14', '8 раз из 14', 'silence'],
   ['Часть моих желаний сбудется', '«A garden of my own», «See the northern lights» и ещё 5', '3/5', 'примерно 3 из 5 за два года', 'wishes'],
-  ['12 дат я уже знаю', '18 июня день рождения: дедушка, 94 года', '', '', 'ahead'],
+  ['13 дат я уже знаю', '18 июня день рождения: дедушка, 94 года', '', '', 'ahead'],
 ];
 
 test('the prediction, however I ask for it, has nothing about how many messages', async () => {

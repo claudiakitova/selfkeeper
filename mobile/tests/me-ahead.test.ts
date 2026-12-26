@@ -32,7 +32,7 @@ test('day one: no card, one row with something to write, and one that names the 
   const { card, rows } = me({});
   assert.equal(card(), null);
   assert.equal(rows.rows.length, 1);
-  assert.equal(rows.more.length, 3);
+  assert.equal(rows.more.length, 4);
 });
 
 test('one card, in its order: the clock, what opened, the answer of a year ago, a chore', () => {
