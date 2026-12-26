@@ -4,7 +4,8 @@
 //
 // Some plans the app writes down for me with one tap: "Mom said yes" (noday.ts), "Pick it up again" (quiet.ts), the month of a trip
 // (wanted.ts). When their time is over nobody knows whether it happened, so they are no part of my story. Me asks once, on the first
-// day I see it: yes makes an ordinary note of it, no takes it out.
+// day I see it: yes makes an ordinary note of it, no takes it out. Once I wrote something into such a plan, or moved it to a day that is
+// over, it is a note of mine like any other: it stays in my story, and no page deletes it or writes over it.
 //
 // Phone-only.
 
@@ -36,7 +37,24 @@ export function toCome(note: Dated, today: string): boolean {
   return byPage(note) || (keptOn(note.id) ?? now).slice(0, now.length) < now;
 }
 
-const isOver = (note: Dated, today: string): boolean => byPage(note) && note.date < today.slice(0, note.date.length);
+/** Whether such a plan has words of mine in it. */
+const withMyWords = (note: Note): boolean => !!note.own || !!note.note.trim();
+/** A plan of these pages as I save it in the note's own page. */
+export function savedByMe(was: Note | undefined, next: Note, today: string): Note {
+  if (!was || !byPage(was)) return next;
+  const over = next.date < today.slice(0, next.date.length) || next.date === today;
+  return was.own || next.title !== was.title || next.note !== was.note || over ? { ...next, own: true } : next;
+}
+/** A page takes its plan back, or writes a new one in its place: what I wrote into the old one stays, as a note like any other. Null when
+ * there is nothing of mine in it. */
+export function keptAsMine(notes: readonly Note[], planId: string, id: string): Note | null {
+  const plan = notes.find((note) => note.id === planId);
+  if (!plan || !byPage(plan) || !withMyWords(plan)) return null;
+  const { own: _, ...note } = plan;
+  return { ...note, id };
+}
+
+const isOver = (note: Note, today: string): boolean => byPage(note) && !withMyWords(note) && note.date < today.slice(0, note.date.length);
 /** My notes without the plans of these pages whose time is over. The same list when there are none. */
 export const lived = (notes: Note[], today: string): Note[] => (notes.some((note) => isOver(note, today)) ? notes.filter((note) => !isOver(note, today)) : notes);
 

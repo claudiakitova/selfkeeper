@@ -20,7 +20,8 @@ export type PhotoRecord = {
  * fromFile: it came from a my_events.csv in a download. Changing or deleting it on the phone leaves the file as it is:
  * the phone keeps a note of its own that stands `instead` of the file's (the file note's noteKey), and `removed` when
  * I deleted it, so the file's note stops showing. */
-export type Note = { id: string; date: string; title: string; note: string; fromFile?: boolean; instead?: string; removed?: boolean };
+/** `own`: a plan one of the pages wrote down for me, since I put words of mine in it (planned.ts). */
+export type Note = { id: string; date: string; title: string; note: string; fromFile?: boolean; instead?: string; removed?: boolean; own?: true };
 
 /** What tells one note of a file from another: its date, title and text. */
 export function noteKey(note: Pick<Note, 'date' | 'title' | 'note'>): string {

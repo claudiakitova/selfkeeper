@@ -7,7 +7,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { plans } from '../src/core/moments.ts';
 import { storyOf } from '../src/core/own.ts';
-import { byPage, keptOn, lived, noDayId, plannedFor, toCome } from '../src/core/planned.ts';
+import { byPage, didItHappen, keptAsMine, keptOn, lived, noDayId, plannedFor, savedByMe, toCome } from '../src/core/planned.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { memories, memoryWords } from '../src/core/thisday.ts';
@@ -58,6 +58,41 @@ test('a plan these pages wrote is never told as something that happened', () => 
   assert.deepEqual([noDayId(EXHIBITION), noDayId(TALLINN)], ['2026-11-24:exhibition:Mom', null]);
   assert.deepEqual([EXHIBITION, TALLINN, note('theme:cello:2027-01-10', '2027-01-10', 'The cello again')].map(byPage), [true, true, true]);
   assert.equal(byPage(note('shifted:Mom:2026', '2026', 'x')), false, 'a change I kept did happen');
+});
+
+test('a plan with words of mine in it is a note of mine like any other', () => {
+  const today = '2027-01-20';
+  const shows = (note: Note, on: string) => lived([note], on).length === 1;
+  const saved = (change: Partial<Note>, was = TALLINN) => savedByMe(was, { ...was, ...change }, today);
+  // my words, another title, a day that is over: it stays when its time is over, and Me doesn't ask about it
+  for (const change of [{ note: 'The ferry leaves at eight' }, { title: 'Tallinn with Leo' }, { date: '2027-01-18' }, { date: today }]) {
+    const mine = saved(change);
+    assert.equal(mine.own, true, JSON.stringify(change));
+    assert.ok(shows(mine, '2027-06-01'), JSON.stringify(change));
+    assert.equal(didItHappen([mine], {}, '2027-03-01', () => true), null);
+  }
+  assert.ok(shows({ ...TALLINN, note: 'Kept before there was a mark for it' }, '2027-06-01'));
+  // only another day to come: it is still the page's plan, and the page asks whether it happened
+  const moved = saved({ date: '2027-02-12' });
+  assert.deepEqual(moved, { ...TALLINN, date: '2027-02-12' });
+  assert.deepEqual([shows(moved, '2027-02-12'), shows(moved, '2027-02-13')], [true, false]);
+  assert.equal(didItHappen([moved], {}, '2027-02-13', () => true)?.id, TALLINN.id);
+  // once mine it stays mine, and until its day it is still a plan
+  assert.equal(savedByMe(saved({ title: 'Tallinn with Leo' }), { ...TALLINN, title: 'Tallinn with Leo', date: '2027-03' }, today).own, true);
+  assert.equal(toCome(saved({ note: 'The ferry leaves at eight' }), '2027-02-10'), true);
+  // any other note is saved as it is
+  const dentist = note(idOn(2027, 1, 5), '2027-01-09', 'Dentist');
+  assert.deepEqual(savedByMe(dentist, { ...dentist, note: 'At nine' }, today), { ...dentist, note: 'At nine' });
+  assert.deepEqual(savedByMe(undefined, dentist, today), dentist);
+});
+
+test('a page that takes its plan back, or plans the same again, keeps what I wrote into it', () => {
+  const mine: Note = { ...TALLINN, note: 'The ferry leaves at eight', own: true };
+  const kept = keptAsMine([EXHIBITION, mine], TALLINN.id, 'new');
+  assert.deepEqual(kept, { ...TALLINN, note: 'The ferry leaves at eight', id: 'new' });
+  assert.equal(byPage(kept!), false);
+  assert.equal(keptAsMine([EXHIBITION, TALLINN], TALLINN.id, 'new'), null, 'nothing of mine in it');
+  assert.equal(keptAsMine([EXHIBITION], TALLINN.id, 'new'), null);
 });
 
 test('in words', () => {

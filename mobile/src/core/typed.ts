@@ -122,6 +122,7 @@ export function typedFrom(text: string): Typed | null {
     const note: Note = { id: words(one.id), date: words(one.date), title: words(one.title), note: words(one.note) };
     if (words(one.instead)) note.instead = words(one.instead);
     if (one.removed === true) note.removed = true;
+    if (one.own === true) note.own = true;
     return note.title || note.note || note.removed ? [note] : [];
   });
   const homes = (Array.isArray(data.homes) ? data.homes : []).flatMap((one: unknown): Home[] => {

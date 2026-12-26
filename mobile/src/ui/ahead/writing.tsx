@@ -11,13 +11,15 @@ import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react
 import { apartIn, awayIn, dateIn, inDanger, inHurt, nextDay, partsOf, weekday, type Apart, type Field, type Part, type RowKey } from '../../core/ahead-me.ts';
 import { urgent } from '../../core/danger.ts';
 import { addDays } from '../../core/dates.ts';
+import type { Note } from '../../core/life.ts';
 import { mineKey, type KindOfMine } from '../../core/mine.ts';
+import { keptAsMine } from '../../core/planned.ts';
 import { MONTH_CHOICES } from '../../core/when.ts';
 import { Help } from '../ask/Help';
 import { langOf } from '../ask/say';
 import { goTo } from '../go';
 import { Button, Card, Group, Icon, Label, Row, T } from '../kit';
-import { useLife } from '../LifeContext';
+import { newId, useLife } from '../LifeContext';
 import { Choice, Choices } from '../me/parts';
 import { useLeftTyped, useTyping } from '../me/typing';
 import { Problem } from '../story/when';
@@ -305,6 +307,16 @@ export function ShowAll({ all, shown, every, words, onChange }: { all: number; s
 }
 /** How many of a list show at first: `first`, and as far as the last one that `must`. */
 export const upTo = <One,>(list: One[], first: number, must: (one: One) => boolean): number => Math.max(first, list.reduce((far, one, i) => (must(one) ? i + 1 : far), 0));
+
+/** Writes a page's plan among my notes, and takes it back. What I wrote into it stays, as a note of mine like any other. */
+export function usePlanNote(): { write: (plan: Note) => void; takeBack: (id: string) => void } {
+  const { everyNote, saveNote, deleteNote } = useLife();
+  const keep = (id: string) => {
+    const mine = keptAsMine(everyNote, id, newId());
+    if (mine) saveNote(mine);
+  };
+  return { write: (plan) => (keep(plan.id), saveNote(plan)), takeBack: (id) => (keep(id), deleteNote(id)) };
+}
 
 /** Removes my own words. A page can have many such buttons, so a screen reader hears which one this is. */
 export function RemoveIt({ what, onPress }: { what: string; onPress: () => void }) {

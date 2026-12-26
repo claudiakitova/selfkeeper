@@ -13,6 +13,7 @@ import { daysTaken, eveningsFree, nextDays, offerWords, saidWhen, weekdayName, t
 import { shortName } from '../../../core/person.ts';
 import { dateLabel } from '../../../core/today.ts';
 import { BackRow, DoneLine, Said } from '../../../ui/ahead/parts';
+import { usePlanNote } from '../../../ui/ahead/writing';
 import { openMessages, sendLine, useCalendar, usePeopleAhead } from '../../../ui/ahead/waiting';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Chip, Group, Screen, T } from '../../../ui/kit';
@@ -80,7 +81,8 @@ export default function NoDayYet() {
 }
 
 function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: NoDay[]; onOff: () => void }) {
-  const { setMine, saveNote, deleteNote, notes } = useLife();
+  const { setMine, notes } = useLife();
+  const note = usePlanNote();
   const { today } = read;
   const who = shortName({ name: plan.name, group: false }, read.life.people);
   const part = (name: 'offered' | 'day') => mineKey.part('noday', plan.id, name);
@@ -88,11 +90,11 @@ function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: No
   const { offered, agreed } = plan;
 
   const agree = (day: string) => {
-    saveNote({ id: noteId, date: day, title: plan.title, note: '' });
+    note.write({ id: noteId, date: day, title: plan.title, note: '' });
     setMine(part('day'), day);
   };
   const undo = () => {
-    deleteNote(noteId);
+    note.takeBack(noteId);
     setMine(part('day'), null);
   };
 

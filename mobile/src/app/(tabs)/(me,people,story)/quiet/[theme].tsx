@@ -14,6 +14,7 @@ import { inSentence, themeOf } from '../../../../core/themes.ts';
 import { Bars } from '../../../../ui/ahead/bars';
 import { useQuiet } from '../../../../ui/ahead/looking';
 import { BackRow, DoneLine, HowOften, RemovedRow, Said } from '../../../../ui/ahead/parts';
+import { usePlanNote } from '../../../../ui/ahead/writing';
 import { Button, Card, Group, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Choice, Choices, Section } from '../../../../ui/me/parts';
@@ -47,18 +48,19 @@ export default function QuietPage() {
 }
 
 function Quiet({ one, back, count }: { one: QuietTheme; back: string | null; count: ReturnType<typeof useQuiet>['back'] }) {
-  const { life, mine, today, setMine, saveNote, deleteNote } = useLife();
+  const { life, mine, today, setMine } = useLife();
+  const plan = usePlanNote();
   const [asking, setAsking] = useState(false);
   const { theme, bars, last, until } = one;
   const { state, day } = markOf(mine, one, today);
   const pick = (on: string) => {
     const { marks, note } = pickUp(theme, on);
     for (const [key, words] of marks) setMine(key, words);
-    saveNote(note);
+    plan.write(note);
     setAsking(false);
   };
   const undo = () => {
-    if (day) deleteNote(planId(theme.id, day));
+    if (day) plan.takeBack(planId(theme.id, day));
     for (const [key, words] of unmark(theme.id)) setMine(key, words);
   };
   return (

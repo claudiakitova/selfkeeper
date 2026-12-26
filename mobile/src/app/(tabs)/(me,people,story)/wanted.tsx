@@ -11,14 +11,15 @@ import { thingsOf } from '../../../core/mine.ts';
 import { beenThere, cameWords, lines, othersWords, planId, planMonths, planNote, wentWords, type Decided, type WantedPlace } from '../../../core/wanted.ts';
 import { BackRow, DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
 import { useWanted } from '../../../ui/ahead/wanted.ts';
-import { InPlace, ShowAll, Small, useParts } from '../../../ui/ahead/writing';
+import { InPlace, ShowAll, Small, useParts, usePlanNote } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 
 export default function WantedPage() {
-  const { mine, today, saveNote, deleteNote } = useLife();
+  const { mine, today } = useLife();
+  const note = usePlanNote();
   const { at, places, went, said } = useWanted(true);
   const { put, takeOut } = useParts('place');
   const [open, setOpen] = useState<string | null | undefined>(undefined); // undefined: the first one I haven't said anything about
@@ -32,7 +33,7 @@ export default function WantedPage() {
   if (!places || !at) return <Screen padTop={false}>{null}</Screen>;
 
   const undo = (name: string) => {
-    if (said(name)?.kind === 'plan') deleteNote(planId(name));
+    if (said(name)?.kind === 'plan') note.takeBack(planId(name));
     put(name, [['plan', null], ['dream', null], ['out', null]]);
     setOut(out.filter((one) => one !== name));
     setOpen(name);
@@ -62,7 +63,7 @@ export default function WantedPage() {
         been={beenThere(at, one.name)}
         said={said(one.name)}
         onPlan={(month) => {
-          saveNote(planNote(one.name, month));
+          note.write(planNote(one.name, month));
           put(one.name, [['plan', month], ['dream', null]]);
           setOpen(one.name);
         }}

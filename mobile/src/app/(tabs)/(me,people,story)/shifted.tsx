@@ -116,7 +116,7 @@ function Change({ shift }: { shift: Shift }) {
           </View>
         ) : null}
       </Card>
-      {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (deleteNote(note.id), setJust(false))} /> : null}
+      {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (setTook(kept.title === note.title && kept.note === note.note ? null : kept), deleteNote(note.id), setJust(false))} /> : null}
       {took && !kept ? <DoneLine title={`I removed it from my ${last}.`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
     </>
   );

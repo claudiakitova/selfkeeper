@@ -38,6 +38,9 @@ const file = (from: Typed = typed) => typedFile(from, ownRecords(from.mine, askL
 test('what I typed comes back from its file to the letter', () => {
   assert.deepEqual(typedFrom(file()), typed);
   assert.equal(typedName(TODAY), 'what-i-typed-2026-12-24.html');
+  // a plan one of the pages wrote, with words of mine in it (planned.ts)
+  const plan: Note = { ...note('place-Lisbon', '2027-05-14', 'A trip to Lisbon', 'The small hotel by the river'), own: true };
+  assert.deepEqual(typedFrom(file({ mine: {}, notes: [plan], homes: [] }))?.notes, [plan]);
   // also when an editor or a mail program changed the ends of its lines, or put a mark in front
   assert.deepEqual(typedFrom(`\uFEFF${file().replace(/\n/g, '\r\n')}`), typed);
 });
