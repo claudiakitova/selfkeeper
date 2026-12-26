@@ -23,7 +23,7 @@ import { aboutFirstLast } from './firstlast.ts';
 import { goesOnFrom } from './followup.ts';
 import { hadBirthday } from './hadbirthday.ts';
 import { onTrip } from './ontrip.ts';
-import { aboutFuture, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } from './future.ts';
+import { aboutFuture, asksForecast, elsewhere, nextTrip, yearMeant, type Soon, type ToCome } from './future.ts';
 import { ageThen, myBirthYear, NOT_YET, titlesOf } from './known.ts';
 import { aboutGifts } from './gifts.ts';
 import { lived, toCome as planToCome } from './planned.ts';
@@ -1200,6 +1200,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   };
   const aged = AGE_ASKED.test(meant) ? await ageWhen(meant, at, marks, myBirthYear(at), async () => lead(await answer(at.found, meant, undefined, Infinity, 30, at.today, marks), meant, at, marks)) : null;
   if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
+  if (asksForecast(meant, at.today)) await at.pages?.reckon();
   // the note is called what I typed, not by the names in my chats
   const reply = daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? aboutMyCountries(meant, at.countries) ?? aboutMyCountries(question, at.countries) ?? homeNow(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? hadBirthday(meant, at, person, (name) => marks.gone.has(name) || outOfTouch(marks, name) || maybeGone(at.mine, name)) ?? aboutOccasions(meant, at, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutGifts(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? ageFromBirth(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply) return { meant, matches: { kind: 'nothing' }, reply: withHoliday(meant, reply, at.found, (entry) => phrase(entry, ru.isCyrillic(meant)), (entry) => !inCare(at.mine, entry.day) && !careHidden(marks, meant, at.today)?.(entry)) };

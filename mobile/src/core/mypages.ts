@@ -26,7 +26,7 @@ import { heldBack, inMyNotes, lookFor, storiesOf, tellings, timesOf, timesWords,
 import { silenceWords } from './silence.ts';
 import type { ChatEnds } from './today.ts';
 import { townIndex, townsIn } from './townwords.ts';
-import { decided, sampleSearches, wantedPlaces, type WantedPlace } from './wanted.ts';
+import { decided, sampleSearches, wantedPlaces, wentThere, type Looked, type WantedPlace, type Went } from './wanted.ts';
 import { cameTrue, cameTrueWords, happened, wanted, wishes, type Wish } from './wishes.ts';
 import * as ru from './words.ts';
 
@@ -48,18 +48,28 @@ export type MyPages = {
   /** who waits for a word from me after a long silence: the same one as on People */
   silent: () => OneThing | null;
   /** the times I wrote first after a long silence, as that page counts them; null while there are too few */
-  wroteFirst: () => { words: string; all: number; sameDay: number } | null;
+  wroteFirst: () => { words: string; all: number; sameDay: number; later: number } | null;
+  /** how often I went to a place that kept coming up (wanted.ts), and null while there are too few of them. It reads all my years:
+   * `reckon` does that a little at a time, before a question that needs it */
+  went: () => Went | null;
+  reckon: () => Promise<void>;
   /** the year I was born, if I said it */
   born: () => number | null;
 };
 export type Given = Around & { notes: Note[]; reminders?: readonly WaitingReminder[]; towns?: Towns | null; ends?: ChatEnds; sample?: boolean; day: string };
+
+const SLICE = 12; // milliseconds of work at a time, so that nothing I tap waits for it
+let rested = 0;
+const rest = (): Promise<number> => new Promise((done) => setTimeout(() => done(Date.now()), 0));
 
 export function myPages({ life, files, mine, today, notes, reminders = [], towns = null, ends = null, sample = false, day }: Given): MyPages {
   const apart = apartIn({ life, files, mine, today });
   const away = awayIn({ life, files, mine, today });
   const once = <T,>(make: () => T) => { let had: { is: T } | null = null; return () => (had ??= { is: make() }).is; };
   const kept = new Map<string, Times>();
-  const coming = once(() => (life && towns ? wantedPlaces({ life, towns, mine, today, more: sample ? sampleSearches(today) : [] }) : null));
+  const looked = life && towns ? { life, towns, mine, today, more: sample ? sampleSearches(today) : [] } : null;
+  const coming = once(() => looked && wantedPlaces(looked));
+  let went: { is: Went | null } | null = looked ? null : { is: null };
   return {
     wishes: once(() => wishes(mine, today, apart, away)),
     dreads: once(() => dreads(mine, today, apart)),
@@ -86,8 +96,23 @@ export function myPages({ life, files, mine, today, notes, reminders = [], towns
     wroteFirst: once(() => {
       const times = life && timesNow(readPeople({ life, files, mine, ends, today, sample }));
       const said = times && silenceWords(times, today);
-      return said ? { words: said.words, all: times.times.length, sameDay: times.sameDay } : null;
+      return said ? { words: said.words, all: times.times.length, sameDay: times.sameDay, later: times.later } : null;
     }),
+    went: () => {
+      if (went) return went.is;
+      const steps = wentThere(looked as Looked);
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      return (went = { is: step.value }).is;
+    },
+    reckon: async () => {
+      if (went) return;
+      const steps = wentThere(looked as Looked);
+      for (let step = steps.next(); ; step = steps.next()) {
+        if (step.done) return void (went ??= { is: step.value });
+        if (Date.now() - rested > SLICE) rested = await rest();
+      }
+    },
     born: once(() => myBirthYear(mine, notes)),
   };
 }

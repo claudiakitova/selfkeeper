@@ -209,7 +209,7 @@ function AskPage() {
       const undated = first.kind === 'answer' && first.titles ? [] : undatedFor(files, question, langOf(question) === 'ru', today, mine);
       // a guess about my year ahead: the phone's own AI may say it better, checked against the plain sentence, which is
       // one tap below; without the AI, or when it says anything else, the plain one is the answer (core/lively.ts)
-      if (first.kind === 'answer' && first.from === 'guess' && (await modelStatus()) === 'ready') {
+      if (first.kind === 'answer' && first.from === 'guess' && !first.forecast && (await modelStatus()) === 'ready') {
         show({ writing: true });
         const better = await lively(first.say, writeOnPhone);
         const said = better ? { ...first, say: better, full: first.say, worded: true as const } : first;
@@ -338,7 +338,7 @@ function AskPage() {
       const all = langOf(lastAsked.question) === 'ru' ? toTryInRussian(tries, leadLife?.toCome ? futureQuestions(leadLife.toCome(), true) : []) : tries;
       return all.filter((one) => !done.has(one));
     }
-    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), today, asked.map((one) => one.question));
+    if (lastAsked && first?.kind === 'answer' && first.from === 'guess' && leadLife?.toCome) return afterGuess(lastAsked.question, leadLife.toCome(), today, asked.map((one) => one.question), Boolean(first.forecast));
     if (!lastAsked || first?.kind === 'held' || first?.kind === 'help' || first?.kind === 'unknown' || (first?.kind === 'answer' && first.sure)) return [];
     return followUps(found, lastAsked, marks, today);
   }, [found, lastAsked, marks, leadLife, today, asked, tries]);

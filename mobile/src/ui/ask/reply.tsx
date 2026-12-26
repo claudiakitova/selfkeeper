@@ -16,6 +16,7 @@ import { goTo } from '../go';
 import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { ForecastCard } from './forecast';
 import { Lines } from './lines';
 import { NotRight } from './notright';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
@@ -65,6 +66,14 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           {note ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => write({ title: note, asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) })} /> : null}
         </Card>
         {!kept && !written && reply.rest.length ? <Near entries={reply.rest} lang={lang} /> : null}
+      </>
+    );
+  }
+  if (reply.forecast) {
+    return (
+      <>
+        <ForecastCard forecast={reply.forecast} to={pageOf} />
+        <NotRight reply={reply} lang={lang} />
       </>
     );
   }

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { staysWords } from '../core/me.ts';
 import { byWait } from '../core/sources.ts';
+import { Share } from './ahead/parts';
 import { android } from './device';
 import { Button, Icon, type IconName, IconTile, MadeUp, T, Thumb } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
@@ -194,23 +195,6 @@ function Asked() {
         from="from my moods and what I wrote"
       />
     </>
-  );
-}
-
-/** A count as small dots, the times it came true filled, and the same in words beside them. */
-function Share({ yes, of, words }: { yes: number; of: number; words: string }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, paddingTop: 3 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {Array.from({ length: of }, (_, i) => (
-          <View key={i} style={[styles.share, { backgroundColor: i < yes ? c.accent : c.line }]} />
-        ))}
-      </View>
-      <T kind="tiny" soft>
-        {words}
-      </T>
-    </View>
   );
 }
 
@@ -663,7 +647,6 @@ const styles = StyleSheet.create({
   line: { borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12, gap: 1 },
   mine: { alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 18, borderCurve: 'continuous', borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 },
   its: { alignSelf: 'flex-start', maxWidth: '92%', borderWidth: 1, borderRadius: 18, borderCurve: 'continuous', borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10, gap: 3 },
-  share: { width: 10, height: 10, borderRadius: 5 },
   dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
   pip: { height: 8, borderRadius: 4 },
   // as tall as the Next button, so the dots stay put on the last page, where there's no button
