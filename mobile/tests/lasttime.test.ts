@@ -72,7 +72,7 @@ test('a year of the made-up life: how each date went last time, in her own words
     ['Three years since I started at Lumen Studio', '“First day at Lumen. Everyone was kind.”'],
     ['Grandpa turns 94', '2023: “Grandpa turned 90 today. Four generations around one table.”'],
     ['Five years since Lisbon and Cascais', '“Same city, one year later”'],
-    ['2,000 days since I moved in with Leo', '“The flat near the park.”'],
+    ['2,000 days since I moved in with Leo', '“The apartment near the park.”'],
     ['Two years since I started a pottery class', '“Mondays after work, with Sofia.”'],
   ]);
 });

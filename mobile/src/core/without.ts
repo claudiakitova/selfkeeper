@@ -27,7 +27,7 @@ export const SERVICES: Service[] = [
   { id: 'signal', name: 'Signal', kinds: ['Signal chats'] },
   { id: 'snapchat', name: 'Snapchat', kinds: ['Snapchat chats'] },
   { id: 'tiktok', name: 'TikTok', kinds: ['TikTok posts', 'TikTok comments', 'TikTok chats', 'searches on TikTok'] },
-  { id: 'texts', name: 'Text messages', kinds: ['text messages'] },
+  { id: 'texts', name: 'Messages', kinds: ['text messages'] },
   { id: 'calls', name: 'Calls', kinds: [CALLS] },
   { id: 'x', name: 'X', kinds: ['X posts', 'retweets left out'] },
   { id: 'linkedin', name: 'LinkedIn', kinds: ['LinkedIn positions'] },

@@ -272,7 +272,7 @@ test('what someone said about something, and whose words they are', async () => 
   ]) assert.equal(said(await irene(question)), none, question);
   assert.match(said(await irene('What did Anna write about in 2022?')), /^Anna Berg wrote to me on \p{L}+ \d+, 2022/u);
   // about Leo, and not to him
-  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The flat near the park.');
+  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The apartment near the park.');
   assert.equal(said(await irene('What did I write about work?')), 'On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
   assert.match(said(await irene('Tell me about Leo')), /^Leo and I have written 1,321 messages here since March 2021/u); // who he is to me
   assert.equal(said(await irene('What did people say about Leo?')), 'Nothing here says so.');

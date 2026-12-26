@@ -137,7 +137,7 @@ const SAID: [question: string, first: string][] = [
   ['What did Grandpa write to me?', 'Grandpa wrote to me on Jun 4, 2025: “I found your old drawings”'],
   ['что писал дедушка?', 'Grandpa, 4 июня 2025: «I found your old drawings»'],
   ['What are we?', "I don't know yet. Nothing here says so."],
-  ['Когда я переехала к Лео?', '1 апреля 2022, из моей заметки: «Moved in with Leo: The flat near the park».'],
+  ['Когда я переехала к Лео?', '1 апреля 2022, из моей заметки: «Moved in with Leo: The apartment near the park».'],
   ['когда меня повысили?', "11 июня 2024, мои слова: «Promotion! Still can't believe it»"],
 ];
 

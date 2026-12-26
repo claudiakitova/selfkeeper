@@ -52,7 +52,7 @@ const say = (reply: Reply) => (reply.kind === 'answer' ? reply.say : reply.kind 
 const NOTHING = '? Nothing here says so.';
 const NOT_YET = '? That hasn’t happened yet. Nothing here can tell.';
 const BACK_UP = 'Last time, in June 2024, the first month was one of my best. July was low, and by August I was back up.';
-const MOVE = '“Moved in with Leo: The flat near the park.” The next day: “Boxes everywhere. We wanted a home with room for both our desks.”';
+const MOVE = '“Moved in with Leo: The apartment near the park.” The next day: “Boxes everywhere. We wanted a home with room for both our desks.”';
 
 test('a new job: how the last one went, by my moods, with my own lines from it', async () => {
   const ask = irene();
@@ -116,7 +116,7 @@ test('a move, a pet and a class: what I wrote then', async () => {
   assert.equal(say(await ask('scared to move, how did it go last time')), `Last time, on Apr 1, 2022, I wrote: ${MOVE}`);
   assert.equal(say(await ask('was moving stressful')), `On Apr 1, 2022 I wrote: ${MOVE}`);
   assert.equal(say(await ask('How did the first week with Pixel go?')), 'On Mar 9, 2024 I wrote: “Brought Pixel home. She hid under the sofa for three hours.” The next day: “Meet Pixel. She owns us now.”');
-  assert.match(say(await ask('Как пройдёт переезд?')), /^В прошлый раз, 1 апреля 2022, мои слова: «Moved in with Leo: The flat near the park»\. На следующий день: «Boxes everywhere\./u);
+  assert.match(say(await ask('Как пройдёт переезд?')), /^В прошлый раз, 1 апреля 2022, мои слова: «Moved in with Leo: The apartment near the park»\. На следующий день: «Boxes everywhere\./u);
   assert.match(say(await ask('Будет ли тяжело переехать?')), /^Этого пока не узнать\. В прошлый раз, 1 апреля 2022/u);
   for (const question of ['What should I expect from a new cat?', 'new cat - what should i expect?']) assert.equal(say(await ask(question)), 'Last time, on Mar 9, 2024, I wrote: “Brought Pixel home. She hid under the sofa for three hours.” The next day: “Meet Pixel. She owns us now.”', question);
   assert.match(say(await ask('How did my pottery class go?')), /^On Oct 6, 2025 I wrote: “Started a pottery class/u);

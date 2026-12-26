@@ -28,7 +28,7 @@ export const servicesIn = (files: FileLife): { service: Service; has: string }[]
 
 /** Where a chat is, in words: "WhatsApp and Telegram". */
 export function chatIn(files: FileLife, name: string): string {
-  const where = SERVICES.filter(({ kinds }) => kinds.some((what) => isChats(what) && files.held.get(what)?.people.has(name))).map((service) => (service.id === 'facebook' ? 'Messenger' : service.id === 'texts' ? 'text messages' : service.name));
+  const where = SERVICES.filter(({ kinds }) => kinds.some((what) => isChats(what) && files.held.get(what)?.people.has(name))).map((service) => (service.id === 'facebook' ? 'Messenger' : service.id === 'texts' ? 'Messages app' : service.name));
   return joined(where);
 }
 

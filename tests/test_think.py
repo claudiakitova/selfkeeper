@@ -58,12 +58,12 @@ class Think(unittest.TestCase):
 
     def test_a_reason_goes_to_the_nearest_choice_only(self):
         mind = think.thinking([
-            entry("2022-04-01", "my note", "Moved in with Leo: The flat near the park."),
+            entry("2022-04-01", "my note", "Moved in with Leo: The apartment near the park."),
             entry("2022-04-02", "Facebook post", "Boxes everywhere. We wanted a home with room for both our desks."),
             entry("2022-04", "my note", "Started pottery class"),
         ])
         why = {choice["text"]: [quote["text"] for quote in choice["why"]] for choice in mind["choices"]}
-        self.assertEqual(why["Moved in with Leo: The flat near the park."], ["We wanted a home with room for both our desks."])
+        self.assertEqual(why["Moved in with Leo: The apartment near the park."], ["We wanted a home with room for both our desks."])
         self.assertEqual(why["Started pottery class"], [])  # the reason for the move isn't the reason for the class
 
     def test_what_matters_needs_more_than_one_line(self):
