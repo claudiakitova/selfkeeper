@@ -118,6 +118,8 @@ export type LeadLife = {
   toldHomes?: ToldHome[];
   /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
   over?: (day: string, text: string) => boolean;
+  /** whether a line of mine says that they died; `alive` is a day they were still here */
+  died?: (who: string, alive: string) => boolean;
   /** the countries I lived in and went to, counted as My life so far does (countries.ts) */
   /** a question with my data's own name for a place, instead of the one I gave it on my list (been.ts) */
   placed?: (question: string) => string;
@@ -132,7 +134,7 @@ export type LeadLife = {
 export type From = 'note' | 'diary' | 'post' | 'mine' | 'chats' | 'counted' | 'trips' | 'calendar' | 'contacts' | 'work' | 'photos' | 'data' | 'moods' | 'guess' | 'app';
 
 /** The pages an answer can open. */
-export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story' | 'dread' | 'wishes' | 'waiting' | 'move' | 'wanted' | 'told' | 'comesup' | 'silence' | 'wrote' | 'out' | 'letters';
+export type Page = 'ahead' | 'kept' | 'more' | 'settings' | 'hard' | 'well' | 'story' | 'dread' | 'wishes' | 'waiting' | 'move' | 'wanted' | 'told' | 'comesup' | 'silence' | 'wrote' | 'out' | 'letters' | 'someone';
 
 /** A line someone wrote me, with who and when: the day they wrote, or the day I answered, marked so (theirday.ts). */
 export type Quote = TheirDay & { who: string; said: string };

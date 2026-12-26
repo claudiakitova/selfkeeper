@@ -11,6 +11,7 @@ import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } fr
 import { whatChanged } from './changed.ts';
 import { isOver, sureDates, yearComing, type Ahead as InCalendar, type Known } from './coming.ts';
 import { asMyData } from './been.ts';
+import { isByHand, noChatWith } from './byhand.ts';
 import { inCare } from './chapters.ts';
 import { aboutMyCountries, countriesOf, withHome } from './countries.ts';
 import { danger, tells } from './danger.ts';
@@ -58,7 +59,7 @@ import { maybeGone, SAME } from './same.ts';
 import { oldNames } from './people.ts';
 import { firstOf } from './names.ts';
 import { aboutOccasions } from './occasions.ts';
-import { lostBy, wroteTheyDied } from './over.ts';
+import { lostBy, over, wroteTheyDied } from './over.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
@@ -234,6 +235,7 @@ export function lifeToAsk({ life, files, notes, mine, today, name, records: all,
     countryOf: life.countryOf,
     toldHomes: homes,
     over: (day, text) => isOver(known, day, text),
+    died: (who, alive) => over(life, files, mine).died([who], alive),
     pairs,
     theirs: wroteToMe(pairs, files.said),
     toThem: () => (toThem ??= wroteToThem(pairs, files.said)),
@@ -733,6 +735,10 @@ export async function firstAnswer(question: string, at: LeadLife, before?: strin
   const mine = someoneElses(question, first.reply, at) ? { ...first, matches: { kind: 'nothing' as const }, reply: { kind: 'unknown' as const, why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: first.reply.kind === 'answer' ? first.reply.lines : [], sure: true as const } } : first;
   const seen = lastSeen(question, first.reply, at);
   if (seen) return { ...first, reply: seen };
+  const named = at.people.some(isByHand) ? about(question, at).person : null;
+  const hand = named ? at.people.find(({ name }) => name === named) : undefined;
+  const none = hand && noChatWith(question, hand, first.reply);
+  if (none) return { ...first, reply: none };
   const answered = onceMore(question, mine.reply.kind === 'unknown' ? ((await byOldName(mine.meant, at)) ?? mine) : mine, at);
   if (answered.reply.kind === 'unknown' && !answered.reply.sure && /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u.test(answered.reply.why) && (await isInCare(question, at, before))) return { ...answered, reply: { ...answered.reply, why: CARE_IS_IN[ru.isCyrillic(question) ? 'ru' : 'en'], sure: true } };
   return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
@@ -1173,7 +1179,7 @@ function unlessAsked(at: LeadLife, question: string): LeadLife {
   return { ...at, coming: (from, until) => withoutParted(coming(from, until), at.people, gone) };
 }
 async function answerTo(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
-  const marks = { ...marksOf(at.mine), cut: at.cut, missing: (russian: boolean) => elsewhere(at, russian) };
+  const marks = { ...marksOf(at.mine), cut: at.cut, died: at.died, missing: (russian: boolean) => elsewhere(at, russian) };
   // a friend whose last words with me were a quarrel (lastwords.ts) is no best friend, however many messages we have; and the next
   // birthdays leave them out, and so do the dates ahead, unless the question names them
   const parted = () => at.people.filter(({ name, group }) => !group && at.parted?.(name)).map(({ name }) => name);

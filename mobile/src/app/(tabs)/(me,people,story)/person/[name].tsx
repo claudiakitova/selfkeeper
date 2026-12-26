@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
 import { records, type Entry } from '../../../../core/ask.ts';
+import { isByHand, wordsAbout } from '../../../../core/byhand.ts';
 import type { Life, Note } from '../../../../core/life.ts';
 import type { FileLife } from '../../../../core/readers.ts';
 import { modelStatus } from '../../../../../modules/on-device-model';
@@ -67,6 +68,7 @@ import { whereWeStopped } from '../../../../core/silence.ts';
 import { endWith, personNamed } from '../../../../core/today.ts';
 import { pairs, type Pair } from '../../../../core/twin.ts';
 import { birthdayNote } from '../../../../core/writedown.ts';
+import { DoneLine } from '../../../../ui/ahead/parts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
@@ -101,10 +103,11 @@ function keep<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): V
 
 export default function PersonPage() {
   const { name: asked, words: wordsFirst, number: numberFirst } = useLocalSearchParams<{ name: string; words?: string; number?: string }>();
-  const { life, files, ends, notes, mine, today } = useLife();
+  const { life, files, ends, notes, mine, setMine, today } = useLife();
   // a name I joined to another one opens the page of the name I kept
   const name = asked ? keptName(mine, asked) : asked;
   const [shown, setShown] = useState(FIRST);
+  const [takenOut, setTakenOut] = useState<{ first: string; words: [key: string, words: string][] } | null>(null); // someone I added by hand, with the way back
   const c = useColors();
   const { width, fontScale } = useWindowDimensions();
   const stacked = isStacked(width, fontScale);
@@ -162,6 +165,14 @@ export default function PersonPage() {
     return () => clearTimeout(handle);
   }, [life, files, notes, person]);
 
+  if (takenOut && !person) {
+    return (
+      <Screen padTop={false}>
+        <DoneLine title={`${takenOut.first} is taken out`} detail="With what I wrote on this page. A birthday I kept stays among my dates." onUndo={() => (takenOut.words.forEach(([key, words]) => setMine(key, words)), setTakenOut(null))} />
+        <Button title="Back to People" icon="people" onPress={() => (router.canGoBack() ? router.back() : router.replace('/people'))} />
+      </Screen>
+    );
+  }
   if (!life || !person) {
     return (
       <Screen padTop={false}>
@@ -178,6 +189,7 @@ export default function PersonPage() {
 
   const title = chatName(person);
   const first = firstName(person);
+  const hand = isByHand(person); // no chat here: the page has only what I say on it
   const button = draftButton(person, end, writes);
   // newest first: the line I wrote yesterday is on top, not under twenty years of notes
   const ready =
@@ -220,6 +232,11 @@ export default function PersonPage() {
           {person.group ? (
             <T kind="small" soft>
               A group chat
+            </T>
+          ) : null}
+          {hand ? (
+            <T kind="small" soft>
+              No chat here, I added this name by hand
             </T>
           ) : null}
         </View>
@@ -299,6 +316,7 @@ export default function PersonPage() {
       <View>
         <OtherNames key={`names:${person.name}`} person={person} />
         <Combined key={`same:${person.name}`} person={person} />
+        {hand ? <QuietLink title={`Take ${first} out`} label={`Take out ${first}, whom I added by hand`} onPress={() => { const words = wordsAbout(mine, person.name); setTakenOut({ first, words }); words.forEach(([key]) => setMine(key, null)); }} /> : null}
         {files.people.has(person.name) ? <QuietLink title={person.group ? 'Take this chat out' : 'Take our chats out'} label={`Take out ${person.group ? 'this chat' : `my chats with ${first}`}`} onPress={() => goTo({ pathname: '/out', params: { chat: person.name } })} /> : null}
       </View>
       <Died key={`died:${person.name}`} person={person} />

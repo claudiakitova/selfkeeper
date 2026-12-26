@@ -788,6 +788,7 @@ export function withMaybeGone(mine: Mine, life: Life): Mine {
 /** What tells two names apart when I'm asked if they are one person: "1,122 messages, 2021 to 2025, on WhatsApp" ("in
  * 2024" for one year). `where` is chatWhere, empty when nothing says where the chat was. */
 export function sameLine(person: Pick<Person, 'messages' | 'first' | 'last'>, where = ''): string {
+  if (!person.last) return 'Added by hand, no chat here';
   const from = person.first.slice(0, 4);
   const until = person.last.slice(0, 4);
   return `${count(person.messages, 'message')}, ${from === until ? `in ${from}` : `${from} to ${until}`}${where ? `, ${where}` : ''}`;

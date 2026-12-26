@@ -469,8 +469,8 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine =
 /** The card at the top of a living person's page, in sentences: the last thing we said, and how we met. Parts the life
  * doesn't have are null and left out. */
 export type BeforeCall = {
-  /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that */
-  last: string;
+  /** "Last time, Aug 21, 2025", or "We last wrote on Aug 28, 2025." when my last answer is older than that; null for someone without a chat */
+  last: string | null;
   /** "From Aug 21, 2025:", over the words when they are older than our last message; null when they are from it */
   before: string | null;
   /** "Anna wrote: Happy birthday!!" */
@@ -499,7 +499,7 @@ export function beforeCall(
   if (final && final.day >= person.last && (!latest || latest.day < final.day)) {
     return { last: `Last time, ${when(final.day)}`, before: null, theirs: final.mine ? null : `${first} wrote: ${final.text}`, mine: final.mine ? `I wrote: ${final.text}` : null, met: metLine };
   }
-  if (!latest) return { last: `We last wrote on ${when(person.last)}.`, before: null, theirs: null, mine: null, met: metLine };
+  if (!latest) return { last: person.last ? `We last wrote on ${when(person.last)}.` : null, before: null, theirs: null, mine: null, met: metLine };
   const same = latest.day >= person.last;
   return {
     last: same ? `Last time, ${when(latest.day)}` : `We last wrote on ${when(person.last)}.`,

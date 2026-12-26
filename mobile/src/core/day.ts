@@ -180,7 +180,7 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
     for (const list of [m.diary, m.posts, m.calendar, m.did, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
-  for (const person of life.people) if (!person.group) days.add(person.first);
+  for (const person of life.people) if (!person.group && person.first) days.add(person.first);
   for (const [day, , , , wrote] of files.replies) {
     days.add(day);
     if (wrote) days.add(wrote);

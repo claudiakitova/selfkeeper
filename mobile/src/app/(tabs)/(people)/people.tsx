@@ -34,6 +34,11 @@ import { SameCard } from '../../../ui/people/same';
 import { SectionHeading, TitleHeading } from '../../../ui/person';
 import { useColors } from '../../../ui/theme';
 
+/** For someone who never wrote here: a page about them that I begin myself. */
+const AddByHand = ({ name }: { name?: string }) => (
+  <Button title={name ? `Add ${name}` : 'Add someone by hand'} icon="plus" kind="quiet" onPress={() => goTo({ pathname: '/someone', params: name ? { name } : {} })} />
+);
+
 export default function People() {
   const { life, files, ends, today, mine, setMine, phone } = useLife();
   const c = useColors();
@@ -99,6 +104,7 @@ export default function People() {
             </T>
             {phone.offersShortcut ? <Button title="Bring my messages" icon="message" onPress={() => goTo({ pathname: '/shortcuts', params: { what: 'messages' } })} /> : null}
             <Button title={phone.offersShortcut ? 'WhatsApp and others' : 'Add my chats'} icon={phone.offersShortcut ? undefined : 'download'} kind={phone.offersShortcut ? 'quiet' : 'primary'} onPress={() => goTo({ pathname: '/more', params: { first: 'whatsapp' } })} />
+            <AddByHand />
           </View>
         </Card>
       </Screen>
@@ -258,6 +264,8 @@ export default function People() {
           {searching ? `No one I wrote to is called "${query.trim()}".` : 'Only group chats so far.'}
         </T>
       )}
+
+      {searching ? (shown.length || found.groups.length ? null : <AddByHand name={query.trim()} />) : <AddByHand />}
 
       {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : shown.length > FIRST_PEOPLE ? <Button title="Show fewer" kind="plain" onPress={() => setOpenFor(null)} /> : null}
 

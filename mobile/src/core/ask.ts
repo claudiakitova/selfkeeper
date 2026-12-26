@@ -2138,11 +2138,12 @@ export function summary(found: Entry[], given: string, today?: string, marks: Ma
   // the computer's.
   const asked = new Set(names.flatMap((each) => [...each]));
   const people = marks.gone.size || marks.maybe?.size
-    ? { leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
+    ? { out: [...marks.gone.keys(), ...(marks.maybe ?? [])].filter((name) => !asked.has(name)), leftOut: (name: string) => (marks.gone.has(name) || !!marks.maybe?.has(name)) && !asked.has(name), lost: (name: string) => marks.gone.has(name) || !!marks.maybe?.has(name), gone: (name: string) => goneSaid(marks, name) }
     : {};
   const hidden = careHidden(marks, question, today);
   if (hidden) Object.assign(people, { hidden });
   if (marks.cut) Object.assign(people, { cut: marks.cut, missing: marks.missing });
+  if (marks.died) Object.assign(people, { died: marks.died });
   const day = (today ?? todayHere()).slice(0, 10);
   const russian = inRussian(question);
   const own: string[] = [];
@@ -2332,6 +2333,8 @@ export type Marks = {
   care: Set<string>;
   /** the ones a line of mine says have died, which I marked nowhere (over.ts): a guess, so nothing is said of it, and they are only left out of lists */
   maybe?: Set<string>;
+  /** no mark of mine either: whether a line of mine says that somebody died who has no chat here, by a name in a birthday; `alive` is a day they were still here */
+  died?: (who: string, alive: string) => boolean;
   /** no mark of mine: whether my copy of the chat with someone ended while we still wrote (today.ts: cutOff) */
   cut?: (name: string) => boolean;
   /** nor this: my chats that go on in a file that isn't here, in a sentence, or "" (future.ts: elsewhere) */
@@ -2485,7 +2488,7 @@ export function fitting(found: Entry[], question: string, chars = Infinity, limi
 export function examples(life: Pick<Life, 'people' | 'trips' | 'years'>, first?: string, found: Entry[] = [], marks: Marks = NO_MARKS): string[] {
   const out: string[] = [];
   const cared = caredBy(marks);
-  const person = life.people.find((p) => !p.group && !outOfTouch(marks, p.name) && !cared(p.first));
+  const person = life.people.find((p) => !p.group && !!p.first && !outOfTouch(marks, p.name) && !cared(p.first));
   // `first` is a question chosen for a life: offered only when the line that answers it is not in a time in care
   const answersIn = (question: string) => rank(found, question, 1)[0]?.day ?? '';
   if (first && !(marks.care.size && cared(answersIn(first)))) out.push(first);

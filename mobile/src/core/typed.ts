@@ -89,6 +89,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
     part('People', [
       ...of(OWN_KINDS.who).filter((entry) => entry.text.startsWith('Who ')).map((entry) => line('', entry.text)),
       ...[...marksOf(mine).gone.values()].map((words) => line('', words)),
+      ...person(':by-hand').flatMap(([one]) => (mine[`person:${one}:is`]?.trim() ? [] : [line('Added by hand', one)])),
       ...person(':phone').map(([one, words]) => line(`${one}, phone`, words)),
     ]),
     part('Notes to myself', saidUnder(mine, 'self:').map(([, words]) => line('', words))),

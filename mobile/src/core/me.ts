@@ -51,7 +51,7 @@ export type Figure = { n: string; what: string };
 /** The three numbers My life so far starts with: photos, messages and countries when this life has them, else the next ones. */
 export function topNumbers(life: Life | null, countries: number): Figure[] {
   if (!life) return [];
-  const people = life.people.filter((p) => !p.group).length;
+  const people = life.people.filter((p) => !p.group && p.messages > 0).length;
   const all: [number, string, string][] = [
     [life.photos, 'photo', 'photos'],
     [life.messages, 'message', 'messages'],
@@ -148,7 +148,7 @@ export function chatName(person: Pick<Person, 'name' | 'group'>): string {
 export function personRowLine(person: Pick<Person, 'last'>, who: string | null = null, gone = false): string {
   if (who) return who;
   if (gone) return '';
-  return `Last in ${when(person.last.slice(0, 7))}`;
+  return person.last ? `Last in ${when(person.last.slice(0, 7))}` : 'Added by hand';
 }
 
 /**

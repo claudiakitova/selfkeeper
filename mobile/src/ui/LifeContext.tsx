@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 
+import { lifeWithByHand } from '../core/byhand.ts';
 import { localDay } from '../core/dates.ts';
 import { fixesText, withFixes } from '../core/fixes.ts';
 import { leaveFrom, leaveText, outs, without } from '../core/without.ts';
@@ -748,10 +749,12 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   // the towns I said were never my home and the trips that were none, as one text, so that other words of mine don't build my life again
   const notSo = useMemo(() => JSON.stringify({ homes: saidUnder(words, mineKey.notSo('home', '')).map(([town]) => town), trips: saidUnder(words, mineKey.notSo('trip', '')).map(([day]) => day) }), [words]);
-  const life = useMemo(
+  const built = useMemo(
     () => (towns && settings.source ? buildLife(photos, livedNotes, homes, towns, fileLife, JSON.parse(notSo) as NotSo) : null),
     [towns, settings.source, photos, livedNotes, homes, fileLife, notSo],
   );
+  // whoever I added by hand is there for every page and every rule about people; the same life again until somebody is added or taken out
+  const life = useMemo(() => built && lifeWithByHand(built, hideJoined(words, joinsText)), [built, words, joinsText]);
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);
     const all = withEx(shown);

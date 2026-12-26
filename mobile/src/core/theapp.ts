@@ -209,6 +209,11 @@ const ADD_DATE = whole(
   "(?:(?:how|where) (?:do|can|could|to|should)(?: (?:i|we))?|can i|i want to) ?(?:add|enter|put in|put|write down|write|save|set|type in|type|note down)(?: (?:a|an|the|my|our|another|new|more|someone's|somebody's|people's|\\p{L}+'s))* (?:birthdays?|anniversar(?:y|ies)|dates?)(?: (?:to|in|on|into) .+)?",
   '(?:(?:как|где|куда|можно|можно ли|хочу) )?(?:мне )?(?:добавить|записать|внести|вписать|указать)(?: (?:чей то|свой|мой|еще один))? (?:день рождения|дни рождения|дату|даты|годовщину)(?: \\p{L}+)?',
 );
+/** "How do I add a person?", "Can I add my grandma by hand?": somebody who has no chat here. */
+const ADD_PERSON = whole(
+  "(?:(?:how|where) (?:do|can|could|to|should)(?: (?:i|we))?|can i|i want to) ?(?:add|enter|put in|put|write down|type in) (?:(?:a|an|another|new|more|my|the) )*(?:persons?|people|someone|somebody|contacts?|friends?|names?|grand(?:ma|pa|mother|father)|mom|dad|mother|father|neighbou?rs?)(?: (?:by hand|manually|myself|here|to (?:people|selfkeeper|this app|the app|the list)|without a chat|who (?:isn't|is not|isnt) here|who never wrote(?: to me)?))*",
+  '(?:(?:как|где|куда|можно|можно ли|хочу) )?(?:мне )?(?:добавить|вписать|внести|записать) (?:(?:еще|одного|нового|новую|свою|своего|мою|моего) )*(?:человека|людей|кого то|друга|подругу|бабушку|дедушку|маму|папу|соседа|соседку|имя|контакт)(?: (?:вручную|самой|самому|сюда|без переписки|которого здесь нет|которой здесь нет))*',
+);
 /** Reminded of a date, not to do something ("remind me to call Leo" is a plan), and not of what was ("about our trip"). */
 const OF_DATES = "(?:about|of|on|before|when|for) (?:.+ )?(?:birthdays?|dates?|anniversary|anniversaries|events?|holidays?|appointments?|something|things?|anything)(?: .+)?";
 /** "Can you remind me?", "Do you send notifications?" */
@@ -492,6 +497,13 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
     );
   }
   const year = today ? `My ${yearComing(today)}` : 'the page of my year';
+  if (ADD_PERSON.test(q)) {
+    return answer(
+      'With "Add someone by hand" at the end of People. It takes a name, and who they are to me; a birthday and a phone number go on their page. Whoever I have a chat with here is in People already.',
+      'Кнопкой «Add someone by hand» в конце страницы People. Нужно имя и, если хочется, кем этот человек мне приходится; день рождения и телефон записываются на его странице. Те, с кем есть переписка, уже там.',
+      { open: 'someone' },
+    );
+  }
   if (ADD_DATE.test(q)) {
     return answer(
       `With "Add a birthday" at the end of ${year}, or on that person's page. The ones in my Contacts and my calendar come in by themselves once those are turned on.`,

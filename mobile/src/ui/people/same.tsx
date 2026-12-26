@@ -12,6 +12,7 @@ import { inCare } from '../../core/chapters.ts';
 import { sameOff, setSameOff } from '../../core/comesup.ts';
 import { wayBack } from '../../core/mine.ts';
 import { count, joined, when } from '../../core/dates.ts';
+import { isByHand, renamingByHand } from '../../core/byhand.ts';
 import type { Life, Person } from '../../core/life.ts';
 import { chatName, findPeople } from '../../core/me.ts';
 import { NEW_NAME_TYPING } from '../../core/people.ts';
@@ -122,6 +123,7 @@ function Messages({ person }: { person: Person }) {
 export function ChangeName({ life, person }: { life: Life; person: Person }) {
   const { mine, setMine } = useLife();
   const here = person.name;
+  const hand = isByHand(person);
   const shown = chatName(person);
   const field = useFieldTyping(NEW_NAME_TYPING, `newname:${here}`, shown);
   const [taken, setTaken] = useState<Person | null>(null);
@@ -138,7 +140,7 @@ export function ChangeName({ life, person }: { life: Life; person: Person }) {
     setOther(false);
     if (has) return setTaken(has);
     field.finish(shown);
-    if (to !== here) write(renaming(mine, here, to), to);
+    if (to !== here) write(hand ? renamingByHand(mine, here, to) : renaming(mine, here, to), to);
   };
   const cancel = () => {
     setTaken(null);
@@ -178,7 +180,7 @@ export function ChangeName({ life, person }: { life: Life; person: Person }) {
     return (
       <View style={{ gap: 8 }}>
         <T kind="small" soft>
-          {other ? 'A name that nobody else in my chats has, so I can tell them apart:' : 'The new name shows everywhere in Selfkeeper. In my chats nothing changes.'}
+          {other ? 'A name that nobody else in my chats has, so I can tell them apart:' : `The new name shows everywhere in Selfkeeper.${hand ? '' : ' In my chats nothing changes.'}`}
         </T>
         <WordsField
           label={`A new name for ${shown}`}

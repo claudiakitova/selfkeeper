@@ -93,6 +93,7 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
     const page = { to: `/person/${encodeURIComponent(name)}`, title: `My page about ${name}` };
     if (part === 'is' && !asked.has(name)) one('people', mineKey.personIs(name), words, { under: `Who ${name} is to me`, page });
     if (part === 'phone') one('people', mineKey.personPhone(name), words, { under: `${name}, phone`, page });
+    if (part === 'by-hand' && !said(mine, mineKey.personIs(name))) put('people', `${name} by hand`, name, { under: `I added this name by hand${at(words) ? `, ${when(words)}` : ''}`, page });
     // that they died is changed on their page, where it says what follows from it
     if (part === 'gone') put('people', `${name} gone`, words.toLowerCase() === 'yes' ? name : `${name}, ${TIME.test(words) ? when(words) : words}`, { under: 'I said they passed away', page });
   }

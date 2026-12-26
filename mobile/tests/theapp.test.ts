@@ -81,6 +81,7 @@ test('help: the way to a person comes first', async () => {
 
 test('adding and deleting', async () => {
   for (const question of ['How do I add WhatsApp?', 'How can I import my Facebook data?', 'Where do I add my photos?', 'Как добавить телеграм?']) assert.equal((await said(question)).open, 'more', question);
+  for (const question of ['How do I add a person?', 'How can I add someone who isn’t here?', 'Can I add my grandma by hand?', 'Как добавить человека?', 'Можно добавить бабушку вручную?']) assert.equal((await said(question)).open, 'someone', question);
   assert.match((await said('How do I add my messages?')).say, /one shortcut/);
   assert.match(aboutTheApp('How do I add my messages?', true)!.say, /^On the page Add to my digital self\. Each service/);
   for (const question of ['Delete everything', 'How do I delete my data?', 'Can you delete everything?', 'Как удалить мои данные?']) assert.equal((await said(question)).open, 'settings', question);

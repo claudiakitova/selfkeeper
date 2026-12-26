@@ -29,6 +29,8 @@ export const mineKey = {
   personAskLater: (name: string) => `person:${name}:ask-later`,
   /** the number I typed to call this person */
   personPhone: (name: string) => `person:${name}:phone`,
+  /** I added them by hand, without a chat: the day I did (core/byhand.ts) */
+  personByHand: (name: string) => `person:${name}:by-hand`,
   /** one of my people, chosen by me: "yes" */
   personClose: (name: string) => `person:${name}:close`,
   /** not one of my people, though the app would guess so: "yes" (core/about.ts) */
