@@ -12,7 +12,7 @@ import { goodOrder, goodThings } from '../src/core/good.ts';
 import { hardDay } from '../src/core/hardday.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import { withMine, mineKey, type KindOfMine, type Mine } from '../src/core/mine.ts';
-import { diedLately, lostBy, over, withDied } from '../src/core/over.ts';
+import { diedLately, lostBy, over, withDied, wroteTheyDied } from '../src/core/over.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife } from '../src/core/readers.ts';
 import { maybeGone } from '../src/core/same.ts';
@@ -320,4 +320,46 @@ test('a birthday of someone who has no chat here stays away when their death sta
     assert.doesNotMatch(said, /Nana|Grandma/);
     assert.match(said, /Ray/);
   }
+});
+
+test('whoever went to the funeral with me is alive, and whom I only miss there is not', () => {
+  const says = (line: string) => lost(made([note('2026-05-12', line)], { Mom: '2026-05-11' }));
+  for (const line of ['Mom and I went to the funeral', 'At the funeral with Mom', 'Funeral. Mom cried all day', 'Mom drove us to the funeral', "The funeral of Mom's friend", 'Mom sang at the funeral', 'Mom called about the funeral', 'Mom and Leo came to the funeral', 'Мама была на похоронах', 'Мы с мамой были на похоронах', 'Похороны. Мама плакала'])
+    assert.deepEqual(says(line), [], line);
+  for (const line of ["Mom's funeral", 'Funeral for Mom', 'Mom: funeral at 11', 'The funeral. Mom said no flowers', 'Funeral today. Mom is at peace', 'Funeral. Mom and I were so close', 'The funeral. Mom and I went everywhere together', 'Funeral. Mom was there for me every day', 'Funeral. Mom cried when I was born', 'Funeral. Dad cried', 'Похороны. Мы с мамой были так близки', 'Мамины похороны'])
+    assert.deepEqual(says(line), ['Mom died'], line);
+});
+
+test('"gone" is away only when it is said of them, and what stands beside a name takes no death from it', () => {
+  const says = (line: string) => lost(made([note('2026-05-12', line)], { Mom: '2026-05-11', 'Leo Hart': '2026-05-11' }));
+  for (const line of ['Mom is gone, back on Sunday', 'Mom is gone. She left for Rome until Friday', 'Mom is gone to Lisbon for two weeks', "Mom is gone, she'll be back in two weeks", 'Mom died a little inside', 'Leo, our dog, died']) assert.deepEqual(says(line), [], line);
+  for (const line of ["Mom is gone. I'm back on Sunday.", 'Mom is gone. We left for the coast, back in two weeks.', 'Mom is gone. We went to the hospital for the last time.', 'Mom died a little after five', "Mom, my dad's first love, died"]) assert.deepEqual(says(line), ['Mom died'], line);
+  for (const line of ['Leo, my love, died today', 'Лео, мой муж, умер сегодня']) assert.deepEqual(says(line), ['Leo Hart died'], line);
+});
+
+/** People I wrote with until the end of November, `messages` a month with each, and one line of December 10. */
+const asks = (people: Record<string, number>, line: string, mine: Mine = {}): string[] => {
+  const files = new FileLife();
+  for (const [name, messages] of Object.entries(people)) {
+    files.people.set(name, { first: '2019-01-01', last: '2026-11-30', messages: messages * 3, mine: messages });
+    for (const month of ['2026-09', '2026-10', '2026-11']) files.talk.set(month, new Map(files.talk.get(month)).set(name, messages));
+  }
+  const life = buildLife([], [note('2026-12-10', line)], [], towns, files);
+  const seen = withDied(mine, life, files);
+  return Object.keys(people).filter((name) => wroteTheyDied(seen, name)).sort();
+};
+
+test('what a file calls a chat, a last name and a word of every day name nobody who died', () => {
+  const people = Object.fromEntries(['Leo Hart', 'LinkedIn · My Nguyen · message request', 'Instagram · Anna Brown · message request', 'Tom Baker', 'Roman Novak', 'Vera Lind', 'Kate Berlin', 'Hope Miller', 'Instagram · deleted account'].map((name) => [name, 30]));
+  for (const line of ['Rest in peace, my phone', 'Goodbye to my old flat in Berlin. It was good to me.', 'Goodbye my brown sofa', 'Goodbye brown sofa, hello gray one', 'RIP request for the printer', 'Goodbye, message', 'Goodbye deleted account', 'Instagram is dead', 'All hope is gone', 'Умерла моя вера в людей', 'Дочитала роман. Царство ему небесное, этому герою', 'Том второй, где герой умер'])
+    assert.deepEqual(asks(people, line), [], line);
+  for (const [line, name] of [['leo died', 'Leo Hart'], ['Goodbye leo', 'Leo Hart'], ['My friend leo died in Berlin', 'Leo Hart'], ['Мой друг лео умер в Москве', 'Leo Hart'], ['Прощай, Лео', 'Leo Hart'], ['Rest in peace, Anna Brown', 'Instagram · Anna Brown · message request'], ['Роман умер вчера', 'Roman Novak'], ['Вера умерла', 'Vera Lind'], ['Kate Berlin died', 'Kate Berlin'], ['Hope Miller died', 'Hope Miller'], ['Buried Tom today', 'Tom Baker']])
+    assert.deepEqual(asks(people, line), [name], line);
+});
+
+test('of several people with one first name the page of the one I wrote with the most asks', () => {
+  const people = { 'Anna Cole': 2, 'Anna Diaz': 5, 'Anna Berg': 90, 'Leo Hart': 40 };
+  assert.deepEqual(asks(people, 'Anna died'), ['Anna Berg']);
+  assert.deepEqual(asks(people, 'Anna Diaz died'), ['Anna Diaz'], 'her whole name says which');
+  assert.deepEqual(asks(people, 'Anna died', { [mineKey.personGone('Anna Berg')]: 'yes' }), ['Anna Berg'], 'said already: the others are not asked about');
 });

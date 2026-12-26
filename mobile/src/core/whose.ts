@@ -6,6 +6,7 @@
 
 import type { Entry } from './ask.ts';
 import { kinOf } from './kin.ts';
+import { SERVICE } from './names.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
 
@@ -60,7 +61,10 @@ export function them(names: string[], alone = true, asked?: Case): Them {
       if (kin) out.kin.add(form);
     }
   };
-  for (const name of names) {
+  for (const whole of names) {
+    // "Instagram · Leo Hart" is Leo, and "Instagram · deleted account" nobody a line can name
+    const name = whole.trim().replace(SERVICE, '');
+    if (NOBODY.test(name)) continue;
     const words = (name.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu) ?? []).filter((word) => [...word].length > 1);
     if (!words.length) continue;
     // "aunt Salma", «дядя Коля»: the name is the word after the title
@@ -84,6 +88,7 @@ export function them(names: string[], alone = true, asked?: Case): Them {
   return out;
 }
 
+const NOBODY = /^(?:deleted account|(?:facebook|instagram|linkedin|telegram|whatsapp) (?:user|member)|unknown|an unknown (?:number|address)|\(unknown\))(?!\p{L})/iu;
 const TITLES = new Set('aunt auntie uncle cousin mr mrs ms dr тетя тети тете тетю тетей дядя дяди дяде дядю дядей кузен кузина'.split(' '));
 
 type Token = { w: string; raw: string; own: boolean; end: string };
@@ -177,7 +182,7 @@ function object(t: Token[], at: number): number {
 // ---------- someone died ----------
 
 const UNREAL = /(?<![\p{L}])(?:if|dream\p{L}*|nightmares?|afraid|fear(?:ed|s)?|scared|imagin\p{L}*|almost|nearly|would|could|wish\p{L}*|game|movie|film|episode|season|character|novel|если|снил\p{L}*|приснил\p{L}*|сон|сне|кошмар\p{L}*|боюсь|боял\p{L}*|чуть|едва|бы|фильм\p{L}*|сериал\p{L}*|игр[аеы]|роман\p{L}*)(?![\p{L}])/iu;
-const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|shame|inside|(?:just\s+)?a\s+(?:little|bit)|for\s+a\s+(?:second|moment|minute)|(?:her|his|my|their|the)\s+(?:\p{L}+\s+)?hair)|умер(?:ла|ли)?\s+(?:со|от|с)\s+(?:смех\p{L}*|скуки|стыда|голода)/iu;
+const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|shame|inside|(?:just\s+)?a\s+(?:little|bit)(?!\s+(?:after|before|past|earlier|later|over|less))|for\s+a\s+(?:second|moment|minute)|(?:her|his|my|their|the)\s+(?:\p{L}+\s+)?hair)|умер(?:ла|ли)?\s+(?:со|от|с)\s+(?:смех\p{L}*|скуки|стыда|голода)/iu;
 /** A word a line about a death has: the cheap look before reading a line in pieces. */
 const DEATHS = ['died', 'passed away', 'death', 'funeral', 'memorial', 'burial', 'lost ', 'buried', 'умер', 'скончал', 'погиб', 'похорон', 'не стало', 'смерть', 'поминк'];
 /** The same words whole, for finding such lines by Ask's index (ask.ts: linesWith). */
@@ -208,11 +213,15 @@ export function saysBorn(text: string, who: Them): boolean {
   });
 }
 
+/** "Leo, my love, died today": what stands beside the name. A pet of that name is another one. */
+const BESIDE = /(?<=\p{Lu}\p{L}+),\s*(?:my|our|мо\p{L}{1,3}|наш\p{L}*)\s(?![^,.!?\n]*(?:cat|dog|puppy|kitten|hamster|parrot|rabbit|horse|(?<!mom|dad|mother|father)['’]s|кот|кош|пёс|п[её]с|собак|хомяк|попуга))[^,.!?\n]{1,30},/gu;
 /** The same for a line that is asked about many people: it is taken apart once. Null when it tells of no death. */
 export function deathIn(text: string): ((who: Them) => boolean) | null {
   const low = text.toLowerCase();
   if (!DEATHS.some((word) => low.includes(word))) return null;
-  const clauses = pieces(unasked(sinceThey(text))).filter((clause) => !UNREAL.test(clause) && !JOKED.test(clause)).map(tokens);
+  const plain = unasked(sinceThey(text));
+  const beside = plain.replace(BESIDE, '');
+  const clauses = [...pieces(plain), ...(beside === plain ? [] : pieces(beside))].filter((clause) => !UNREAL.test(clause.replace(/(?<!\p{L})Роман(?=\s+(?:\p{Ll}+\s+)?(?:умер|погиб|скончался)(?!\p{L}))/gu, '')) && !JOKED.test(clause)).map(tokens);
   if (!clauses.length) return null;
   return (who) => clauses.some((t) => {
     return t.some((one, i) => {
