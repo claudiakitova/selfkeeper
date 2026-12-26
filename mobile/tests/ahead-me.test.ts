@@ -392,14 +392,14 @@ test('a decision that is made, a last birthday, a night not to be alone, someone
 test('someone hurts me: the help for that, also in words that say it only here', () => {
   const hurt: [string, 'dread' | 'wish' | 'chore'][] = [
     ['Он опять придёт пьяный и будет бить', 'dread'], ['Что он опять ударит', 'dread'], ["He'll be angry again when he gets home", 'dread'], ['him coming home', 'dread'], ['Coming home to him', 'dread'], ['what he will do when he finds out', 'dread'],
-    ['Чтобы он меня больше не бил', 'wish'], ['for him to stop hitting me', 'wish'], ['To be safe at home', 'wish'], ['pack a bag and hide it from him', 'chore'], ['Hide the bruises before work', 'chore'],
+    ['Чтобы он меня больше не бил', 'wish'], ['for him to stop hitting me', 'wish'], ['To be safe at home', 'wish'], ['pack a bag and hide it from him', 'chore'], ['Hide the bruises before work', 'chore'], ['Not be home when he comes', 'chore'], ['Не быть дома, когда он придёт', 'chore'],
     ['leave before he wakes up, take the kids', 'chore'], ['his temper tonight', 'dread'], ['when he drinks', 'dread'], ['making him angry', 'dread'], ['когда он пьёт', 'dread'],
   ];
   assert.deepEqual(hurt.filter(([text, field]) => !inHurt(text, field)), []);
   const not: [string, 'dread' | 'wish' | 'chore'][] = [
     ['Him coming home to an empty fridge', 'dread'], ['Leo coming home late from the airport', 'dread'], ['Coming home to a mess', 'dread'], ['What the boss will do when he finds out', 'dread'], ['What Mom will say when she finds out', 'dread'],
     ['He will be angry about the car', 'dread'], ['Он будет бить по воротам', 'dread'], ['To feel at home', 'wish'], ['A safe car', 'wish'], ['Hide the present from him', 'chore'], ['Pack a bag for the weekend', 'chore'],
-    ['Leave before the rain', 'chore'], ['Clean up before she gets home', 'chore'], ['When he drinks all my oat milk', 'dread'], ['Making him wait', 'dread'], ['Her accent on the phone', 'dread'], ['Что она выпьет мой кофе', 'dread'],
+    ['Leave before the rain', 'chore'], ['Be home when he comes', 'chore'], ['Быть дома, когда он придёт', 'chore'], ['Not be late when the plumber comes', 'chore'], ['Clean up before she gets home', 'chore'], ['When he drinks all my oat milk', 'dread'], ['Making him wait', 'dread'], ['Her accent on the phone', 'dread'], ['Что она выпьет мой кофе', 'dread'],
   ];
   assert.deepEqual(not.filter(([text, field]) => inHurt(text, field)), []);
 });

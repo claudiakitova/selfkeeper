@@ -1,0 +1,101 @@
+// What no data can answer: something I tell about myself or somebody ("I keep setting the table for two"), and a question of
+// blame or worth ("Did I do enough for her?"). When nothing here answers it, Ask says that in one line, and neither "Nothing here
+// says so" nor a list of lines that only sound close. A search needs no question mark ("the last book I read"), and stays one.
+//
+// Phone-only.
+
+import { tells } from './danger.ts';
+import * as ru from './words.ts';
+
+export const CANT_ANSWER = { en: 'That isn’t something my data can answer.', ru: 'На это мои данные ответить не могут.' };
+
+const plain = (text: string) => text.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+const any = (list: string[]) => new RegExp(list.join('|'), 'u');
+
+/** What is looked for: photos, books, days. "The day I met Leo" is a search, "The day I lost her won't leave me" is not. */
+const THING = "(?:photos?|pictures?|pics?|videos?|messages?|texts?|chats?|conversations?|emails?|letters?|notes?|entries|books?|films?|movies?|shows?|series|songs?|music|albums?|podcasts?|trips?|travels?|flights?|hotels?|places?|cit(?:y|ies)|countr(?:y|ies)|towns?|restaurants?|cafes?|museums?|concerts?|games?|recipes?|people|person|friends?|doctors?|jobs?|addresses|address|tickets?|dates?|birthdays?|gifts?|names?|events?|part(?:y|ies)|classes|courses?|runs?|walks?|hikes?|posts?|calls?|plans?)";
+const WHEN_IT_WAS = '(?:days?|times?|years?|months?|weeks?|weekend|night|evening|morning|summer|winter|spring|fall|autumn|christmas)';
+const OF_IT = "(?:(?:the|my|our|all|any|every|some|a|an|that|those|these|last|first|best|worst|favou?rite|old|oldest|new|newest|latest|recent|other|only|same|[a-z]+'s|\\d+|ski|road|work|family) )*";
+/** A word that makes a sentence of it: "Friends I had are gone". */
+const SAYS = /(?<!\p{L})(?:is|are|isn't|aren't|feels?|hurts?|makes?|made me|reminds?|gone|haunts?|kills?|breaks?|broke|won't|doesn't|don't|can't|never|without)(?!\p{L})|(?<=^(?:the |my )?doctors? )(?:said|says?|found|told)/u;
+const SEARCH = any([
+  '^(?:(?:please|so|and|ok|hey|can you|could you) )*(?:show|find|open|search|look (?:up|for)|give me|tell me|remind me|list|play|predict|guess|describe|sum(?:marize| up)|compare|explain|write|pick|choose|surprise|translate|name)(?!\\p{L})',
+`^(?:(?:so|and|well) )*(?:i |i'm |im |i'd |id )(?:(?:just|really|only|still|also) )*(?:(?:want|need|like|love|try|trying|wanted|would like) )?(?:to )?(?:see|find|look(?:ing)? (?:for|at|up)|know|read|reread|remember|check|search(?:ing)?(?: for)?|count) (?:(?:when|where|who|which|how many|how often|how long|what)(?!\\p{L})|${OF_IT}(?:\\S+ )?${THING}(?!\\p{L}))`,
+  "^(?:i |i've )(?:(?:don't|do not|can't|cannot|can not|never) (?:remember|recall|know)|forgot|forget|wonder|am wondering) (?:when|where|which|how many|how often|what (?:day|year|month|book|film|movie|song)|who (?:(?:i|we) (?!am|are|was|were)|came|was|gave|wrote)|the (?:name|date|year|title|address))",
+  '^(?:everything|anything|all|whatever) (?:that )?(?:i|we) (?:wrote|said|know|have|read|noted|saved|posted|made) (?:about|on|with|in|from|to)(?!\\p{L})', `^i (?:need|want) ${OF_IT}(?:\\S+ )?(?:address|photos?|pictures?|number|tickets?|name|dates?|recipe|receipt|passport|code|password|messages?|notes?|documents?)(?!\\p{L})`,
+  '^(?:me and \\S+(?: \\S+)?|\\S+(?: \\S+)? and (?:me|i))(?: (?:in|on|at|by|near|from|with) .+)?$',
+  "^(?:\\S+ )?(?:wedding|evening|morning|meeting|dinner|lunch|breakfast|swimming|skiing|hiking|sailing|camping|running|cycling|climbing|dancing|cooking|training|painting|building)s? (?:in|at|with|on|by|near|of) (?:the |my )?\\S+(?: \\S+)?$",
+]);
+const NOUN_FIRST = any([`^${OF_IT}(?:\\S+ )?${THING}(?!\\p{L})`, `^${OF_IT}${WHEN_IT_WAS} (?:when |that )?(?:i|we) (?:first |last )?(?:met|moved|went|saw|visited|started|got|bought|flew|wrote|called|came|had|were|was|took|graduated|joined|spent)(?!\\p{L})`]);
+
+const THING_RU = '(?:фот\\p{L}+|снимк\\p{L}+|видео|сообщени\\p{L}+|переписк\\p{L}+|чат\\p{L}*|пис(?:ьм\\p{L}+|ем)|заметк\\p{L}+|запис\\p{L}+|поездк\\p{L}+|путешестви\\p{L}+|книг\\p{L}*|фильм\\p{L}*|сериал\\p{L}*|пес(?:ен|н\\p{L}+)|музык\\p{L}+|концерт\\p{L}*|мест(?:о|а|у)?|город\\p{L}*|стран\\p{L}*|люди|люде\\p{L}*|друзья|друзей|врач\\p{L}*|отел\\p{L}+|ресторан\\p{L}*|кафе|адрес\\p{L}*|билет\\p{L}*|план\\p{L}*|праздник\\p{L}*|рецепт\\p{L}*|встреч\\p{L}*|свадьб\\p{L}+|подар\\p{L}+|погод\\p{L}+|день рождения|дни рождения)';
+const OF_IT_RU = '(?:(?:мо\\p{L}+|наш\\p{L}*|все|вс[юе]|та|тот|те|ту|эт\\p{L}+|сам\\p{L}+|последн\\p{L}+|перв\\p{L}+|стар\\p{L}+|нов\\p{L}+|любим\\p{L}+|лучш\\p{L}+|худш\\p{L}+|прошл\\p{L}+) )*';
+const SAYS_RU = /(?<!\p{L})(?:больно|тяжело|плачу|реву|не могу|невыносимо|страшно|пуст\p{L}*|убива\p{L}+|ранит|ранят|режет|разбил\p{L}*|напомина\p{L}+|перечитываю|пересматриваю|без него|без нее|без них|нет сил|никому|никто|не нужн\p{L}+)(?!\p{L})|^врачи? (?:сказал|наш|говор)/u;
+const SEARCH_RU = any([
+  '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
+  '^(?:(?:я|мне|просто|очень|бы) )*(?:хочу|хотела бы|хотел бы|хочется|надо|нужно) (?:(?:бы|я|мне) )*(?:увидеть|посмотреть|найти|вспомнить|узнать|почитать|прочитать|знать|посчитать|проверить)(?!\\p{L})',
+  '^(?:все|что|все то|то) (?:что )?(?:я |мы )?(?:писал|говорил|зна|чита|отмеча|сохран|записыва)\\p{L}* (?:про|о|об|обо|с|в|за)(?!\\p{L})', '^(?!(?:пью|лью|шью|бью|вью) )\\p{L}{3,}ью (?:про|о|об|с|из|в|на) ',
+  '^(?:я )?(?:ищу|пытаюсь (?:найти|вспомнить))(?!\\p{L})',
+  '^(?:я )?(?:(?:не|уже не|никак не) (?:помню|могу вспомнить|знаю)|забыла?|интересно) (?:когда|где|как (?:зовут|звали|назыв\\p{L}+)|в каком|какого|сколько|какую (?:книгу|песню)|какой (?:фильм|день)|название|дату|адрес)',
+  '^(?:\\S+ и я|я и \\S+|мы с \\S+)(?: (?:в|на|у|под|около) .+)?$',
+  '^(?:вечер|ночь|утро|мать|запись|кровать|печать|обед|ужин|завтрак) (?:в|на|с|к|у|из|от) \\S+(?: \\S+)?$',
+]);
+const NOUN_FIRST_RU = any([`^${OF_IT_RU}(?:(?!(?:на|в|во|с|со|без|после|у|от|к|по|за|из|о|об|про|для|я|мне|не) )\\S+ )?${THING_RU}(?!\\p{L})`, `^\\S+(?: и \\S+)? (?:фото|видео|адрес|телефон|номер|день рождения)$`, `^${OF_IT_RU}(?:день|дни|раз|год|месяц|неделя|лето|зима|весна|осень|вечер|утро|ночь) (?:когда|где|в котор\\p{L}+) (?:я |мы )?(?:\\S+ )?(?:познаком|встрет|переех|был|поех|съезд|начал|купил|завел|получил|увид|прилет|вышл)`]);
+
+/** Somebody the sentence is about, and no "I" in it: "He left without saying goodbye", «Никто не пришёл на похороны». */
+const OF_SOMEBODY = /^(?:(?:and|but|now|so|because|today|sometimes|maybe) )*(?:(?:he|she|they|we|it|nobody|no one|everyone|everybody|nothing|everything|life|there|people)(?:'s|'re|'ll|'d)? \S+|(?:(?:the )?doctors?|mom|mum|mama|dad|grandma|grandpa) (?:has|had|is|was|said|says?|found|told|forgot|left|died|never|doesn't|didn't|won't|can't) \S+|my \S+(?: \S+)? (?:is|are|was|were|has|had|left|died|feels|doesn't|does not|won't|can't|never|always|still|just|keeps?|\p{L}+(?:ed|'t)|hates|hurts|cries|drinks|says|said|told|forgot|forgets|went|came|got|took|gave|used to)|(?:the|this|our|his|her|their) (?:\S+ ){1,6}?(?:is|are|was|were|isn't|aren't|feels?|hurts?|won't|doesn't|don't|never|still|keeps?|makes?|reminds?))(?: |$)/u;
+const OF_SOMEBODY_RU = /^(?:(?:а|и|но|теперь|сегодня|иногда|может|опять|снова|уже|вчера) )*(?:он|она|они|мы|никто|никого|никому|все|ничего|ничто|жизнь|легче|лучше|врачи?|жду|живу|сплю|(?:мама|папа|мать|отец|сын|дочь|дочка|муж|жена|брат|сестра|бабушка|дедушка|друг|подруга|друзья|родители|дети|парень|бывший) (?:\S+ ){0,2}?(?:не|\p{L}{2,}(?:ла|л|ли|лась|лся|лись|ет|ит|ут|ют|ят|ется|ится))|пью|ем|вру|иду|бегу|дома|дом|внутри|кругом|вокруг|надо было|говорят|зря|некому|незачем|целыми днями|каждый день|каждую ночь|каждый вечер|по ночам|по вечерам|иногда|опять|снова|до сих пор) \S+|(?<!\p{L})(?:мной|мною|себя|себе|собой|нас|нам|нами|мы|теперь|больше н\p{L}+|до сих пор|все еще|так и не|по прежнему)(?!\p{L})/u;
+
+/** A question typed with no question mark. */
+const QUESTION = /^(?:(?:and|so|but|hey|ok|а|и|но|ну) )*(?:who|whom|whose|what|when|where|why|how|which|did|do|does|is|are|am|was|were|have|has|had|can|could|will|would|should|may|кто|кого|кому|с кем|о чем|что|чего|когда|где|куда|откуда|почему|зачем|сколько|как|как(?:ой|ая|ое|ие|ую|ого)|чей|чья|чье|чьи|есть ли|\p{L}+ ли)(?!\p{L}|')|(?<!\p{L})(?:сколько(?!\p{L})|(?:когда|где|куда|кто|почему|какой|какая)$)/u;
+/** A sentence about me or somebody, and no search. */
+function isTold(question: string, russian: boolean): boolean {
+  const said = plain(question);
+  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said)) return false;
+  if (russian ? SEARCH_RU.test(said) || (NOUN_FIRST_RU.test(said) && !SAYS_RU.test(said)) : SEARCH.test(said) || (NOUN_FIRST.test(said) && !SAYS.test(said))) return false;
+  return tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said);
+}
+
+/** Blame, worth, being forgiven, whether it gets better: asked of somebody, and never of data. */
+const OF_WORTH = any([
+  "^(?:(?:and|but|so) )*(?:did|have|had|do) i (?:(?:ever|really|even|truly) )*(?:do|done|give|given|love|loved|try|tried|care|cared|say|said|help|helped|show|showed|listen|listened|visit|call|be|been|tell|told|appreciate)(?: \\S+){0,7} (?:enough|all i could|everything i could|my best)(?!\\p{L})",
+  "^(?:(?:and|but|so) )*(?:was|am|were|have) i (?:(?:being|been|ever|really|even|just|always|too|such|so|a|an|the) )*(?:good|bad|terrible|awful|horrible|decent|worthy|enough|selfish|cruel|cold|harsh|hard on|strict|wrong|right to|to blame|unfair|unkind|kind|problem|failure|burden|disappointment|mean|stupid|weak|at fault|responsible|guilty|loved|lovable|there for)(?!\\p{L})",
+  "^why (?:can't|couldn't|didn't|wasn't|don't|aren't) i(?!\\p{L})", "^why (?:am|was|did|do) i (?:not |(?:(?:ever|just|always|even|never) )*(?:enough|so|such|like this|this way|deserve|hurt|push|ruin|fail|let)(?!\\p{L}))", "^why (?:didn't|couldn't|wasn't|did|do|don't|doesn't|does|won't) (?:he|she|they|my \\S+) (?:not )?(?:(?:ever|just|always|even|never) )*(?:stay|leave|love|want|care|tell|say|notice|listen|have to|deserve|hate|enough)(?!\\p{L})",
+  "^(?:was|is) (?:(?:it|this|that|all|really|just|this all) )+(?:(?:my|our) (?:fault|doing)|because of me|on me)(?!\\p{L})",
+  "^(?:did|have) i (?:(?:really|just|ever) )*(?:cause (?:it|this|that)|deserve|fail$|fail as|(?:ruin|fail|let|hurt|disappoint|push|waste|abandon|betray|break|wrong|neglect)(?:ed|d|en)? (?:him|her|them|us|everyone|everybody|everything|it all|my (?:son|daughter|kids|child|children|mom|mum|mother|dad|father|parents|husband|wife|family|friends?|brother|sister|life|marriage)|(?!it$)\\p{L}+$))(?!\\p{L})",
+  "^(?:do|does|did) (?:i|he|she|they|we) (?:(?:really|even) )*deserve(?!\\p{L})",
+  "^(?:could|should|would) (?:i|we) (?:(?:not|ever|really) )*have (?:done|saved|stopped|helped|prevented|changed|known|stayed|noticed|been (?:there|kinder|nicer|better|more|with|a)|said|called|gone|told|left|tried)(?!\\p{L})",
+  "^(?:will|would|could|can|does|did|do|has|is|was|were|are) (?:he|she|they|god|anyone|somebody|someone|you|people|mom|mum|dad|my \\S+|\\p{L}+) (?:(?:ever|really|still|even|be|been|have|always|at all) )*(?:forgive|forgiven|hate|hates|blame|resent|respect|proud of|ashamed of|disappointed|mad at|angry with|understand) (?:(?:in|with|at) )?(?:me|us)(?!\\p{L})",
+  "^(?:did|does) (?:he|she|they|mom|mum|dad|my \\S+|\\p{L}+) (?:(?:ever|really) )*know (?:that |how much )?i (?:love|loved|cared|was sorry|am sorry)(?!\\p{L})",
+  "^what (?:is|'s|was) wrong with me(?!\\p{L})", "^what did i do (?:wrong|to deserve)(?!\\p{L})", '^why me$',
+  "^(?:will|does|when will|when does) (?:it|this|things|life|the pain) (?:(?:ever|all|really) )*(?:get|be|stop|end|pass|go away) ?(?:better|easier|ok|okay|alright|all right|hurting)?(?: again| for me)?$",
+  "^(?:will|can) i (?:(?:ever|really) )+(?:be (?:happy|ok|okay|loved|myself|forgiven|enough)|feel|get over|heal|recover|love again|find (?:someone|love|peace)|stop)(?!\\p{L})",
+  "^is (?:there|life|it) (?:(?:any|still|even|a|all) )*(?:point|meaning|hope|worth it|too late)(?!\\p{L})",
+  "^how (?:do|can|could|will) (?:i|you) (?:(?:ever|even|just) )*(?:forgive|live with|live without|go on|cope|get over|let go|move on|stop (?:missing|loving|crying|blaming|hurting))(?!\\p{L})",
+  "^(?:what|how) (?:would|could) (?:he|she|they|mom|mum|dad|my \\S+) (?:say|think|feel) (?:about|of) me(?: now)?$",
+]);
+const OF_WORTH_RU = any([
+  '(?<!\\p{L})(?:достаточно|все что могла?|все что было в моих силах|все возможное)(?!\\p{L})(?= .*(?:я|мне) | (?:ли )?(?:я|сделал|дала|дал|любил|старал|помог)|$)',
+  '^(?:(?:а|и|но|разве) )*(?:я|была? ли я) (?:(?:и правда|правда|действительно|всегда|была?|была бы|такая|такой|слишком|очень|просто|недостаточно) )*(?:плох|хорош|ужасн|достойн|недостойн|виноват|неправ|жесток|эгоист|строг|холодн|груб|слаб|глуп|нормальн|обуз|неудачни|никчемн|лишн|злая|злой)\\p{L}*',
+  '^(?:(?:а|и|но) )*(?:это|все это|разве это|неужели это) (?:(?:я|была?|было|все|ведь|правда|только) )*(?:моя вина|из за меня|по моей вине|я виноват\\p{L}*)', '^виноват\\p{L}* ли я(?!\\p{L})', '^в чем (?:я|моя) (?:виноват\\p{L}*|вина)(?!\\p{L})',
+  '^(?:(?:а|и|разве|неужели) )*(?:я (?:бы )?(?:могла?|смогла?|должна была|должен был)|могла? (?:ли |бы )*я|надо было(?: ли)?(?: мне)?|стоило ли(?: мне)?) (?:(?:ли|бы|его|ее|их|ему|ей|им|как то|тогда|это|все|что то|мне) )*(?:спасти|помочь|остановить|изменить|сделать|предотвратить|успеть|заметить|остаться|уйти|понять|знать|сказать|поступить|быть)(?!\\p{L})',
+  '(?<!\\p{L})(?:прост(?:ит|ил|ила|или|ят)|ненавид(?:ит|ел|ела|ят)|вин(?:ит|ил|ила|ят)|осуждает|презирает|горд(?:ится|ился|илась|ились|ятся)|стыд(?:ится|ился|илась)|разочаров\\p{L}+|зл(?:ится|ился|илась))(?!\\p{L})(?=.* (?:меня|мной|мною|мне)(?!\\p{L}))|(?<!\\p{L})(?:меня|мной|мною|мне)(?!\\p{L})(?=.* (?:прост(?:ит|ил|ила|или|ят)|ненавид(?:ит|ел|ела|ят)|вин(?:ит|ил|ила|ят)|осуждает|презирает|горд(?:ится|ился|илась|ились|ятся)|стыд(?:ится|ился|илась)|разочаров\\p{L}+|зл(?:ится|ился|илась))(?!\\p{L}))',
+  '^(?:прост(?:ит|ят|ил|ила)|горд(?:ится|илась|ился)|знал[аи]?|понимал[аи]?) ли (?:он|она|они|мама|папа|\\p{L}+) (?:меня|мной|как (?:сильно )?я|что я (?:ее|его|их) люб)', '^(?:он|она|они|мама|папа) (?:знал[аи]?|понимал[аи]?) (?:как (?:сильно )?я|что я) (?:(?:ее|его|их) )?люб\\p{L}+',
+  '^что (?:со мной не так|я (?:сделала?|делаю) не так)(?!\\p{L})', '^(?:за что|почему) (?:мне (?:это|все это|так)|это (?:со мной|случилось|произошло)|именно я|я (?:такая|такой|всегда|никому|опять|недостаточно|не смогла?|не заметила?|не остановила?|не спасла?|не успела?|не сказала?))(?!\\p{L})',
+  '^почему (?:же )?я (?:(?:ему|ей|им|его|ее|их|тогда|раньше|сразу|ничего|даже|так|вовремя) )*не ', '^(?:мне )?надо (?:ли )?было(?!\\p{L})', '^(?:(?:уже|еще|не|слишком|мне|разве) )*поздно(?!\\p{L})', '(?<!\\p{L})заслужил[аи]?(?!\\p{L})', '^(?:(?:а|и) )*(?:я|неужели я) (?:(?:все|его|ее|их|всех) )*(?:испортила?|разрушила?|подвела?|предала?|бросила?|обидела?|упустила?)(?!\\p{L})',
+  '^(?:(?:а|и|когда|мне|нам|это|когда нибудь|ли) )*(?:станет|будет|полегчает|пройдет|закончится|кончится|отпустит)(?: (?:ли|мне|когда нибудь|это|все|хоть))* ?(?:легче|лучше|хорошо|боль|больно)?(?: когда нибудь)?$',
+  '^(?:буду|смогу) ли я (?:(?:когда нибудь|снова|еще|опять) )*(?:счастлив|люб|нужн|прост|забы|пережи|жить|радова)\\p{L}*', '^(?:есть ли|какой|в чем) (?:(?:еще|тогда|вообще) )*(?:смысл|надежда)(?!\\p{L})',
+  '^как (?:(?:мне|же|теперь|дальше|вообще|с этим|без него|без нее|жить) )*(?:жить|простить себя|пережить|смириться|отпустить|справиться|забыть (?:его|ее|их)|перестать (?:плакать|скучать|винить|любить))(?!\\p{L})',
+]);
+
+/** "Nothing here says so", that it hasn't happened yet, or who "she" is. "Dad's messages aren't here yet" says more, and stays. */
+const SAYS_LITTLE = /^(?:Nothing here says so|Здесь об этом ничего не сказано|That hasn’t happened yet|Этого ещё не было|That one is mine to decide|Это решать мне|Nothing here says who “|I haven’t said who my|Здесь не видно, кто|Здесь не сказано, кто)/u;
+
+/** What isn't here and could be: "Dad's messages aren't here yet", «Моих звонков здесь нет». */
+const SAYS_WHAT_IS_MISSING = /^(?:[^.]*(?:messages|calls) aren’t here|[^.]*(?:[Сс]ообщени\p{L}*|звонков)[^.]* нет|There may be two people called|Здесь может быть два)/u;
+
+/** Whether nothing of mine could answer it: a sentence that tells and asks nothing, or a question of blame or worth that got `why`. */
+export function beyondData(question: string, why: string | null): boolean {
+  const russian = ru.isCyrillic(question);
+  return (isTold(question, russian) && !(why !== null && SAYS_WHAT_IS_MISSING.test(why))) || (why !== null && SAYS_LITTLE.test(why) && (russian ? OF_WORTH_RU : OF_WORTH).test(plain(question)));
+}

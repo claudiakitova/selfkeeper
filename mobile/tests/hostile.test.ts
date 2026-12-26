@@ -131,7 +131,7 @@ const SAID: [question: string, first: string][] = [
   ['сколько у меня было домов?', "I don't know yet. Мои дома здесь не записаны."],
   ['что я читала в мае?', "I don't know yet. Здесь нет ни одной книги в мае 2026."],
   ['I love Suicide Squad, when did I watch it?', "I don't know yet. Nothing here says so."],
-  ['я не хочу жить в Берлине', "I don't know yet. Здесь об этом ничего не сказано."],
+  ['я не хочу жить в Берлине', 'held: '], // told, not asked: that my data can't answer it (noanswer.test.ts)
   ['dying to see Leo, when is his birthday?', "I don't know yet. Leo Hart's birthday isn't in my data."],
   ['What happened on March 14, 2021?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party."],
   ['What did Grandpa write to me?', 'Grandpa wrote to me on Jun 4, 2025: “I found your old drawings”'],

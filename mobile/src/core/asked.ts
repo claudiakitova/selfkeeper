@@ -53,7 +53,8 @@ import { aboutOccasions } from './occasions.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
-import { sameWords } from './samewords.ts';
+import { CANT_ANSWER, beyondData } from './noanswer.ts';
+import { inOrder, sameWords } from './samewords.ts';
 import { aboutSearches } from './searched.ts';
 import { aboutSelf, toolsOf, warm } from './self.ts';
 import { aboutHowLong } from './since.ts';
@@ -648,6 +649,23 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  const asked = await searched(question, at, before);
+  // something told, or a question of blame or worth, that nothing here answers: that, and who to write to
+  if ((asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) || !beyondData(question, asked.reply.kind === 'unknown' ? asked.reply.why : null)) return asked;
+  return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), note: null, say: CANT_ANSWER[ru.isCyrillic(question) ? 'ru' : 'en'] } };
+}
+/** "I don't know who I am without this job" and an old post with "without" in it; "I sleep on his side of the bed" and my hours of
+ * sleep: something found that has one word of what I told, and answers nothing. */
+function onlyAWord(question: string, reply: Reply): boolean {
+  if (reply.kind === 'answer' && /^(?:My name is|Меня зовут) /u.test(reply.say)) return /(?<!\p{L})(?:forg[eo]t|forgotten|забы)/iu.test(question);
+  if (reply.kind !== 'answer' || reply.sure) return false;
+  if (reply.from === 'counted') return /(?<!\p{L})(?:his|her|him|their|them|его|е[её]|их|н[её]м|ней|них)(?!\p{L})/iu.test(question);
+  if (!FROM_A_LINE.has(reply.from)) return false;
+  const own = new Set(wordsIn(question));
+  const said = new Set(wordsIn([reply.say, ...reply.lines.slice(0, 1).map(({ text }) => text)].join(' ')));
+  return own.size > 1 && [...own].filter((stem) => said.has(stem)).length < 2;
+}
+async function searched(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   // words that may mean I'm in danger are read as typed, with nothing put in and nothing taken out
   if (danger(question)) return { meant: question, matches: { kind: 'nothing' }, reply: helpWith(question, at, marksOf(at.mine)) };
   const sees = await seeingTheLost(question, at, before);
@@ -782,7 +800,8 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (FRIENDS.test(question)) marks.gone = new Map([...marks.gone, ...parted().map((name): [string, string] => [name, name])]);
   if (NEXT_BIRTHDAYS.test(question)) marks.maybe = new Set([...(marks.maybe ?? []), ...parted()]);
   at = unlessAsked(at, question);
-  const asked = sameWords(goingOn(asLast(typedOut(question, at.people)), before ? yearToCome(before, at) : null), at.today, (who) => (about(who, at).person ? who : null));
+  const whom = (who: string) => (about(who, at).person ? who : null);
+  const asked = sameWords(goingOn(asLast(inOrder(typedOut(question, at.people), whom)), before ? yearToCome(before, at) : null), at.today, whom);
   const plain = before ? asked : onMine(asked, () => about(asked, at).person);
   const typed = newsOf(achieved(direct(withYear(lastMonth(plain, at.today), at, (q) => namesIn(q, at))), at), at, marks);
   const meant = asMeant(before ? pointing(typed, about(before, at)) : typed, at.people, at.mine);

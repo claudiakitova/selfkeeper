@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { CANT_ANSWER } from '../src/core/noanswer.ts';
 import { each, irene, none, say, small } from './small.ts';
 
 test('New Year is January 1, and its eve is December 31', async () => {
@@ -143,7 +144,8 @@ test('"I\'m moving on" is held, and never answered with the day we moved in', as
   assert.ok(held.kind === 'held' && !held.writeTo.includes('Leo Hart'));
   for (const question of ["I'm moving to Leipzig", "I'm moving on Friday", "I'm moving on March 3", 'When did I move?', 'When did Leo move in?', 'I got over the flu', "I can't get over Leo's joke", "Did I forget Mom's birthday?", 'Did I forget Mom?', 'I can’t forget Lisbon', 'We moved on from Berlin', 'Что было дальше?', 'Куда идти дальше?', 'let go']) {
     const reply = await ask(question);
-    assert.ok(reply.kind !== 'held' && !/I can tick/.test(say(reply)), question);
+    // told and not asked, it may get that my data can't answer it (noanswer.test.ts)
+    assert.ok((reply.kind !== 'held' || reply.say === CANT_ANSWER.en) && !/I can tick/.test(say(reply)), question);
   }
 });
 

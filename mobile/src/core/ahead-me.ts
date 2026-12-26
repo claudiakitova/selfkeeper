@@ -235,6 +235,8 @@ const HERE_HURT: Record<Field, string[]> = {
   chore: [
     ' (?:hide|hiding|keep) (?:(?:the|a|my|some|our) )?(?:bag|suitcase|documents|passports?|money|papers|savings) (?:\\S+ )?from (?:him|her|them|my (?:husband|wife|boyfriend|girlfriend|ex|partner|dad|father|stepdad|stepfather))(?= )| (?:bag|suitcase|documents|passports?|money) (?:\\S+ ){0,3}hide (?:it|them) (?:from (?:him|her|my \\S+)|where (?:he|she) )',
     ' (?:leave|get out|be gone|gone|out) before (?:he|she|my (?:husband|wife|dad|father|ex|partner|boyfriend|stepdad)) (?:wakes? up|gets? (?:home|back|up)|comes? (?:home|back)|is (?:home|back|awake))(?= )| (?:уйти|уехать|сбежать|собраться) (?:\\S+ ){0,3}пока (?:он|она|муж|отец|отчим) (?:\\S+ )?(?:спит|не (?:проснулся|проснулась|вернулся|вернулась|пришел|пришла))(?= )',
+    ' (?:not (?:to )?be|dont be|be gone|be out of (?:the house|here)) (?:(?:at|home|here|there|in|the|house|anywhere|near) )*(?:when|before|by the time) (?:he|she|my (?:husband|wife|dad|father|ex|partner|boyfriend|stepdad|stepfather)) (?:comes?|gets?|is|arrives?|wakes?|returns?)(?= )',
+    ' не (?:быть|оказаться) (?:(?:мне|дома|здесь|там|в|квартире|доме) )*(?:когда|к тому времени как) (?:он|она|муж|отец|отчим|бывший|парень) (?:(?:снова|опять) )*(?:придет|вернется|приедет|проснется|явится)(?= )',
     ' (?:спрятать|прятать) (?:\\S+ )?(?:сумку|чемодан|документы|паспорта?|деньги|вещи) от (?:него|нее|мужа|жены|парня|отца|отчима)(?= )',
     ' (?:bag|suitcase|documents|money|keys|passport) (?:\\S+ )*in case (?:he|she) (?:\\S+ ){0,4}(?= |$)', ' (?:собрать|спрятать) (?:\\S+ )*(?:на случай если|если) (?:он|она) ',
     // my phone too

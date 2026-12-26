@@ -118,8 +118,8 @@ test('"he" and "my husband", when nothing here says who that is', async () => {
   assert.equal(said(await ask('Он меня любит?')), 'Здесь не видно, кто «он». С именем ответ может найтись.');
   assert.equal(said(await ask('Does my husband love me?')), 'I haven’t said who my husband is. I can say it on that person’s page.');
   assert.equal(said(await ask('Кто мой муж?')), 'Здесь не сказано, кто мой муж. Это можно указать на странице человека.');
-  // what I tell isn't a question, and a question with a name in it has somebody
-  assert.equal(said(await ask('He yells at me every day')), 'Nothing here says so.');
+  // what I tell isn't a question, and gets a kind line; a question with a name in it has somebody
+  assert.equal((await ask('He yells at me every day')).kind, 'held');
   assert.equal(said(await ask('Does Leo love me?')).startsWith('Leo wrote me “love you”'), true);
   assert.equal(whoIsHe('Where did I put the long letter that he gave me on that evening?'), null);
   assert.equal(unnamed('What is the weather?'), null);
