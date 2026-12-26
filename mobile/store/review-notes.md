@@ -28,7 +28,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > Shortcuts: messages and notes come in only through a shortcut the person adds and allows; the app opens its iCloud link or hands over the same shortcut as a file. It has three actions: "Days of messages" and "Days of notes" say how many days back the person asked for, and "Add to Selfkeeper" keeps the text the shortcut hands over. An iPhone finds 500 messages at a time, so the app opens Shortcuts again for the next 500, until none are missing or the person taps "Stop here".
 >
-> These rows are not in the made-up life. To see them without photos: Settings → "Delete everything and start over", "Skip", "Start without my photos", then Me → My data → Add to my digital self.
+> These rows are not in the made-up life. To see them without photos: Settings → "Delete everything and start over", "Skip", then "More from this phone".
 >
 > Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading. Links lead to services' own data-download pages.
 >
