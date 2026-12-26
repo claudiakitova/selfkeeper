@@ -2,6 +2,8 @@
 
 Every source I know of, how to get it, and what it gives you, grouped by what it tells you about your life. The last column shows whether [Selfkeeper](../toolkit/selfkeeper/) reads it today.
 
+"✓ new" means that I wrote the reader from descriptions of the file and tested it on made-up ones, and haven't tried a real export yet. If yours isn't read, please open an issue and say which service it was. Don't attach the file: it's private.
+
 ## Where you were
 
 | Source | How to get it | What it gives | Read |
@@ -26,7 +28,11 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Calls (iPhone, Mac) | The Selfkeeper app copies them from an encrypted iPhone backup, or from a Mac | Who called whom and for how long, for people in your contacts | ✓ |
 | Email | Google Takeout → Mail (.mbox); Outlook → export (.pst) | The people you wrote to, and when | ✓ Gmail, sent mail only |
 | Signal | No full export; its backups are encrypted | Nothing you can open | not yet |
-| VK, Viber, Discord, Slack | Each service's data download | Chats and posts | not yet |
+| Snapchat | [My Data](https://accounts.snapchat.com/accounts/downloadmydata), as JSON | Chats that were saved there. Messages that disappeared aren't in the copy | ✓ new |
+| TikTok | Settings and privacy → Account → Download your data (JSON) | Chats, your comments and searches. The videos you watched are only links and are left out | ✓ new |
+| VK | [Data protection](https://vk.com/data_protection) → download the archive | Chats, your posts and comments | ✓ new |
+| Discord | Settings → Data & Privacy → Request data | Only your own side of each chat: what others wrote isn't in the copy | not yet |
+| Viber, Slack | Each service's data download | Chats and posts | not yet |
 | Contacts | Google Contacts or iCloud → export (.vcf). An iPhone backup's contacts come along with its messages | Names, birthdays | names for iPhone and Mac messages; birthdays and numbers in the iPhone app; .vcf not yet |
 | Screenshots of chats | Chats you no longer have can be typed back in from screenshots, with a model's help | Conversations that were lost | not yet |
 
@@ -37,11 +43,13 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | Facebook, Instagram posts, stories and comments | "Export your information" (JSON) | Posts, stories and your comments, with dates | ✓ |
 | X / Twitter | Settings → Your account → Download an archive | Tweets (retweets are left out because they're other people's words) | ✓ |
 | Notes | Google Keep (Takeout) | Lists and notes with dates | ✓ |
-| Diaries and notes apps | Day One (JSON), Notion (Markdown), Evernote (ENEX), Apple Notes (with an exporter app) | Diary entries and notes | not yet |
+| Diaries | Apple's Journal: Settings → Apps → Journal → Export All Journal Entries. Day One: Settings → Import/Export, as JSON. Journey: Settings → Data & Cloud Services → Export, as a zip | Your entries, with dates, and from Day One also where you were. Not the pictures | ✓ new |
+| Notes apps | Notion (Markdown), Evernote (ENEX), Apple Notes (with an exporter app) | Notes | not yet |
 | Mood diaries | DailyBean, Daylio and similar: export in each app (CSV) | A mood and a few words for each day | ✓ |
 | Your own documents | Word and Excel files with notes, lists and plans | Notes you kept outside any app | not yet |
 | Blogs, essays, articles | Your blog's export, or saved pages | Long writing | not yet |
 | AI chats | ChatGPT → Settings → Data controls → Export | What you asked about, in your words (check that every chat is yours) | ✓ titles and dates |
+| Claude, Gemini | Claude: on claude.ai, Settings → Privacy → Export data. Gemini: Google Takeout → My Activity (choose JSON) | The same | ✓ new, titles and dates |
 | Search history | Google Takeout → My Activity → Search (choose JSON) | What you looked up, and when | ✓ |
 
 ## Music, films, books
@@ -52,7 +60,9 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 | YouTube | Google Takeout → YouTube → history, as JSON | Channels you watched | ✓ |
 | Netflix | Viewing activity → Download all | Series and films | ✓ |
 | Goodreads | My Books → Import and export → Export library | Books read, with dates; read books without a date are listed under "Date unknown" | ✓ |
-| Apple Music, Kindle, Letterboxd | Each service's privacy or export page | Listening, highlights, films | not yet |
+| StoryGraph | Manage Account → export your library | Books read, with dates. A book Goodreads has too counts once | ✓ new |
+| Letterboxd | [Settings → Data](https://letterboxd.com/settings/data/) → Export your data | The films in your diary, and what you wrote about them | ✓ new |
+| Apple Music, Kindle | Each service's privacy or export page | Listening, highlights | not yet |
 | TV trackers | MyShows, Trakt, TV Time: export in each app | Series you watched, by episode | not yet |
 | Courses | Course materials, notes and certificates | What you learned, and when | not yet |
 | Hobbies | Patterns, drafts, scripts, photos of what you made | What you made in your free time | not yet |
@@ -100,7 +110,7 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 ## What to add to Selfkeeper next
 
-My order, by how many people have the source and how much it adds: Day One and Notion, bank statements (CSV), contacts' birthdays, and Strava routes. To add one, see [CONTRIBUTING](../CONTRIBUTING.md).
+My order, by how many people have the source and how much it adds: Notion, bank statements (CSV), and Strava routes. To add one, see [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## Credits
 

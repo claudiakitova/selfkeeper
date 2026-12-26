@@ -60,9 +60,11 @@ Put your exports in one folder, as they came. Zips can stay zipped. For step-by-
 | Facebook, Instagram and X posts | Your posts, with dates. Retweets are left out |
 | Calendars (`.ics`), Google Keep | Appointments, trips, notes |
 | LinkedIn (`Positions.csv`) | Jobs, marked as LinkedIn. Your own notes take priority |
-| Spotify, YouTube, Netflix, Goodreads | What you listened to, watched and read |
+| Spotify, YouTube, Netflix, Letterboxd, Goodreads, StoryGraph | What you listened to, watched and read. From Letterboxd also what you wrote about a film |
 | Google searches (Takeout's My Activity, as JSON) | What you looked up each month |
-| ChatGPT (`conversations.json`) | What you asked about: titles and dates. If others used your account, some are theirs |
+| ChatGPT and Claude (`conversations.json`), Gemini (Takeout's My Activity, as JSON) | What you asked about: titles and dates. If others used your account, some are theirs |
+| Snapchat (`chat_history.json`), TikTok (`user_data.json`), VK's archive (`.html` pages) | Who you talked to, and when. From TikTok and VK also your comments, from VK your posts, and from TikTok what you searched for |
+| Apple's Journal (`AppleJournalEntries.zip`), Day One (its JSON export), Journey (its zip) | Your diary, without the pictures. Day One's entries also say where you were |
 | A time tracker's CSV (aTimeLogger) | Hours by activity each month |
 | A mood diary's CSV (Daylio, DailyBean) | Your mood each month, and what you wrote |
 | Apple Health (`export.xml` from Export All Health Data), Google Fit (Takeout's `Daily activity metrics.csv`) | Steps a day and, from Apple Health, sleep a night, as a monthly average. A phone and a watch count the same steps, so each day keeps its largest source |

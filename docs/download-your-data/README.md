@@ -54,6 +54,20 @@ Look at two Timeline settings while you're there. With auto-delete on, Google Ma
 - **ChatGPT:** [Data controls](https://chatgpt.com/#settings/DataControls) → **Export data → Export → Confirm export**. It can take up to 7 days. The link comes by email or text message and works for 24 hours.
 - **Goodreads** (on a computer): [Import and export](https://www.goodreads.com/review/import) → **Export Library**, then the link that appears under the button.
 
+## Diaries, more chats, films and books
+Selfkeeper reads these too. I haven't tried a real export of any of them yet, so if yours isn't read, please open an issue and say which service it was, without the file.
+
+- **Apple's Journal** (iPhone): **Settings → Apps → Journal → Export All Journal Entries → Export**. It saves `AppleJournalEntries.zip` in Files. [Apple's steps](https://support.apple.com/121822).
+- **Day One:** **Settings → Import/Export**, every journal, all dates, format **JSON**. [Day One's steps](https://dayoneapp.com/guides/tips-and-tutorials/exporting-entries).
+- **Journey:** **Settings → Data & Cloud Services** → the place your journal is kept in → **Export**, as a ZIP and not as a document.
+- **Claude:** on [claude.ai](https://claude.ai/settings) in a browser (the phone app has no export): **Settings → Privacy → Export data**. The link comes by email, works for 24 hours, and maybe only once. [Their steps](https://support.claude.com/en/articles/9450526-export-your-claude-data).
+- **Gemini:** in Google Takeout, **My Activity** as **JSON** has it. The box called Gemini doesn't: it has only your Gems.
+- **Snapchat:** [My Data](https://accounts.snapchat.com/accounts/downloadmydata) → JSON files, with your chat history and friends. It has only the messages that were saved in a chat.
+- **TikTok:** in the app: **Settings and privacy → Account → Download your data**, format **JSON**. You have about 4 days to download it once it's ready.
+- **VK:** [Data protection](https://vk.com/data_protection) → **Загрузить архив** at the end of the page. The archive is deleted after 7 days.
+- **Letterboxd:** [Settings → Data](https://letterboxd.com/settings/data/) → **Export your data**.
+- **StoryGraph:** **Manage Account** → export your library.
+
 ## Health
 - **iPhone:** **Health** app → your picture → **Export All Health Data**.
 - **Samsung:** **Samsung Health → Settings → Download personal data**.

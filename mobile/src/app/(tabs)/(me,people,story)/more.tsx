@@ -114,7 +114,7 @@ export default function More() {
   // diaries, more chats, films and books: one row, so that the page stays as long as it was. In my newer copies those that are in have rows of their own
   const beside = MORE_SOURCES.filter((s) => s.id !== cameFor?.id && !(android && s.id === 'journal') && !(again && onTimeline(s)));
   const elsewhere = beside.length ? (
-    <Fold icon="plus" tint="plain" title="Diaries, more chats, films and books" detail={joined(beside.map((s) => s.name))}>
+    <Fold icon="plus" tint="plain" title={beside.length > 4 ? 'Diaries, more chats, films and books' : 'More I can add'} detail={joined(beside.map((s) => s.name))}>
       {beside.map((s) => (
         <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} />
       ))}

@@ -32,7 +32,9 @@ test('each of them has steps, a wait the lists know, and a name of its own', () 
     assert.ok(waits.includes(source.wait), source.name);
     assert.ok(source.steps.length >= 2 && source.again.steps.length >= 1 && source.reads.length >= 1, source.name);
     assert.ok(source.now || asksForIt(source) || source.wait === 'Ready in minutes', `${source.name}: its copy is made here or asked for`);
-    assert.doesNotMatch(JSON.stringify(source).replace(/https:[^"]*/gu, ''), /—|\byour\b/u, source.name);
+    // but in the names of a service's own buttons and pages
+    const said = [source.gives, ...source.steps, ...(source.notes ?? []), ...source.again.steps].join(' ').replace(/"[^"]*"/gu, '');
+    assert.doesNotMatch(said, /—|\byour\b/u, source.name);
     assert.ok(waitWords(source));
     for (const what of source.reads) assert.doesNotMatch(kindWords(what, 1), /undefined|entries|chats\b/u, what);
   }
