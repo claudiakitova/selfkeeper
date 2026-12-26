@@ -382,6 +382,7 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
   const { keep, join } = question;
   const people = [keep, ...join].map((name) => byName.get(name) as Person);
   const all = joined(people.map(chatName));
+  const more = questionsIn(ask);
 
   const card = (
     <Card style={{ gap: 10 }}>
@@ -401,13 +402,13 @@ export function SameCard({ life, stacked, atEnd = false }: { life: Life; stacked
         <Button kind="outline" title="Skip" label={`Skip ${all}, and don’t ask about them again`} onPress={() => join.forEach((name) => setMine(skipKey(keep, name), today))} />
       </View>
       <T kind="small" soft>
-        {atEnd ? 'If I’m not sure, I skip them. I won’t be asked about them again.' : 'Skip puts this question away. Other names wait at the end of this page.'}
+        {atEnd ? 'If I’m not sure, I skip them. I won’t be asked about them again.' : `Skip puts this question away for good.${more > 1 ? ' Other names wait at the end of this page.' : ''}`}
       </T>
     </Card>
   );
   if (!atEnd) return card;
   return (
-    <Fold title="Names that may be one person" detail={`${count(questionsIn(ask), 'question')} waiting, none of them urgent`} icon="people" tint="plain">
+    <Fold title="Names that may be one person" detail={`${count(more, 'question')} waiting, none of them urgent`} icon="people" tint="plain">
       {card}
     </Fold>
   );
