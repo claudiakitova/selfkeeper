@@ -1411,12 +1411,15 @@ def day_one(life, data):
 
 
 def journey_entry(life, data):
-    """An entry of the Journey app: a small file for each."""
+    """An entry of the Journey app: a small file for each. An entry without a place has 0 and 0 there, or a number no place has."""
     what, stamp, said = "Journey entries", data["date_journal"], str(data.get("text") or "")
     day = day_there(stamp, str(data.get("timezone") or ""))
     if re.search(r"<\w+[^>]*>", said):
         said = html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?i)<br\s*/?>|</(?:p|li|div|h[0-9])>", "\n", said)))
-    words = plain(said)
+    words, lat, lon = plain(said), data.get("lat"), data.get("lon")
+    if day and isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and (lat or lon) and abs(lat) <= 90 and abs(lon) <= 180:
+        town = place_name(lat, lon)
+        life.locate(day, town, spot=places.spot_of(town, lat, lon))
     if day and words:
         life.copies.things(what, [(str(data.get("id") or stamp), (day, words), words, str(data.get("date_modified") or "").zfill(16))], written(life, "diary", what))
 
@@ -1434,7 +1437,8 @@ def journal_entry(life, name, page):
 
 def snapchat(life, histories, friends):
     """Snapchat's chats (chat_history.json), with the names from friends.json: a chat goes by the other one's user name. Until
-    2023 the file had two lists instead, what I got and what I sent. What says that a message was erased isn't a message."""
+    2023 the file had two lists instead, what I got and what I sent, with an apostrophe written as on a web page. What says that
+    a message was erased isn't a message."""
     what, called = "Snapchat chats", {}
     if not histories:
         return
@@ -1457,6 +1461,7 @@ def snapchat(life, histories, friends):
                 mine = message["IsSender"] is True if now else key.startswith("Sent")
                 chat = chats.setdefault(other, (" ".join(str(message.get("Conversation Title") or "").split()), []))
                 words = message.get("Content") if message.get("Content") is not None else message.get("Text")
+                words = words if now else html.unescape(str(words or ""))
                 chat[1].append((clock(stamp), day, ME if mine else str(message.get("From") or other), chat_text(words) if kind == "TEXT" else "", None))
         for key, (title, rows) in chats.items():
             rows.sort(key=lambda row: row[0])  # the newest message comes first in the file

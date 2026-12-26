@@ -1283,12 +1283,15 @@ export function dayOne(life: FileLife, data: Json, towns: Towns): void {
   copiesOf(life).things(what, rows, written(life, 'diary', what));
 }
 
-/** An entry of the Journey app: a small file for each. */
-export function journeyEntry(life: FileLife, data: Json): void {
+/** An entry of the Journey app: a small file for each. An entry without a place has 0 and 0 there, or a number no place has. */
+export function journeyEntry(life: FileLife, data: Json, towns: Towns): void {
   const what = 'Journey entries';
   const day = dayThere(typeof data.date_journal === 'number' ? new Date(data.date_journal).toISOString() : data.date_journal, text(data.timezone ?? ''));
   const said = text(data.text ?? '');
   const words = plain(/<\w+[^>]*>/.test(said) ? unescapeHtml(said.replace(/<br\s*\/?>|<\/(?:p|li|div|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')) : said);
+  const [lat, lon] = [data.lat, data.lon];
+  const town = typeof lat === 'number' && typeof lon === 'number' && (lat || lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? towns.placeName(lat, lon) : null;
+  if (day && town) life.at(what, day).locate(day, town, 0, towns.spotOf(town, lat as number, lon as number));
   if (!day || !words) return;
   life.gives(what, day);
   copiesOf(life).things(what, [[text(data.id || data.date_journal), [day, words], words, text(data.date_modified ?? '').padStart(16, '0')]], written(life, 'diary', what));
@@ -1308,7 +1311,7 @@ export function journalEntry(life: FileLife, name: string, html: string): void {
 // ---------- more chats ----------
 
 /** Snapchat's chats (chat_history.json), with the names from friends.json: a chat goes by the other one's user name. Until
- * 2023 the file had two lists instead, what I got and what I sent. What says that a message was erased isn't a message. */
+ * 2023 the file had two lists instead, what I got and what I sent, with an apostrophe written as on a web page. What says that a message was erased isn't a message. */
 export function snapchat(life: FileLife, histories: [string, Json][], friends: Json[]): void {
   const what = 'Snapchat chats';
   if (!histories.length) return;
@@ -1332,7 +1335,7 @@ export function snapchat(life: FileLife, histories: [string, Json][], friends: J
         if (!day || !other || kind.startsWith('STATUS')) continue;
         const mine = now ? message.IsSender === true : key.startsWith('Sent');
         const chat = within(chats, other, () => ({ title: squash(text(message['Conversation Title'] ?? '')), rows: [] }));
-        chat.rows.push([clock(stamp), day, mine ? ME : text(message.From || other), kind === 'TEXT' ? chatText(text(message.Content ?? message.Text ?? '')) : '', null]);
+        chat.rows.push([clock(stamp), day, mine ? ME : text(message.From || other), kind === 'TEXT' ? chatText(now ? text(message.Content ?? message.Text ?? '') : unescapeHtml(text(message.Text ?? message.Content ?? ''))) : '', null]);
         life.gives(what, day);
       }
     }
@@ -1826,7 +1829,7 @@ function readJson(life: FileLife, name: string, data: unknown, threads: [string,
   else if (isDict(data) && ('timelineObjects' in data || 'semanticSegments' in data)) locationHistory(life, data, towns);
   else if (isDict(data) && 'createdTimestampUsec' in data) keepNote(life, data);
   else if (isDict(data) && Array.isArray(data.entries) && 'creationDate' in dict(data.entries[0])) dayOne(life, data, towns);
-  else if (isDict(data) && 'date_journal' in data && 'text' in data) journeyEntry(life, data);
+  else if (isDict(data) && 'date_journal' in data && 'text' in data) journeyEntry(life, data, towns);
   else if (/(?:^|\/)user_data[^/]*\.json$/i.test(name) && isDict(data)) tiktok(life, data);
   else if ('timestamp' in first && 'data' in first) facebookPosts(life, data as unknown[]);
   else if ('media' in first) instagramPosts(life, data as unknown[]);

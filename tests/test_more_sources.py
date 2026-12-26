@@ -73,6 +73,22 @@ class Sources(unittest.TestCase):
         self.assertEqual(sorted(life.diary["2024-06"]), [("2024-06-14", "Stars from the roof."), ("2024-06-14", "Tea & a book."), ("2024-06-16", "Rain after midnight.")])
         self.assertEqual((life.read["Day One entries"], life.read["Journey entries"]), (2, 1))
 
+    def test_where_a_journey_entry_was_written(self):
+        entry = lambda n, day, lat, lon, text="A day": self.write(f"journey/{n}-3fe8fd2121c01e26.json", {"text": text, "date_journal": day, "id": str(n), "timezone": "UTC", "lat": lat, "lon": lon})  # noqa: E731
+        entry(1718445600000, 1718445600000, 38.7223, -9.1393)
+        entry(1718532000000, 1718532000000, 1.7976931348623157e308, 1.7976931348623157e308)  # an entry without a place
+        entry(1718618400000, 1718618400000, 0, 0)
+        entry(1718704800000, 1718704800000, 52.52, 13.405, "")  # only a picture, and still a place
+        life = self.build()
+        self.assertEqual({town: list(days) for town, days in life.located.items()}, {"Lisbon": ["2024-06-15"], "Berlin": ["2024-06-18"]})
+        self.assertEqual(life.read["Journey entries"], 3)
+
+    def test_apple_journal_without_its_folder(self):
+        self.write("Entries/2024-05-04_The lake.html", journal("Saturday, 4 May 2024", "The lake", "We swam."))
+        self.write("Entries/Another page.html", "<html><body>Not from Journal</body></html>")
+        life = self.build()
+        self.assertEqual((life.diary["2024-05"], life.read["Journal entries"]), ([("2024-05-04", "The lake\nWe swam.")], 1))
+
     def test_apple_journal(self):
         self.write("AppleJournalEntries/index.html", "<html><body><a href='Entries/2024-05-04_The%20lake.html'>The lake</a></body></html>")
         self.write("AppleJournalEntries/Entries/2024-05-04_The lake.html", journal("Saturday, 4 May 2024", "The lake", "We swam &amp; slept.", "", "Leo made soup.<br/>Twice.", prompt="What made me smile?"))
@@ -153,10 +169,10 @@ class Sources(unittest.TestCase):
     def test_snapchat_before_2023(self):
         self.write("snap/json/chat_history.json", {
             "Received Saved Chat History": [{"From": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:00:00 UTC", "Text": "Home yet?"}],
-            "Sent Saved Chat History": [{"To": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:05:00 UTC", "Text": "Almost"}]})
+            "Sent Saved Chat History": [{"To": "leo.hart", "Media Type": "TEXT", "Created": "2021-05-01 10:05:00 UTC", "Text": "Almost, I&#39;m on the bus"}]})
         life = self.build()
         self.assertEqual((life.people["leo.hart"]["messages"], life.people["leo.hart"]["mine"]), (2, 1))
-        self.assertEqual(life.replies[0][:4], ["2021-05-01", "leo.hart", "Home yet?", "Almost"])
+        self.assertEqual(life.replies[0][:4], ["2021-05-01", "leo.hart", "Home yet?", "Almost, I'm on the bus"])
 
     def test_tiktok(self):
         self.write("tiktok/user_data_tiktok.json", {

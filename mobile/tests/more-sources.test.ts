@@ -75,3 +75,23 @@ test('a chat there is a chat with them, and where it was is said', async () => {
   assert.equal(chatWhere(files, 'leo.hart'), 'on Snapchat');
   assert.equal(files.people.get('leo.hart')?.messages, 2);
 });
+
+test('where I wrote it: a Journey entry has its place, and one without a place has none', async () => {
+  const found = new Towns('Lisbon\t38.7223\t-9.1393\tPortugal\t545000\n');
+  const entry = (n: number, lat: number, lon: number, text = 'A day') => file(`journey/${n}-3fe8fd2121c01e26.json`, { text, date_journal: n, id: String(n), timezone: 'UTC', lat, lon });
+  const life = await readFiles([entry(1718445600000, 38.72, -9.14), entry(1718532000000, 1.7976931348623157e308, 1.7976931348623157e308), entry(1718618400000, 0, 0)], [], found);
+  assert.equal(life.read.get('Journey entries'), 3);
+  assert.deepEqual([...life.located.values()].flatMap((days) => [...days.keys()]), ['2024-06-15']);
+});
+
+test('the words of an old Snapchat file, and a Journal without its outer folder', async () => {
+  const old = file('snap/json/chat_history.json', {
+    'Received Saved Chat History': [{ From: 'leo.hart', 'Media Type': 'TEXT', Created: '2021-05-01 10:00:00 UTC', Text: 'Home yet?' }],
+    'Sent Saved Chat History': [{ To: 'leo.hart', 'Media Type': 'TEXT', Created: '2021-05-01 10:05:00 UTC', Text: 'Almost, I&#39;m on the bus' }],
+  });
+  assert.equal((await read(old)).replies[0][3], "Almost, I'm on the bus");
+  const page = "<html><body><div class=\"pageHeader\">Saturday, 4 May 2024</div><div class='title'>The lake</div><div class='bodyText'><p>We swam.</p></div></body></html>";
+  const life = await read(file('Entries/2024-05-04_The lake.html', page), file('Entries/Another page.html', '<html><body>Not from Journal</body></html>'));
+  assert.deepEqual([...life.diary.values()].flat(), [['2024-05-04', 'The lake\nWe swam.']]);
+  assert.equal(life.read.get('Journal entries'), 1);
+});

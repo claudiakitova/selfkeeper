@@ -405,7 +405,7 @@ export const MORE_SOURCES: Source[] = [
     id: 'journey',
     reads: ['Journey entries'],
     name: 'Journey',
-    gives: 'My entries, with dates',
+    gives: 'My entries, with dates and places',
     wait: 'Ready right away',
     now: true,
     steps: ['In the Journey app: "Settings", then "Data & Cloud Services", then the place my journal is kept in.', 'Press "Export" and choose the ZIP file, not a document.', 'Save the zip to this phone.'],
