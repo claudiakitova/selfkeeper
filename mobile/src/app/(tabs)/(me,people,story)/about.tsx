@@ -30,7 +30,7 @@ export default function AboutLine() {
   // what I keep is said by me: "I work at ...", not "LinkedIn says I work at ..."
   const start = draft ? inMyVoice(draft) : '';
   const { words: text, setWords, cameBack, done } = useTyping('about-typing', slot, words ?? start, source === 'sample');
-  const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: "Like: I'm Pixel's person." };
+  const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: 'Like: I sing in a choir on Tuesdays.' };
 
   const keep = () => {
     if (!text.trim()) return;

@@ -19,7 +19,7 @@ import { chatName, driftLine, showInTouch, type Order } from '../../../core/me.t
 import { lately } from '../../../core/moments.ts';
 import { mineKey } from '../../../core/mine.ts';
 import { birthdaysFound, firstName, headingWords, latelyHeading, latelyInCare, stacked as isStacked } from '../../../core/person.ts';
-import { firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople, takenOff } from '../../../core/mypeople.ts';
+import { FIRST_PEOPLE, firstPart, guessWords, myPeopleNow, myPeopleWords, searchPeople, takenOff } from '../../../core/mypeople.ts';
 import { isGone, numberFor, numberWords, offPeople, stillInTouch } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
 import { BackRow, DoneLine } from '../../../ui/ahead/parts';
@@ -243,7 +243,7 @@ export default function People() {
         </T>
       )}
 
-      {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : null}
+      {shown.length < found.people.length ? <Button title={`Show all ${found.people.length}`} kind="plain" onPress={showAll} /> : shown.length > FIRST_PEOPLE ? <Button title="Show fewer" kind="plain" onPress={() => setOpenFor(null)} /> : null}
 
       {found.groups.length ? (
         <>

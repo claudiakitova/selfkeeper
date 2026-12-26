@@ -119,6 +119,13 @@ test('a step is a step in Russian too, as a noun or with "we" before it (test_th
   for (const line of ['Переезд: список коробок', 'Взяла такси', 'Завела будильник', 'Аня переехала в Берлин']) assert.deepEqual(titles(line), [], line);
 });
 
+test('a small thing is no big choice, whatever its first word is (test_think.py has the same)', () => {
+  const chosen = (texts: string[]) => thinking(texts.map((text, i) => ({ day: `2020-01-${String(i + 10)}`, kind: 'my note', text }))).choices.length;
+  assert.equal(chosen(['Moved a shelf: The flat looks bigger now.', 'Bought a kettle', 'Left my keys at home', 'Started reading War and Peace', 'Signed for the parcel', 'Купила новый чайник']), 0);
+  const big = ['Moved in with Leo', 'Moved to Berlin', 'Moved the whole family to a new country', 'Bought a flat', 'Bought our first couch', 'Left the studio', 'Started at the bookshop', 'Купили квартиру'];
+  assert.equal(chosen(big), big.length);
+});
+
 test('a job that was taken away is no choice of mine (test_think.py has the same)', () => {
   const entry = (day: string, kind: string, text: string): Entry => ({ day, kind, text });
   const titles = (...found: Entry[]) => thinking(found).choices.map((one) => one.text);

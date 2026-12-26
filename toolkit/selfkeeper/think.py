@@ -29,6 +29,12 @@ STEP = re.compile(r"^(?:(?:я|мы)\s+)?(?:started|moved|left|quit|adopted|marri
                   r"переехал|переехали|начали|ушла|ушёл|ушел|ушли|уволилась|уволился|купила|купил|купили|поступила|поступил|вышла замуж|женился|поженились|развелась|развёлся|развелся|развелись|переезд (?:во?|на|из|к)|"
                   r"(?:взял[аи]?|зав[её]л|завел[аи]) (?:\w+ )?(?:кошк|кот|соба|щен|пс|попуга|ипотек)\w*)\b", re.IGNORECASE)
 
+# "Moved a shelf", "Bought a kettle", "Left the keys at home", "Started reading": a step in words, and no big choice
+SMALL = re.compile(r"^(?:(?:я|мы)\s+)?(?:moved\s+(?:a|an|the|my|our|some|two|three|all|around|furniture|things)\b(?!.*\b(?:life|office|abroad|city|country|town)\b)|"
+                   r"bought\b(?!.*\b(?:first|house|flat|apartment|home|land|plot|car|van|boat|farm|studio|cottage|cabin|garden|business|shop|piano|cello|violin|guitar|ring|tickets?|dog|cat|puppy|kitten|horse|camera|bike|motorbike|motorcycle)\b)|"
+                   r"left\s+(?:the|my|a|an|our)\s+(?:keys?|umbrella|phone|wallet|bag|hat|scarf|gloves|glasses|coat|charger|lights?|door|window|oven|package|parcel|note|message|tip)\b|started\s+(?:reading|watching|cleaning|cooking|raining|snowing|the (?:car|engine|washing|washing machine|dishwasher|oven))\b|signed\s+(?:for|the\s+(?:card|parcel))\b|"
+                   r"купил[аи]?\b(?!.*\b(?:перв|дом|квартир|комнат|машин|участ|дач|студи|земл|лодк|пианино|виолончел|скрипк|гитар|кольц|билет|собак|щен|кошк|кот|камер|велосипед|мотоцикл)))", re.IGNORECASE)
+
 # a sentence where I say I chose something: "I decided to stay", "я решила уйти"
 CHOSE = re.compile(r"\b(?:i|we)\s+(?:(?:finally|just|have|had)\s+)?(?:decided|chose|quit|resigned|said yes|said no|accepted|"
                    r"turned down|gave up|handed in)\b"
@@ -95,7 +101,7 @@ def thinking(found):
              and TAKEN.search(record["text"]) for off in (-1, 0, 1)}
     steps = []
     for record in found:
-        step = ((record["kind"] == "my note" and STEP.search(record["text"]))
+        step = ((record["kind"] == "my note" and STEP.search(record["text"]) and not SMALL.search(record["text"].split("\n")[0]))
                 or (record["kind"] == "LinkedIn" and record["text"].startswith("Left ")
                     and not (len(record["day"]) >= 7 and ask.month_number(record["day"]) in taken))
                 or (record["kind"] in VOICE and mine(record["text"], CHOSE)))

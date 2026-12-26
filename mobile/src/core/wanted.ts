@@ -248,8 +248,13 @@ export function decided(mine: Mine, notes: readonly Pick<Note, 'id' | 'date'>[],
 export const planMonths = (today: string): { month: string; title: string }[] =>
   Array.from({ length: 12 }, (_, i) => monthAfter(today.slice(0, 7), i)).map((month) => ({ month, title: month.slice(0, 4) === today.slice(0, 4) ? nameOf(month) : monthTitle(month) }));
 
-/** The line on Me: the places I haven't said anything about yet. Null when there are none. */
-export const wantedLine = (places: WantedPlace[], of: (name: string) => Decided): string | null => places.filter(({ name }) => of(name) === null).slice(0, 3).map(({ name }) => name).join(', ') || null;
+/** The line on Me: the places I haven't said anything about yet, else my daydreams. Null when there are none. */
+export function wantedLine(places: WantedPlace[], of: (name: string) => Decided): string | null {
+  const names = (kind: 'dream' | null) => places.filter(({ name }) => (of(name)?.kind ?? null) === kind).slice(0, 3).map(({ name }) => name);
+  const [open, dreams] = [names(null), names('dream')];
+  // with every place answered, the daydreams keep the way to their page
+  return open.join(', ') || (dreams.length ? `My ${dreams.length === 1 ? 'daydream' : 'daydreams'}: ${dreams.join(', ')}` : null);
+}
 
 // ---------- Irene's ----------
 

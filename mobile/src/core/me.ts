@@ -127,8 +127,9 @@ export type Order = 'most' | 'name';
 export function findPeople(people: Person[], query = '', order: Order = 'most'): { people: Person[]; groups: Person[] } {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean).map(typedName);
   const found = people.filter((p) => words.every((word) => nameHasTyped(p.name, word)));
-  // a name that is only dashes or dots comes after Z, not first
-  const sorted = order === 'name' ? [...found].sort((a, b) => Number(nameless(a.name)) - Number(nameless(b.name)) || a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
+  // a phone number, or a name that is only dashes or dots, comes after Z, not first
+  const last = (name: string) => (nameless(name) ? 2 : /^[\s+(#*]*\d/u.test(name) ? 1 : 0);
+  const sorted = order === 'name' ? [...found].sort((a, b) => last(a.name) - last(b.name) || a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.messages - a.messages);
   return { people: sorted.filter((p) => !p.group), groups: sorted.filter((p) => p.group) };
 }
 

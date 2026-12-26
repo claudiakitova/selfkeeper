@@ -24,6 +24,7 @@ import {
   laterKey,
   skipKey,
   likelyPairs,
+  sounds,
   maybeGone,
   nameWords,
   namedHere,
@@ -447,4 +448,18 @@ test('with one pair skipped nothing is asked by itself, and the rest is counted'
   assert.equal(askedByItself({ [skipKey('Leo Hart', 'Leo H.')]: '2026-12-25' }), false);
   assert.equal(questionsIn([{ keep: 'Leo Hart', join: 'Leo H.' }, { keep: 'Anna Berg', join: 'anna.berg.design' }]), 2);
   assert.equal(questionsIn([]), 0);
+});
+
+test('one name in two alphabets, the last name first, and Mom in two languages are asked about', () => {
+  const asked = (people: string[]) => names(people).map(({ keep, join }) => [keep, join].sort().join(' = ')).sort();
+  assert.deepEqual(asked(['Аня Верескова', 'Anya Vereskova', 'Marta Lind']), ['Anya Vereskova = Аня Верескова']);
+  assert.deepEqual(asked(['Alexey Khokhlov', 'Алексей Хохлов']), ['Alexey Khokhlov = Алексей Хохлов']);
+  assert.deepEqual(asked(['Anna Berg', 'Berg Anna']), ['Anna Berg = Berg Anna']);
+  assert.deepEqual(asked(['Mom', 'Мама']), ['Mom = Мама']);
+  assert.deepEqual(asked(['Игорь', 'Igor']), ['Igor = Игорь']);
+  // two people, or anybody's name
+  assert.deepEqual(asked(['Мария Иванова', 'Marina Ivanova']), []);
+  assert.deepEqual(asked(['Игорь', 'Igor', 'Igor Lind', 'Игорь Котов']).filter((pair) => pair === 'Igor = Игорь'), []);
+  assert.deepEqual(asked(['Мама Лео', 'Mom']), []);
+  assert.equal(sounds('дмитрий'), sounds('dmitry'));
 });

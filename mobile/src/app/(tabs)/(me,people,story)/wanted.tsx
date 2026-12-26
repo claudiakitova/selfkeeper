@@ -158,7 +158,7 @@ function PlaceCard({ one, been, said, onPlan, onDream, onOut, onUndo }: { one: W
           {said.month.slice(0, 4) === yearComing(today) ? <Button title={`See it in My ${yearComing(today)}`} kind="plain" onPress={() => goTo('/ahead')} /> : null}
         </>
       ) : said?.kind === 'dream' ? (
-        <DoneLine title="It stays a daydream." detail="It keeps its place in my list, without a question." onUndo={onUndo} />
+        <DoneLine title="It stays a daydream." detail="It keeps its place on this page, without a question." onUndo={onUndo} />
       ) : null}
     </>
   );

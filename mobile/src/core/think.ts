@@ -21,6 +21,15 @@ const STEP = new RegExp(
   'iu',
 );
 
+/** "Moved a shelf", "Bought a kettle", "Left the keys at home", "Started reading": a step in words, and no big choice. */
+const SMALL = new RegExp(
+  `^(?:(?:я|мы)\\s+)?(?:moved\\s+(?:a|an|the|my|our|some|two|three|all|around|furniture|things)${end}(?!.*${start}(?:life|office|abroad|city|country|town)${end})|` +
+    `bought${end}(?!.*${start}(?:first|house|flat|apartment|home|land|plot|car|van|boat|farm|studio|cottage|cabin|garden|business|shop|piano|cello|violin|guitar|ring|tickets?|dog|cat|puppy|kitten|horse|camera|bike|motorbike|motorcycle)${end})|` +
+    `left\\s+(?:the|my|a|an|our)\\s+(?:keys?|umbrella|phone|wallet|bag|hat|scarf|gloves|glasses|coat|charger|lights?|door|window|oven|package|parcel|note|message|tip)${end}|started\\s+(?:reading|watching|cleaning|cooking|raining|snowing|the (?:car|engine|washing|washing machine|dishwasher|oven))${end}|signed\\s+(?:for|the\\s+(?:card|parcel))${end}|` +
+    `купил[аи]?${end}(?!.*${start}(?:перв|дом|квартир|комнат|машин|участ|дач|студи|земл|лодк|пианино|виолончел|скрипк|гитар|кольц|билет|собак|щен|кошк|кот|камер|велосипед|мотоцикл)))`,
+  'iu',
+);
+
 /** A sentence where I say I chose something: "I decided to stay", "я решила уйти". */
 const CHOSE = new RegExp(
   `${start}(?:i|we)\\s+(?:(?:finally|just|have|had)\\s+)?(?:decided|chose|quit|resigned|said yes|said no|accepted|` +
@@ -135,7 +144,7 @@ export function thinking(found: Entry[]): Mind {
   const taken = new Set(voiced.filter((entry, i) => losing[i] && entry.day.length >= 7 && TAKEN.test(entry.text)).flatMap((entry) => [-1, 0, 1].map((off) => monthNumber(entry.day) + off)));
   for (const entry of found) {
     const step =
-      (entry.kind === 'my note' && STEP.test(entry.text)) ||
+      (entry.kind === 'my note' && STEP.test(entry.text) && !SMALL.test(entry.text.split('\n')[0])) ||
       (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !(entry.day.length >= 7 && taken.has(monthNumber(entry.day)))) ||
       (mayChoose.has(entry) && mine(entry.text, CHOSE));
     if (!step || entry.day.length < 7) continue;

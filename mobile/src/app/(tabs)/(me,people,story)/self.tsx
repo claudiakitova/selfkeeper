@@ -93,7 +93,7 @@ function Editor({ id, saved = '', onDone }: { id: string | null; saved?: string;
         style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={words}
         onChangeText={(now) => (setWords(now), setHelp(false))}
-        placeholder="Like: If I feel lost, I ask Leo. He is kind."
+        placeholder="Like: If I feel lost, I call my sister. She is kind."
         placeholderTextColor={c.soft}
         multiline
         autoFocus={id !== null}

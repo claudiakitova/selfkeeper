@@ -42,6 +42,13 @@ class Think(unittest.TestCase):
         for line in ("Переезд: список коробок", "Взяла такси", "Завела будильник", "Аня переехала в Берлин"):
             self.assertEqual(titles(line), [], line)
 
+    def test_a_small_thing_is_no_big_choice(self):
+        def chosen(texts):
+            return len(think.thinking([{"day": f"2020-01-{i + 10}", "kind": "my note", "text": text} for i, text in enumerate(texts)])["choices"])
+        self.assertEqual(chosen(["Moved a shelf: The flat looks bigger now.", "Bought a kettle", "Left my keys at home", "Started reading War and Peace", "Signed for the parcel", "Купила новый чайник"]), 0)
+        big = ["Moved in with Leo", "Moved to Berlin", "Moved the whole family to a new country", "Bought a flat", "Bought our first couch", "Left the studio", "Started at the bookshop", "Купили квартиру"]
+        self.assertEqual(chosen(big), len(big))
+
     def test_a_job_that_was_taken_away_is_no_choice_of_mine(self):
         for line in ("Lost my job.", "We were laid off today", "They closed the studio", "Меня уволили", "Мы попали под сокращение"):
             mind = think.thinking([entry("2026-10-02", "my note", line), entry("2026-10", "LinkedIn", "Left Lumen Studio"), entry("2022-03", "LinkedIn", "Left Studio Kran")])

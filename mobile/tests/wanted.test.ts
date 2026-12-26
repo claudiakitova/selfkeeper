@@ -135,7 +135,8 @@ test('the line on Me names what I have not decided about', () => {
   const at = made({ searches: ['2026-11', '2026-12'].flatMap((month): [string, string][] => [[month, 'lisbon'], [month, 'tallinn'], [month, 'kyoto']]) });
   assert.equal(wantedLine(wantedPlaces(at), () => null), 'Kyoto, Lisbon, Tallinn');
   assert.equal(wantedLine(wantedPlaces(at), (name) => (name === 'Kyoto' ? { kind: 'dream' } : null)), 'Lisbon, Tallinn');
-  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'dream' })), null);
+  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'dream' })), 'My daydreams: Kyoto, Lisbon, Tallinn');
+  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'out' })), null);
 });
 
 test("Irene's: three places, one she knows, and a count of her past", () => {

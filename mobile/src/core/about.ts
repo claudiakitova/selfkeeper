@@ -483,7 +483,7 @@ export const canAdd = (lines: AboutLine[]) => lines.length < MOST_LINES;
 /** What the field for a line asks for when there's no draft to start from. */
 export const ASKS: Record<Slot, { title: string; placeholder: string }> = {
   home: { title: 'Where I live', placeholder: 'Like: I live in Berlin, near the park.' },
-  people: { title: 'My people', placeholder: 'Like: My people: Leo, Anna and Grandpa.' },
+  people: { title: 'My people', placeholder: 'Like: My people: my sister, Grandpa and two old friends.' },
   work: { title: 'What I do', placeholder: "Like: I'm a designer." },
   matters: { title: 'What matters to me', placeholder: 'Like: I want to make things, not just sell them.' },
 };

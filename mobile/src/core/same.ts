@@ -22,7 +22,9 @@ import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
 import { SERVICE } from './names.ts';
+import { family } from './birthdays.ts';
 import { casefold, squash } from './text.ts';
+import { latin } from './words.ts';
 import type { FileLife, Reply } from './readers.ts';
 
 /** Other names I call someone, in one line ("Ivan Petrovich, Gramps"). A key of People's own, not one of mine.ts's (the lead
@@ -543,6 +545,24 @@ function keepFirst(a: Seen, b: Seen): Maybe {
   return a.person.name <= b.person.name ? { keep: a.person.name, join: b.person.name } : { keep: b.person.name, join: a.person.name };
 }
 
+/** A word as it sounds, in one alphabet: «Верескова» and "Vereskova", «Юля» and "Julia" (not "Yulia" alone), «Дмитрий» and "Dmitry". */
+export function sounds(word: string): string {
+  return latin(word)
+    .replace(/['’ʹ]/gu, '')
+    .replace(/shch|sch/gu, 'sh')
+    .replace(/kh/gu, 'h')
+    .replace(/x/gu, 'ks')
+    .replace(/ts|tz/gu, 'c')
+    .replace(/ph/gu, 'f')
+    .replace(/w/gu, 'v')
+    .replace(/yo|jo/gu, 'e')
+    .replace(/[yj](?=[aeou])/gu, 'i')
+    .replace(/(?:iy|ij|yi|ii|yy|y|j)$/u, 'i')
+    .replace(/[yj]/gu, 'i')
+    .replace(/ie/gu, 'e')
+    .replace(/(\p{L})\1+/gu, '$1');
+}
+
 /**
  * Every pair of people who may be one person, from the names alone, most messages first. Worked out once per life
  * (likelyPairs keeps it); what I said (a no, someone who died) is applied after, by sameSuggestions.
@@ -552,7 +572,9 @@ function keepFirst(a: Seen, b: Seen): Maybe {
  *   name ("Leo", "Leo Hart"), the last words are the same, or one is the other's initial ("Leo H."). A bare first name
  *   is suggested only when it fits at most three people, or it would be anyone's;
  * - or one is a handle that holds the other's last name (four letters or more) and either their first name or, at its
- *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg).
+ *   start, its first letter ("anna.berg.design" or "aberg" for Anna Berg);
+ * - or it is one name in two alphabets or with the last name first («Аня Верескова» and "Anya Vereskova", "Berg Anna"), or one family
+ *   word in two languages ("Mom" and «Мама»).
  * A service before the name is not read as a part of it ("Instagram · Leo Hart" is Leo Hart), so "Leo" and "Instagram · Leo" are suggested too.
  * Never a group chat, never a name the readers didn't know ("an unknown ...").
  */
@@ -594,6 +616,22 @@ export function likelyPairs(people: Person[]): Maybe[] {
     // one name on two services is one name that it fits
     for (const [x, others] of fits) if (new Set(others.map((y) => y.letters)).size <= BARE_AT_MOST) for (const y of others) add(x, y);
   }
+
+  // one name in two alphabets, or with the last name first; a first name alone only when nobody else has it; "Mom" and «Мама»
+  const bySound = new Map<string, Seen[]>();
+  for (const s of seen) {
+    if (s.handle || s.words.some((word) => word.length < 2)) continue;
+    const kin = s.words.length === 1 ? family(s.words[0]) : null;
+    const key = kin ? `kin ${kin}` : s.words.map(sounds).sort().join(' ');
+    const list = bySound.get(key);
+    if (list) list.push(s);
+    else bySound.set(key, [s]);
+  }
+  const firsts = new Map<string, number>();
+  for (const { words } of seen) firsts.set(sounds(words[0]), (firsts.get(sounds(words[0])) ?? 0) + 1);
+  for (const list of bySound.values())
+    for (let i = 0; i < list.length; i++)
+      for (let j = i + 1; j < list.length; j++) if (list[i].letters !== list[j].letters && (list[i].words.length > 1 || family(list[i].words[0]) || firsts.get(sounds(list[i].words[0])) === 2)) add(list[i], list[j]);
 
   // a handle that holds someone's last name
   const handles = seen.filter((s) => s.handle);

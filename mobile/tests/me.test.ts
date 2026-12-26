@@ -129,6 +129,12 @@ test('people: found by a name in the other alphabet or by a short name', () => {
   assert.deepEqual(findPeople(russian, 'constructor').people, []);
 });
 
+test('A to Z begins with names: phone numbers and dashes come after them', () => {
+  const of = ['+49 170 1234567', 'Zoe', '...', '(030) 1234', 'Anna Berg'].map((name) => ({ name, group: false, messages: 1, first: '2020-01-01', last: '2020-01-01' })) as never;
+  assert.deepEqual(findPeople(of, '', 'name').people.map((p) => p.name).slice(0, 2), ['Anna Berg', 'Zoe']);
+  assert.equal(findPeople(of, '', 'name').people[4].name, '...');
+});
+
 test("a person's row on People: who they are to me in my words, else when we last wrote; never a count", () => {
   // Dec 13: every row said "1,240 messages · last in Aug 2025"; who matters is not who wrote most
   const anna = life.people.find((p) => p.name === 'Anna Berg')!;
