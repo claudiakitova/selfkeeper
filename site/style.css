@@ -11,7 +11,7 @@
 :root {
   color-scheme: only light;
   --bg: #f6f1e9; --card: #fffdf9; --ink: #211c17; --soft: #6b6158; --faint: #a2988c; --line: #e6ded1; --field: #efe8dc;
-  --accent: #b84a32; --accent-soft: #f7e4da; --on: #ffffff; --note: #fbf0d9;
+  --accent: #b84a32; --accent-soft: #f7e4da; --on: #ffffff; --note: #fbf0d9; --mint: #c4ddcb;
   --shadow: 0 1px 2px rgba(33, 28, 23, .05), 0 8px 24px rgba(33, 28, 23, .07);
   /* the night of the app's made-up photos, and the words on it */
   --night: #25304a; --night-ink: #f3ece2;
@@ -66,7 +66,7 @@ img { display: block; max-width: 100%; height: auto; }
 .bar-top { position: sticky; top: 0; z-index: 20; background: var(--bg); }
 .bar-top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; min-height: var(--bar); }
 .logo { display: flex; align-items: center; min-height: 44px; }
-.logo img { width: 158px; }
+.logo img { width: 188px; }
 .bar-top nav { display: flex; flex-wrap: wrap; margin-right: -.85rem; }
 .bar-top nav a { display: flex; align-items: center; min-height: 44px; padding: 0 .85rem; font-size: 1rem; font-weight: 600; text-decoration: none; }
 .bar-top nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
@@ -152,12 +152,12 @@ img { display: block; max-width: 100%; height: auto; }
 
 /* ---------- 7. ask: the questions, and beside them the app's own page. The question is said, the answer comes on a card, and its picture stands below on the page's cream:
    the pictures are cut out with a rim of that color, which would show on the white of a card ---------- */
-.ask { background: var(--field); padding: var(--part) 0; }
+.ask { background: var(--mint); padding: var(--part) 0; }
 .ask .lead { margin: .8em 0 1.4em; text-wrap: balance; }
 .ask fieldset { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); column-gap: clamp(32px, 4.5vw, 72px); align-items: start; }
 .ask fieldset > div:first-of-type { grid-column: 1 / -1; } /* the heading stands over both, so the card is as high as the questions */
 .questions { grid-area: 2 / 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.questions p { font-weight: 600; color: var(--soft); }
+.questions p { font-weight: 600; color: #5a5148; } /* a little darker than --soft, to read well on the mint */
 .questions label + p { margin-top: .5rem; }
 .questions label { display: flex; align-items: center; min-height: 3.25rem; padding: .6rem 1.4rem; border-radius: 1.7rem; background: var(--card); font-weight: 600; line-height: 1.25; letter-spacing: -.01em; cursor: pointer; }
 .questions label:hover { background: var(--accent-soft); }
@@ -379,7 +379,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
 
   .bar-top { transition: none; }
   .logo { width: 44px; overflow: hidden; }
-  .logo img { width: 172px; max-width: none; -webkit-clip-path: inset(0 139px 0 0); clip-path: inset(0 139px 0 0); } /* the mark without the name */
+  .logo img { width: 209px; max-width: none; -webkit-clip-path: inset(0 169px 0 0); clip-path: inset(0 169px 0 0); } /* the mark without the name */
   .bar-top nav { margin-right: -.6rem; }
   .bar-top nav a { padding: 0 .6rem; }
   .bar-top .out { display: none; }
