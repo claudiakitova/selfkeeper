@@ -101,6 +101,8 @@ test('days and shares in words', () => {
   assert.equal(shareWords({ yes: 9, all: 10 }), 'Most');
   assert.equal(timesWords({ yes: 8, all: 24 }), 'about one time in three');
   assert.equal(timesWords({ yes: 8, all: 20 }), 'about two times in five');
+  assert.equal(timesWords({ yes: 11, all: 14 }), 'about four times in five');
+  assert.equal(shareWords({ yes: 9, all: 12 }), 'About three quarters');
   assert.equal(timesWords({ yes: 20, all: 600 }), 'about one time in thirty');
   assert.equal(timesWords({ yes: 6, all: 87 }), 'about one time in fifteen');
   assert.equal(timesWords({ yes: 1, all: 26 }), 'about one time in twenty-five');

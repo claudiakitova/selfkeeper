@@ -129,7 +129,7 @@ export default function Settings() {
           <Section>Trying it out</Section>
           <Group>
             {sample ? (
-              <Row icon={ownLife ? 'person' : 'camera'} tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with my photos'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
+              <Row icon="person" tint="photo" title={ownLife ? 'Back to my own life' : 'Start with my own data'} detail={ownLife ? 'It is here as I left it' : 'Leave the made-up life and begin with what I have'} onPress={() => startMyOwn().then(() => router.navigate('/'))} last />
             ) : null}
             {!sample ? (
               <Row

@@ -1,9 +1,13 @@
-// The pages about the digital self Selfkeeper makes. Before anything is read there are two short ones (FIRST): what it
-// is, on one screen without scrolling, and that it stays true and mine. They lead to Where to start (start.tsx). The
-// three say each thing once: answers with their sources on the first, my word and nothing leaving on the second, the
-// photos on the third. The full pages (INTRO: what it knows, what it gives me, how it works, how long it
-// takes) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx), with Close on
-// every page. They say "I" and "my", like every other screen. Swipe or press Next.
+// The pages that introduce Selfkeeper. They say "you": somebody new is told what the app is by somebody else, and only inside is it
+// theirs and says "I". What they ask it and what they press says "I" and "my" here too. All six people who looked at both on
+// December 26, 2026 chose it this way; with "I" everywhere, nobody knew whether they, the app or Irene was speaking.
+//
+// The examples are Irene's, who is made up, and it is said before the first one. Each is what the app says of her life
+// (src/data/sample-life.json), and tests/intro.test.ts asks it.
+//
+// At first launch there are four short pages (FIRST): reclaim it, ask it, what it predicts, you decide. They lead to Where to start
+// (start.tsx). The full pages (INTRO) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx),
+// with Close on every page. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
@@ -12,10 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { staysWords } from '../core/me.ts';
 import { byWait } from '../core/sources.ts';
 import { android } from './device';
-import { Button, IconTile, T, Thumb, type IconName } from './kit';
+import { Button, Icon, IconTile, T, Thumb, type IconName } from './kit';
 import { hue, space, useColors, type Hue } from './theme';
 
-/** Three made-up photos as prints on a table: what Selfkeeper is about, before anything is read. `size` is a print's
+/** Three made-up photos as prints on a table, over the reading of my photos (start.tsx). `size` is a print's
  * side in points. */
 export function Prints({ size = 132 }: { size?: number }) {
   const c = useColors();
@@ -45,130 +49,353 @@ export function Prints({ size = 132 }: { size?: number }) {
   );
 }
 
-/** One thing to know: a colored icon, a few words in bold, a line or two under them. */
-function Point({ icon, tint, title, children }: { icon: IconName; tint: Hue; title: string; children: ReactNode }) {
+/** One thing to know: a colored icon, a few words in bold, a line or two under them, and a count (`share`) as dots with the
+ * words beside them. Whose counts they are is said once, on top of the page. */
+function Point({ icon, tint, title, share, children }: { icon: IconName; tint: Hue; title: string; share?: [yes: number, of: number, words: string]; children: ReactNode }) {
   return (
-    <View style={styles.point}>
+    <View accessible style={styles.point}>
       <IconTile name={icon} tint={tint} size={36} />
       <View style={{ flex: 1, gap: 2 }}>
         <T kind="subheading">{title}</T>
         <T kind="small" soft>
           {children}
         </T>
+        {share ? <Share yes={share[0]} of={share[1]} words={share[2]} /> : null}
       </View>
     </View>
   );
 }
 
-/** What a digital self is: the whole of it, as Selfkeeper makes it. */
-function DigitalSelf() {
+/** A heading and what stands under it. */
+function Top({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <Prints size={104} />
-      <T kind="display">My digital self</T>
-      <T soft>
-        My life is spread across a dozen companies: my photos in one, my chats in another, my posts, music and searches in
-        the rest. Selfkeeper brings them home and puts them together into my digital self: everything about me, in one
-        place that I own.
+      <T kind="display" header>
+        {title}
       </T>
-      <Point icon="past" tint="time" title="It remembers">
-        Every month of my life: where I was, who I talked to, what I did and what I said. It&apos;s there whenever I need
-        it, even on a day when remembering is hard.
-      </Point>
-      <Point icon="person" tint="people" title="It knows me">
-        My people, my places, my habits, and how I think: what I value and how I made my big decisions, in my own words.
-      </Point>
-      <Point icon="search" tint="search" title="It answers">
-        I can ask anything about my life. Each answer shows the messages, notes and photos it comes from.
-      </Point>
-      <Point icon="message" tint="post" title="It can write like me">
-        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows my own replies to
-        messages like that one.
-      </Point>
-      <Point icon="lock" tint="book" title={"It's mine for good"}>
-        There is no account. It stays mine even if a company closes. {staysWords(android)}
-      </Point>
+      <T soft>{children}</T>
     </>
   );
 }
 
-/** The first page someone sees: what Selfkeeper is, in three points, on one screen. */
-function InShort() {
+/** One thing a company or the phone has of her, on a slip of paper that lies a little crooked. */
+function Slip({ icon, from, words, turn }: { icon: IconName; from: string; words: string; turn: number }) {
+  const c = useColors();
+  return (
+    <View accessible style={[styles.slip, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow, transform: [{ rotate: `${turn}deg` }] }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon name={icon} size={15} color={c.soft} />
+        <T kind="tiny" soft style={{ flexShrink: 1 }}>
+          {from}
+        </T>
+      </View>
+      <T kind="small">{words}</T>
+    </View>
+  );
+}
+
+/** From the companies to one page about her: what reclaiming a digital self means, in one picture. */
+function Reclaim() {
+  const c = useColors();
+  // two slips side by side, or one under the other when the phone's text is large
+  const wide = useWindowDimensions().fontScale < 1.4;
+  const row = { flexDirection: wide ? ('row' as const) : ('column' as const), gap: 12 };
   return (
     <>
-      <Prints size={104} />
-      <T kind="display">My digital self</T>
-      <T soft>Selfkeeper puts my life together from what I already have: my photos, chats, posts and notes.</T>
-      <Point icon="past" tint="time" title="It remembers">
-        Every year and month: where I was, who I talked to, what happened.
-      </Point>
-      <Point icon="search" tint="search" title="It answers">
-        I can ask it about my life. Each answer shows the notes, messages and photos it comes from.
-      </Point>
-      <Point icon="message" tint="post" title="It can write like me">
-        On a phone with its own AI, it drafts a reply the way I&apos;d write it. On others, it shows my own replies to
-        messages like that one.
-      </Point>
+      <Top title="Reclaim your digital self">
+        Companies have known for years where you went and who you wrote to, and they use it to predict what you&apos;ll do next. Take
+        a copy back. On your phone it becomes your digital self, and the predictions are for you.
+      </Top>
+      <T kind="tiny" soft style={{ marginTop: 4 }}>
+        An example: Irene Brooks, who is made up
+      </T>
+      <View style={{ gap: 12 }}>
+        <View style={row}>
+          <Slip icon="camera" from="Photos" words="Lisbon, August 2021" turn={-2} />
+          <Slip icon="message" from="WhatsApp" words="“Love you, sweetheart”" turn={1.5} />
+        </View>
+        <View style={row}>
+          <Slip icon="search" from="Google" words="flights berlin lisbon" turn={1.5} />
+          <Slip icon="music" from="Spotify" words="Radiohead, April 2019" turn={-2} />
+        </View>
+      </View>
+      <View style={{ alignItems: 'center', transform: [{ rotate: '90deg' }] }}>
+        <Icon name="chevron" size={20} color={c.accent} />
+      </View>
+      <View accessible style={[styles.her, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
+        <T kind="display">I&apos;m Irene.</T>
+        <T kind="small" soft>
+          It&apos;s my digital self.
+        </T>
+        {['I live in Berlin', 'My people: Anna, Leo and Grandpa', 'Coming in June: Grandpa turns 94'].map((line, i) => (
+          <View key={line} style={{ paddingTop: 9, marginTop: i ? 0 : 5, borderTopWidth: 1, borderColor: c.line }}>
+            <T kind="small">{line}</T>
+          </View>
+        ))}
+      </View>
     </>
   );
 }
 
-/** What my digital self is made of: what I've already left behind. */
+/** A question of hers and its answer, with where it comes from, as Ask shows them. */
+function Talk({ when, ask, answer, from }: { when: string; ask: string; answer: string; from: string }) {
+  const c = useColors();
+  return (
+    <View accessible style={{ gap: 6 }}>
+      <T kind="tiny" soft style={{ fontWeight: '600' }}>
+        {when}
+      </T>
+      <View style={[styles.mine, { backgroundColor: c.accentSoft }]}>
+        <T kind="small">{ask}</T>
+      </View>
+      <View style={[styles.its, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
+        <T kind="small">{answer}</T>
+        <T kind="tiny" soft>
+          {from}
+        </T>
+      </View>
+    </View>
+  );
+}
+
+function Asked() {
+  return (
+    <>
+      <Top title="Ask it about your life">
+        It answers from your own photos, messages and notes. If the answer isn&apos;t there, it says it doesn&apos;t know.
+      </Top>
+      <T kind="tiny" soft>
+        Questions from Irene, the made-up example
+      </T>
+      <Talk when="About the past" ask="When did I meet Leo?" answer="On March 14, 2021, at Anna's birthday party." from="from my own words" />
+      <Talk when="About now" ask="Who am I losing touch with?" answer="Maybe Daniel. We last wrote in June 2024." from="counted from my data" />
+      <Talk
+        when="About the future"
+        ask="How will a new job go?"
+        answer="Last time, the first month was one of my best. July was low, and by August I was back up."
+        from="from my moods and what I wrote"
+      />
+    </>
+  );
+}
+
+/** A count as small dots, the times it came true filled, and the same in words beside them. */
+function Share({ yes, of, words }: { yes: number; of: number; words: string }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, paddingTop: 3 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {Array.from({ length: of }, (_, i) => (
+          <View key={i} style={[styles.share, { backgroundColor: i < yes ? c.accent : c.line }]} />
+        ))}
+      </View>
+      <T kind="tiny" soft>
+        {words}
+      </T>
+    </View>
+  );
+}
+
+/** What it predicts: each question, what is counted for it, and Irene's count from its page on Me or People. Her name isn't in the list,
+ * the line on top says that the numbers are an example. The full page has two more. */
+function Predicts({ full = false }: { full?: boolean }) {
+  return (
+    <>
+      <Top title="What it predicts">It counts how things went in your life before. The numbers here are an example from a made-up life.</Top>
+      <Point icon="trip" tint="trip" title="Where will I go next?" share={[4, 5, '4 in 5 times']}>
+        A place you keep looking up, and how often places like that became a trip.
+      </Point>
+      <Point icon="star" tint="note" title="Will my wishes come true?" share={[3, 5, '3 in 5 wishes']}>
+        How many of your big wishes came true within two years.
+      </Point>
+      <Point icon="mood" tint="mood" title="Will it be as bad as I think?" share={[6, 9, '6 of 9 times']}>
+        How often the things you dreaded went better than you thought.
+      </Point>
+      <Point icon="message" tint="post" title="Will an old friend write back?" share={[8, 14, '8 of 14 times']}>
+        How often friends answered the same day when you wrote after a long silence.
+      </Point>
+      {full ? (
+        <Point icon="check" tint="book" title="How long will this chore take?" share={[10, 12, '10 of 12 chores']}>
+          How many chores you had put off for a month or longer took under an hour.
+        </Point>
+      ) : null}
+      <Point icon="home" tint="place" title="Will I move?" share={[7, 10, '7 of 10 times']}>
+        You say if you think you&apos;ll move. It shows how often a feeling like yours turns out right.
+      </Point>
+      {full ? (
+        <Point icon="calendar" tint="calendar" title="What&apos;s coming in 2027?">
+          The dates you already know: birthdays, plans, how long it has been since you met someone or moved. If you wrote something back
+          then, it stands under the date.
+        </Point>
+      ) : null}
+      <T kind="tiny" soft>
+        Your own numbers come as you add chats and searches, and write things down.
+      </T>
+    </>
+  );
+}
+
+/** One line on Me before and after it is corrected, as Me shows it: a guess with where it comes from, then my own words with nothing under them. */
+function Corrected() {
+  const c = useColors();
+  return (
+    <View style={{ gap: 6, marginTop: 6 }}>
+      <View accessible style={{ gap: 6 }}>
+        <T kind="tiny" soft style={{ fontWeight: '600' }}>
+          What it guessed
+        </T>
+        <View style={[styles.line, { backgroundColor: c.field, borderColor: c.line }]}>
+          <T soft>I live in Potsdam</T>
+          <T kind="tiny" soft>from my homes</T>
+        </View>
+      </View>
+      <View style={{ alignItems: 'center', transform: [{ rotate: '90deg' }] }}>
+        <Icon name="chevron" size={20} color={c.accent} />
+      </View>
+      <View accessible style={{ gap: 6 }}>
+        <T kind="tiny" soft style={{ fontWeight: '600' }}>
+          After you correct it
+        </T>
+        <View style={[styles.line, { backgroundColor: c.card, borderColor: c.border, boxShadow: c.shadow }]}>
+          <T style={{ fontWeight: '600' }}>I live in Berlin</T>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Truth and control: your word wins, every answer has a source, and it stays on this phone (the backup said in the same sentence,
+ * core/me.ts: staysWords). The short one, before anything is read, leaves out the sources and the guesses. */
+function YouDecide({ short = false }: { short?: boolean }) {
+  return (
+    <>
+      <Top title="You decide what it says">It&apos;s about you, so you have the last word.</Top>
+      <Point icon="note" tint="note" title="You can correct it">
+        If your home, a trip or a person is wrong, you change it, and your version stays.
+      </Point>
+      <Point icon="heart" tint="mood" title="You choose what comes up">
+        You can hide a person, a date or a question, and bring it back in Settings.
+      </Point>
+      {short ? null : (
+        <Point icon="search" tint="search" title="Every answer has a source">
+          Each answer shows the lines it comes from, with their dates, so you can check it.
+        </Point>
+      )}
+      {short ? null : (
+        <Point icon="info" tint="plain" title="Guesses are marked">
+          Where Selfkeeper works something out, like your home in a given year, it says it&apos;s a guess.
+        </Point>
+      )}
+      <Point icon="lock" tint="book" title="Where your life is kept">
+        {staysWords(android, 'your')} No account, no ads and no tracking.
+      </Point>
+      <Point icon="trash" tint="watch" title="You can delete everything">
+        One button in Settings empties the app. Your photos and chats stay on the phone.
+      </Point>
+      <Corrected />
+    </>
+  );
+}
+
+/** One moment on the line of her life. */
+function Moment({ icon, tint, when, words, small, last }: { icon: IconName; tint: Hue; when: string; words: string; small: string; last?: boolean }) {
+  const c = useColors();
+  return (
+    <View accessible style={{ flexDirection: 'row', gap: 14 }}>
+      <View style={{ alignItems: 'center' }}>
+        <IconTile name={icon} tint={tint} size={36} />
+        {last ? null : <View style={{ flex: 1, width: 2, marginVertical: 4, backgroundColor: c.line }} />}
+      </View>
+      <View style={{ flex: 1, gap: 1, paddingBottom: last ? 0 : 18 }}>
+        <T kind="tiny" soft>
+          {when}
+        </T>
+        <T kind="subheading">{words}</T>
+        <T kind="small" soft>
+          {small}
+        </T>
+      </View>
+    </View>
+  );
+}
+
+/** What a digital self is: one life on one line, from what was to what is coming. */
+function InTime() {
+  return (
+    <>
+      <Top title="Your digital self">
+        Selfkeeper puts your life together on your phone, from what you already have. It remembers what was, knows who you are now, and
+        shows what&apos;s coming.
+      </Top>
+      <T kind="tiny" soft>
+        An example: Irene Brooks, who is made up
+      </T>
+      <View>
+        <Moment icon="past" tint="time" when="March 14, 2021" words="Irene met Leo" small="At Anna's birthday party. Irene wrote it down back then." />
+        <Moment icon="trip" tint="trip" when="August 2021" words="Nine days in Lisbon" small="Found from the day and place of the photos." />
+        <Moment icon="person" tint="people" when="Today" words="Irene lives in Berlin" small="The closest people are Anna, Leo and Grandpa. If a line is wrong, Irene can change it." />
+        <Moment icon="cake" tint="mood" when="June 18" words="Grandpa turns 94" small="What Irene wrote about it before stands under the date." />
+        <Moment icon="note" tint="note" when="A day Irene dreads" words="Irene writes it down" small="The note stays closed until the day after. Then the app asks how it really was." last />
+      </View>
+    </>
+  );
+}
+
+/** What a digital self is made of: what is already there. */
 function WhatItKnows() {
   return (
     <>
-      <T kind="display">What it knows</T>
-      <T soft>
-        My digital self is made from what I&apos;ve already left behind, so I don&apos;t have to write my life down.
-      </T>
-      <Point icon="book" tint="book" title="My story">
-        My years and months, from my first photo to today: where I lived, every trip, what happened, and the notes I add.
+      <Top title="What it knows">It&apos;s made from what you already have, so you don&apos;t need to write your life down.</Top>
+      <Point icon="book" tint="book" title="Your story">
+        Your years and months, from your first photo to today: where you lived, every trip, and what happened.
       </Point>
-      <Point icon="people" tint="people" title="My people">
-        Everyone I&apos;ve written to, how much and when, from the first message to the last, and the years we were closest.
+      <Point icon="people" tint="people" title="Your people">
+        Everyone you&apos;ve written to: since when, how much, and where you stopped.
       </Point>
-      <Point icon="place" tint="place" title="My places">
-        My homes and trips, worked out from the date and place of each photo, and every town I&apos;ve been to.
+      <Point icon="place" tint="place" title="Your places">
+        Your homes and trips, worked out from the day and place of each photo, and the countries and towns you&apos;ve been to.
       </Point>
-      <Point icon="post" tint="post" title="My words">
-        My chats, posts, comments, notes and diary, and what I searched for, read, watched and listened to.
+      <Point icon="post" tint="post" title="Your words">
+        Your chats, posts, notes and diary, and what you searched for, read, watched and listened to.
       </Point>
-      <Point icon="mood" tint="mood" title="My days">
-        My sleep, steps, moods and cycle from the apps I already use, side by side with the rest of my life.
+      <Point icon="moon" tint="time" title="Your days">
+        Your sleep, steps, moods and cycle from the apps you already use, beside the rest of your life.
       </Point>
-      <Point icon="diary" tint="note" title="How I think">
-        What I value and how I made my big choices, drawn from my own words, with the quotes they come from.
+      <Point icon="diary" tint="note" title="How you think">
+        What you value and how you made your big choices, with the quotes they come from.
       </Point>
     </>
   );
 }
 
-/** What a digital self is for: looking back and planning ahead. */
+/** What a digital self is for, now that it's there. */
 function WhatItGives() {
   return (
     <>
-      <T kind="display">What it gives me</T>
-      <T soft>My digital self is for looking back and for planning ahead.</T>
-      <Point icon="past" tint="time" title="Help remembering">
-        On this day brings back today&apos;s date in other years. People and My story show who I was close to and where
-        I&apos;ve been.
+      <Top title="What it gives you">Something to ask, on an ordinary day and on a hard one.</Top>
+      <Point icon="search" tint="search" title="Answers you can check">
+        Ask &quot;When did I meet Leo?&quot;, &quot;How did I sleep last month?&quot; or &quot;How will a new job go?&quot; Each answer
+        shows what it comes from.
       </Point>
-      <Point icon="search" tint="search" title="Answers I can check">
-        I ask &quot;When did I meet Leo?&quot; or &quot;Why did I leave that job?&quot; Every sentence points to the lines it
-        comes from, with their dates.
+      <Point icon="past" tint="time" title="Something you forgot">
+        Tap &quot;Tell me something I forgot&quot;, and it shows something you once wrote.
       </Point>
-      <Point icon="message" tint="post" title="Help writing back">
-        I paste a message, and it drafts my reply the way I&apos;d write it, or shows my own replies to messages like it.
+      <Point icon="message" tint="people" title="Someone to write to">
+        It shows who you haven&apos;t written to in a long while, and where you stopped. You send everything yourself.
       </Point>
-      <Point icon="heart" tint="mood" title="What made me well">
-        It sets my moods and health beside my work, homes and people, so I can see what my good stretches had in common.
-        It doesn&apos;t diagnose anything.
+      <Point icon="post" tint="post" title="Help writing back">
+        Paste a message, and see how you answered one like it before. On a phone with its own AI, it also drafts a reply the way
+        you&apos;d write it.
       </Point>
-      <Point icon="sun" tint="trip" title="A look ahead">
-        Who I&apos;ve drifted from, anniversaries coming up, and the plans I write down.
+      <Point icon="heart" tint="mood" title="A page for a hard day">
+        Large type, your people one tap away, a note you left yourself on a better day, and numbers to call.
       </Point>
-      <Point icon="archive" tint="work" title="Mine to keep">
-        If I leave a service or lose an account, my life stays on my phone.
+      <Point icon="sun" tint="trip" title="What made you well">
+        Your moods beside your work, homes and people, so you see what your good stretches had in common. It doesn&apos;t diagnose
+        anything.
+      </Point>
+      <Point icon="archive" tint="work" title="Yours to keep">
+        If you leave a service or lose an account, your life stays on your phone.
       </Point>
     </>
   );
@@ -178,7 +405,8 @@ function WhatItGives() {
  * across two lines ("X (Twitter)"). */
 function Waits() {
   const c = useColors();
-  const groups = byWait().filter((group) => group.names.length);
+  // Telegram is left out here on purpose; how to bring it in stands on the Add page
+  const groups = byWait().map(({ when, names }) => ({ when, names: names.filter((name) => name !== 'Telegram') })).filter((group) => group.names.length);
   return (
     <View style={{ marginLeft: 50 }}>
       {groups.map((group, i) => {
@@ -192,7 +420,7 @@ function Waits() {
             <View style={{ flex: 1, gap: 1, paddingBottom: last ? 0 : 14 }}>
               <T kind="subheading">{group.when}</T>
               <T kind="small" soft>
-                {group.names.map((name) => name.replace(/ /g, '\u00a0')).join(', ')}
+                {group.names.map((name) => name.replace(/ (?=\()/g, '\u00a0')).join(', ')}
               </T>
             </View>
           </View>
@@ -206,92 +434,62 @@ function Waits() {
 function HowItWorks() {
   return (
     <>
-      <T kind="display">How it works</T>
-      <T soft>My digital self is built and kept on my phone, and the AI that writes for it runs there too.</T>
+      <Top title="How it works">Your digital self is built and kept on your phone, and the AI that writes for it runs there too.</Top>
       <Point icon="camera" tint="photo" title="Photos">
-        It reads only the date and place saved with each photo. The pictures stay in my photo library, never copied,
-        changed or uploaded.
+        It reads only the date and place saved with each photo. The pictures stay in your photo library, never copied, changed or
+        uploaded.
       </Point>
-      <Point icon="download" tint="post" title="Copies of my data">
-        Every company lets me download a copy of my data. Selfkeeper reads the text in it (chats, posts, lists and
-        places) and leaves the photos and videos out.
+      <Point icon="download" tint="post" title="Copies of your data">
+        Every company lets you download a copy of your data. Selfkeeper reads the text in it (chats, posts, lists and places) and
+        leaves the photos and videos out.
       </Point>
       <Point icon="map" tint="place" title="Places, offline">
-        Towns come from a list inside the app. Home is where my photos keep coming back to, month after month; shorter
-        stays are trips.
+        Towns come from a list inside the app. Home is where your photos keep coming back to, month after month; shorter stays are
+        trips.
       </Point>
       <Point icon="people" tint="people" title="People">
-        Counted from my messages: who wrote, how often and when. Group chats are kept apart from one-to-one talks.
+        Counted from your messages: who wrote, how often and when. Group chats are kept apart from one-to-one talks.
+      </Point>
+      <Point icon="star" tint="trip" title="Predictions">
+        Counted from how things went for you before, once there are eight or more to count. The one about moving is counted from other
+        people&apos;s answers, and nothing about you is sent.
       </Point>
       <Point icon="ai" tint="time" title="AI on the phone">
-        Answers are written by the phone&apos;s own AI, such as Apple Intelligence or Gemini Nano. A sentence stays only
-        if it points to my lines and its dates and numbers match them.
+        Most answers are counted or found, with no AI. Where the phone has its own, such as Apple Intelligence or Gemini Nano, it can
+        write one. A sentence stays only if it points to your lines and its dates and numbers match them.
       </Point>
-      <Point icon="message" tint="post" title="Replies in my words">
-        It keeps each reply I wrote with the message before it. For a new message, the phone&apos;s own AI reads my
-        replies to messages like it and writes the next one my way. The facts in it come from my life.
+      <Point icon="message" tint="post" title="Replies in your words">
+        It keeps each reply you wrote with the message before it. For a new message, it looks at your replies to messages like it. The
+        facts in a draft come from your life.
       </Point>
       <Point icon="archive" tint="work" title="Open files">
         Everything is kept in plain files in Selfkeeper&apos;s folder. A save never leaves a half-written file.
       </Point>
       <Point icon="code" tint="plain" title="Open rules">
-        The phone and computer apps follow the same rules, and tests check that they agree. All the code is open on
-        GitHub.
+        The phone and computer apps follow the same rules, and tests check that they agree. All the code is open on GitHub.
       </Point>
     </>
   );
 }
 
-/** Truth and control: my word wins, every answer has a source, and it stays on this phone (the backup
- * said in the same sentence, core/me.ts: staysWords). The short one, before anything is read, leaves out the
- * sources (the first page already says each answer shows where it comes from). */
-function IDecide({ short = false }: { short?: boolean }) {
-  return (
-    <>
-      <T kind="display">I decide</T>
-      <T soft>My digital self says only what my own life says, and I choose what stays.</T>
-      <Point icon="note" tint="note" title="My word wins">
-        What I write myself comes first. I can fix anything it gets wrong, and add what only I know.
-      </Point>
-      {short ? null : (
-        <Point icon="search" tint="search" title="Every answer has a source">
-          Each answer shows the lines it comes from, with their dates, so I can check it.
-        </Point>
-      )}
-      {short ? null : (
-        <Point icon="info" tint="plain" title="Guesses are marked">
-          Where Selfkeeper works something out, like my home in a given year, it says it&apos;s a guess.
-        </Point>
-      )}
-      <Point icon="lock" tint="book" title="Where my life is kept">
-        {staysWords(android)} No account, no ads and no tracking.
-      </Point>
-      <Point icon="restart" tint="watch" title="I can delete everything">
-        In Settings, under Me. It takes what Selfkeeper read and what I wrote in it. My photos and files stay where they
-        are.
-      </Point>
-    </>
-  );
-}
-
-/** How my digital self grows: today from the photos, over the next weeks from the copies, then for years. */
+/** How my digital self grows: today from the photos, next from the copies, then for years. */
 function HowLong() {
   return (
     <>
-      <T kind="display">How long it takes</T>
-      <T soft>My digital self starts today and keeps growing with me.</T>
+      <Top title="How long it takes">It starts today and keeps growing with you.</Top>
       <Point icon="camera" tint="photo" title="Today">
-        My photos give it my months, homes and trips in a minute or two.
+        Your photos give it your months, homes and trips in a minute or two.{' '}
+        {android ? 'A WhatsApp chat can come in today too.' : 'Health, your calendar, contacts and a WhatsApp chat can come in today too.'}
       </Point>
-      <Point icon="download" tint="post" title="Over the next weeks">
-        I ask each company for a copy of my data. Most email me when it&apos;s ready:
+      <Point icon="download" tint="post" title="Next">
+        You ask each company for a copy of your data, and Selfkeeper shows you how. Most email you when it&apos;s ready:
       </Point>
       <Waits />
-      <Point icon="message" tint="people" title="Once my chats are in">
-        It learns how I write, and its answers draw on everything I&apos;ve said.
+      <Point icon="message" tint="people" title="Once your chats are in">
+        You can ask about people, and it learns how you write.
       </Point>
       <Point icon="refresh" tint="time" title="For years">
-        New photos join each time I open Selfkeeper, and I add notes and plans as life goes on.
+        New photos join each time you open Selfkeeper, and you add notes and plans as life goes on.
       </Point>
     </>
   );
@@ -299,20 +497,22 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The two pages before Where to start: short, because someone who just opened the app wants to get in. */
+/** The four pages before Where to start: short, because someone who just opened the app wants to get in. */
 export const FIRST: Page[] = [
-  { name: 'My digital self', body: <InShort /> },
-  { name: 'I decide', body: <IDecide short /> },
+  { name: 'Reclaim your digital self', body: <Reclaim /> },
+  { name: 'Ask it about your life', body: <Asked /> },
+  { name: 'What it predicts', body: <Predicts /> },
+  { name: 'You decide what it says', body: <YouDecide short /> },
 ];
 
-/** The full pages, under Me: the digital self as a whole, what it knows, what it gives me, how it works, that I
- * decide, how long it takes. */
+/** The full pages: the digital self as a whole, what it knows, gives and predicts, how it works, that you decide, how long it takes. */
 export const INTRO: Page[] = [
-  { name: 'My digital self', body: <DigitalSelf /> },
+  { name: 'Your digital self', body: <InTime /> },
   { name: 'What it knows', body: <WhatItKnows /> },
-  { name: 'What it gives me', body: <WhatItGives /> },
+  { name: 'What it gives you', body: <WhatItGives /> },
+  { name: 'What it predicts', body: <Predicts full /> },
   { name: 'How it works', body: <HowItWorks /> },
-  { name: 'I decide', body: <IDecide /> },
+  { name: 'You decide what it says', body: <YouDecide /> },
   { name: 'How long it takes', body: <HowLong /> },
 ];
 
@@ -430,6 +630,12 @@ const styles = StyleSheet.create({
   prints: { alignItems: 'center', justifyContent: 'center', marginTop: space.gap, marginBottom: 6 },
   print: { position: 'absolute', padding: 8, paddingBottom: 8, borderRadius: 4 },
   point: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+  slip: { flex: 1, borderWidth: 1, borderRadius: 12, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 10, gap: 3 },
+  her: { borderWidth: 1, borderRadius: space.radius, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 14, gap: 4 },
+  line: { borderWidth: 1, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12, gap: 1 },
+  mine: { alignSelf: 'flex-end', maxWidth: '86%', borderRadius: 18, borderCurve: 'continuous', borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 },
+  its: { alignSelf: 'flex-start', maxWidth: '92%', borderWidth: 1, borderRadius: 18, borderCurve: 'continuous', borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10, gap: 3 },
+  share: { width: 10, height: 10, borderRadius: 5 },
   dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
   pip: { height: 8, borderRadius: 4 },
   // as tall as the Next button, so the dots stay put on the last page, where there's no button

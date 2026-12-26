@@ -16,7 +16,7 @@ const opens = async (ask: Ask, want: [question: string, page: string | undefined
 
 test('how it went before, and the page that says more', async () => {
   const ask = ireneWithPages();
-  const wishes = 'Nobody can know which. About two in five of the big things I want happen within two years, and most of those in the first year.';
+  const wishes = 'Nobody can know which. About three in five of the big things I want happen within two years, and most of those in the first year.';
   const back = 'After a long silence I wrote to someone 14 times, with a question or a few real sentences. 8 answered the same day.';
   await each(ask, [
     ['Will my wishes come true?', wishes],
@@ -29,7 +29,7 @@ test('how it went before, and the page that says more', async () => {
     ['Will people answer if I write first?', back],
     ['Will I move?', 'Nobody can know that yet. I say what I expect first. Then I see how many of the people who said the same moved. The last time I said no, and I stayed.'],
     ['Where will I go next?', /^No trip is written down yet\. .* Lisbon keeps coming up in what I look up and write: in November, December and January\.$/u],
-    ['Сбудутся ли мои желания?', 'Какие из них, знать нельзя. Из 13, записанных хотя бы два года назад, за два года сбылось 5.'],
+    ['Сбудутся ли мои желания?', 'Какие из них, знать нельзя. Из 17, записанных хотя бы два года назад, за два года сбылось 10.'],
     ['Будет ли это так плохо, как я думаю?', 'Из 9 записанных страхов 6 прошли лучше, чем мне казалось.'],
     ['Ответит ли мне старый друг?', 'Первых сообщений после долгого молчания у меня 14. В тот же день ответили на 8.'],
     ['Я перееду в этом году?', /^Этого пока нельзя знать\. Сначала отвечаю я/u],

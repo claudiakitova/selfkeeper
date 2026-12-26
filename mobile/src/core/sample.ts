@@ -17,7 +17,7 @@ import { listZip, readZipEntry } from './zip.ts';
 
 export const SAMPLE_PERSON = 'Irene Brooks';
 /** What every screen says of the made-up life. */
-export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. I can look around and try things here. Nothing I write is kept.`;
+export const SAMPLE_WORDS = `${SAMPLE_PERSON} is made up. You can look around and try things here. Nothing you write is kept.`;
 
 /** What Irene wrote down here herself and what waits in her reminders, by the day it is now, so that the pages about what
  * is ahead of her aren't empty. Tried out and changed, it lasts until the app closes, like everything in her life. */
