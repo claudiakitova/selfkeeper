@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { readPeople, timesNow } from '../src/core/ahead-people.ts';
 import { apartIn } from '../src/core/ahead-me.ts';
 import { chores, underAnHour } from '../src/core/chores.ts';
-import { BETTER, better, dreads } from '../src/core/dread.ts';
+import { better, dreads } from '../src/core/dread.ts';
 import { BORN_KEY, study } from '../src/core/move.ts';
 import { sampleMine } from '../src/core/sample.ts';
 import { byWait } from '../src/core/sources.ts';
@@ -38,9 +38,6 @@ test("Irene's counts are the ones on her pages, and the page says that they are 
   const mine = sampleMine(TODAY);
   const apart = apartIn({ life: null, files: null, mine, today: TODAY } as never);
   const count = better(dreads(mine, TODAY, apart));
-  // the example under What it's for is one of hers
-  const [, dread, went] = /was="What Irene dreaded" first="([^"]+)" now="How it went" then="([^"]+)"/u.exec(words) ?? [];
-  assert.ok(dreads(mine, TODAY, apart).some((one) => one.text === `${dread}.` && one.line === `${went}.` && one.how === BETTER), dread);
   assert.ok(words.includes(`share={[${count?.yes}, ${count?.all}, '${count?.yes} of ${count?.all} times']}`));
   const came = cameTrue(wishes(mine, TODAY, apart), TODAY);
   assert.match(came ? cameTrueWords(came) : '', /^About three in five/u);
@@ -57,6 +54,13 @@ test("Irene's counts are the ones on her pages, and the page says that they are 
   // "her" alone left people asking who that is
   const plain = intro.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '').replace(/styles\.her|\bher:/gu, '');
   assert.doesNotMatch(plain, /(?<!\p{L})(?:she|her|hers)(?!\p{L})/iu);
+});
+
+test('the first page says what it is for, and a longer page says how', () => {
+  for (const reason of ['Keep your data', 'Worry less', 'Trust yourself']) {
+    assert.ok(words.includes(`'${reason}']`), reason);
+    assert.ok(words.includes(`title="${reason}"`), reason);
+  }
 });
 
 test('Where to start offers more than photos, and what is pressed there opens its page', () => {

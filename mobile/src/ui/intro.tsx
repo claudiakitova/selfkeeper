@@ -5,8 +5,8 @@
 // The examples are Irene's, who is made up, and it is said before the first one. Each is what the app says of her life
 // (src/data/sample-life.json), and tests/intro.test.ts asks it.
 //
-// At first launch there are five short pages (FIRST): reclaim it, what it's for, ask it, what it predicts, you decide. They lead to
-// Where to start (start.tsx). The full pages (INTRO) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx),
+// At first launch there are four short pages (FIRST): reclaim it, ask it, what it predicts, you decide. They lead to Where to start
+// (start.tsx). The full pages (INTRO) are for whoever wants to read more: What's kept, and privacy opens them again (app/intro.tsx),
 // with Close on every page. Swipe or press Next.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -94,7 +94,15 @@ function Slip({ icon, from, words, turn }: { icon: IconName; from: string; words
   );
 }
 
-/** From the companies to one page about her: what reclaiming a digital self means, in one picture. */
+/** What it is for, in three words each; What it gives you says how. */
+const REASONS: [IconName, string][] = [
+  ['archive', 'Keep your data'],
+  ['mood', 'Worry less'],
+  ['diary', 'Trust yourself'],
+];
+
+/** From the companies to one page about her: what reclaiming a digital self means, in one picture. What it is for stands at the
+ * foot of the page, apart from the example. */
 function Reclaim() {
   const c = useColors();
   // two slips side by side, or one under the other when the phone's text is large
@@ -103,8 +111,7 @@ function Reclaim() {
   return (
     <>
       <Top title="Reclaim your digital self">
-        Companies have known for years where you went and who you wrote to, and they use it to predict what you&apos;ll do next. Take
-        a copy back. On your phone it becomes your digital self, and the predictions are for you.
+        Companies use what they know about you to predict what you&apos;ll do next. Take a copy back, and the predictions are for you.
       </Top>
       <T kind="tiny" soft style={{ marginTop: 4 }}>
         An example: Irene Brooks, who is made up
@@ -112,11 +119,11 @@ function Reclaim() {
       <View style={{ gap: 12 }}>
         <View style={row}>
           <Slip icon="camera" from="Photos" words="Lisbon, August 2021" turn={-2} />
-          <Slip icon="message" from="WhatsApp" words="“Love you, sweetheart”" turn={1.5} />
+          <Slip icon="search" from="Google" words="flights berlin lisbon" turn={1.5} />
         </View>
         <View style={row}>
-          <Slip icon="search" from="Google" words="flights berlin lisbon" turn={1.5} />
-          <Slip icon="music" from="Spotify" words="Radiohead, April 2019" turn={-2} />
+          <Slip icon="message" from="WhatsApp" words="“Love you”" turn={1.5} />
+          <Slip icon="music" from="Spotify" words="Radiohead, 2019" turn={-2} />
         </View>
       </View>
       <View style={{ alignItems: 'center', transform: [{ rotate: '90deg' }] }}>
@@ -127,52 +134,22 @@ function Reclaim() {
         <T kind="small" soft>
           It&apos;s my digital self
         </T>
-        {['I live in Berlin', 'My people: Anna, Leo and Grandpa', 'Coming in June: Grandpa turns 94'].map((line, i) => (
+        {['I live in Berlin', 'Coming in June: Grandpa turns 94'].map((line, i) => (
           <View key={line} style={{ paddingTop: 9, marginTop: i ? 0 : 5, borderTopWidth: 1, borderColor: c.line }}>
             <T kind="small">{line}</T>
           </View>
         ))}
       </View>
-    </>
-  );
-}
-
-/** One reason to have it, larger than a Point: there are three on the page and nothing else. */
-function Reason({ icon, tint, title, children }: { icon: IconName; tint: Hue; title: string; children: ReactNode }) {
-  return (
-    <View accessible style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
-      <IconTile name={icon} tint={tint} size={52} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <T kind="heading">{title}</T>
-        <T soft>{children}</T>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 10, marginTop: 'auto', paddingTop: 16 }}>
+        {REASONS.map(([icon, words]) => (
+          <View key={words} accessible style={wide ? { flex: 1, alignItems: 'center', gap: 6 } : { flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name={icon} size={24} color={c.accent} />
+            <T kind="small" style={{ fontWeight: '600', textAlign: wide ? 'center' : 'left' }}>
+              {words}
+            </T>
+          </View>
+        ))}
       </View>
-    </View>
-  );
-}
-
-/** What it is for. Each reason says what the app does and promises no more: a lost phone without a backup is still a lost copy,
- * and worry is not something an app cures. */
-function Reasons() {
-  return (
-    <>
-      <T kind="display" header>
-        What it&apos;s for
-      </T>
-      <View style={{ gap: 32, marginTop: 20 }}>
-        <Reason icon="archive" tint="work" title="Keep your data">
-          If you leave a service or lose an account, your copy stays on your phone.
-        </Reason>
-        <Reason icon="mood" tint="mood" title="Worry less">
-          When you dread something, it shows how often things went better than you thought.
-        </Reason>
-        <Reason icon="diary" tint="note" title="Trust yourself">
-          When you have a big choice to make, it shows how you chose before and what mattered to you.
-        </Reason>
-      </View>
-      <T kind="tiny" soft style={{ marginTop: 14 }}>
-        An example from Irene, who is made up
-      </T>
-      <Then was="What Irene dreaded" first="Nobody will come to the studio opening" now="How it went" then="Forty people" />
     </>
   );
 }
@@ -412,6 +389,15 @@ function WhatItGives() {
   return (
     <>
       <Top title="What it gives you">Something to ask, on an ordinary day and on a hard one</Top>
+      <Point icon="archive" tint="work" title="Keep your data">
+        If you leave a service or lose an account, your copy stays on your phone.
+      </Point>
+      <Point icon="mood" tint="mood" title="Worry less">
+        When you dread something, it shows how often things went better than you thought.
+      </Point>
+      <Point icon="diary" tint="note" title="Trust yourself">
+        When you have a big choice to make, it shows how you chose before and what mattered to you.
+      </Point>
       <Point icon="search" tint="search" title="Answers you can check">
         Ask &quot;When did I meet Leo?&quot;, &quot;How did I sleep last month?&quot; or &quot;How will a new job go?&quot; Each answer
         shows what it comes from.
@@ -432,9 +418,6 @@ function WhatItGives() {
       <Point icon="sun" tint="trip" title="What made you well">
         Your moods beside your work, homes and people, so you see what your good stretches had in common. It doesn&apos;t diagnose
         anything.
-      </Point>
-      <Point icon="archive" tint="work" title="Yours to keep">
-        If you leave a service or lose an account, your life stays on your phone.
       </Point>
     </>
   );
@@ -536,10 +519,9 @@ function HowLong() {
 
 export type Page = { name: string; body: ReactNode };
 
-/** The five pages before Where to start: short, because someone who just opened the app wants to get in. */
+/** The four pages before Where to start: short, because someone who just opened the app wants to get in. */
 export const FIRST: Page[] = [
   { name: 'Reclaim your digital self', body: <Reclaim /> },
-  { name: "What it's for", body: <Reasons /> },
   { name: 'Ask it about your life', body: <Asked /> },
   { name: 'What it predicts', body: <Predicts /> },
   { name: 'You decide what it says', body: <YouDecide short /> },
@@ -556,22 +538,28 @@ export const INTRO: Page[] = [
   { name: 'How long it takes', body: <HowLong /> },
 ];
 
-/** The dots under the pages: the wide one is where you are, and each takes you to its page. */
+/** The dots under the pages, and which page of how many: the wide dot is where you are, and each takes you to its page. A screen
+ * reader hears the count from the dots. */
 function Dots({ pages, page, go }: { pages: Page[]; page: number; go: (to: number) => void }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      {pages.map((p, i) => (
-        <Pressable
-          key={p.name}
-          accessibilityRole="button"
-          accessibilityLabel={`${p.name}, page ${i + 1} of ${pages.length}`}
-          accessibilityState={{ selected: i === page }}
-          hitSlop={8}
-          onPress={() => go(i)}
-          style={[styles.pip, { width: i === page ? 22 : 8, backgroundColor: i === page ? c.accent : c.soft }]}
-        />
-      ))}
+    <View style={{ alignItems: 'center', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        {pages.map((p, i) => (
+          <Pressable
+            key={p.name}
+            accessibilityRole="button"
+            accessibilityLabel={`${p.name}, page ${i + 1} of ${pages.length}`}
+            accessibilityState={{ selected: i === page }}
+            hitSlop={8}
+            onPress={() => go(i)}
+            style={[styles.pip, { width: i === page ? 22 : 8, backgroundColor: i === page ? c.accent : c.soft }]}
+          />
+        ))}
+      </View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <T kind="tiny" soft>{`${page + 1} of ${pages.length}`}</T>
+      </View>
     </View>
   );
 }
@@ -641,6 +629,7 @@ export function Pager({
             key={p.name}
             style={{ width }}
             contentContainerStyle={{
+              flexGrow: 1,
               paddingHorizontal: space.gutter,
               paddingTop: padTop ? insets.top + 12 : 12,
               paddingBottom: 20,
