@@ -12,7 +12,7 @@ Reclaim your digital self
 
 ## Promotional text (170)
 
-Companies use what they know about you to predict what you'll do next. Take a copy back, and the predictions are for you.
+Companies use what they know about you to predict what you'll do next. Take back a copy, and see for yourself what comes next.
 Free, with no ads and no in-app purchases.
 
 ## Description (4,000)
