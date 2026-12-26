@@ -27,12 +27,13 @@ const WILL = `(?:(?:when|how long|how much longer|and|so|do you think) )*(?:will
 const N = '(?:an?|one|two|three|four|five|six|ten|\\d+|a few|a couple of|many)';
 const TIME = `(?: (?:this year|next year|soon|one day|some day|someday|again|at all|ever|now|(?:in|for|within) ${N} (?:more )?(?:months?|years?)(?: from now)?|${N} years? from now|another year|for (?:long|good|ever|years|much longer|another year|the whole year|the rest of my life)|(?:in|this|next|by|until|till) (?:the )?(?:next |coming )?(?:month|year|spring|summer|fall|autumn|winter|january|february|march|april|may|june|july|august|september|october|november|december)(?: 20\\d\\d)?|(?:in|by|until|till|before) 20\\d\\d|by the end of (?:the|this|next) year|until (?:i retire|retirement)|all year))*`;
 const SAME = '(?:(?:my|this|the|that) )(?:(?:current|same|present|new) )?(?:job|work|company|position|role|workplace|office|firm|place of work)';
-/** The question names the company: checked against where I work. */
+/** The question names the company: checked against where I work. Two names, since the phone's engine takes a group name once only. */
 const AT = '(?<at>.+?)';
+const FROM = '(?<from>.+?)';
 const JOB = [
   re(
     `${WILL}(?:(?:stay|remain|keep working|continue working|continue to work|continue|work|be working|be employed|last|be) (?:at |in |with |for )(?:${SAME}|${AT})|(?:keep|have|hold on to|hold) ${SAME}` +
-      `|(?:leave|quit|resign from|change|switch|get out of|walk away from) (?:${SAME}|jobs?|companies|${AT})|quit|resign|(?:get|find|have|start|land|be looking for|look for|take) (?:an?|another) (?:(?:new|different|better|other) )*(?:job|position|role))${TIME}`,
+      `|(?:leave|quit|resign from|change|switch|get out of|walk away from) (?:${SAME}|jobs?|companies|${FROM})|quit|resign|(?:get|find|have|start|land|be looking for|look for|take) (?:an?|another) (?:(?:new|different|better|other) )*(?:job|position|role))${TIME}`,
   ),
   re(
     '(?:(?:когда|как долго|сколько(?: еще)?|долго ли) )?(?:я )?(?:(?:еще|скоро|когда-нибудь|все-таки|вообще) )*(?:(?:останусь|задержусь|удержусь|проработаю|буду(?: ли)?(?: я)?(?: еще)? работать)(?: ли)?(?: я)?(?: (?:еще|долго|и дальше|по-прежнему))* (?:на|в) (?:(?:(?:этой|той|своей|моей|той же|этой же|нынешней|текущей|прежней) )*(?:работе|компании|должности|фирме)|(?<at>.+?))' +
@@ -74,7 +75,8 @@ function aboutMyJob(q: string, life: LeadLife, russian: boolean): Reply | null {
   // a job I wrote about that LinkedIn doesn't have yet
   const now = news?.at ? { at: news.at, day: news.day } : last ? { at: last.at, day: (jobs(life).find(({ at }) => at === last.at)?.day ?? last.line.day) } : null;
   if (!now || inCare(life.mine, now.day)) return null;
-  if (asked.groups?.at && !namesIt(asked.groups.at, now.at)) return null; // "Will I stay at home?", "Will I leave Leo?"
+  const named = asked.groups?.at ?? asked.groups?.from;
+  if (named && !namesIt(named, now.at)) return null; // "Will I stay at home?", "Will I leave Leo?"
   const plan = ahead(life).find(({ text }) => JOB_AHEAD.test(text));
   if (plan) return stillPlanned(plan, life.today, russian);
   const before = all.filter((job) => job !== last && job.until !== null && job.line.day.length >= 7 && !careWithin(life.mine, job.line.day, job.left as string))
