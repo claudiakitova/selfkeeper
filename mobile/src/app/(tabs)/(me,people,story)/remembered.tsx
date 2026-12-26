@@ -5,11 +5,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-import { mineKey } from '../../../core/mine.ts';
+import { mineKey, said } from '../../../core/mine.ts';
 import { goneProblem, namesToRemember } from '../../../core/mypeople.ts';
 import { diedWords, goneLine, goneWhen, remembered } from '../../../core/people.ts';
 import { myMessages } from '../../../core/said.ts';
 import { yearlyDates } from '../../../core/today.ts';
+import { DoneLine } from '../../../ui/ahead/parts';
 import { goTo } from '../../../ui/go';
 import { Card, Group, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
@@ -24,6 +25,8 @@ export default function Remembered() {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [when, setWhen] = useState('');
+  // whom I took off just now, with what I had said, so one tap puts them back
+  const [off, setOff] = useState<{ name: string; said: string } | null>(null);
   // whom only my calendar knows, a moment after the page shows: it reads every line
   const [dated, setDated] = useState<string[]>([]);
   useEffect(() => {
@@ -58,11 +61,24 @@ export default function Remembered() {
               title={name}
               detail={goneLine({ name, group: false }, goneWhen(mine, name))}
               last={i === kept.length - 1}
-              onPress={() => (inChats.has(name) ? goTo({ pathname: '/person/[name]', params: { name } }) : setMine(mineKey.personGone(name), null))}
+              onPress={() => {
+                if (inChats.has(name)) return goTo({ pathname: '/person/[name]', params: { name } });
+                setOff({ name, said: said(mine, mineKey.personGone(name)) ?? 'yes' });
+                setMine(mineKey.personGone(name), null);
+              }}
               right={inChats.has(name) ? undefined : <T kind="small" soft>Take off</T>}
             />
           ))}
         </Group>
+      ) : null}
+      {off && !kept.includes(off.name) ? (
+        <DoneLine
+          title={`${off.name} isn’t here anymore.`}
+          onUndo={() => {
+            setMine(mineKey.personGone(off.name), off.said);
+            setOff(null);
+          }}
+        />
       ) : null}
       {picked ? (
         <Card style={{ gap: 10 }}>
@@ -79,9 +95,9 @@ export default function Remembered() {
             onClear={() => setWhen('')}
             placeholder={words.example}
             action={words.save}
-            problem={(said) => goneProblem(said, today)}
-            onKeep={(said) => {
-              setMine(mineKey.personGone(picked), said.trim() || 'yes');
+            problem={(typed_) => goneProblem(typed_, today)}
+            onKeep={(typed_) => {
+              setMine(mineKey.personGone(picked), typed_.trim() || 'yes');
               AccessibilityInfo.announceForAccessibility('Kept');
               done();
             }}

@@ -676,6 +676,15 @@ class Places(unittest.TestCase):
         self.assertEqual(places.homes(away), {})
         self.assertEqual(len(places.trips(away)), 3)
 
+    def test_a_home_i_add_leaves_the_rest_of_the_one_before(self):
+        """As in mywords.test.ts: months with no photos between two in one town stay with it."""
+        located = {"Lisbon": {day: 2 for day in ("2021-08-14", "2021-11-02", "2022-07-03", "2023-05-01", "2025-02-03", "2025-04-04")}}
+        berlin = places.homes(located, [("Berlin", "2025", "")])
+        self.assertEqual([berlin.get(month) for month in ("2023-05", "2024-01", "2024-12", "2025-01", "2025-04")], ["Lisbon", "Lisbon", "Lisbon", "Berlin", "Berlin"])
+        brno = places.homes(located, [("Brno", "2021", "2021-12")])
+        self.assertEqual([brno.get(month) for month in ("2021-08", "2021-12", "2022-01", "2022-07")], ["Brno", "Brno", "Lisbon", "Lisbon"])
+        self.assertNotIn("2024-01", places.homes(located))
+
     def test_home_covers_its_neighbors(self):
         located = {"Manhattan": {f"2026-{m:02d}-{d:02d}": 1 for m in range(6, 13) for d in (3, 21)},
                    "Brooklyn": {f"2026-{m:02d}-09": 1 for m in range(6, 13)}, "Yonkers": {"2026-07-27": 1},

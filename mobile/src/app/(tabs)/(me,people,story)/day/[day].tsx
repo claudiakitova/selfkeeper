@@ -16,7 +16,7 @@ import { careToAsk, carriedOpen, dayHeading, dayNumbers, wroteFirstTo, daysWithS
 import { mineKey, said } from '../../../../core/mine.ts';
 import { calledIn, strangersBorn } from '../../../../core/today.ts';
 import { DoneLine } from '../../../../ui/ahead/parts';
-import { DayPhotos, DaySection, DaySteps, ReplyLine, WroteLine } from '../../../../ui/day/parts';
+import { DayPhotos, DaySection, DaySteps, MyLine, ReplyLine, WroteLine } from '../../../../ui/day/parts';
 import { goTo } from '../../../../ui/go';
 import { Icon, Screen, T, type IconName } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -86,11 +86,7 @@ export default function DayScreen() {
 
       {view.empty && !line && !numbers.length && !talked.length ? <T soft>{day === today ? 'Nothing in my records for today yet.' : 'Nothing in my records for this day.'}</T> : null}
 
-      {line ? (
-        <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
-          <T>{line}</T>
-        </DaySection>
-      ) : null}
+      <MyLine key={day} day={day} today={today} />
 
       {view.places.length || trip ? (
         <DaySection label="Where I was">

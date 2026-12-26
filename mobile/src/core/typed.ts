@@ -62,7 +62,7 @@ export function typedFile(typed: Typed, own: Entry[], who: string | null, today:
     part('A line about a day', of(OWN_KINDS.day).map((entry) => line(when(entry.day), entry.text))),
     part('What I was asked, and answered', of(OWN_KINDS.answer).map((entry) => line('', entry.text))),
     part('People', [
-      ...of(OWN_KINDS.who).filter((entry) => !about.includes(entry.text)).map((entry) => line('', entry.text)),
+      ...of(OWN_KINDS.who).filter((entry) => entry.text.startsWith('Who ')).map((entry) => line('', entry.text)),
       ...[...marksOf(mine).gone.values()].map((words) => line('', words)),
       ...person(':phone').map(([one, words]) => line(`${one}, phone`, words)),
     ]),

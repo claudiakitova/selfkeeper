@@ -519,7 +519,7 @@ type Holds = { day: string; view: DayView; people: string[]; entries: Entry[] };
 function holding(life: LeadLife, days: string[], hidden: ((entry: Entry) => boolean) | null, out: ((name: string) => boolean) | null = null): Map<string, Holds> {
   const wanted = new Map(days.map((day) => [day, { entries: [] as Entry[], people: new Map<string, number>() }]));
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || entry.kind === 'person' || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
+    if (entry.day.length !== 10 || entry.kind === 'person' || entry.timeless || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
     const at_ = wanted.get(entry.day) ?? (entry.wrote ? wanted.get(entry.wrote) : undefined);
     if (at_ && !hidden?.(entry) && !(out && entry.kind === 'chat' && out(chatOf(entry) ?? ''))) at_.entries.push(entry);
   }
@@ -1242,7 +1242,7 @@ function withPerson(who: string, question: string, { groups, every, name, weeken
   const by = new Map<string, Entry[]>();
   const around: Entry[] = [];
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || hidden?.(entry)) continue;
+    if (entry.day.length !== 10 || entry.timeless || hidden?.(entry)) continue;
     const day = wanted.has(entry.day) ? entry.day : entry.wrote && wanted.has(entry.wrote) ? entry.wrote : null;
     if (day) by.set(day, [...(by.get(day) ?? []), entry]);
     else if (near && Math.abs(dayNumber(entry.day) - dayNumber(near)) <= NEAR) around.push(entry);

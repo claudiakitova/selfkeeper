@@ -242,6 +242,7 @@ def homes(days_by_place, told=(), through=""):
     lived = any(months_in[town] >= HOME_MONTHS or (months_in[town] == 2 and days_in[town] >= HOME_DAYS) for town in towns)
     result = dict(zip(months, home)) if lived else {}
     newest = max([through[:7]] + months[-1:])
+    mine = set()
     for place, start, end in said_towns(told, days_by_place):
         first = start[:7] if len(start) >= 7 else start + "-01"
         last = end[:7] if len(end) >= 7 else (end + "-12" if end else max(newest, first))
@@ -249,6 +250,13 @@ def homes(days_by_place, told=(), through=""):
             continue
         for month in months_between(first, last):
             result[month] = place
+            mine.add(month)
+    # months with no photos between two in one town were spent there; when a home I said takes the town on one side of
+    # them, the rest of its time stays
+    for i in range(1, len(months) if lived else 0):
+        if home[i] == home[i - 1] and (months[i] in mine) != (months[i - 1] in mine):
+            for month in months_between(months[i - 1], months[i]):
+                result.setdefault(month, home[i])
     return dict(sorted(result.items()))
 
 

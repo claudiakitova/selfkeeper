@@ -325,11 +325,21 @@ export function homes(daysByPlace: DaysByPlace, told: ToldHome[] = [], through =
   }
   const result = new Map<string, string>(lived ? months.map((month, i) => [month, home[i]]) : []);
   const newest = [through.slice(0, 7), months[months.length - 1] ?? ''].sort().pop() as string;
+  const mine = new Set<string>();
   for (const { place, from, until } of told) {
     const first = from.length >= 7 ? from.slice(0, 7) : `${from}-01`;
     const last = until.length >= 7 ? until.slice(0, 7) : until ? `${until}-12` : newest > first ? newest : first;
     if (!/^\d{4}-\d{2}$/.test(first)) continue;
-    for (const month of monthsBetween(first, last)) result.set(month, place);
+    for (const month of monthsBetween(first, last)) {
+      result.set(month, place);
+      mine.add(month);
+    }
+  }
+  // months with no photos between two in one town were spent there; when a home I said takes the town on one side of them, the rest
+  // of its time stays
+  for (let i = 1; lived && i < months.length; i++) {
+    if (home[i] !== home[i - 1] || mine.has(months[i]) === mine.has(months[i - 1])) continue;
+    for (const month of monthsBetween(months[i - 1], months[i])) if (!result.has(month)) result.set(month, home[i]);
   }
   return new Map([...result.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }

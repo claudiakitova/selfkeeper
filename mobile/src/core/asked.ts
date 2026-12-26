@@ -3,7 +3,7 @@
 // search (ask.ts) and what is said first (lead.ts). Phone-only.
 
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, wroteOf, type AboutLine, type Slot } from './about.ts';
-import { afterToday, answer, asking, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
+import { afterToday, answer, asking, CARE_IS_IN, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks } from './ask.ts';
 import { birthdayTold } from './answers.ts';
 import { aboutAgain, tellable } from './again.ts';
 import { ageOnTrip, theirAge } from './ages.ts';
@@ -695,7 +695,19 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
  * them, for a model to be asked with. */
 export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
   const answered = await foundFirst(question, at, before);
+  if (answered.reply.kind === 'unknown' && !answered.reply.sure && /^(?:Nothing here says so|Здесь об этом ничего не сказано)\.$/u.test(answered.reply.why) && (await isInCare(question, at, before))) return { ...answered, reply: { ...answered.reply, why: CARE_IS_IN[ru.isCyrillic(question) ? 'ru' : 'en'], sure: true } };
   return { ...answered, reply: sayingWho(answered.meant, answered.reply, at) };
+}
+
+/** Whether what I ask is here, and only a time I handle with care keeps it back: "Nothing here says so" would be untrue. */
+async function isInCare(question: string, at: LeadLife, before?: string): Promise<boolean> {
+  const hide = careHidden(marksOf(at.mine), question, at.today);
+  if (!hide) return false;
+  const open = Object.fromEntries(Object.entries(at.mine).filter(([key]) => !key.startsWith('care:')));
+  const { reply } = await foundFirst(question, { ...at, mine: open }, before);
+  if (reply.kind !== 'answer') return false;
+  const said = (entry: Entry) => entry.text.length > 3 && reply.say.includes(entry.text.replace(/[.…]+$/u, ''));
+  return reply.lines.length ? reply.lines.every((line) => hide(line)) : at.found.some((entry) => hide(entry) && said(entry));
 }
 
 /** Of several people with one first name, an answer says which one it means: "Leo Hart", not "Leo". When the question could be about any of

@@ -39,6 +39,8 @@ export type Entry = {
   by?: string;
   /** a note that is a plan: for a day to come, for today, or for this month (planned.ts: toCome) */
   plan?: true;
+  /** something of mine that is of no day ("I design signs"), dated today only to stand somewhere (mywords.ts) */
+  timeless?: true;
 };
 
 export const NO_ANSWER = "The records don't say.";
@@ -2078,6 +2080,8 @@ function matches(found: Entry[], given: string, today?: string): Matches {
   const lines = () => {
     if (scored) return scored;
     let main = ranked(rest, question, false, today, matched);
+    // "What did I do today?" is not answered with what I said about myself a month ago
+    if (rest.some(({ timeless }) => timeless) && timesIn(question, today).times.length) main = main.filter(({ entry }) => !entry.timeless);
     if (WHY.test(question)) main = around(rest, main, 1, 8, reading.kinds); // "why" is answered by what the person wrote around the time
     const side: Scored[] = [];
     const seen = new Set<string>();

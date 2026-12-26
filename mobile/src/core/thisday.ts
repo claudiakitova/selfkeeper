@@ -470,13 +470,17 @@ export function memories(
     // tomorrow's true date is kept for tomorrow, when there is anything else to tell
     const hides = (card: MemoryCard) => heavy(life, card) || maybeRaw(card, day);
     const light = near.filter((card) => !hides(card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));
-    const hard = near.filter(hides);
+    // the line I wrote on this very day comes back, as the notebook says it does: second, when it doesn't say whether it was a good one
+    const own = (card: MemoryCard) => card.kind === 'line' && card.shift === 0 && !heavy(life, card) && !hurts(`${card.title} ${card.body}`);
+    const hard = near.filter((card) => hides(card) && !own(card));
+    const mineToday = near.filter((card) => hides(card) && own(card));
     const led = (card: MemoryCard | undefined) => !!card && card.day === before?.day && card.kind === before.kind;
     if (led(light[0]) && light.length > 1) light.push(light.shift() as MemoryCard);
     const early = light[0]?.shift === 1;
     const other = !light.length || led(light[0]) || early ? (elsewhere(day, near, before?.day) ?? (light.length ? null : elsewhere(day, near))) : null; // the only one there is comes back
     const again = (card: MemoryCard) => !!other && card.day === other.day && card.kind === other.kind;
-    cards = [...(other ? [other] : []), ...[...light, ...hard].filter((card) => !again(card))];
+    const others = [...light, ...hard].filter((card) => !again(card));
+    cards = other ? [other, ...mineToday, ...others] : [...others.slice(0, 1), ...mineToday, ...others.slice(1)];
     if (!other && cards.length > 1 && led(cards[0])) cards.push(cards.shift() as MemoryCard);
     before = cards[0];
   }

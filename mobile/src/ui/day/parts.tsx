@@ -8,9 +8,12 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { count, when } from '../../core/dates.ts';
 import type { Reply } from '../../core/day.ts';
 import type { Note } from '../../core/life.ts';
+import { mineKey, said } from '../../core/mine.ts';
+import { DoneLine } from '../ahead/parts';
 import { goTo } from '../go';
-import { Card, Icon, T, Thumb, type IconName } from '../kit';
+import { Button, Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
+import { WordsField, useFieldTyping } from '../people/parts';
 import { More } from '../story/more';
 import { BigPicture } from '../story/rows';
 import { hue, useColors, type Hue } from '../theme';
@@ -53,6 +56,46 @@ export function DayPhotos({ ids }: { ids: string[] }) {
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/** The line I wrote about this day, with a way to change it or take it off right where it stands, on that day and on any later one. */
+export function MyLine({ day, today }: { day: string; today: string }) {
+  const { mine, setMine } = useLife();
+  const key = mineKey.day(day);
+  const line = said(mine, key);
+  const field = useFieldTyping('day line', key, line ?? '');
+  const [was, setWas] = useState<string | null>(null);
+  const put = (words: string) => {
+    if (line && !words.trim()) setWas(line);
+    setMine(key, words.trim() || null);
+    field.finish(words.trim());
+  };
+  if (field.open) {
+    return (
+      <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
+        <WordsField
+          label="My line about this day"
+          value={field.words}
+          onChange={field.setWords}
+          returned={field.returned}
+          onClear={field.clear}
+          placeholder="One line about this day"
+          onKeep={put}
+          onCancel={() => field.finish(line ?? '')}
+        />
+      </DaySection>
+    );
+  }
+  if (!line) return was ? <DoneLine title="My line about this day is gone." onUndo={() => setMine(key, was)} /> : null;
+  return (
+    <DaySection label={day === today ? 'My line today' : 'My line that day'} tint="note">
+      <T>{line}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+        <Button title="Change it" kind="quiet" onPress={field.start} />
+        <Button title="Take it off" kind="quiet" onPress={() => put('')} />
+      </View>
+    </DaySection>
   );
 }
 

@@ -95,6 +95,8 @@ const WISH = [
   re(`what do i ${VERY}want(?: (?:in|from|out of) (?:my )?life)?(?: more than anything)?${NOW}|what (?:are|were) my (?:big |biggest )?wishes${NOW}|(?:my |show me my |list my )(?:big |biggest )?wishes|what (?:big )?things do i ${VERY}want${NOW}|(?:the )?big things i want|what(?:'s| is) on my (?:wish ?list|list of wishes)|my wish ?list|what (?:am i wishing|do i ${VERY}wish) for${NOW}|what (?:have|did) i (?:wish(?:ed)?|wrote|written|write)(?: down)? (?:for|that i want)`),
   re(`(?:чего|что) я ${VERY_RU}хочу(?: (?:от|в) жизни)?${NOW_RU}|чего мне ${VERY_RU}хочется${NOW_RU}|(?:какие у меня|какие мои|мои|покажи мои) (?:большие |главные |самые большие )?(?:желания|мечты)|о чем я ${VERY_RU}мечтаю${NOW_RU}|что (?:у меня )?в (?:моем )?списке желаний|мой список желаний`),
 ];
+/** The first step toward a big wish. */
+const FIRST_STEP = [re('what (?:is|was|are|were)(?: my)? first steps?(?: (?:to|toward|towards|for) .+)?|my first steps?'), re('(?:какой|каков)(?: у меня| мой)* первый шаг(?: к .+)?|мой первый шаг')];
 const CAME = [
   re('(?:how many|which|what)(?: (?:ones|things))?(?: of)?(?: (?:my|the))?(?: (?:big |biggest ))?(?: ?(?:wishes|dreams))(?: (?:that )?i (?:had|wrote down|have))? (?:came|have come|come|did come|happened|have happened)(?: true)?(?: so far| already| yet)?|(?:did|have) (?:any(?: of)? )?my (?:wishes|dreams) (?:come|came|happen|happened)(?: true)?(?: yet)?|how often do my (?:wishes|dreams) come true'),
   re('(?:сколько|какие|что)(?: из)?(?: (?:моих|мои))? (?:желани[йяе]|мечт[ыа]?)(?: уже)? (?:сбыл[а-я]+|исполнил[а-я]+)|(?:сбыл[а-я]+|исполнил[а-я]+) ли(?: мои)? (?:желания|мечты)|(?:сколько|какие) (?:сбыл[а-я]+|исполнил[а-я]+)(?: моих| мои)? (?:желани[йяе]|мечт[ыа]?)'),
@@ -228,9 +230,11 @@ export function aboutMyPages(question: string, { pages, mine, today }: LeadLife,
     if (russian) return answered(`${ru.plural(n, 'Сбылось', 'Сбылись', 'Сбылось')} ${n}: ${named(came.map(({ text }) => text), n, true)}.${count ? ` Из ${count.count.all}, записанных хотя бы два года назад, за два года ${ru.plural(count.count.yes, 'сбылось', 'сбылись', 'сбылось')} ${count.count.yes}.` : ''}`, { open: 'wishes' });
     return answered(`${n === 1 ? 'One' : n} came true: ${named(came.map(({ text }) => text), n, false)}.${count ? ` ${cameTrueWords(count)}` : ''}`, { open: 'wishes' });
   }
-  if (asks(WISH)) {
+  if (asks(WISH) || asks(FIRST_STEP)) {
     const all = pages.wishes();
     const some = wanted(all);
+    const steps = some.filter(({ step }) => step);
+    if (asks(FIRST_STEP)) return !steps.length ? null : answered(steps.map(({ text, step }) => (russian ? `Первый шаг к «${text}»: ${step}` : `My first step to “${text}”: ${step}`).replace(/(?<![.!?…])$/u, '.')).join(' '), { open: 'wishes' });
     if (!some.length) return null; // what I wrote elsewhere about what I want, if anything (plan.ts)
     const wrote = written();
     const lines = wrote?.kind === 'answer' ? { lines: wrote.lines, rest: wrote.rest } : {};
