@@ -135,7 +135,9 @@ export default function Me() {
           It&apos;s my digital self
         </T>
         {sample ? (
-          <MadeUp>{SAMPLE_WORDS}</MadeUp>
+          <View style={{ marginTop: 8 }}>
+            <MadeUp kind="tiny">{SAMPLE_WORDS}</MadeUp>
+          </View>
         ) : null}
       </View>
       {sample && (canReadPhotos || canAddFiles || ownLife) ? <Button title={ownLife ? 'Back to my own life' : 'Start with my own data'} kind="plain" onPress={startMyOwn} /> : null}
