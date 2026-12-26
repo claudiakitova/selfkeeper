@@ -304,7 +304,7 @@ function YouDecide({ short = false }: { short?: boolean }) {
         </Point>
       )}
       <Point icon="lock" tint="book" title="Where your life is kept">
-        {staysWords(android, 'your')} The app is free, with no account, no ads and no tracking.
+        {staysWords(android, 'your')} The app is free, with no in-app purchases, no ads, no account and no tracking.
       </Point>
       <Point icon="trash" tint="watch" title="You can delete everything">
         One button in Settings empties the app. Your data stays on the phone.

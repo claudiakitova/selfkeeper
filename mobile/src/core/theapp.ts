@@ -75,7 +75,7 @@ const FREE = whole(
   `(?:is|are) ${IT} (?:really |still |completely |totally |always )*(?:free|paid)(?: forever| to use)*`,
   `(?:how much|what) (?:does|do|is|will|would) ${IT} (?:cost|going to cost|the price)(?: me)?`,
   `(?:do|will|must|should) i (?:have to |need to |ever )*pay(?: for ${IT})?(?: later)?`,
-  'is there (?:a |any )*(?:subscription|fee|paid version|premium|premium version|pro version|trial)', 'are there (?:any )?ads',
+  'is there (?:a |any )*(?:subscription|fee|paid version|premium|premium version|pro version|trial)', '(?:are there|does it have|do you have|has it|will there be) (?:any )?(?:ads|adverts|advertising|(?:in ?app |hidden )?(?:purchases|payments|costs|fees))', '(?:in ?app purchases|ads)', '(?:есть|будут|будет)(?: ли)? (?:тут |здесь |там )?(?:реклама|встроенные покупки|покупки|подписка|платная версия)', '(?:тут |здесь |там )?есть (?:реклама|встроенные покупки|покупки|подписка|платная версия)',
   '(?:это |приложение |selfkeeper )*(?:бесплатно|бесплатное|платно|платное)', '(?:сколько|и сколько) (?:это |приложение |selfkeeper )*стоит(?: это| приложение| selfkeeper)?', '(?:надо|нужно) ли (?:за это )?платить',
 );
 /** What answers me. */
@@ -414,7 +414,7 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
       { open: 'settings' },
     );
   }
-  if (FREE.test(q) || ACCOUNT.test(q)) return answer('Selfkeeper is free: no ads, no subscription and no account.', 'Selfkeeper бесплатный: без рекламы, подписки и аккаунта.');
+  if (FREE.test(q) || ACCOUNT.test(q)) return answer('Selfkeeper is free: no in-app purchases, no ads, no subscription and no account.', 'Selfkeeper бесплатный: без встроенных покупок, рекламы, подписки и аккаунта.');
   if (AI.test(q)) {
     return answer(
       'Selfkeeper searches, counts and quotes what it has read here, with no AI. Where the phone has an AI of its own, that one writes some of the answers, on this phone, and each of them says so. Nothing goes to ChatGPT or any other service.',

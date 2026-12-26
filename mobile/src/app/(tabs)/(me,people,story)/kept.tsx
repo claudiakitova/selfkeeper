@@ -38,7 +38,7 @@ export default function Kept() {
         <Step icon="archive" tint="book" title="Where my life is kept" large={large}>
           <T kind="small">{staysWords(android)}</T>
           {phone.on.health && source === 'mine' ? <T kind="small">What comes from Health on this phone is left out of that copy.</T> : null}
-          <T kind="small">No account, no ads and no tracking.</T>
+          <T kind="small">Free, with no in-app purchases, no ads, no account and no tracking.</T>
           <T kind="small" soft>
             {android
               ? 'To check the backup: Settings, then Google, then Backup.'
@@ -137,7 +137,7 @@ export default function Kept() {
           icon="code"
           tint="plain"
           title="Selfkeeper on GitHub"
-          detail="Free, and its code is open for anyone to check"
+          detail="Its code is open for anyone to check"
           onPress={() => Linking.openURL('https://github.com/claudiakitova/selfkeeper')}
           last
         />

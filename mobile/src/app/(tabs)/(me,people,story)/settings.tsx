@@ -151,7 +151,7 @@ export default function Settings() {
       </Group>
 
       <T kind="tiny" soft style={{ textAlign: 'center' }}>
-        {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, and its code is open for anyone to read.`}
+        {`Selfkeeper, version ${Constants.expoConfig?.version ?? ''}. Free, with no in-app purchases and no ads. Its code is open for anyone to read.`}
       </T>
 
       {/* marked as what it is, apart from everything else here: a red box with a warning sign */}

@@ -61,7 +61,7 @@ test('what it is, how it works, and whether there is AI in it', async () => {
   for (const question of ['Who are you?', 'What is this app?', 'What does this app do?', 'Are you me?', 'What’s Selfkeeper?', 'Кто ты?', 'Что это?', 'Ты человек?']) assert.match((await said(question)).say, /digital self|цифровая копия/, question);
   for (const question of ['How does this work?', 'How do you know that?', 'Where does this come from?', 'Как это работает?', 'Откуда ты это знаешь?']) assert.match((await said(question)).say, /reads what I give it|читает то, что я ему даю/, question);
   for (const question of ['Do you use AI?', 'Are you ChatGPT?', 'Is this AI?', 'Which model do you use?', 'Ты нейросеть?']) assert.match((await said(question)).say, /Nothing goes to ChatGPT|В ChatGPT/, question);
-  for (const question of ['Is it free?', 'How much does this cost?', 'Do I have to pay?', 'Это бесплатно?', 'Сколько это стоит?']) assert.match((await said(question)).say, /is free|бесплатный/, question);
+  for (const question of ['Are there in-app purchases?', 'Does it have ads?', 'Есть ли встроенные покупки?', 'Есть реклама?', 'Is it free?', 'How much does this cost?', 'Do I have to pay?', 'Это бесплатно?', 'Сколько это стоит?']) assert.match((await said(question)).say, /is free: no in-app purchases, no ads|бесплатный: без встроенных покупок, рекламы/, question);
 });
 
 test('what I can ask, with questions to try after it', async () => {
