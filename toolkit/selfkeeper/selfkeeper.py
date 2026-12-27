@@ -50,12 +50,12 @@ from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
     from . import pages, places
-    from .copies import Copies, ME, THEM, find_me, one_note, real_name
+    from .copies import Copies, ME, THEM, find_me, find_me_by_title, one_note, real_name
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pages  # noqa: E402
     import places  # noqa: E402
-    from copies import Copies, ME, THEM, find_me, one_note, real_name  # noqa: E402
+    from copies import Copies, ME, THEM, find_me, find_me_by_title, one_note, real_name  # noqa: E402
 
 try:
     from PIL import Image
@@ -406,7 +406,9 @@ def told_chat(life, what, chat, each=False):
     for n in order:
         life.message(chat.day[n], person, mine[chat.who[n]])
         life.hold(what, chat.day[n], (person,) if person else ())
-    if chat.kind == "one":
+    # a chat of two people that doesn't say which one is me: each line is its writer's, and none is a reply of mine
+    unknown = chat.kind == "one" and len(mine) > 1 and not any(mine.values())
+    if chat.kind == "one" and not unknown:
         life.conversation(person, [(chat.day[n], mine[chat.who[n]], chat.said[n], chat.at[n]) for n in order])
     elif chat.kind != "channel":
         life.in_group(person, [(chat.day[n], "" if mine[chat.who[n]] else writer(chat, n), chat.said[n], chat.at[n]) for n in order])
@@ -414,6 +416,15 @@ def told_chat(life, what, chat, each=False):
 
 
 TELEGRAM_KINDS = {"personal_chat": "one", "private_group": "group", "private_supergroup": "group"}
+
+
+def me_in(chat):
+    """Who I am in a chat with one person that was exported by itself: it has their number, so the other one who writes is me."""
+    who = list(dict.fromkeys(str(message["from_id"]) for message in chat.get("messages", []) if message.get("from_id")))
+    them = f"user{chat.get('id')}"
+    if TELEGRAM_KINDS.get(chat.get("type")) != "one" or len(who) != 2 or them not in who:
+        return None
+    return next(one for one in who if one != them)
 
 
 def telegram(life, data):
@@ -427,6 +438,8 @@ def telegram(life, data):
         for chat in chats:
             senders.update(list(dict.fromkeys(message.get("from_id") for message in chat.get("messages", []) if message.get("from_id"))))
         owner = senders.most_common(1)[0][0] if senders and len(chats) > 1 else None
+    if not owner and len(chats) == 1:
+        owner = me_in(chats[0])
     store = life.copies.chats("Telegram chats", lambda chat: told_chat(life, "Telegram chats", chat))
     found, made = [], 0
     for chat in chats:
@@ -618,6 +631,7 @@ def whatsapp(life, files):
             chat.unnamed = chat.unnamed or Path(name).stem
         elif not nobody_wrote(text):
             life.skipped["WhatsApp chats with dates Selfkeeper can't read"] += 1
+    find_me_by_title(life.me, chats)
     find_me(life.me, [chats])
 
 

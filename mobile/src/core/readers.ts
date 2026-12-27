@@ -6,7 +6,7 @@
 // are read on a computer for now.
 
 import { cleanName, isLinesFile, type LinesFile } from './anyfile.ts';
-import { Copies, findMe, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
+import { Copies, findMe, findMeByTitle, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
 import { JOURNAL_PAGE, journalPage } from './pages.ts';
@@ -29,8 +29,9 @@ type Turn = [string, boolean, string, number | null];
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
  * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
- * second file; 10: which of two towns of one name a visit was in; 11: chats with Gemini, in the copy from Google), so the downloads the phone kept are read again once. */
-export const READERS = 11;
+ * second file; 10: which of two towns of one name a visit was in; 11: chats with Gemini, in the copy from Google; 12: who I am
+ * when only one chat is here), so the downloads the phone kept are read again once. */
+export const READERS = 12;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
@@ -393,7 +394,9 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   if (!each) bump(life.read, what);
   if (!person || chat.kind === 'channel') return person;
   const into = life.overlap ? new FileLife() : life;
-  if (chat.kind === 'one') into.conversation(person, rows);
+  // a chat of two people that doesn't say which one is me: each line is its writer's, and none is a reply of mine
+  const unknown = chat.kind === 'one' && mine.size > 1 && ![...mine.values()].some(Boolean);
+  if (chat.kind === 'one' && !unknown) into.conversation(person, rows);
   else into.inGroup(person, order.map((n) => [chat.day[n], mine.get(chat.who[n])! ? '' : writer(chat, n), chat.said[n], chat.at[n]]));
   if (into === life) return person;
   for (const reply of into.replies) life.at(what, reply[0], person).replies.push(reply);
@@ -465,6 +468,14 @@ function telegramText(message: Json): string {
 
 const TELEGRAM_KINDS = new Map<unknown, Kind>([['personal_chat', 'one'], ['private_group', 'group'], ['private_supergroup', 'group']]);
 
+/** Who I am in a chat with one person that was exported by itself: it has their number, so the other one who writes is me. */
+function meIn(chat: Json): string | null {
+  if (TELEGRAM_KINDS.get(chat.type) !== 'one' || !chat.id) return null;
+  const who = [...new Set(list(chat.messages).map((message) => text(dict(message).from_id || '')).filter(Boolean))];
+  const them = `user${text(chat.id)}`;
+  return who.length === 2 && who.includes(them) ? (who.find((one) => one !== them) as string) : null;
+}
+
 export function telegram(life: FileLife, data: Json): void {
   const info = dict(data.personal_information);
   let owner: string | null = info.user_id ? `user${text(info.user_id)}` : null;
@@ -484,6 +495,7 @@ export function telegram(life: FileLife, data: Json): void {
     }
     owner = senders.size && chats.length > 1 ? (mostCommon(senders) as string) : null;
   }
+  owner ??= chats.length === 1 ? meIn(dict(chats[0])) : null;
   const what = 'Telegram chats';
   const store = copiesOf(life).chats(what, (chat) => toldChat(life, what, chat));
   const found: [Kind, Json, Line[], Map<string, string>][] = [];
@@ -682,6 +694,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     chat.unnamed ||= stemOf(name);
     chat.files.add(life.from);
   }
+  findMeByTitle(life.me, chats);
   findMe(life.me, [chats]);
 }
 

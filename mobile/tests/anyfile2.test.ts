@@ -9,6 +9,7 @@ import { strToU8 } from 'fflate';
 import { cantRead, cleanName, either, insideOf, keptLines, lookInto, MOST, oneByte, otherWay, staysOut, type Looked } from '../src/core/anyfile.ts';
 import { LONGEST } from '../src/core/anytable.ts';
 import { isLifeFile } from '../src/core/link.ts';
+import type { Towns } from '../src/core/places.ts';
 import { FileLife, readFiles, saysNothing } from '../src/core/readers.ts';
 
 const TODAY = '2026-12-26';
@@ -130,4 +131,22 @@ test('letters of an old Windows program are read as they were written', async ()
 test('no name I give an app makes its file look like the one from the computer', () => {
   assert.ok(!isLifeFile(`${cleanName('me.selfkeeper')}.json`));
   assert.equal(cleanName('Last.fm'), 'Last.fm');
+});
+
+test('one chat of mine is enough to know which words are mine', async () => {
+  const entry = (name: string, words: string) => ({ name, read: async () => new TextEncoder().encode(words) });
+  const nowhere = { placeName: () => null, spotOf: () => '' } as unknown as Towns;
+  const chat = "03/13/24, 12:24 - Mark: Are you home?\n03/13/24, 12:26 - Irene: I'll call after work\n03/19/24, 09:00 - Irene: Good morning\n";
+  const answer = ['2024-03-13', 'Mark', 'Are you home?', "I'll call after work"];
+  for (const [name, me] of [['WhatsApp Chat with Mark.txt', []], ['WhatsApp Chat - Mark.zip/_chat.txt', []], ['WhatsApp Chat with Mark.txt', ['irene brooks']]] as [string, string[]][]) {
+    const life = await readFiles([entry(name, chat)], me, nowhere);
+    assert.deepEqual(life.replies, [answer], name);
+    assert.deepEqual(life.said, [['2024-03-19', 'Mark', '', 'Good morning']], name);
+  }
+  // a file that doesn't say whose chat it is: each line is its writer's, never the other person's
+  const alone = await readFiles([entry('_chat.txt', chat)], [], nowhere);
+  assert.deepEqual([alone.replies.length, alone.said.map(([, , by]) => by)], [0, ['Mark', 'Irene', 'Irene']]);
+  // somebody else's chat among mine makes nobody me
+  const two = await readFiles([entry('WhatsApp Chat with Mark.txt', chat), entry('WhatsApp Chat with Leo.txt', '05/03/24, 12:24 - Leo: Hi\n05/03/24, 12:26 - Zoe: Hello\n')], ['irene'], nowhere);
+  assert.deepEqual([...two.me], ['irene']);
 });

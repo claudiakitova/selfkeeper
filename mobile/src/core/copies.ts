@@ -545,6 +545,25 @@ export class Chats {
   }
 }
 
+/** A name as it is compared: a file's name loses the signs a folder can't have, and an iPhone writes "ë" as two letters. */
+const bare = (name: string) => casefold(name.normalize('NFKC')).replace(/[^\p{L}\p{N}]/gu, '') || casefold(name);
+
+/** Adds my name to `me` when nobody in any of these chats is known as me: two people write in a chat that is called after
+ * one of them, so the other one is me. So one chat is enough, and so is a service that calls me by another name than the
+ * rest. Someone a chat of mine is called after is never me. */
+export function findMeByTitle(me: Set<string>, chats: Chats): void {
+  const inIt = chats.all.map((chat) => [...chat.calledMe(me)]);
+  if (inIt.some((who) => who.some(([, mine]) => mine))) return;
+  const titles = chats.all.map((chat) => bare(chat.name()[0] ?? ''));
+  const others = new Map<string, number>();
+  chats.all.forEach((chat, i) => {
+    const who = inIt[i].map(([name]) => name).filter((name) => name[0] !== '\u0000').map((name) => chat.called.get(name) ?? name);
+    const rest = who.filter((name) => bare(name) !== titles[i]);
+    if (who.length === 2 && rest.length === 1 && !titles.includes(bare(rest[0]))) others.set(rest[0], (others.get(rest[0]) ?? 0) + 1);
+  });
+  if (others.size) me.add(casefold(most(others) as string));
+}
+
 /** Adds my names to `me`. When none is known, whoever is in most chats is me. A name I had in another copy is mine as well:
  * the same messages carry it there. */
 export function findMe(me: Set<string>, stores: Chats[], people: (chat: Chat) => Iterable<string> = (chat) => chat.who): void {
