@@ -388,7 +388,23 @@ function lowMonths(life: Life): Set<string> {
  * because the app can't know how it ended ("Baby due", "12 week scan"). */
 export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarr\p{L}*|stillb\p{L}+|ectopic|abortion\p{L}*|pregnan\p{L}*|ultrasound|baby(?: is)? due|due date|(?:\d{1,2}[- ]weeks?|dating|anatomy|baby) scan|lost (?:the|our|my|a) baby|hospice|ivf|chemo\p{L}*|divorce|suicid\p{L}*|выкидыш\p{L}*|беремен\p{L}*|аборт\p{L}*|узи|химиотерап\p{L}*|хоспис\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
 /** Whether none of these words tells of something hard. */
-const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || hurts(text));
+const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || hurts(text) || (/lost|pass|gone|sleep|slipped|put|moved out|left|split|broke|ушел|ушёл|ушла|съехал|расста|разве|потерял/iu.test(text) && LOST.test(text)));
+/** Someone by name or by a family word. */
+const SOMEONE =
+  '(?:(?:[Mm]y |[Oo]ur )?(?:[Gg]rand(?:pa|ma|father|mother|dad|mom|son|daughter)|[Gg]ran|[Nn]ana|[Mm][ou]m|[Mm]other|[Dd]ad|[Ff]ather|[Bb]rother|[Ss]ister|[Uu]ncle|[Aa]unt|[Cc]ousin|[Hh]usband|[Ww]ife|[Ss]on|[Dd]aughter|[Bb]oyfriend|[Gg]irlfriend|[Pp]artner|[Bb]aby|[Dd]og|[Cc]at|[Ff]riend)(?!\\p{L})|(?!(?:I|We|It|The|This|That|Time|Today|Yesterday|Everyone|Everything|They|You)(?!\\p{L}))\\p{Lu}\\p{L}+)(?: \\p{Lu}\\p{L}+)?';
+/** A loss said softly: "Grandpa passed in his sleep", "I lost Grandpa", "We had to put Rex down", "Leo moved out". One too many costs only a memory. */
+const LOST = new RegExp(
+  [
+    "(?<!\\p{L})(?:passed|slipped away|went)(?: \\p{L}+){0,2} (?:in (?:his|her|their|the) sleep|peacefully)",
+    `(?<!\\p{L})${SOMEONE} (?:has |have |just |finally |quietly )*(?:passed|slipped away|is gone|are gone|was gone)(?= (?:this|last|today|tonight|yesterday|on|at|in|early|before|after|now)(?!\\p{L})|[.,!;…]|\\s*$)`,
+    `(?<!\\p{L})(?:[Ii]|[Ww]e)(?:'ve| have| just)* lost (?:our |my )?(?:dear |little |sweet )?${SOMEONE}(?!\\p{L})`,
+    "(?<!\\p{L})put (?:\\p{L}+ ){1,3}(?:to sleep|down)(?= (?:today|yesterday|this|last)(?!\\p{L})|[.,!;…]|\\s*$)|(?<!\\p{L})(?:was|were|been) put (?:to sleep|down)(?!\\p{L})",
+    `(?<!\\p{L})(?:${SOMEONE}|[Hh]e|[Ss]he)(?: has| had| is| just| finally)* mov(?:ed|ing) out(?! of (?:his|her|the|their) (?:room|way|bed))(?!\\p{L})`,
+    "(?<!\\p{L})(?:left me(?= (?:today|yesterday|last|this|for)(?!\\p{L})|[.,!;…]|\\s*$)|(?:broke|split|breaking|splitting) up(?! (?:the|a|an|some|those|these|into)(?!\\p{L}))|расстал(?:ись|ась|ся)|разве(?:лись|лась|лся)|мы разошлись)(?!\\p{L})",
+    "(?<!\\p{L})(?:съехала?|ушла? от меня|потеряла? (?:папу|маму|бабушку|дедушку|деда|брата|сестру|отца|мать))(?!\\p{L})",
+  ].join('|'),
+  'u',
+);
 const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`) || ((card.kind === 'note' || card.kind === 'line') && hurts(`${card.title} ${card.body}`));
 /** Things I write down because they were good, besides glad words (good.ts). */
 const GLAD_THINGS = /(?<!\p{L})(?:adopt\p{L}*|birthday|cake|concert|danc\p{L}+|dinner|engaged|festival|finished|first (?:day|time|snow)|graduat\p{L}*|holiday|lunch|married|met|new (?:job|home|flat|apartment|bike|year)|opening|party|picnic|surprise|swam|together|trip|vacation|wedding|welcome\p{L}*|won|день рождения|концерт|праздник\p{L}*|свадьб\p{L}*|поженил\p{L}*|познаком\p{L}*|новый год|новоселье|отпуск\p{L}*|пикник\p{L}*|торт\p{L}*|вместе|первый (?:день|раз|снег)|закончил\p{L}*|выиграл\p{L}*)(?!\p{L})/iu;
@@ -661,7 +677,8 @@ export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').so
 
 /** What the line about today says under it once it has words: where it is, and that it's here again next year. A line that tells of
  * something hard doesn't come back by itself, so nothing is promised then. */
-export function keptLine(today: string, words = ''): string {
+export function keptLine(today: string, words = '', sample = false): string {
+  if (sample) return `This is Irene’s page, so it isn’t kept. In my own life it goes to My story under ${today.slice(0, 4)}.`;
   return `Kept on this phone, in My story under ${today.slice(0, 4)}.${words && (!calm(words) || isDark(words) || FUNERAL.test(words)) ? '' : ' Next year it’s here again.'}`;
 }
 const FUNERAL = /(?<!\p{L})(?:buried|bury|burial|cremat\p{L}*|ashes|funeral|wake for|lost my|passed away|хорон\p{L}*|похорон\p{L}*|поминк\p{L}*|кремац\p{L}*|уволили|умер\p{L}*)(?!\p{L})/iu;

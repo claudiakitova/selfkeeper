@@ -10,7 +10,7 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
 import { addDays } from '../../../core/dates.ts';
-import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
+import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, opensOn, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
 import { DoneLine, HowOften, RemovedRow, Said } from '../../../ui/ahead/parts';
 import { DayPick, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useParts, useRemoved, Write } from '../../../ui/ahead/writing';
 import { goTo } from '../../../ui/go';
@@ -18,8 +18,6 @@ import { Button, Card, Group, Heading, Icon, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices, Fold } from '../../../ui/me/parts';
 
-/** Until when a dread without a day is closed. */
-const A_MONTH = 30;
 /** This many of the ones that are over show at first. */
 const FIRST = 3;
 
@@ -40,17 +38,19 @@ export default function DreadPage() {
 
   const now = all.find((one) => one.id === (answered ?? (alone ? id : asked?.id)) && !one.closed && !one.risky) ?? null;
   const only = alone && now !== null;
+  // two of one day: once the first has its answer, the next one stands under it
+  const next = !only && asked && asked !== now ? asked : null;
   const closed = closedOnes(all);
   const count = better(all.filter((one) => !gone.is(one)));
   const unanswered = openedApart(all);
-  const back = all.filter((one) => one !== now && (unanswered.includes(one) || away.includes(one.id)));
+  const back = all.filter((one) => one !== now && one !== next && (unanswered.includes(one) || away.includes(one.id)));
   const past = over(all, today).filter((one) => one !== now && !back.includes(one));
   const held = all.filter(({ risky }) => risky);
   const onTop = held.find((one) => one.id === kept || one.id === answered);
   const putAway = all.filter((one) => one.apart && !one.risky && !one.closed && one !== now && !back.includes(one));
 
-  // it asks on one day only: the first on which I see it
-  const first = asked && asked.asked === null && !gone.is(asked) ? asked.id : null;
+  // it asks on one day only: the first on which I see it, and never for one that doesn't show here yet
+  const first = asked && (asked === now || asked === next) && asked.asked === null && !gone.is(asked) ? asked.id : null;
   useEffect(() => {
     if (first) put(first, [['asked', today]]);
   }, [first, put, today]);
@@ -88,7 +88,7 @@ export default function DreadPage() {
     </Group>
   );
   const some = every ? past : past.slice(0, upTo(past, FIRST, gone.is));
-  const empty = !closed.length && !now && !back.length && !onTop;
+  const empty = !closed.length && !now && !next && !back.length && !onTop;
 
   return (
     <>
@@ -99,6 +99,7 @@ export default function DreadPage() {
           <Button title={past.length ? 'See how the others went' : 'Write down something else'} kind="plain" onPress={() => (setAnswered(now.id), setAlone(false))} />
         ) : (
           <>
+            {next ? opened(next) : null}
             {back.map(opened)}
             {closed.map((one, i) => inPlace(one, <Closed one={one} first={i === 0} onOut={() => gone.remove(one)} />))}
             {onTop ? mineOnly(onTop) : null}
@@ -138,12 +139,11 @@ export default function DreadPage() {
 }
 
 /** Something new, its day, and the button that closes it. */
-function NewOne({ first, onNotNow, onClose }: { first: boolean; onNotNow?: () => void; onClose: (words: string, day: string, risky: boolean) => void }) {
+function NewOne({ first, onNotNow, onClose }: { first: boolean; onNotNow?: () => void; onClose: (words: string, day: string | null, risky: boolean) => void }) {
   const { today } = useLife();
   const [day, setDay] = useState<string | null>(null);
   const [none, setNone] = useState(false);
-  const last = none ? addDays(today, A_MONTH - 1) : day;
-  const until = last ? dayAhead(addDays(last, 1), today) : '';
+  const until = none || day ? dayAhead(opensOn(none ? null : day, today), today) : '';
   return (
     <Card>
       <Write
@@ -154,10 +154,10 @@ function NewOne({ first, onNotNow, onClose }: { first: boolean; onNotNow?: () =>
         tall
         button={until ? `Close it until ${until}` : 'Put it away'}
         anyway="Keep it all the same"
-        ready={last !== null}
+        ready={none || day !== null}
         missing="It needs its day, so it knows when to open."
         onClose={onNotNow}
-        onKeep={(words, risky) => onClose(words, last ?? today, risky)}
+        onKeep={(words, risky) => onClose(words, none ? null : day, risky)}
       >
         {first ? (
           <T kind="small" soft>
@@ -277,11 +277,13 @@ function More({ one, onOut }: { one: Dread; onOut: () => void }) {
   const { put } = useParts('dread');
   const [moves, setMoves] = useState(false);
   const [day, setDay] = useState<string | null>(null);
+  const [none, setNone] = useState(false);
+  const known = none || day !== null;
   if (moves)
     return (
       <View style={{ gap: 12 }}>
-        <DayPick value={day} onChange={setDay} />
-        <Button title={day ? `Close it until ${dayAhead(addDays(day, 1), today)}` : 'Put it away'} disabled={!day} onPress={() => day && put(one.id, onAnotherDay(day))} />
+        <DayPick value={day} onChange={(to) => (setNone(false), setDay(to))} none={{ on: none, onPress: () => (setDay(null), setNone(true)) }} />
+        <Button title={known ? `Close it until ${dayAhead(opensOn(none ? null : day, today), today)}` : 'Put it away'} disabled={!known} onPress={() => put(one.id, onAnotherDay(none ? null : day, today))} />
         <Button title="Leave it as it was" kind="quiet" onPress={() => setMoves(false)} />
       </View>
     );

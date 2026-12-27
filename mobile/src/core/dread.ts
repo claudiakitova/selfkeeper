@@ -25,6 +25,8 @@ export type Dread = {
   /** the day I wrote it, the day it is about, and the day it opens */
   on: string;
   day: string;
+  /** I didn't know the day: it opens after a month, and no page says a day I never gave */
+  dayless: boolean;
   opens: string;
   /** the day Me asked how it was */
   asked: string | null;
@@ -42,10 +44,14 @@ export type Dread = {
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
-/** What to keep when I close it: it opens on the day after its own. */
-export const closing = (text: string, day: string, today: string): Part[] => [['text', text], ['on', today], ['day', day], ['opens', addDays(day, 1)]];
-/** It hasn't been yet: closed again until the day after the new day. */
-export const onAnotherDay = (day: string): Part[] => [['day', day], ['opens', addDays(day, 1)], ['asked', null], ['how', null]];
+/** How long one is closed when I don't know its day. */
+const A_MONTH = 30;
+/** The day it opens: the one after its own, or in a month. */
+export const opensOn = (day: string | null, today: string): string => addDays(day ?? today, day ? 1 : A_MONTH);
+/** What to keep when I close it. Without a day (null) none is kept. */
+export const closing = (text: string, day: string | null, today: string): Part[] => [['text', text], ['on', today], ['day', day], ['opens', opensOn(day, today)]];
+/** It hasn't been yet: closed again until the day after the new day, or for another month. */
+export const onAnotherDay = (day: string | null, today: string): Part[] => [['day', day], ['opens', opensOn(day, today)], ['asked', null], ['how', null]];
 /** My answer, or null to take it back. The line I wrote about it is a part of its own and stays, unless it comes with another. */
 export const answering = (how: How | null, line?: string): Part[] => [['how', how], ...(line === undefined ? [] : [['line', line.trim() || null] as Part])];
 /** Everything I dreaded, the latest first. */
@@ -58,7 +64,7 @@ export function dreads(mine: Mine, today: string, apart: Apart): Dread[] {
       const opens = DAY.test(parts.opens ?? '') ? parts.opens : on;
       const day = DAY.test(parts.day ?? '') ? parts.day : addDays(opens, -1);
       const how = HOWS.find((one) => one === parts.how) ?? null;
-      return [{ id, text: parts.text, on, day, opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how && parts.apart === undefined, quiet: now || (!how && opens <= today && (apart.mourning?.(opens) ?? false)), risky: parts.apart !== undefined, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
+      return [{ id, text: parts.text, on, day, dayless: !DAY.test(parts.day ?? ''), opens, asked: parts.asked ?? null, how, line: parts.line ?? null, closed: opens > today && !how && parts.apart === undefined, quiet: now || (!how && opens <= today && (apart.mourning?.(opens) ?? false)), risky: parts.apart !== undefined, apart: parts.apart !== undefined || apart(`${parts.text}\n${parts.line ?? ''}`.trim(), on, day, opens) }];
     })
     .sort((a, b) => (a.day > b.day ? -1 : a.day < b.day ? 1 : a.on > b.on ? -1 : a.on < b.on ? 1 : 0));
 }
@@ -93,10 +99,10 @@ export function better(all: Dread[]): Often | null {
 
 export const betterWords = ({ yes, all }: Often): string => `Of ${all} things I was worried about, ${yes} went better than I wrote.`;
 
-/** What stands under one that is over: how it was in my words, else in the word I chose, and its day. */
-export function howLine({ how, line, day }: Dread, today: string): string {
+/** What stands under one that is over: how it was in my words, else in the word I chose, and its day, or the day I wrote it when it had none. */
+export function howLine({ how, line, day, dayless, on }: Dread, today: string): string {
   const said = line ?? how;
-  const date = dateIn(day, today);
+  const date = dayless ? `I wrote it on ${dateIn(on, today)}` : dateIn(day, today);
   return said ? `${said}${/[.!?…]$/u.test(said) ? '' : '.'} ${date}` : date;
 }
 
@@ -115,6 +121,8 @@ export function dreadLine(all: Dread[], today: string): string | null {
 
 /** The row on Me when nothing is closed: how the others went, or what the page is for. */
 export function dreadInvite(all: Dread[]): string {
+  // one that isn't asked about has opened: the row says that it is here, and nothing of what it is
+  if (openedApart(all).some(({ quiet }) => !quiet)) return 'What I wrote is here, open again';
   const count = better(all);
   return count ? `Of ${count.all} things, ${count.yes} went better than I wrote` : DREAD_INVITE;
 }

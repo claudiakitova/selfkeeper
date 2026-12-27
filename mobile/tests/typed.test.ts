@@ -124,3 +124,12 @@ test('Ask knows when I last saved the file', () => {
   // about my life, or how to do it
   for (const question of ['Did Anna save my life?', 'How do I save my file?', 'When did I last see Leo?', 'When did I save money?', 'Did I save the cat?']) assert.equal(said(question), null, question);
 });
+
+test('an older file never undoes what I changed since: a wish I picked up again stays, and what is only in the file comes in', () => {
+  const wish = (id: string, part: string) => mineKey.part('wish', id, part);
+  const old: Mine = { [wish('a', 'text')]: 'See the sea', [wish('a', 'gone')]: '2026-12-01', [mineKey.part('chore', 'c', 'text')]: 'Fix the gate', [mineKey.part('chore', 'c', 'done')]: '2026-12-02', [wish('b', 'text')]: 'Learn to swim', [wish('b', 'step')]: 'Ask at the pool' };
+  const now: Mine = { [wish('a', 'text')]: 'See the sea', [mineKey.part('chore', 'c', 'text')]: 'Fix the gate' };
+  const { typed, line } = withTyped({ mine: now, notes: [], homes: [], name: '' }, { mine: old, notes: [], homes: [], name: '' });
+  assert.deepEqual(typed.mine, { ...now, [wish('b', 'text')]: 'Learn to swim', [wish('b', 'step')]: 'Ask at the pool' });
+  assert.match(line, /2 lines in it are different here, and what's here stays\.$/);
+});

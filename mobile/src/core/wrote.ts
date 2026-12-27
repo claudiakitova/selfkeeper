@@ -10,7 +10,7 @@
 
 import { inDanger } from './ahead-me.ts';
 import { inCare } from './chapters.ts';
-import { addDays, when } from './dates.ts';
+import { when } from './dates.ts';
 import { asISay, fixesOf, fixSaid } from './fixes.ts';
 import type { Home, Note } from './life.ts';
 import { mineKey, said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
@@ -117,7 +117,7 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
     if (!parts.text) continue;
     const opens = at(parts.opens);
     const closed = opens > today && !parts.how && parts.apart === undefined ? `Closed until ${when(opens)}` : null;
-    const day = at(parts.day) || (opens ? addDays(opens, -1) : '');
+    const day = at(parts.day);
     put('dread', id, parts.text, { more: [parts.how ?? '', parts.line ?? ''], under: closed ?? (day ? `For ${when(day)}` : wroteOn(at(parts.on))), at: day || at(parts.on), closed, instead: closed ? "Something I'm worried about" : null, key, gone, page: { to: '/dread', title: 'What am I worried about?' } });
   }
   for (const { id, parts, key, gone } of things('toself')) {

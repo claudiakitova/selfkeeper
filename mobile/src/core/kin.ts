@@ -190,7 +190,9 @@ export function whoIsMeant(people: Person[], mine: Mine, named: (name: string) =
         if (person) found.add(person);
       }
       if (!found.size) for (const word of rest) for (const name of byWord.get(fold(word)) ?? []) found.add(name);
-      if (!found.size) for (const word of words) for (const name of byKin.get(kinOf(word) ?? '') ?? []) found.add(name);
+      // "Grandma Ann" is not Grandma Rose: a family word finds someone only while no name beside it says another
+      const other = (name: string) => rest.length > 0 && wordsOf(name).some((word) => !kinOf(word)) && !wordsOf(name).some((word) => rest.some((one) => fold(one) === fold(word)));
+      if (!found.size) for (const word of words) for (const name of byKin.get(kinOf(word) ?? '') ?? []) if (!other(name)) found.add(name);
     }
     const names = [...found];
     const inChats = names.filter((name) => chats.has(name));
