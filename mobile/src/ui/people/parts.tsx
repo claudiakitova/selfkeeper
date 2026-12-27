@@ -4,7 +4,7 @@
 // died; each undone in the same place. Also a row of My people on People.
 
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
 import { isByHand } from '../../core/byhand.ts';
@@ -53,6 +53,7 @@ import { firstTap, goTo } from '../go';
 import { Avatar, Button, Card, Group, Icon, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { useTyping } from '../me/typing';
+import { Text } from '../text';
 import { type, useColors } from '../theme';
 
 /**

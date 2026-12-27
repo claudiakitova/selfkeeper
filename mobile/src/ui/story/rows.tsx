@@ -120,7 +120,7 @@ export function PictureRow({
         style={[
           styles.rowText,
           { minHeight: quiet ? 56 : 80, paddingVertical: quiet ? 8 : 12 },
-          narrow ? { alignSelf: 'stretch', minHeight: 0, paddingTop: 6 } : { borderTopColor: c.line, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth },
+          narrow ? { alignSelf: 'stretch', minHeight: 0, paddingTop: 6, paddingBottom: 14 } : { borderTopColor: c.line, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth },
         ]}
       >
         <View style={{ flex: 1, gap: 2 }}>

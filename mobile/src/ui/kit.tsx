@@ -1,7 +1,6 @@
 // The few building blocks every screen uses: text, cards, buttons, rows, icons, chips and photo thumbnails.
 
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
@@ -9,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type HostInstance,
@@ -21,17 +19,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
+import { SymbolView } from './symbol';
 import { InTab } from './tabs';
+import { Text } from './text';
 import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
-
-/**
- * Android 15 and later counts how far a last "f" sticks out when it breaks lines, but the width given to the words
- * doesn't, so "Add to my digital self" lost "self". A space that can't break, after the f, makes the room.
- */
-export const whole = (words: ReactNode) =>
-  Platform.OS === 'android' && typeof words === 'string' && /f$/i.test(words) ? `${words}\u00A0` : words;
 
 export function T({
   kind = 'body',
@@ -60,7 +53,7 @@ export function T({
       maxFontSizeMultiplier={Math.min(most, mostTimes(kind, StyleSheet.flatten(style)?.fontSize))}
       style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
     >
-      {whole(children)}
+      {children}
     </Text>
   );
 }
@@ -144,6 +137,8 @@ export function Screen({ children, padTop = true, tab = false, scroller }: { chi
   return (
     <View ref={area} collapsable={false} onLayout={measure} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: cover }}>
       {scroll}
+      {/* A page without a header scrolls under the clock, which Android draws straight over the words. */}
+      {tab || padTop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} /> : null}
     </View>
   );
 }
@@ -214,7 +209,7 @@ export function Pill({ title, onPress, label, icon }: { title: string; onPress: 
       style={({ pressed }) => [styles.pill, { backgroundColor: c.accent, opacity: pressed ? 0.75 : 1 }]}
     >
       {icon ? <Icon name={icon} size={15} color={c.onAccent} /> : null}
-      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{whole(title)}</Text>
+      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -327,7 +322,7 @@ export function Button({
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
       <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: quiet ? 'left' : 'center', flexShrink: 1 }]}>
-        {whole(title)}
+        {title}
       </Text>
     </Pressable>
   );
@@ -426,7 +421,7 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
       style={[styles.chip, { backgroundColor: on ? c.accent : c.field }]}
     >
       {on ? <Icon name="check" size={13} color={c.onAccent} /> : null}
-      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
+      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -459,7 +454,7 @@ export function Segmented<V extends string | boolean>({
             style={[styles.segment, { flexGrow: 1 }, on && { backgroundColor: c.card, boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)' }]}
           >
             {on ? <Icon name="check" size={11} color={c.ink} /> : null}
-            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{whole(option.title)}</Text>
+            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{option.title}</Text>
           </Pressable>
         );
       })}
@@ -558,7 +553,7 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(name) }]}>
       {/* the circle doesn't grow with the phone's text size, so its letters don't either */}
       <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>
-        {whole(initials)}
+        {initials}
       </Text>
     </View>
   );

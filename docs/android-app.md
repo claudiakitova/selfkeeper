@@ -2,6 +2,11 @@
 
 Selfkeeper for Android is the iPhone app built for Android phones, from the same code in [`mobile/`](../mobile/). It reads the day and place of your photos and the downloads you add. Selfkeeper sends nothing anywhere; the phone's own backup, if it's on, copies what the app keeps to your Google account. What it does is described in [The iPhone app](iphone-app.md).
 
+Only on the iPhone for now:
+- Health, the phone's own calendar, reminders and contacts. On Android, sleep, steps, moods, period dates and calendar events come from files you add, such as those from Google Fit and Google Calendar.
+- Messages and notes straight from the phone. On Android, chats come from WhatsApp and the other services, and notes from Google Keep or as you write them in Selfkeeper.
+- Reminders on a date or a plan. The package for them brings Google's messaging service to Android, and Selfkeeper stays without it.
+
 On Android:
 - Reading where your photos were taken takes longer than on an iPhone, because Android gives each photo's place only with its full details.
 - Screenshots are left out by their names ("Screenshot_…"), since Android doesn't mark them.

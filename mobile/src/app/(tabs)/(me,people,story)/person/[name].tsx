@@ -18,7 +18,7 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { records, type Entry } from '../../../../core/ask.ts';
 import { isByHand, wordsAbout } from '../../../../core/byhand.ts';
@@ -71,12 +71,13 @@ import { birthdayNote } from '../../../../core/writedown.ts';
 import { DoneLine } from '../../../../ui/ahead/parts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
-import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
+import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { AskGone, BeforeCallCard, Died, Marks, OtherNames, PhoneLine, QuietLink, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, Combine, Combined } from '../../../../ui/people/same';
+import { Text } from '../../../../ui/text';
 import { mostTimes, type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"
@@ -227,7 +228,7 @@ export default function PersonPage() {
         <Avatar name={title} size={stacked ? 56 : 72} />
         <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={mostTimes('display')} style={[type.display, { color: c.ink }]}>
-            {whole(title)}
+            {title}
           </Text>
           {person.group ? (
             <T kind="small" soft>

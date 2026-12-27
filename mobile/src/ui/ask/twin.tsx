@@ -3,13 +3,14 @@
 // words are in the message's language (say.ts).
 
 import { useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import { hurtBy, urgent } from '../../core/danger.ts';
 import { when } from '../../core/dates.ts';
 import type { Draft, Pair } from '../../core/twin.ts';
 import { Avatar, Button, Card, Group, Label, T } from '../kit';
+import { Text } from '../text';
 import { type, useColors } from '../theme';
 import { Help } from './Help';
 import { dateIn, fold, langOf, twinWords, type Lang } from './say.ts';

@@ -3,12 +3,13 @@
 // last, and with the phone's own AI a first message drafted from that. Selfkeeper keeps my replies to the messages
 // people sent me, not the messages I started a talk with, so how I opened a talk can't be shown, and the screen says so.
 
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import { when } from '../../core/dates.ts';
 import type { First } from '../../core/twin.ts';
 import { Button, Card, Label, T } from '../kit';
+import { Text } from '../text';
 import { type, useColors } from '../theme';
 import { Writing } from './thread';
 import { Past } from './twin';

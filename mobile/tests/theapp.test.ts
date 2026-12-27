@@ -202,6 +202,7 @@ test('how to add a birthday, and whether it reminds me', async () => {
   for (const question of ['How do I add a birthday?', "Where can I put in Leo's birthday?", 'how to add an anniversary', 'Can I add dates?', 'Как добавить день рождения?']) {
     const reply = await said(question);
     assert.ok(reply.from === 'app' && reply.open === 'ahead' && /Add a birthday.*My 2027/.test(reply.say), `${question} ${JSON.stringify(reply)}`);
+    assert.doesNotMatch(aboutTheApp(question, true, '2026-12-23')!.say, /Contacts|turned on|контактах|включены/); // the iPhone's own, Android has a calendar only from a file
   }
   for (const question of ['Can you remind me?', 'Will it remind me about birthdays?', 'Do you send notifications?', 'Ты будешь мне напоминать?']) {
     const reply = await said(question);

@@ -2,9 +2,10 @@
 // on the right in the soft accent color, and the line that shows the phone's AI is still writing.
 
 import { useRef, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { Card, T } from '../kit';
+import { Text } from '../text';
 import { space, type, useColors } from '../theme';
 
 /** The turns, oldest first, with what comes before the first one and after the last. A new turn scrolls into view: its
