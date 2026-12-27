@@ -63,7 +63,7 @@ function Unknown({ looked }: { looked: Looked }) {
           Is this mine? What is it?
         </T>
       </View>
-      <T kind="small">{`Selfkeeper doesn't know which app ${looked.file} comes from, but it found days and words in it. Here are some of them.`}</T>
+      <T kind="small">{`Selfkeeper doesn't know which app “${looked.file}” comes from, but it found days and words in it. Here are some of them.`}</T>
       {lines ? (
         <View style={{ gap: 10 }}>
           {someOf(on).map(([day, text], i) => (
@@ -104,7 +104,7 @@ function Unknown({ looked }: { looked: Looked }) {
         </View>
       ) : null}
       <View style={{ gap: 6 }}>
-        <T kind="small">What I call it</T>
+        <T kind="small">{from ? 'What I call it' : 'What I call it. It needs a name before it goes in.'}</T>
         <TextInput
           style={[styles.field, { backgroundColor: c.field, borderColor: c.soft, color: c.ink }]}
           value={name}

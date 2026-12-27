@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { deflateSync, strToU8, zipSync, zlibSync } from 'fflate';
 
 import { dayAtStart, dayOfClock, orderOf, swapped } from '../src/core/anydate.ts';
+import type { MonthView } from '../src/core/life.ts';
+import { monthLine } from '../src/core/story.ts';
 import { cantRead, cellsOf, cleanName, guessName, insideOf, keptLines, lookInto, otherWay, type AnyPart, type Looked } from '../src/core/anyfile.ts';
 import { records } from '../src/core/ask.ts';
 import { whatCame } from '../src/core/came.ts';
@@ -207,4 +209,12 @@ test('the app is guessed from where the links go, when the name of the file says
   const of = async (text: string) => (await lookInto('export_20261220.zip', [{ name: 'comments.csv', size: text.length, read: () => new TextEncoder().encode(text) }], '2026-12-26', true)).guess;
   assert.equal(await of(table('reddit.com')), 'Reddit');
   assert.equal(await of(table('example.org')), '');
+});
+
+test('a month that has only such lines says in its year where they are from', () => {
+  const month = (more: object) => ({ month: '2026-07', notes: [], posts: [], trips: [], places: [], visited: [], talk: [], books: [], work: [], music: [], calendar: [], ...more }) as unknown as MonthView;
+  const other = [['2026-07-06', 'Reddit', 'A kiln'], ['2026-07-07', 'Strava', 'Run'], ['2026-07-08', 'Reddit', 'Soup']];
+  assert.equal(monthLine(month({ other })), 'From Reddit and Strava');
+  assert.equal(monthLine(month({ other, notes: [{ id: 'n', date: '2026-07-01', title: 'Met Leo', note: '' }] })), 'Met Leo');
+  assert.equal(monthLine(month({})), '');
 });

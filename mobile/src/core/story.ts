@@ -360,6 +360,8 @@ export function monthLine(
   if (top && context.top !== undefined && top !== context.top && !met.includes(top)) parts.push(`Talked most with ${top}`);
   for (const [, title] of month.books) parts.push(`Read ${title}`);
   for (const own of month.own ?? []) if (own.kind !== 'line') parts.push(ownSaid(own));
+  // lines from a file of another app, when the month has nothing else to say
+  if (!parts.length && month.other?.length) parts.push(`From ${joined([...new Set(month.other.map(([, from]) => from))].slice(0, 2))}`);
   return fit(parts, 72);
 }
 
