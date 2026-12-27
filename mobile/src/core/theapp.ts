@@ -506,8 +506,8 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   }
   if (ADD_DATE.test(q)) {
     return answer(
-      `With "Add a birthday" at the end of ${year}, or on that person's page. The ones in my Contacts and my calendar come in by themselves once those are turned on.`,
-      `Кнопкой «Add a birthday» в конце ${today ? year : 'страницы моего года'} или на странице этого человека. Те, что есть в контактах и в календаре, приходят сами, когда они включены.`,
+      `With "Add a birthday" at the end of ${year}, or on that person's page. ${android ? 'The ones in a calendar file I add come in too.' : 'The ones in my Contacts and my calendar come in by themselves once those are turned on.'}`,
+      `Кнопкой «Add a birthday» в конце ${today ? year : 'страницы моего года'} или на странице этого человека. ${android ? 'Те, что есть в добавленном файле календаря, тоже появятся.' : 'Те, что есть в контактах и в календаре, приходят сами, когда они включены.'}`,
       { open: 'ahead' },
     );
   }
