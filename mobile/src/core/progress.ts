@@ -5,7 +5,7 @@
 import { localDay } from './dates.ts';
 import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, WORKOUTS } from './itself.ts';
 import type { Mine } from './mine.ts';
-import type { Counter } from './readers.ts';
+import { LINES_FROM, type Counter } from './readers.ts';
 import { copyStands, SOURCES, type Source, type SourceState } from './sources.ts';
 
 /** in: something of it has been read; asked: I asked the service and I'm waiting; skip: I said I don't use it. */
@@ -101,11 +101,13 @@ const OTHER_APPS: [string, string][] = [
   ['notes of my own', 'a file of my own notes'],
 ];
 
-/** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. */
-export function alsoIn(read: Counter): string {
-  const found = [...new Set(OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words))];
+/** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. An app
+ * Selfkeeper doesn't know has the name I gave it ("Reddit"). `first`: nothing else is in. */
+export function alsoIn(read: Counter, first = false): string {
+  const unknown = [...read].filter(([key, n]) => n > 0 && key.startsWith(LINES_FROM)).map(([key]) => key.slice(LINES_FROM.length));
+  const found = [...new Set([...OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words), ...unknown])];
   if (!found.length) return '';
-  return `Also in: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
+  return `${first ? 'In' : 'Also in'}: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
 }
 
 /**

@@ -48,7 +48,7 @@ export default function More() {
   const title = useMemo(() => ending(files, now.worth, today)?.title, [files, now, today]);
   const again = isAgain(now, built.next === null);
   const asking = useAsking(!sample);
-  const others = alsoIn(life?.read ?? new Map());
+  const others = alsoIn(life?.read ?? new Map(), !built.parts.some((part) => part.state === 'in'));
   const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
   const add = async () => {

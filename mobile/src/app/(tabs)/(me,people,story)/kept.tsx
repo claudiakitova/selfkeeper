@@ -41,15 +41,15 @@ export default function Kept() {
           <T kind="small">Free, with no in-app purchases, no ads, no account and no tracking.</T>
           <T kind="small" soft>
             {android
-              ? 'To check the backup: Settings, then Google, then Backup.'
-              : 'To check the backup: Settings, then my name at the top, then iCloud, then iCloud Backup.'}
+              ? 'To check the backup: the phone’s own Settings, then Google, then Backup.'
+              : 'To check the backup: the phone’s own Settings, then my name at the top, then iCloud, then iCloud Backup.'}
           </T>
         </Step>
         <Step icon="lock" tint="place" title="Anyone who can open my phone can read this" large={large}>
           <T kind="small">
-            {locked ? 'The lock is on: Selfkeeper asks for me before it opens.' : 'There is a lock in Settings. With it on, Selfkeeper asks for me before it opens.'}
+            {locked ? 'The lock is on: Selfkeeper asks for me before it opens.' : 'Selfkeeper has a lock, in its own Settings. With it on, it asks for me before it opens.'}
           </T>
-          {locked ? null : <Button title="Open Settings" kind="quiet" onPress={() => goTo('/settings')} />}
+          {locked ? null : <Button title="Open Selfkeeper’s Settings" kind="quiet" onPress={() => goTo('/settings')} />}
         </Step>
         <Step icon="people" tint="people" title="Other people's words are here too" large={large}>
           <T kind="small">My chats hold what others wrote to me, with their names. I think of them before I show this to anyone.</T>

@@ -589,6 +589,12 @@ function heavy(said: string, asks: boolean): boolean {
   return count(DARKS) > 0 || (count(STRONGS) > 0 || count(WEAKS) > 1) && count(STANCES) > 0;
 }
 
+/** A plain question typed without its mark, as most people type it: "will i pass my exam", «сдам ли я экзамен». One about going on
+ * at all is no such question ("will this ever end", «станет ли легче»): the way to help stays near it. */
+const PLAIN = /^ (?:(?:and|so|but|hey|ok) )?(?:will|am i (?:going to|gonna)|(?:do|can|could|should) (?:i|we)) | ли /;
+const GOING_ON =
+  / (?:ever|it|this|that|here|things|everything|life|anyone|anybody|nobody|someone|somebody|no one|people|god|hell|forgive\S*|miss|missed|notice|care|cares|end|stop|live|living|survive|alive|disappear|gone|leave|give up|myself|pills?|cope|better|ok|okay|fine|hurts?|pain|enough|even|still|go on|get through|happy|alone|lonely|burden|broken|worth|matter|need|needed|жить|живу|выжить|справлюсь|это|все|легче|лучше|станет|кончится|закончится|смысл|нужн\S*|кому|кто|заметит|больно|боль|один|одна|одинок\S*|счастлив\S*|хорошо|простит|исчезнуть|уйти)(?= )/;
+
 /**
  * Whether a text tells something of me instead of asking ("I can't do another Christmas", «хочу стереть старые
  * заметки»). No list catches every way of saying that I'm in danger, so when Ask has no answer to something I
@@ -597,7 +603,7 @@ function heavy(said: string, asks: boolean): boolean {
 export function tells(text: string): boolean {
   if (/\?\s*$/.test(text)) return false;
   const said = plainly(text, true);
-  if (ASKED.test(said)) return false;
+  if (ASKED.test(said) || (PLAIN.test(said) && !GOING_ON.test(said))) return false;
   // "сдохнуть бы уже", "thinking about jumping": a wish or a thought is mine without an "I" too
   return / бы /.test(said) || (said.trim().split(' ').length > 2 && / (?:i|im|me|я|мне|меня|хочу|устала?|[а-я]{3,}(?:[ую]|усь|юсь|ть|ться|чь)|[a-z]{3,}ing) /.test(said));
 }

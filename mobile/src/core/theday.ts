@@ -1098,6 +1098,13 @@ function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): R
   const days = Array.from({ length: 30 }, (_, i) => addDays(first, i)).filter(within);
   const held = holding(life, days, careHidden(marks, '', life.today), out);
   const whole = held.size ? asOne(days.flatMap((day) => held.get(day) ?? [])) : null;
+  // my copies end a few weeks ago: the last 30 days they have, with their dates, and not what I ticked off since
+  if (!marked && !now.length) {
+    const kept = [...all.flatMap((month) => month.moods.map(([day]) => day)), ...(['steps', 'sleep'] as const).flatMap((kind) => all.flatMap((month) => [...month[kind].keys()]))];
+    const last = kept.reduce((latest, day) => (day <= life.today && day > latest ? day : latest), '');
+    const then_ = last && last < first && last >= addDays(life.today, -120) ? howIAm(said, { ...life, today: last }, marks, russian) : null;
+    if (then_?.kind === 'answer' && then_.from === 'counted') return { ...then_, say: then_.say.replace(/^In the last 30 days/u, `From ${last.endsWith('-30') ? when(addDays(last, -29)).replace(/, \d{4}$/u, '') : when(addDays(last, -29))} to ${last.endsWith('-30') ? `30, ${last.slice(0, 4)}` : when(last)}`).replace(/^За последние 30 дней/u, `С ${dateSaid(addDays(last, -29), true)} по ${dateSaid(last, true)}`) };
+  }
   if (!whole && !marked && !now.length) return nothingFrom(life.today, life, russian, { en: 'the last 30 days', ru: 'последние 30 дней' });
   const people = whole?.people.length ? peopleSaid(life, whole.people, russian) : '';
   if (!marked && !now.length) return { ...weekTold(days.flatMap((day) => held.get(day) ?? []), { start: { en: 'In the last 30 days', ru: 'За последние 30 дней' }, from: { en: 'the last 30 days', ru: 'последние 30 дней' } }, 'do', days, life, russian) };

@@ -676,8 +676,8 @@ function one(life: FileLife, kind: string, read: () => void): void {
   }
 }
 
-/** All WhatsApp chats together: whoever writes in most of them is me (unless my name was given). They can be copies of each
- * other. */
+/** All WhatsApp chats together: the one who writes in a chat called after somebody else is me, or whoever writes in most of
+ * them (unless my name was given). They can be copies of each other. */
 export function whatsapp(life: FileLife, files: [string, string][]): void {
   const what = 'WhatsApp chats';
   if (!files.length) return;
