@@ -46,6 +46,8 @@ export type Chore = {
   plain: boolean;
   /** kept after the ways to get help had come first: only my words, nothing to do, to time or to put off */
   risky: boolean;
+  /** "Hide this" on Me: it stays on my list, and Me doesn't offer it */
+  hidden?: true;
 };
 
 const DAY = /^\d{4}-\d\d-\d\d$/;
@@ -75,7 +77,7 @@ export function chores(mine: Mine, reminders: readonly WaitingReminder[], today:
     const running = done ? null : number(parts.running);
     if (reminder && ((!there.has(id) && !done && running === null) || quiet(text))) continue;
     if (!reminder && !done && !parts.gone) typed.add(casefold(squash(text)));
-    put({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined });
+    put({ id, text, on, reminder, running, spent: number(parts.spent) ?? 0, minutes: number(parts.minutes), done, back: day(parts.back), gone: day(parts.gone), apart: parts.apart !== undefined || apart(text, on), risky: parts.apart !== undefined, ...(parts.hidden ? { hidden: true as const } : {}) });
   }
   const had = new Set(all.map(({ id }) => id));
   for (const { id, title, since } of waiting) {
@@ -188,7 +190,7 @@ export const underAnHourWords = ({ yes, all }: Often): string => `Of ${all} chor
 
 /** What Me may bring up by itself: a plain errand, and a reminder only when it has waited a month. Anything else I wrote stays on
  * the page and is never "one thing for today": nobody can tell from a line whether it is about a cat or about not being here. */
-const may = (one: Chore, today: string) => one.plain && one.running === null && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
+const may = (one: Chore, today: string) => one.plain && !one.hidden && one.running === null && (one.back ? one.back <= today : dayNumber(today) - dayNumber(one.on) >= (one.reminder ? LONG : 1));
 
 /** The chores Me's one card can show, at most two a day so that a long list doesn't push out the rest: what came back today, then
  * others in turn. */
@@ -202,18 +204,19 @@ export function choreThings(all: Chore[], today: string, others = 0): OneThing[]
   return [...back, ...[...rest.slice(from), ...rest.slice(0, from)].slice(0, two)].map((one) => ({
     ...(one.back === today ? { first: true as const } : {}),
     key: `chore:${one.id}`, title: one.text, detail: [`${sinceWords(one, today)}.`, lastTime(all, one, today)].filter(Boolean).join(' '), button: 'Open it', to: '/waiting', params: { id: one.id },
+    hide: { kind: 'chore', id: one.id, part: 'hidden', title: 'This won’t show on Me again', detail: 'It stays on my list. In Settings I can bring it back.', with: one.reminder ? kept(one) : undefined },
   }));
 }
 
-/** The row on Me: the one that waits longest by its name, when it is one Me may name, else since when it waits. Null when nothing
+/** The row on Me: the one that waits longest by its name, when it is one Me may name and I didn't hide it, else since when it waits. Null when nothing
  * does. */
 export function waitingLine(all: Chore[], today: string): string | null {
   const clock = runningChore(all);
   if (clock) return startedOn(clock) < today ? `The clock is still running, since ${dateIn(startedOn(clock), today)}` : 'The clock is running';
   const waits = openChores(all, today).filter(({ apart }) => !apart);
-  const [first] = waits;
-  if (first?.plain) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
-  if (first) return first.on === today ? 'Written down today' : `Waiting since ${dateIn(first.on, today)}`;
+  const first = waits.find(({ hidden }) => !hidden) ?? waits[0];
+  if (first?.plain && !first.hidden) return `${first.text.trim().replace(/[.…]+$/u, '')}${waits.length > 1 ? `, and ${waits.length - 1} more` : ''}`;
+  if (first) return first.on === today ? 'Written down today' : waits.length === 1 ? `One thing waits, since ${dateIn(first.on, today)}` : `${waits.length} things wait, the first since ${dateIn(first.on, today)}`;
   const [next] = laterChores(all, today);
   return next ? `Back on ${dayAhead(next.back as string, today)}` : null;
 }

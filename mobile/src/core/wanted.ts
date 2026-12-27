@@ -64,7 +64,7 @@ function monthOf(at: Looked, month: string): Map<string, Place> {
     const named = post ? text : `${text}. ${text.replace(/(?<!\p{L})\p{Ll}/gu, (letter) => letter.toUpperCase())}`;
     if (!places.length || hard(text) || PRIVATE.test(text) || !fine(mine, named) || (day && inCare(mine, day))) return;
     for (const { name, at: where } of places) {
-      if (day && awayNear(life, towns, where, day, day)) continue; // written there
+      if (day && awayNear(life, where, day, day)) continue; // written there
       const place = found?.get(name);
       const came = { month, day, text: text.trim(), post, times };
       if (place) place.came.push(came);
@@ -85,11 +85,11 @@ function peopleOf(life: Life): Set<string> {
 }
 
 /** Whether I was near a place in these days, by my trips. */
-function awayNear(life: Life, towns: Towns, at: Named['at'], from: string, until: string): boolean {
-  return life.trips.some((trip) => trip.start <= until && trip.end >= from && trip.places.some((place) => isNear(towns, place, at)));
+function awayNear(life: Life, at: Named['at'], from: string, until: string): boolean {
+  return life.trips.some((trip) => trip.start <= until && trip.end >= from && trip.places.some((place) => isNear(life, place, at)));
 }
-function isNear(towns: Towns, place: string, at: Named['at']): boolean {
-  const where = towns.where(place);
+function isNear(life: Life, place: string, at: Named['at']): boolean {
+  const where = life.whereIs(place);
   return !!where && near(where, at);
 }
 
@@ -118,7 +118,7 @@ const threeMonths = (last: string) => Array.from({ length: MONTHS }, (_, i) => m
 
 /** What came up in the three months that end with `last`: the list, and the other places. Without where I lived or was then. */
 function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
-  const { life, towns } = at;
+  const { life } = at;
   const months = threeMonths(last);
   const all = new Map<string, Place>();
   for (const month of months)
@@ -128,7 +128,7 @@ function listed(at: Looked, last: string): { top: Place[]; others: Place[] } {
       else all.set(name, { ...place });
     }
   if (!all.size) return { top: [], others: [] };
-  const there = [...new Set([...months.flatMap((month) => whereIn(at, month)), homeIn(life, monthAfter(last, 1)) ?? []].flat())].flatMap((place) => [towns.where(place)].filter((one) => one !== null));
+  const there = [...new Set([...months.flatMap((month) => whereIn(at, month)), homeIn(life, monthAfter(last, 1)) ?? []].flat())].flatMap((place) => [life.whereIs(place)].filter((one) => one !== null));
   const places = [...all.values()].filter(({ at: where }) => !there.some((one) => near(one, where)));
   const score = (place: Place) => [monthsOf(place.came).length, place.came.reduce((sum, { times }) => sum + times, 0)];
   const ranked = places.map((place) => ({ place, score: score(place) })).sort((a, b) => b.score[0] - a.score[0] || b.score[1] - a.score[1] || (a.place.name < b.place.name ? -1 : 1));
@@ -170,7 +170,7 @@ export type Went = { top: Often; others: Often | null };
  * cases, or when it tells nothing: when I never went, or no more often than to the others. It reads all my years, so it stops after
  * each month. */
 export function* wentThere(at: Looked): Generator<void, Went | null> {
-  const { life, towns, mine } = at;
+  const { life, mine } = at;
   const months = [...life.months.keys(), ...(at.more ?? []).map(([month]) => month)].sort();
   const located = [...life.months.values()].filter(({ places, visited }) => places.length || visited.length).map(({ month }) => month).sort().pop();
   if (!located || !months.length) return null;
@@ -185,7 +185,7 @@ export function* wentThere(at: Looked): Generator<void, Went | null> {
     for (const kind of ['top', 'others'] as const)
       for (const place of lists[kind]) {
         count[kind][1] += 1;
-        if (soon.some((trip) => trip.places.some((one) => isNear(towns, one, place.at)))) count[kind][0] += 1;
+        if (soon.some((trip) => trip.places.some((one) => isNear(life, one, place.at)))) count[kind][0] += 1;
       }
   }
   const top = often(count.top[0], count.top[1]);
@@ -215,11 +215,11 @@ const TIMES = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 /** Whether I've been there, by my trips and where I lived. Null when the only trip there was in a time I handle with care: then it
  * says nothing, not that I wasn't. */
 export function beenThere({ life, towns, mine }: Looked, name: string): string | null {
-  const at = towns.where(name);
+  const at = life.whereIs(name);
   if (!at) return null;
-  const lived = [...life.homes].filter(([, place]) => isNear(towns, place, at)).map(([month]) => month).sort().pop();
+  const lived = [...life.homes].filter(([, place]) => isNear(life, place, at)).map(([month]) => month).sort().pop();
   if (lived) return inCare(mine, `${lived}-01`) ? null : `I lived there, until ${monthTitle(lived)}.`;
-  const there = life.trips.filter((trip) => trip.places.some((place) => isNear(towns, place, at)));
+  const there = life.trips.filter((trip) => trip.places.some((place) => isNear(life, place, at)));
   const told = there.filter((trip) => !careWithin(mine, trip.start, trip.end));
   if (!told.length) return there.length ? null : 'Nothing here says I’ve been there.';
   const months = [...new Set(told.map(({ start }) => monthTitle(start.slice(0, 7))))];
@@ -248,17 +248,22 @@ export function decided(mine: Mine, notes: readonly Pick<Note, 'id' | 'date'>[],
 export const planMonths = (today: string): { month: string; title: string }[] =>
   Array.from({ length: 12 }, (_, i) => monthAfter(today.slice(0, 7), i)).map((month) => ({ month, title: month.slice(0, 4) === today.slice(0, 4) ? nameOf(month) : monthTitle(month) }));
 
-/** The line on Me: the places I haven't said anything about yet. Null when there are none. */
-export const wantedLine = (places: WantedPlace[], of: (name: string) => Decided): string | null => places.filter(({ name }) => of(name) === null).slice(0, 3).map(({ name }) => name).join(', ') || null;
+/** The line on Me: the places I haven't said anything about yet, else my daydreams. Null when there are none. */
+export function wantedLine(places: WantedPlace[], of: (name: string) => Decided): string | null {
+  const names = (kind: 'dream' | null) => places.filter(({ name }) => (of(name)?.kind ?? null) === kind).slice(0, 3).map(({ name }) => name);
+  const [open, dreams] = [names(null), names('dream')];
+  // with every place answered, the daydreams keep the way to their page
+  return open.join(', ') || (dreams.length ? `My ${dreams.length === 1 ? 'daydream' : 'daydreams'}: ${dreams.join(', ')}` : null);
+}
 
 // ---------- Irene's ----------
 
 const PAST: [from: string, months: number, query: string][] = [
-  ['2019-07', 3, 'train berlin krakow'], ['2019-08', 1, 'flights to copenhagen'], ['2019-11', 1, 'weekend in hamburg'], ['2020-01', 3, 'ferry to tallinn'], ['2020-02', 1, 'flights to marseille'], ['2020-06', 3, 'copenhagen by train'], ['2020-09', 1, 'hotel in ljubljana'],
+  ['2019-07', 3, 'train berlin krakow'], ['2019-08', 1, 'flights to copenhagen'], ['2019-11', 1, 'weekend in hamburg'], ['2020-01', 1, 'ferry to tallinn'], ['2020-02', 1, 'flights to marseille'], ['2020-06', 1, 'copenhagen by train'], ['2020-09', 1, 'hotel in ljubljana'],
   ['2020-12', 1, 'night train to vienna'], ['2021-02', 1, 'cabin near bergen'], ['2021-05', 3, 'lisbon in august weather'], ['2021-06', 1, 'flights to naples'], ['2021-11', 1, 'christmas market dresden hotel'], ['2022-04', 3, 'lisbon where to stay'],
   ['2022-05', 1, 'flights to athens'], ['2022-10', 3, 'reykjavik flights'], ['2022-12', 1, 'istanbul weather in may'], ['2023-02', 3, 'istanbul hotel near the water'], ['2023-03', 1, 'flights to palermo'], ['2023-08', 1, 'hotel in ghent'],
-  ['2023-09', 3, 'edinburgh in winter'], ['2023-10', 1, 'flights to seville'], ['2024-01', 1, 'train to budapest'], ['2024-03', 3, 'flights to marrakesh'], ['2024-05', 1, 'things to do in riga'], ['2024-08', 1, 'flights to dubrovnik'], ['2024-11', 1, 'hotel in prague old town'],
-  ['2025-01', 3, 'tokyo cherry blossom weather'], ['2025-02', 1, 'flights to osaka'], ['2025-06', 1, 'hotel in antwerp'], ['2025-08', 3, 'flights to bilbao'], ['2025-10', 1, 'train to warsaw'], ['2025-12', 1, 'flights to valencia'],
+  ['2023-09', 1, 'edinburgh in winter'], ['2023-10', 1, 'flights to seville'], ['2024-01', 1, 'train to budapest'], ['2024-03', 1, 'flights to marrakesh'], ['2024-05', 1, 'things to do in riga'], ['2024-08', 1, 'flights to dubrovnik'], ['2024-11', 1, 'hotel in prague old town'],
+  ['2025-01', 3, 'tokyo cherry blossom weather'], ['2025-02', 1, 'flights to osaka'], ['2025-06', 1, 'hotel in antwerp'], ['2025-08', 1, 'flights to bilbao'], ['2025-10', 1, 'train to warsaw'], ['2025-12', 1, 'flights to valencia'],
 ];
 const NOW: [ago: number, query: string, times: number][] = [
   [2, 'flights berlin lisbon', 2], [1, 'lisbon in may weather', 1], [0, 'apartment in lisbon alfama', 1], [2, 'ferry helsinki tallinn', 1], [1, 'tallinn old town hotel', 1], [1, 'kyoto in april weather', 1], [0, 'flights to kyoto', 1], [0, 'pottery studios in kyoto', 1],

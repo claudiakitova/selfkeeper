@@ -88,15 +88,9 @@ export function stretches(trip: Pick<Trip, 'start' | 'end'>, townsOn: (day: stri
 
 type Files = Pick<FileLife, 'replies' | 'located'>;
 
-/** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet; `cared` says
- * which days are in a time I handle with care: my answer to a message from before the trip can be to one of those. */
-export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false, cared: (day: string) => boolean = () => false): TripPage | null {
-  const index = life.trips.findIndex((trip) => trip.start === start);
-  if (index < 0) return null;
-  const trip = life.trips[index];
+/** Where I was each day of a trip: the towns of that day's photos, most photos first, then the towns of the location history. */
+export function townsOf(life: Pick<Life, 'photosByDay' | 'homes'>, files: Pick<FileLife, 'located'>, trip: Pick<Trip, 'start' | 'end'>, photoOf: PhotoOf): (day: string) => string[] {
   const inTrip = (day: string) => trip.start <= day && day <= trip.end;
-
-  // where I was each day: the towns of that day's photos, most photos first, then the towns of the location history
   const located = new Map<string, string[]>();
   const tracked = new Set<string>(); // from my location history, which counts no photos (readers.ts: located)
   for (const [town, days] of files.located) {
@@ -108,7 +102,7 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
       else located.set(day, [town]);
     }
   }
-  const townsOn = (day: string): string[] => {
+  return (day) => {
     const counted = new Map<string, number>();
     for (const id of life.photosByDay.get(day) ?? []) {
       const place = photoOf(id)?.place;
@@ -122,7 +116,17 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
     const away = towns.filter((town) => town !== home || tracked.has(`${day} ${town}`));
     return away.length ? away : towns;
   };
+}
 
+/** Everything a trip's page shows. `photoOf` gives a photo's day and place; `keepOut` names someone I keep quiet; `cared` says
+ * which days are in a time I handle with care: my answer to a message from before the trip can be to one of those. */
+export function tripPage(life: Life, files: Files, start: string, photoOf: PhotoOf, keepOut: (name: string) => boolean = () => false, cared: (day: string) => boolean = () => false): TripPage | null {
+  const index = life.trips.findIndex((trip) => trip.start === start);
+  if (index < 0) return null;
+  const trip = life.trips[index];
+  const inTrip = (day: string) => trip.start <= day && day <= trip.end;
+
+  const townsOn = townsOf(life, files, trip, photoOf);
   const months: string[] = [];
   for (let month = trip.start.slice(0, 7); month <= trip.end.slice(0, 7); ) {
     months.push(month);

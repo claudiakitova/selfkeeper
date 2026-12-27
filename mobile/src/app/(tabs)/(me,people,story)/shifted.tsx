@@ -6,7 +6,9 @@ import { Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { changesOff, setChangesOff } from '../../../core/comesup.ts';
 import type { Note } from '../../../core/life.ts';
+import { marked, mineKey } from '../../../core/mine.ts';
 import { CHANGED, goesUntil, lastYear, noteOf, oneFrom, type Shift } from '../../../core/shifted.ts';
 import { Bars } from '../../../ui/ahead/bars';
 import { DoneLine, Said, UNDO_UNTIL } from '../../../ui/ahead/parts';
@@ -18,10 +20,13 @@ import { Head } from '../../../ui/story/rows';
 import { useColors } from '../../../ui/theme';
 
 export default function Shifted() {
-  const { files, source } = useLife();
-  const { found, day } = useShifts();
+  const { files, source, mine, setMine } = useLife();
+  const { found, all, day } = useShifts();
+  const [just, setJust] = useState<string[]>([]); // said a moment ago to be wrong: the way back stands in its place
   // the made-up life ended a while ago, and says so where it began
   const until = found?.length && source !== 'sample' ? goesUntil(found, files, day) : '';
+  const ids = (found ?? []).map(({ id }) => id);
+  const off = changesOff(mine, ids);
   return (
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'What changed' }} />
@@ -32,13 +37,27 @@ export default function Shifted() {
         {found && !found.length ? null : <T soft>Slow changes over years. I didn’t notice them from one day to the next.</T>}
       </View>
       {!found ? <T soft>Looking over my years…</T> : null}
-      {found?.map((shift) => <Change key={shift.id} shift={shift} />)}
-      {found && !found.length ? (
+      {all?.map((shift) => {
+        const key = mineKey.notSo('change', shift.id);
+        if (!marked(mine, key)) return <Change key={shift.id} shift={shift} onWrong={() => (setJust([...just, shift.id]), setMine(key, shift.title))} />;
+        return just.includes(shift.id) ? <DoneLine key={shift.id} title="I won’t see this one again" detail={shift.title} onUndo={() => setMine(key, null)} /> : null;
+      })}
+      {found && !found.length && !just.length ? (
         <Card>
           <T kind="subheading">Nothing here yet</T>
-          <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one.</T>
+          <T soft>A change shows here when three years or more of my searches, my AI chats or my music tell of one</T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
+      ) : null}
+      {ids.length ? (
+        <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+          {off ? (
+            <T kind="small" soft>
+              This isn’t on My story now. It comes back there when something else has changed.
+            </T>
+          ) : null}
+          <Button title={off ? 'Show it on My story again' : 'Take this off My story'} kind="quiet" onPress={() => setMine(...setChangesOff(ids, !off))} />
+        </View>
       ) : null}
       {until ? (
         <T kind="small" soft>
@@ -50,7 +69,7 @@ export default function Shifted() {
 }
 
 /** One change: its sentence, its years, one from the year I tapped, and the note it can leave in my last year. */
-function Change({ shift }: { shift: Shift }) {
+function Change({ shift, onWrong }: { shift: Shift; onWrong: () => void }) {
   const { life, mine, notes, saveNote, deleteNote } = useLife();
   const c = useColors();
   const last = lastYear(shift);
@@ -98,6 +117,7 @@ function Change({ shift }: { shift: Shift }) {
             }}
           />
         )}
+        {kept || took ? null : <Button title="This isn’t right" label={`“${shift.title}” isn’t right`} kind="quiet" onPress={onWrong} />}
         {kept && !just ? (
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -116,8 +136,8 @@ function Change({ shift }: { shift: Shift }) {
           </View>
         ) : null}
       </Card>
-      {kept && just ? <DoneLine title={`Kept in my ${last}.`} detail={shift.title} onUndo={() => (setTook(kept.title === note.title && kept.note === note.note ? null : kept), deleteNote(note.id), setJust(false))} /> : null}
-      {took && !kept ? <DoneLine title={`I removed it from my ${last}.`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
+      {kept && just ? <DoneLine title={`Kept in my ${last}`} detail={shift.title} onUndo={() => (setTook(kept.title === note.title && kept.note === note.note ? null : kept), deleteNote(note.id), setJust(false))} /> : null}
+      {took && !kept ? <DoneLine title={`I removed it from my ${last}`} detail={UNDO_UNTIL} onUndo={() => (saveNote(took), setTook(null))} /> : null}
     </>
   );
 }

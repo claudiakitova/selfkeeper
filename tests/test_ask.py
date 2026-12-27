@@ -341,6 +341,13 @@ class Ask(unittest.TestCase):
         self.assertEqual(named("What did Nina Cole write to me?"), ["Nina Cole"])
         self.assertEqual(named("What did Mark Hall and Tom write?"), ["Mark Hall", "Tom"])
         self.assertEqual(named("Who is Mark?"), ["Mark Cole", "Mark Hall"])
+        # an old chat called just "Leo" gives way to the Leo I write ten times as much with, and "Mom" is Mom beside "Mom of Kim"
+        found = [person("Leo", "900"), person("Leo Hart", "45,000"), person("Leo Winter", "30"), person("Mom", "40"), person("Mom of Kim", "9,000"),
+                 person("Anna Berg", "3,100"), person("Anna Cole", "1,300"), person("Аня Верес", "23,000")]
+        self.assertEqual(named("When did I last write to Leo?"), ["Leo Hart"])
+        self.assertEqual(named("What did Mom write?"), ["Mom"])
+        self.assertEqual(named("When did I last talk to Anna?"), ["Anna Berg", "Anna Cole"])  # an Anna before an Аня
+        self.assertEqual(named("Когда я писала Ане?"), ["Аня Верес"])
 
     def test_an_everyday_word_is_nobody_by_itself(self):
         """Nor is a place, unless it is a first name or the whole name is there (as in ask.test.ts)."""

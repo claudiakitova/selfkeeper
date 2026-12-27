@@ -5,7 +5,7 @@
 import { alsoIn, inWords } from '../../../core/progress.ts';
 import { putOffUntil } from '../../../core/renew.ts';
 import { goTo } from '../../../ui/go';
-import { Button, Group, Row, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Group, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { BuildingCard } from '../../../ui/me/building';
 import { useNewer } from '../../../ui/me/newer';
@@ -13,24 +13,26 @@ import { AddNewer, AddPhotos, CopyReady, DataEnds, Importing, LimitedPhotos } fr
 import { Loading } from '../../../ui/start';
 
 export default function MyData() {
-  const { source, usesPhotos, life, access, today, importing, canReadPhotos, startWithPhotos, readAgain, putOff } = useLife();
+  const { source, usesPhotos, life, access, today, importing, canReadPhotos, startWithPhotos, readAgain, putOff, checklist, mark } = useLife();
+  const noPhotos = checklist.photos?.status === 'skip'; // also: the few I picked are enough
+  const enough = () => mark('photos', { status: 'skip', on: today });
   const { now, copy, old, ends } = useNewer();
   if (!life || !now) return <Loading />;
   const sample = source === 'sample';
-  const others = alsoIn(life.read);
+  const others = alsoIn(life.read, !now?.parts.some((part) => part.state === 'in'));
   const step = !sample && !!now.next; // the card with the next step has the one filled button of the page
   return (
     <Screen padTop={false}>
       <T kind="display">In my digital self</T>
       {importing ? <Importing {...importing} /> : null}
-      {!step ? <T>{inWords(now)}</T> : <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} />}
+      {!step ? <T>{inWords(now)}</T> : <BuildingCard now={now} onPhotos={canReadPhotos ? startWithPhotos : null} onNoPhotos={enough} />}
       {others ? (
         <T kind="small" soft>
-          {others}
+          {asHeader(others)}
         </T>
       ) : null}
-      {!sample && !usesPhotos && canReadPhotos && now.next?.why !== 'photos' ? <AddPhotos onAdd={startWithPhotos} /> : null}
-      {!sample && usesPhotos && access === 'limited' ? <LimitedPhotos onPicked={readAgain} /> : null}
+      {!sample && !usesPhotos && canReadPhotos && !noPhotos && now.next?.why !== 'photos' ? <AddPhotos onAdd={startWithPhotos} onNo={enough} /> : null}
+      {!sample && usesPhotos && access === 'limited' && !noPhotos ? <LimitedPhotos onPicked={readAgain} onEnough={enough} /> : null}
       {old ? <AddNewer {...old} onNotNow={() => putOff('today', putOffUntil(today))} /> : null}
       {/* the card above says it already when that copy is the next step */}
       {copy && !old && now.next?.why !== 'waiting' && !importing ? <CopyReady line={copy.line} /> : null}
@@ -38,6 +40,7 @@ export default function MyData() {
       <Button title="Add to my digital self" icon="plus" kind="plain" onPress={() => goTo('/more')} />
       {ends ? <DataEnds line={ends} /> : null}
       <Group>
+        <Row icon="note" tint="photo" title="Everything I wrote" detail="My notes, lines and answers, to find, change or remove" onPress={() => goTo('/wrote')} />
         <Row icon="lock" tint="book" title="What's kept, and privacy" detail="Everything it read. Selfkeeper sends nothing" onPress={() => goTo('/kept')} last />
       </Group>
     </Screen>

@@ -12,6 +12,7 @@ import {
   readOwnWords,
   dayInWords,
   draftAbout,
+  yesKey,
   firstEmpty,
   firstNames,
   hiddenKey,
@@ -30,11 +31,12 @@ import {
   withAll,
   ownSlot,
   peopleLine,
-  sinceWords,
   typed,
   withTyping,
   workLine,
 } from '../src/core/about.ts';
+import { markOf } from '../src/core/markof.ts';
+import { when } from '../src/core/dates.ts';
 import { buildLife } from '../src/core/life.ts';
 import { askLife, FIXED, landing } from '../src/core/questions.ts';
 import { marked, mineKey, withMine, type Mine } from '../src/core/mine.ts';
@@ -77,6 +79,20 @@ test('a home from this month or the last has no "as of": it is what I know now',
   assert.equal(homeLine(new Map(), TODAY), null);
   // a month after today (a wrong clock in a photo) is not where I live
   assert.equal(homeLine(new Map([['2030-01', 'Mars']]), TODAY), null);
+});
+
+test('after a home I said I left, Me does not say that I live there', () => {
+  const home = (until: string, more: { place: string; from: string; until: string }[] = [], day = '2026-12-05') => {
+    const life = buildLife([], [], [{ id: 'h', place: 'Prague', from: '2005', until }, ...more.map((one, i) => ({ id: `m${i}`, ...one }))], towns, new FileLife());
+    return draftAbout({ life, work: null, mine: {}, today: day }).home?.text;
+  };
+  assert.equal(home('2012'), undefined);
+  assert.equal(home('2012-06'), undefined);
+  assert.equal(home('2026-11'), undefined, 'left last month');
+  assert.equal(home('2026-12'), 'I live in Prague.', 'until this month: it is not over yet');
+  assert.equal(home('2027'), 'I live in Prague.', 'until next year: I still do');
+  assert.equal(home('2012', [{ place: 'Lisbon', from: '2013', until: '' }]), 'I live in Lisbon.');
+  assert.equal(home('2012', [{ place: 'Prague', from: '2010', until: '' }]), 'I live in Prague.', 'I came back, and still live there');
 });
 
 test('a line the data cannot support is not drafted: nothing is guessed', () => {
@@ -210,9 +226,6 @@ test("lines of my own that no data has come after the drafted ones, and there ar
 });
 
 test('the line under my name says when I was born only if I said it', () => {
-  assert.equal(sinceWords('2019', null), 'My digital self, since 2019');
-  assert.equal(sinceWords(null, null), 'My digital self');
-  assert.equal(sinceWords('2019', '1990'), 'Born in 1990. My data starts in 2019.');
   assert.equal(bornYear({}, []), null);
   assert.equal(bornYear(withMine({}, mineKey.answer('born'), 'in 1990, in Brno'), []), '1990');
   assert.equal(bornYear({}, [{ date: '1985-04-02', title: 'I was born in Brno', note: '' }]), '1985');
@@ -299,7 +312,7 @@ test('what matters to me is offered in How I think and is never on Me by itself'
   const text = offer?.text as string;
   assert.equal(mattersOffer(OWN_WORDS, withMine({}, mineKey.about('matters'), text)), null, 'it is on Me already');
   assert.equal(mattersOffer(OWN_WORDS, withMine({}, hiddenKey('matters'), 'yes')), null, 'I hid that line');
-  const no = withMine({}, notThisLineKey, text);
+  const no = withMine({}, notThisLineKey, markOf(text));
   assert.equal(mattersOffer(OWN_WORDS, no), null, 'I said no to it');
   assert.ok(mattersOffer([...OWN_WORDS, { day: '2024-06-01', text: 'I love the sea.' }], no), 'a newer sentence is another offer');
 });
@@ -308,4 +321,26 @@ test('a sentence about something hard is never offered as what matters to me', (
   for (const text of ['I want to disappear.', 'I just want to die.', 'Я хочу исчезнуть', 'I need it to stop hurting, I hate this']) {
     assert.equal(mattersOffer([{ day: '2024-02-11', text }], {}), null, text);
   }
+});
+
+test('a yes goes with the line: when my homes change, it asks again', () => {
+  const drafts = { home: { text: 'I live in Berlin.', source: 'from my homes' } };
+  const mine = { [yesKey('home')]: 'I live in Berlin.' };
+  assert.deepEqual(aboutLines(drafts, mine), [{ slot: 'home', text: 'I live in Berlin.', source: null, mine: true }]);
+  const moved = { home: { text: 'I live in Leipzig.', source: 'from my homes' } };
+  assert.deepEqual(aboutLines(moved, mine), [{ slot: 'home', text: 'I live in Leipzig.', source: 'from my homes', mine: false }]);
+  assert.deepEqual(aboutLines(moved, { ...mine, 'about:home': 'By the sea.' })[0].text, 'By the sea.');
+});
+
+test('what I wrote about a new job and a new home stands before what my data still says', () => {
+  const wrote = (text: string, day = TODAY) => [{ day, text }];
+  const ask = (words: ReturnType<typeof wrote>) => draftAbout({ life, work: files.work, wrote: words, mine: {}, today: TODAY });
+  const before = ask([]);
+  assert.ok(before.work && before.home);
+  assert.equal(ask(wrote('I left Lumen Studio')).work, undefined, 'what I do now isn’t known');
+  assert.deepEqual(ask(wrote('First day at Nordlicht')).work, { text: 'I work at Nordlicht.', source: `from my note of ${when(TODAY)}` });
+  assert.equal(ask(wrote('I moved to Hamburg')).home?.text, 'I live in Hamburg.');
+  assert.deepEqual(ask(wrote('I moved to Potsdam')).home, before.home, 'the next town over is the same home');
+  assert.deepEqual(ask(wrote('I moved to Hamburg', '2016-05-01')).home, before.home, 'from before I came here');
+  assert.deepEqual(ask(wrote('I left Lumen Studio', '2099-01-01')), before, 'a day to come');
 });

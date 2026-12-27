@@ -1,17 +1,17 @@
-// A hard day: one calm page in large type, nothing to type and no numbers. Who I am and today's date, my own note to
-// myself right under it, then one person with one button that calls them, the others as quieter rows, and something good
+// A hard day: one calm page in large type, nothing to type and no numbers. Who I am and today's date, the way to urgent help, my own
+// note to myself, then one person with one button that calls them, the others as quieter rows, and something good
 // to look at. What it shows, and who comes first, is worked out in core/hardday.ts. Calling opens the phone's own dialer
 // with the number I typed on that person's page, or the one in my contacts; the app itself calls no one. Without a number the button shows what they
-// wrote to me, when there are kind words of theirs, and adding a number is a small link for a good day. Urgent help comes
-// right after something good; below, my other notes and lines, and the way to write them.
+// wrote to me, when there are kind words of theirs, and adding a number is a small link for a good day. Below, my
+// other notes and lines, and the way to write them.
 
 import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { dayInWords, firstName } from '../../../core/about.ts';
+import { dayInWords } from '../../../core/about.ts';
 import { hardDay } from '../../../core/hardday.ts';
-import { myName } from '../../../core/me.ts';
+import { calledMe, myName } from '../../../core/me.ts';
 import { saidUnder } from '../../../core/mine.ts';
 import { keepTheirWords, outOfCare } from '../../../core/people.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
@@ -19,7 +19,7 @@ import { pairs } from '../../../core/twin.ts';
 import { CallButton } from '../../../ui/Call';
 import { Reach } from '../../../ui/ask/Reach';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Label, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Card, Label, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { useAbout } from '../../../ui/me/about';
 import { BIG, FirstPerson, OtherPeople } from '../../../ui/me/hard';
@@ -47,10 +47,13 @@ export default function HardDay() {
     <Screen padTop={false}>
       <Stack.Screen options={{ title: 'A hard day' }} />
       <View style={{ gap: 4 }}>
-        {name ? <T kind="title" header>{`I'm ${firstName(name)}.`}</T> : null}
-        <T style={BIG}>{`Today is ${dayInWords(today)}.`}</T>
-        {day.home ? <T style={BIG}>{day.home}</T> : null}
+        {name ? <T kind="title" header>{`I'm ${calledMe(source === 'sample' ? '' : myNameTyped, name, files.me)}`}</T> : null}
+        <T style={BIG}>{`Today is ${dayInWords(today)}`}</T>
+        {day.home ? <T style={BIG}>{asHeader(day.home)}</T> : null}
       </View>
+
+      {/* how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx): on every phone it is there without scrolling */}
+      <Button title="I need urgent help" icon="phone" kind="outline" onPress={() => goTo('/help')} />
 
       {day.note ? (
         <Card tint="note" style={{ gap: 6 }}>
@@ -76,8 +79,6 @@ export default function HardDay() {
       <Reach />
 
       {life?.years.length ? <Button title="Show me something good" icon="heart" kind="plain" onPress={() => goTo('/good')} /> : null}
-      {/* how to reach a person now, when it is more than a hard day (ui/ask/Help.tsx) */}
-      <Button title="I need urgent help" icon="phone" kind="outline" onPress={() => goTo('/help')} />
 
       {day.more.length ? (
         <View style={styles.more}>

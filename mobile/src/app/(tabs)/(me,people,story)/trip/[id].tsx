@@ -6,10 +6,12 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { count, monthTitle, when } from '../../../../core/dates.ts';
+import { count, monthTitle, span, when } from '../../../../core/dates.ts';
 import { careWithin, inCare } from '../../../../core/chapters.ts';
+import { mineKey, said } from '../../../../core/mine.ts';
 import { tripCover } from '../../../../core/story.ts';
 import { dayName, tripPage, tripStep, type Written } from '../../../../core/trip.ts';
+import { DoneLine } from '../../../../ui/ahead/parts';
 import { goTo } from '../../../../ui/go';
 import { Avatar, Button, Icon, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
@@ -27,7 +29,7 @@ const GAP = 3;
 
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { files, photos, mine } = useLife();
+  const { files, photos, mine, setMine } = useLife();
   const life = useStory()?.life; // with my lines about its days
   const [open, setOpen] = useState(false);
   const page = useMemo(
@@ -38,11 +40,13 @@ export default function TripScreen() {
   const [allDays, setAllDays] = useState(false);
   const [allPhotos, setAllPhotos] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
+  const none = mineKey.notSo('trip', id);
   if (!life || !page) {
+    const was = said(mine, none);
     return (
       <Screen padTop={false}>
         <Stack.Screen options={{ title: '' }} />
-        <T soft>Nothing here yet.</T>
+        {was ? <DoneLine title="It isn’t a trip anymore" detail={`${was}. Its days and photos stay in My story.`} onUndo={() => setMine(none, null)} /> : <T soft>Nothing here yet.</T>}
       </Screen>
     );
   }
@@ -142,6 +146,7 @@ export default function TripScreen() {
         after={page.after ? { title: tripStep(page.after, careWithin(mine, page.after.start, page.after.end) !== null), go: () => router.replace({ pathname: '/trip/[id]', params: { id: page.after?.start ?? '' } }) } : undefined}
         up={{ title: `All of ${monthTitle(page.months[0])}`, go: () => router.navigate(`/month/${page.months[0]}`) }}
       />
+      <Button title="Not a trip" label={`${page.title} was not a trip`} kind="quiet" onPress={() => setMine(mineKey.notSo('trip', page.trip.start), `${page.title}, ${span(page.trip.start, page.trip.end)}`)} />
       {page.months.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16 }}>
           {page.months.slice(1).map((month) => (

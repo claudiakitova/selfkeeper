@@ -14,13 +14,14 @@ import { nextWords, stages, STAGES, type Stage } from '../../../core/me.ts';
 import { alsoIn, building, inWords, showBar, toldLine, type Part } from '../../../core/progress.ts';
 import { holdings } from '../../../core/newer.ts';
 import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, stoppedLine, waitingFor, worthLook } from '../../../core/renew.ts';
-import { SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
+import { ALL_SOURCES, MORE_SOURCES, SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, StoppedNow, StoppedRows, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
+import { StrangeFiles } from '../../../ui/add/unknown';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
-import { Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
+import { asHeader, Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
 import { android } from '../../../ui/device';
 import { useLife, type Adding } from '../../../ui/LifeContext';
 import { Bar, Fold } from '../../../ui/me/parts';
@@ -38,7 +39,7 @@ export default function More() {
   const sample = source === 'sample';
   const built = useMemo(() => building(life?.read ?? new Map(), usesPhotos, checklist), [life, usesPhotos, checklist]);
   const next = sample ? null : built.next;
-  const nextSource = next ? SOURCES.find((s) => s.id === next.id) : undefined;
+  const nextSource = next ? ALL_SOURCES.find((s) => s.id === next.id) : undefined;
   const groups = stages(built, SOURCES, nextSource?.id);
   // newer copies of what is in: which are worth it, and what I wait for
   const [doing, setDoing] = useState<string | null>(null);
@@ -47,28 +48,27 @@ export default function More() {
   const title = useMemo(() => ending(files, now.worth, today)?.title, [files, now, today]);
   const again = isAgain(now, built.next === null);
   const asking = useAsking(!sample);
-  const others = alsoIn(life?.read ?? new Map());
+  const others = alsoIn(life?.read ?? new Map(), !built.parts.some((part) => part.state === 'in'));
   const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
   const add = async () => {
-    setResult(({ n }) => ({ n, adding: null }));
     const adding = await addDownloads();
-    if (!adding) return;
+    if (!adding) return; // I picked nothing: what stands here, also a question about a file, stays
     // a new number starts the screen again from its top, where what came in is said: the button may be far below it
     setResult(({ n }) => ({ n: n + 1, adding }));
     setDoing(null);
-    AccessibilityInfo.announceForAccessibility([itsIn(adding.newer, today, mine)?.title ?? adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
+    AccessibilityInfo.announceForAccessibility([itsIn(adding.newer, today, mine)?.title ?? adding.came?.line, ...adding.problems, adding.strange?.length ? 'Is this mine? What is it?' : ''].filter(Boolean).join(' '));
   };
   const canAdd = sample || !canAddFiles ? undefined : add;
   // what the steps end with, so they never stop at "they email me a link"
   const last = sample
     ? 'When the file is on this phone, I tap Add the file below and pick it. In the made-up life the button is off.'
     : 'When the file is on this phone, I tap Add the file below and pick it.';
-  const cameFor = sample ? undefined : SOURCES.find((s) => s.id === first && !onTimeline(s));
+  const cameFor = sample ? undefined : ALL_SOURCES.find((s) => s.id === first && !onTimeline(s));
   const card = (part: Part) => {
     if (part.id === cameFor?.id) return null; // it is on top
     if (part.id === 'photos') return <PhotosCard key="photos" part={part} photos={life?.photos ?? 0} onRead={canReadPhotos && !sample ? startWithPhotos : undefined} />;
-    const s = SOURCES.find((x) => x.id === part.id);
+    const s = ALL_SOURCES.find((x) => x.id === part.id);
     return s ? <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} /> : null;
   };
 
@@ -76,7 +76,7 @@ export default function More() {
     setDoing(null);
     setStopped({ id, was: checklist[id] ?? null });
     mark(id, { status: 'skip', on: today });
-    AccessibilityInfo.announceForAccessibility(stoppedLine(SOURCES.find((s) => s.id === id)?.name ?? ''));
+    AccessibilityInfo.announceForAccessibility(stoppedLine(ALL_SOURCES.find((s) => s.id === id)?.name ?? ''));
   };
   const takeBack = (id: string, was: SourceState | null = null) => {
     setDoing(null);
@@ -86,10 +86,11 @@ export default function More() {
   const justStopped = stopped && now.stopped.find(({ source: s }) => s.id === stopped.id);
 
   const said = result.adding ? itsIn(result.adding.newer, today, mine) : null;
-  const askedFor = asking?.away ? SOURCES.find((s) => s.id === asking.id) : undefined;
+  const askedFor = asking?.away ? ALL_SOURCES.find((s) => s.id === asking.id) : undefined;
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
+      {result.adding ? <StrangeFiles key={result.n} adding={result.adding} onAnswered={(adding) => setResult(({ n }) => ({ n: n + 1, adding }))} /> : null}
       {sample ? null : <StoppedFiles />}
       {justStopped ? <StoppedNow name={justStopped.source.name} onUndo={() => takeBack(justStopped.source.id, stopped.was)} /> : null}
       {asking && askedFor ? (
@@ -111,12 +112,22 @@ export default function More() {
   );
   // in its place on the service's own card, unless it is on top already
   const inPlace = asking?.away ? null : asking;
+  // diaries, more chats, films and books: one row, so that the page stays as long as it was. In my newer copies those that are in have rows of their own
+  const beside = MORE_SOURCES.filter((s) => s.id !== cameFor?.id && !(android && s.id === 'journal') && !(again && onTimeline(s)));
+  const elsewhere = beside.length ? (
+    <Fold icon="plus" tint="plain" title={beside.length > 4 ? 'Diaries, more chats, films and books' : 'More I can add'} detail={joined(beside.map((s) => s.name))}>
+      {beside.map((s) => (
+        <SourceCard key={s.id} source={s} read={onTimeline(s)} add={canAdd} last={last} />
+      ))}
+    </Fold>
+  ) : null;
   const addFile = !sample ? (
     <Card>
       <T kind="subheading">Add a file I downloaded</T>
       <T kind="small" soft>
         I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
-        Telegram&apos;s result.json, or what I typed on another phone. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
+        Telegram&apos;s result.json, or what I typed on another phone. A file from any other app works too, when it has dates and words in it: Selfkeeper shows me some lines and asks before
+        anything comes in. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
         inside.
       </T>
       {importing ? (
@@ -155,7 +166,7 @@ export default function More() {
     </Card>
   ) : null;
   // WhatsApp hands over one chat at a time, so it is never finished: the way to the next chat stands outside what is in
-  const whatsapp = SOURCES.find((s) => s.id === 'whatsapp');
+  const whatsapp = ALL_SOURCES.find((s) => s.id === 'whatsapp');
   const another = whatsapp && onTimeline(whatsapp) ? (
     <Card>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: chat }} onPress={() => setChat(!chat)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -163,7 +174,7 @@ export default function More() {
         <View style={{ flex: 1, gap: 2 }}>
           <T kind="subheading">Add another chat</T>
           <T kind="small" soft>
-            WhatsApp hands over one chat at a time.
+            WhatsApp hands over one chat at a time
           </T>
         </View>
         <Icon name="plus" size={16} color={c.accent} />
@@ -172,7 +183,7 @@ export default function More() {
     </Card>
   ) : null;
   if (again) {
-    const isIn = (s: Source) => built.parts.some((part) => part.id === s.id && part.state === 'in');
+    const isIn = (s: Source) => onTimeline(s) || built.parts.some((part) => part.id === s.id && part.state === 'in');
     const asked = waitingFor(checklist, isIn, now);
     const look = worthLook(asked, later, today);
     const waiting = asked.filter(({ source: s }) => s.id !== look?.source.id);
@@ -274,10 +285,11 @@ export default function More() {
             {unused.map(card)}
           </Fold>
         ) : null}
+        {elsewhere}
         {importing ? null : addFile}
         {others ? (
           <T kind="small" soft>
-            {others}
+            {asHeader(others)}
           </T>
         ) : null}
         {downloads.length ? (
@@ -295,9 +307,9 @@ export default function More() {
       {top}
       <Card tint="accent">
         <T kind="heading">{inWords(built)}</T>
-        {/* a bar only once three services are in: on the first day "0 of 12" says I failed */}
+        {/* a bar only once three services are in: on the first day "0 of 13" says I failed */}
         {showBar(built) ? <Bar done={built.done} total={built.total} track={c.card} /> : null}
-        {others ? <T kind="small">{others}</T> : null}
+        {others ? <T kind="small">{asHeader(others)}</T> : null}
         {/* what no service has: what I told it myself, or that only I can tell it, opening today's question */}
         <Pressable accessibilityRole="button" accessibilityHint="Opens today's question and what I told it" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => goTo('/question' as Href)}>
           <T kind="small">
@@ -310,12 +322,11 @@ export default function More() {
         {sample ? (
           <>
             <T kind="small">
-              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with my photos, or with a file I downloaded.'} Irene stays here to look at, in Settings.`}
+              {`This is the made-up life, with everything added. ${ownLife ? 'My own is here as I left it.' : 'My own starts with what I already have.'} Irene stays here to look at, in Settings.`}
             </T>
             {/* the one button that works here, so it's the one that stands out */}
             <Button
               title={ownLife ? 'Back to my own life' : 'Start with my own data'}
-              icon={canReadPhotos && !ownLife ? 'camera' : undefined}
               onPress={startMyOwn}
               disabled={!canReadPhotos && !canAddFiles && !ownLife}
             />
@@ -337,6 +348,9 @@ export default function More() {
         )}
       </Card>
 
+      {/* before the first service: one tap and no file, where WhatsApp takes four steps */}
+      <FromThisPhone photos={false} />
+
       {nextSource ? (
         <>
           <Label>Next step</Label>
@@ -347,8 +361,6 @@ export default function More() {
       {addFile}
 
       {another}
-
-      <FromThisPhone photos={false} />
 
       {groups.map(({ stage, parts }) => stage === 'in' ? (
         <Fold key={stage} icon="check" tint="book" title={STAGES.find((s) => s.stage === stage)!.title} detail={inNames(parts)}>
@@ -364,7 +376,12 @@ export default function More() {
           {stage !== 'skip' ? parts.map(card) : null}
           {stage === 'skip' ? (
             <>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSkipped }} onPress={() => setShowSkipped(!showSkipped)}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showSkipped }}
+                onPress={() => setShowSkipped(!showSkipped)}
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
                 <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
                   {showSkipped ? 'Hide them' : `Show the ones I don't use (${parts.length})`}
                 </T>
@@ -374,6 +391,8 @@ export default function More() {
           ) : null}
         </View>
       ))}
+
+      {elsewhere}
 
       {filesAdded}
       {!sample ? <MyName /> : null}
@@ -426,14 +445,14 @@ function MyName() {
     <Card>
       <T kind="subheading">My name in chats</T>
       <T kind="small" soft>
-        Selfkeeper usually works out which messages are mine. If it gets it wrong, I write my name as it appears in my chats.
-        Several spellings can go with commas between them.
+        Selfkeeper usually works out which messages are mine, and I can leave this empty. If it gets it wrong, I write my
+        name as it appears in my chats. Several spellings can go with commas between them.
       </T>
       <TextInput
         style={[styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }]}
         value={value}
         onChangeText={setValue}
-        placeholder="My name (I can leave it empty)"
+        placeholder="My name"
         placeholderTextColor={c.soft}
         autoCapitalize="words"
         accessibilityLabel="My name in chats"

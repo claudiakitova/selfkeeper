@@ -135,7 +135,8 @@ test('the line on Me names what I have not decided about', () => {
   const at = made({ searches: ['2026-11', '2026-12'].flatMap((month): [string, string][] => [[month, 'lisbon'], [month, 'tallinn'], [month, 'kyoto']]) });
   assert.equal(wantedLine(wantedPlaces(at), () => null), 'Kyoto, Lisbon, Tallinn');
   assert.equal(wantedLine(wantedPlaces(at), (name) => (name === 'Kyoto' ? { kind: 'dream' } : null)), 'Lisbon, Tallinn');
-  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'dream' })), null);
+  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'dream' })), 'My daydreams: Kyoto, Lisbon, Tallinn');
+  assert.equal(wantedLine(wantedPlaces(at), () => ({ kind: 'out' })), null);
 });
 
 test("Irene's: three places, one she knows, and a count of her past", () => {
@@ -146,9 +147,9 @@ test("Irene's: three places, one she knows, and a count of her past", () => {
     assert.deepEqual(names(at), ['Lisbon', 'Kyoto', 'Tallinn'], today);
     assert.equal(beenThere(at, 'Lisbon'), 'I’ve been there twice, in August 2021 and July 2022.');
     assert.equal(beenThere(at, 'Tallinn'), 'Nothing here says I’ve been there.');
-    const count = wentThere(at);
+    const count = wentThere(at); // the introduction (src/ui/intro.tsx) has this count too
     assert.ok(count, today);
-    assert.match(wentWords(count), /about one time in (two|three)|about two times in five|half the time/, wentWords(count));
+    assert.match(wentWords(count), /about four times in five/, wentWords(count));
     assert.match(othersWords(count) ?? '', /one time in/);
   }
 });

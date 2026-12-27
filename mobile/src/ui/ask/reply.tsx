@@ -8,22 +8,25 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Entry } from '../../core/ask.ts';
+import { helpWords } from '../../core/danger.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
 import { asksWhen, birthdayNote, noteFor } from '../../core/writedown.ts';
 import { goTo } from '../go';
-import { Button, Card, Group, Label, Row, T, type IconName } from '../kit';
+import { Button, Card, Group, Label, Row, T, useFieldWidth, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { useColors } from '../theme';
+import { ForecastCard } from './forecast';
 import { Lines } from './lines';
+import { NotRight } from './notright';
 import { lifeWords, replyWords, unbroken, type Lang } from './say.ts';
 
 /** A question I can answer right here: the card's question, as core/questions.ts has it. */
 export type Tell = { words: string; hint: string; askYear: boolean; /** keeps it, or says what is wrong with the year */ keep: (words: string, year: string) => string | null; again: () => void };
 
 /** The page an answer opens, with the icon of its button. */
-const PAGES: Record<Page, [Href, IconName]> = { ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'] };
+const PAGES: Record<Page, [Href, IconName]> = { someone: ['/someone', 'plus'], ahead: ['/ahead', 'calendar'], kept: ['/kept', 'lock'], more: ['/more', 'download'], settings: ['/settings', 'moon'], hard: ['/hard', 'heart'], well: ['/well', 'heart'], story: ['/story', 'book'], dread: ['/dread', 'lock'], wishes: ['/wishes', 'star'], waiting: ['/waiting', 'check'], move: ['/move', 'home'], wanted: ['/wanted', 'place'], told: ['/story', 'book'], comesup: ['/comesup', 'gear'], silence: ['/silence', 'message'], wrote: ['/wrote', 'note'], out: ['/out', 'trash'], letters: ['/letters', 'mail'] };
 const pageOf = (open: Page, id?: string): Href => (open === 'told' && id ? { pathname: '/told/[story]', params: { story: id } } : PAGES[open][0]);
 
 export function ReplyCard({ question, reply, lang, tell, ask }: { question: string; reply: Exclude<Reply, { kind: 'written' | 'help' }>; lang: Lang; tell?: Tell | null; ask: (question: string) => void }) {
@@ -67,6 +70,14 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
       </>
     );
   }
+  if (reply.forecast) {
+    return (
+      <>
+        <ForecastCard forecast={reply.forecast} to={pageOf} />
+        <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />
+      </>
+    );
+  }
   // about Selfkeeper itself, or a story of a few sentences: the first large, the rest as text
   const [first, more] = reply.from === 'app' || reply.apart ? (/^(.+?[.!?])\s+(.+)$/su.exec(reply.say)?.slice(1) ?? [reply.say, '']) : [reply.say, ''];
   return (
@@ -101,6 +112,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
+      {reply.from === 'app' ? null : <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );
@@ -157,6 +169,7 @@ function Kept({ lang, again }: { lang: Lang; again: () => void }) {
 /** A field for what only I can tell: kept where the question card keeps its answers, so Ask answers it next time. */
 function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept: boolean; onKept: () => void }) {
   const c = useColors();
+  const wide = useFieldWidth(160);
   const say = replyWords(lang);
   const [words, setWords] = useState('');
   const [year, setYear] = useState('');
@@ -184,7 +197,7 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
       />
       {tell.askYear ? (
         <TextInput
-          style={[field, { width: 160 }]}
+          style={[field, wide]}
           value={year}
           onChangeText={(v) => {
             setYear(v.replace(/\D/g, '').slice(0, 4));
@@ -209,6 +222,8 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
 function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: Lang }) {
   const say = replyWords(lang);
   const [open, setOpen] = useState(Boolean(reply.open));
+  // two buttons alone are a cold answer to "will I ever be happy": a few words go first when nothing of mine does
+  const bare = !reply.past && !reply.say && !reply.quote && !reply.note && !reply.person && !reply.who && !reply.write && !reply.open && !reply.silent;
   return (
     <>
       {reply.past ? (
@@ -221,8 +236,14 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
           <T kind="heading">{reply.say}</T>
         </Card>
       ) : null}
+      {bare ? (
+        <Card>
+          <T kind="subheading">{reply.urgent ? helpWords(lang === 'ru').alone : say.heavy}</T>
+        </Card>
+      ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
+      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>

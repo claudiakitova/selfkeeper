@@ -1,35 +1,30 @@
 // The few building blocks every screen uses: text, cards, buttons, rows, icons, chips and photo thumbnails.
 
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
+  useWindowDimensions,
   View,
   type HostInstance,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
+import { SymbolView } from './symbol';
 import { InTab } from './tabs';
+import { Text } from './text';
 import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;
-
-/**
- * Android 15 and later counts how far a last "f" sticks out when it breaks lines, but the width given to the words
- * doesn't, so "Add to my digital self" lost "self". A space that can't break, after the f, makes the room.
- */
-export const whole = (words: ReactNode) =>
-  Platform.OS === 'android' && typeof words === 'string' && /f$/i.test(words) ? `${words}\u00A0` : words;
 
 export function T({
   kind = 'body',
@@ -58,8 +53,17 @@ export function T({
       maxFontSizeMultiplier={Math.min(most, mostTimes(kind, StyleSheet.flatten(style)?.fontSize))}
       style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
     >
-      {whole(children)}
+      {children}
     </Text>
+  );
+}
+
+/** What says that somebody here is made up: in italics, so that it isn't read as a line of my own. */
+export function MadeUp({ kind = 'small', children }: { kind?: Kind; children: ReactNode }) {
+  return (
+    <T kind={kind} soft style={{ fontStyle: 'italic' }}>
+      {children}
+    </T>
   );
 }
 
@@ -101,7 +105,8 @@ function useKeyboardCover() {
  * A screen that scrolls. A tab's screen sits above the tab bar: on an iPhone the system makes room for the status bar
  * and the tab bar, on Android the tab bar already does, so only the top is padded here.
  */
-export function Screen({ children, padTop = true, tab = false }: { children: ReactNode; padTop?: boolean; tab?: boolean }) {
+/** `scroller`: for a page that takes me to a place on it. */
+export function Screen({ children, padTop = true, tab = false, scroller }: { children: ReactNode; padTop?: boolean; tab?: boolean; scroller?: Ref<ScrollViewInstance> }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
@@ -114,6 +119,7 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   const { area, cover, measure } = useKeyboardCover();
   const scroll = (
     <ScrollView
+      ref={scroller}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ paddingHorizontal: space.gutter, paddingTop: top, paddingBottom: bottom, gap: space.gap }}
       contentInsetAdjustmentBehavior={(tab || inTab) && ios ? 'automatic' : 'never'}
@@ -131,9 +137,16 @@ export function Screen({ children, padTop = true, tab = false }: { children: Rea
   return (
     <View ref={area} collapsable={false} onLayout={measure} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: cover }}>
       {scroll}
+      {/* A page without a header scrolls under the clock, which Android draws straight over the words. */}
+      {tab || padTop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} /> : null}
     </View>
   );
 }
+
+/** A sentence that Ask says too, as a header or as the one line under it: without its period (tests/headers.test.ts). */
+export const asHeader = (sentence: string): string => sentence.replace(/(?<!\.)\.$/u, '');
+/** The one line under a title that may also be a paragraph: only one sentence loses its period. */
+export const asLine = (text: string): string => (/[.!?…]["”’')]*\s+\S/u.test(text) ? text : asHeader(text));
 
 /** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
@@ -181,6 +194,9 @@ export function Label({ children, color }: { children: string; color?: string })
   );
 }
 
+/** How wide a short field is, like the one for a year: wider when the phone's text is large, or its digits are cut off. */
+export const useFieldWidth = (width: number) => ({ width: width * Math.max(1, useWindowDimensions().fontScale), maxWidth: '100%' as const });
+
 /** The terracotta button with rounded ends, for the one thing a screen asks you to do. */
 export function Pill({ title, onPress, label, icon }: { title: string; onPress: () => void; label?: string; icon?: IconName }) {
   const c = useColors();
@@ -193,7 +209,7 @@ export function Pill({ title, onPress, label, icon }: { title: string; onPress: 
       style={({ pressed }) => [styles.pill, { backgroundColor: c.accent, opacity: pressed ? 0.75 : 1 }]}
     >
       {icon ? <Icon name={icon} size={15} color={c.onAccent} /> : null}
-      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{whole(title)}</Text>
+      <Text style={[type.small, { color: c.onAccent, fontWeight: '700' }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -254,6 +270,10 @@ export function TapCard({
   );
 }
 
+/** A tap that comes sooner than this after a button appeared was meant for what stood there before: the second one of a
+ * double tap on "Keep it" landed on "It happened". */
+const JUST_HERE = 350;
+
 export function Button({
   title,
   label,
@@ -276,6 +296,10 @@ export function Button({
   const quiet = kind === 'quiet';
   // a button that can't be pressed is plain with gray words: still readable, never mistaken for the main one
   const color = disabled ? c.soft : primary ? c.onAccent : quiet ? c.accent : c.ink;
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = Date.now();
+  }, []);
   const word = !/\s/u.test(title.trim()); // one word gets smaller when it doesn't fit, instead of breaking: "Ne-xt"
   return (
     <Pressable
@@ -283,7 +307,9 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        if (Date.now() - since.current >= JUST_HERE) onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         quiet
@@ -296,7 +322,7 @@ export function Button({
     >
       {icon ? <Icon name={icon} size={17} color={color} /> : null}
       <Text numberOfLines={word ? 1 : undefined} adjustsFontSizeToFit={word} minimumFontScale={0.4} style={[type.subheading, { color, textAlign: quiet ? 'left' : 'center', flexShrink: 1 }]}>
-        {whole(title)}
+        {title}
       </Text>
     </Pressable>
   );
@@ -325,6 +351,7 @@ export function Row({
   title,
   detail,
   icon,
+  face,
   tint,
   onPress,
   last,
@@ -334,6 +361,8 @@ export function Row({
 }: {
   title: string;
   detail?: string;
+  /** a person: their own circle instead of a sign */
+  face?: string;
   icon?: IconName;
   tint?: Hue;
   onPress?: () => void;
@@ -346,7 +375,7 @@ export function Row({
   const c = useColors();
   const body = (
     <View style={styles.row}>
-      {icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
+      {face ? <Avatar name={face} size={30} /> : icon ? <IconTile name={icon} tint={tint ?? 'plain'} /> : null}
       <View
         style={{
           flex: 1,
@@ -392,7 +421,7 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
       style={[styles.chip, { backgroundColor: on ? c.accent : c.field }]}
     >
       {on ? <Icon name="check" size={13} color={c.onAccent} /> : null}
-      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{whole(title)}</Text>
+      <Text style={[type.small, { flexShrink: 1, color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500' }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -425,7 +454,7 @@ export function Segmented<V extends string | boolean>({
             style={[styles.segment, { flexGrow: 1 }, on && { backgroundColor: c.card, boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.12)' }]}
           >
             {on ? <Icon name="check" size={11} color={c.ink} /> : null}
-            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{whole(option.title)}</Text>
+            <Text style={[type.tiny, { color: c.ink, fontWeight: on ? '700' : '500', flexShrink: 1, textAlign: 'center' }]}>{option.title}</Text>
           </Pressable>
         );
       })}
@@ -461,6 +490,8 @@ const ICONS = {
   lock: { ios: 'lock.fill', android: 'lock' },
   map: { ios: 'map.fill', android: 'map' },
   restart: { ios: 'arrow.counterclockwise', android: 'restart_alt' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  trash: { ios: 'trash.fill', android: 'delete' },
   download: { ios: 'tray.and.arrow.down.fill', android: 'download' },
   code: { ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
   mail: { ios: 'envelope.fill', android: 'mail' },
@@ -482,6 +513,7 @@ const ICONS = {
   send: { ios: 'arrow.up', android: 'arrow_upward' },
   close: { ios: 'xmark', android: 'close' },
   check: { ios: 'checkmark', android: 'check' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -521,7 +553,7 @@ export function Avatar({ name, size = 42 }: { name: string; size?: number }) {
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: personColor(name) }]}>
       {/* the circle doesn't grow with the phone's text size, so its letters don't either */}
       <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: size * 0.38 }}>
-        {whole(initials)}
+        {initials}
       </Text>
     </View>
   );

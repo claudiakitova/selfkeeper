@@ -11,6 +11,7 @@
 
 import { greeted } from './birthdays.ts';
 import { careWithin } from './chapters.ts';
+import { dayOff } from './comesup.ts';
 import { fine, isOver, type Known, type Sure } from './coming.ts';
 import { addDays, count, joined, span, when } from './dates.ts';
 import { daysBetween } from './jobday.ts';
@@ -25,7 +26,7 @@ import type { Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
 import { shorten } from './story.ts';
 import { casefold } from './text.ts';
-import { inCare, speaksToday } from './thisday.ts';
+import { inCare as caredFor, speaksToday } from './thisday.ts';
 import * as ru from './words.ts';
 
 /** One thing from that time: `by` is who wrote it, null when I did. */
@@ -73,6 +74,9 @@ function index(life: Life): Index {
   indexed.set(life, made);
   return made;
 }
+
+/** Whether a day stays closed here: it is from a time in care, or I hid it (comesup.ts). */
+const inCare = (mine: Known['mine'], day: string): boolean => caredFor(mine, day) || dayOff(mine, day);
 
 /** What I wrote on one day, my own line about it first. None from a time in care. */
 function wordsOn({ life, mine }: Known, day: string): Words[] {

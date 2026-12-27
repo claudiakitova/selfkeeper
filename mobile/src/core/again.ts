@@ -250,7 +250,7 @@ export function trips(life: LeadLife): TripTold[] {
 }
 
 /** "Kraków" as people type it. */
-const bare = (text: string) => casefold(text.normalize('NFD').replace(/\p{M}/gu, ''));
+export const bare = (text: string) => casefold(text.normalize('NFD').replace(/\p{M}/gu, ''));
 
 /** The place table (words.ts), each name as the search stems it; a name that is a word too needs its capital letter. */
 let table: { names: string[]; ways: { stems: string[]; capital: boolean }[] }[] | null = null;

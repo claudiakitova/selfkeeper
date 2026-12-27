@@ -6,10 +6,12 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
+import { pickedName } from '../../modules/picked-name';
+import type { AnyEntry } from '../core/anyfile.ts';
 import { localDay } from '../core/dates.ts';
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
 import { HOLDS, isTemporaryCopy, nameFor, NOT_READING, readingFrom, renumbered, room, takeZip, temporaryFolder, TOO_BIG, TOO_MUCH, whyNot, type Reading } from '../core/reading.ts';
-import type { ZipSource } from '../core/zip.ts';
+import { listZip, readZipEntry, type ZipSource } from '../core/zip.ts';
 import { load, save } from './store';
 
 export type Download = {
@@ -33,7 +35,12 @@ export async function loadDownloads(): Promise<Download[]> {
 /** The system's picker, for one or more files from Files, iCloud Drive or another app's folder. */
 export async function pickDownloads(): Promise<File[]> {
   const picked = await File.pickFileAsync({ multipleFiles: true });
-  return picked.canceled ? [] : picked.result;
+  if (picked.canceled) return [];
+  for (const file of picked.result) {
+    const name = await pickedName(file.uri); // on Android, where file.name is a number out of its address
+    if (name) Object.defineProperty(file, 'name', { value: name });
+  }
+  return picked.result;
 }
 
 function fileSource(file: File): { source: ZipSource; close: () => void } {
@@ -116,6 +123,21 @@ export async function addDownload(
     throw error;
   }
   return { id, label, added: localDay(Date.now()), files, left: [...left] };
+}
+
+/** The files inside a picked one, or itself alone, for core/anyfile.ts, which looks into what no reader knows. When its copy is gone already,
+ * the parts kept of it. `close` when done. */
+export async function insideOf(file: File, d: Download): Promise<{ entries: AnyEntry[]; close: () => void }> {
+  const nothing = () => undefined;
+  if (!file.exists) return { entries: d.files.map((f) => ({ name: f.name.slice(d.label.length + 1) || f.name, size: f.size, read: () => new File(folder(), d.id, f.stored).bytes() })), close: nothing };
+  if (suffixOf(file.name) !== '.zip' && (suffixOf(file.name) || !(await looksLikeZip(file)))) return { entries: [{ name: file.name, size: file.size, read: () => file.bytes() }], close: nothing };
+  const { source, close } = fileSource(file);
+  try {
+    return { entries: (await listZip(source)).filter(({ name }) => !name.endsWith('/')).map((entry) => ({ name: entry.name, size: entry.size, read: () => readZipEntry(source, entry, HOLDS.file) })), close };
+  } catch (error) {
+    close();
+    throw error;
+  }
 }
 
 /** Whether this is a file I added before, to the last byte: its parts are the same size and have the same contents. */
@@ -216,6 +238,15 @@ export async function fetchFromComputer(url: string, name: string): Promise<File
   const dir = new Directory(fetched(), Date.now().toString(36));
   dir.create({ intermediates: true, idempotent: true });
   return File.downloadFileAsync(url, new File(dir, name));
+}
+
+/** The lines I said yes to, as a file of their own (core/anyfile.ts), to be taken in like a picked one. forgetFetched lets go of it. */
+export async function linesFile(name: string, text: string): Promise<File> {
+  const dir = new Directory(fetched(), Date.now().toString(36));
+  dir.create({ intermediates: true, idempotent: true });
+  const file = new File(dir, name);
+  await file.write(text);
+  return file;
 }
 
 /** The downloaded copy goes once it's taken in: what Selfkeeper keeps of it is with the other downloads. */

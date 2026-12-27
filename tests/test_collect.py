@@ -413,6 +413,11 @@ class Downloads(unittest.TestCase):
         telegram.mkdir(parents=True)
         (telegram / "result.json").write_text("{}", encoding="utf-8")
         self.assertEqual(collect.recognize(telegram), "telegram")
+        signal = self.downloads / "signal-export-2026-12-01-10-20-30"  # Signal saves a folder too, where I choose
+        signal.mkdir()
+        (signal / "main.jsonl").write_text('{"version":"1","backupTimeMs":"1"}', encoding="utf-8")
+        self.assertEqual(collect.recognize(signal), "signal")
+        self.assertIn(signal, collect.candidates(self.downloads))
 
     def test_waiting_and_moving(self):
         takeout = self.zipped("takeout-20261201T101010Z-001.zip", ["Takeout/Keep/note.json"])

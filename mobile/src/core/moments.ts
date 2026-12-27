@@ -53,7 +53,7 @@ function momentIndex(life: Life, replies: Replied): Index {
     }
   }
   for (const [day, ids] of life.photosByDay) if (ids.length) add(day, { kind: 'photos', text: count(ids.length, 'photo'), photoIds: ids });
-  for (const person of life.people) if (!person.group) add(person.first, { kind: 'first', text: `First message with ${person.name}` });
+  for (const person of life.people) if (!person.group && person.first) add(person.first, { kind: 'first', text: `First message with ${person.name}` });
   for (const month of months) for (const [d, where, text] of month.posts) add(d, { kind: 'post', text: `${where}: ${text}` });
   for (const month of months) for (const [d, text] of month.diary) add(d, { kind: 'diary', text });
   for (const month of months) for (const [d, text] of month.calendar) add(d, { kind: 'calendar', text });
@@ -109,13 +109,13 @@ export type SoFar = {
 /**
  * Your life so far, in a few numbers and firsts. With `mine`, the person I wrote most with is never someone I marked gone
  * (the next one is); someone I keep out of Today still is, since My life so far is where I go to look (Dec 21, 2026), and the first photo and the longest trip never fall in a year or month I handle with care
- * (a trip on any of its days): the next longest trip, and no first photo.
+ * (a trip on any of its days): the next longest trip, and no first photo. `list` holds what I changed on my list of countries.
  */
-export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}): SoFar | null {
+export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mine = {}, list = mine): SoFar | null {
   if (!life.years.length) return null;
   const first = life.years[0].year;
   const homes = [...new Set(homeRuns(life.homes).map((run) => run.place))];
-  const countries = countriesOf(life).all; // the same number as Ask says
+  const countries = countriesOf(life, list).all; // the same number as Ask says
   const music = new Map<string, number>();
   for (const month of life.months.values()) for (const [artist, minutes] of month.music) music.set(artist, (music.get(artist) ?? 0) + minutes);
   const firstMonth = [...life.months.values()].find((m) => m.photoIds.length);
@@ -137,7 +137,7 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mi
   const longest = [...life.trips].sort((a, b) => b.days - a.days).find((trip) => !tripCared(trip)) ?? null;
   const facts = [
     life.photos ? count(life.photos, 'photo') : '',
-    life.people.length ? count(life.people.filter((p) => !p.group).length, 'person', 'people') + ' I wrote to' : '',
+    life.people.some(({ messages }) => messages > 0) ? count(life.people.filter((p) => !p.group && p.messages > 0).length, 'person', 'people') + ' I wrote to' : '',
     life.messages ? count(life.messages, 'message') : '',
     life.trips.length ? count(life.trips.length, 'trip') : '',
     countries.length ? count(countries.length, 'country', 'countries') : '',

@@ -11,6 +11,7 @@
 
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
+import { dayOff, upMarks } from './comesup.ts';
 import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
 import { hurts, isDark } from './gentle.ts';
@@ -25,6 +26,7 @@ import { joins, MAYBE_GONE, maybeGone, SAME } from './same.ts';
 import { endWith, personNamed, type ChatEnds } from './today.ts';
 import { firstOf, wordOf } from './names.ts';
 import { letRest } from './themes.ts';
+import { besideLinks, LINK, secret, wordCount } from './secret.ts';
 import { wroteOn, type TheirDay } from './theirday.ts';
 import { asPair, type Pair } from './twin.ts';
 import { well } from './well.ts';
@@ -164,8 +166,6 @@ export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean 
 /** Whether a day falls in a year or a month I marked to handle with care: the one reader, chapters.ts. */
 export { inCare };
 
-const LINK = /https?:\/\/|www\./i;
-const wordCount = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /**
  * How well a talk stands by itself years later: a question and its answer, or warm words, both short enough to read at
@@ -193,7 +193,7 @@ type Pick = { rank: number; moment: Moment | null; line: string; photoIds: strin
 /** The best thing of one day, or null when it has nothing I'd keep. Chats with someone gone or quiet are left out. */
 function pickOf(life: Life, day: string, replies: Replied, mine: Mine, calm: (...words: string[]) => boolean = () => true): Pick | null {
   const line = linesOf(mine).get(day) ?? '';
-  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) && !letRest(mine, line) && calm(line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
+  let best: { rank: number; moment: Moment | null; worth: number } | null = line && mayMention(mine, line) && !letRest(mine, line) && !secret(line) && calm(line) ? { rank: RANK.line, moment: null, worth: 0 } : null;
   let photoIds: string[] = [];
   let trip: Moment | null = null;
   for (const m of momentsOn(life, day, replies)) {
@@ -203,13 +203,24 @@ function pickOf(life: Life, day: string, replies: Replied, mine: Mine, calm: (..
     if (m.kind === 'first' && !speaksToday(mine, m.text.replace('First message with ', ''))) continue;
     if (m.kind === 'calendar' && namesGone(mine, m.text)) continue; // the birthday of someone who has died, in last year's calendar
     const worth = m.kind === 'reply' ? talkWorth(m.said ?? '', m.text) : 0;
-    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : m.kind === 'reply' && worth < 1 ? THIN_TALK : RANK[m.kind];
+    const words = besideLinks(m.kind === 'post' ? m.text.slice(m.text.indexOf(': ') + 2) : m.text);
+    if (words === 0 || secret(m.text) || secret(m.said ?? '')) continue; // a link alone is no memory
+    const thin = m.kind === 'reply' ? worth < 1 : words !== null && words < 3;
+    const rank = m.kind === 'photos' || m.kind === 'trip' ? RANK.place : thin ? THIN_TALK : RANK[m.kind];
     if (rank === undefined) continue;
     if (m.kind !== 'photos' && (!mayMention(mine, m.text, m.said) || letRest(mine, m.text) || letRest(mine, m.said ?? ''))) continue;
     // only what would lead is read word by word
     if ((!best || rank < best.rank || (rank === best.rank && worth > best.worth)) && (m.kind === 'photos' || calm(m.text, m.said ?? ''))) best = { rank, moment: m, worth };
   }
   return best && { rank: best.rank, moment: best.moment, line, photoIds, trip };
+}
+
+/** What the memory of a day says, the way it comes up: for the list of what I hid, where only the day is kept. Null when nothing of it is
+ * there any more. */
+export function memoryOf(life: Life, day: string, replies: Replied, mine: Mine): string | null {
+  if (inCare(mine, day)) return null;
+  const pick = pickOf(life, day, replies, mine, calm);
+  return pick ? (pick.moment?.text ?? (pick.line || pick.trip?.text) ?? null) || null : null;
 }
 
 /** How long ago, true to the date: this exact day of the year, a day near it, a day of this month, or any other. */
@@ -310,7 +321,7 @@ function picker(life: Life, replies: Replied, mine: Mine, may: (pick: Pick, day:
   return (day) => {
     let pick = kept.get(day);
     if (pick === undefined) {
-      pick = inCare(mine, day) ? null : pickOf(life, day, replies, mine, calm);
+      pick = inCare(mine, day) || dayOff(mine, day) ? null : pickOf(life, day, replies, mine, calm);
       if (pick && !may(pick, day)) pick = null;
       kept.set(day, pick);
     }
@@ -377,7 +388,23 @@ function lowMonths(life: Life): Set<string> {
  * because the app can't know how it ended ("Baby due", "12 week scan"). */
 export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarr\p{L}*|stillb\p{L}+|ectopic|abortion\p{L}*|pregnan\p{L}*|ultrasound|baby(?: is)? due|due date|(?:\d{1,2}[- ]weeks?|dating|anatomy|baby) scan|lost (?:the|our|my|a) baby|hospice|ivf|chemo\p{L}*|divorce|suicid\p{L}*|выкидыш\p{L}*|беремен\p{L}*|аборт\p{L}*|узи|химиотерап\p{L}*|хоспис\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
 /** Whether none of these words tells of something hard. */
-const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || hurts(text));
+const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || hurts(text) || (/lost|pass|gone|sleep|slipped|put|moved out|left|split|broke|ушел|ушёл|ушла|съехал|расста|разве|потерял/iu.test(text) && LOST.test(text)));
+/** Someone by name or by a family word. */
+const SOMEONE =
+  '(?:(?:[Mm]y |[Oo]ur )?(?:[Gg]rand(?:pa|ma|father|mother|dad|mom|son|daughter)|[Gg]ran|[Nn]ana|[Mm][ou]m|[Mm]other|[Dd]ad|[Ff]ather|[Bb]rother|[Ss]ister|[Uu]ncle|[Aa]unt|[Cc]ousin|[Hh]usband|[Ww]ife|[Ss]on|[Dd]aughter|[Bb]oyfriend|[Gg]irlfriend|[Pp]artner|[Bb]aby|[Dd]og|[Cc]at|[Ff]riend)(?!\\p{L})|(?!(?:I|We|It|The|This|That|Time|Today|Yesterday|Everyone|Everything|They|You)(?!\\p{L}))\\p{Lu}\\p{L}+)(?: \\p{Lu}\\p{L}+)?';
+/** A loss said softly: "Grandpa passed in his sleep", "I lost Grandpa", "We had to put Rex down", "Leo moved out". One too many costs only a memory. */
+const LOST = new RegExp(
+  [
+    "(?<!\\p{L})(?:passed|slipped away|went)(?: \\p{L}+){0,2} (?:in (?:his|her|their|the) sleep|peacefully)",
+    `(?<!\\p{L})${SOMEONE} (?:has |have |just |finally |quietly )*(?:passed|slipped away|is gone|are gone|was gone)(?= (?:this|last|today|tonight|yesterday|on|at|in|early|before|after|now)(?!\\p{L})|[.,!;…]|\\s*$)`,
+    `(?<!\\p{L})(?:[Ii]|[Ww]e)(?:'ve| have| just)* lost (?:our |my )?(?:dear |little |sweet )?${SOMEONE}(?!\\p{L})`,
+    "(?<!\\p{L})put (?:\\p{L}+ ){1,3}(?:to sleep|down)(?= (?:today|yesterday|this|last)(?!\\p{L})|[.,!;…]|\\s*$)|(?<!\\p{L})(?:was|were|been) put (?:to sleep|down)(?!\\p{L})",
+    `(?<!\\p{L})(?:${SOMEONE}|[Hh]e|[Ss]he)(?: has| had| is| just| finally)* mov(?:ed|ing) out(?! of (?:his|her|the|their) (?:room|way|bed))(?!\\p{L})`,
+    "(?<!\\p{L})(?:left me(?= (?:today|yesterday|last|this|for)(?!\\p{L})|[.,!;…]|\\s*$)|(?:broke|split|breaking|splitting) up(?! (?:the|a|an|some|those|these|into)(?!\\p{L}))|расстал(?:ись|ась|ся)|разве(?:лись|лась|лся)|мы разошлись)(?!\\p{L})",
+    "(?<!\\p{L})(?:съехала?|ушла? от меня|потеряла? (?:папу|маму|бабушку|дедушку|деда|брата|сестру|отца|мать))(?!\\p{L})",
+  ].join('|'),
+  'u',
+);
 const heavy = (life: Life, card: MemoryCard) => lowMonths(life).has(card.month) || HEAVY.test(`${card.title} ${card.theirs} ${card.body}`) || ((card.kind === 'note' || card.kind === 'line') && hurts(`${card.title} ${card.body}`));
 /** Things I write down because they were good, besides glad words (good.ts). */
 const GLAD_THINGS = /(?<!\p{L})(?:adopt\p{L}*|birthday|cake|concert|danc\p{L}+|dinner|engaged|festival|finished|first (?:day|time|snow)|graduat\p{L}*|holiday|lunch|married|met|new (?:job|home|flat|apartment|bike|year)|opening|party|picnic|surprise|swam|together|trip|vacation|wedding|welcome\p{L}*|won|день рождения|концерт|праздник\p{L}*|свадьб\p{L}*|поженил\p{L}*|познаком\p{L}*|новый год|новоселье|отпуск\p{L}*|пикник\p{L}*|торт\p{L}*|вместе|первый (?:день|раз|снег)|закончил\p{L}*|выиграл\p{L}*)(?!\p{L})/iu;
@@ -469,13 +496,17 @@ export function memories(
     // tomorrow's true date is kept for tomorrow, when there is anything else to tell
     const hides = (card: MemoryCard) => heavy(life, card) || maybeRaw(card, day);
     const light = near.filter((card) => !hides(card)).sort((a, b) => Number(a.shift === 1) - Number(b.shift === 1));
-    const hard = near.filter(hides);
+    // the line I wrote on this very day comes back, as the notebook says it does: second, when it doesn't say whether it was a good one
+    const own = (card: MemoryCard) => card.kind === 'line' && card.shift === 0 && !heavy(life, card) && !hurts(`${card.title} ${card.body}`);
+    const hard = near.filter((card) => hides(card) && !own(card));
+    const mineToday = near.filter((card) => hides(card) && own(card));
     const led = (card: MemoryCard | undefined) => !!card && card.day === before?.day && card.kind === before.kind;
     if (led(light[0]) && light.length > 1) light.push(light.shift() as MemoryCard);
     const early = light[0]?.shift === 1;
     const other = !light.length || led(light[0]) || early ? (elsewhere(day, near, before?.day) ?? (light.length ? null : elsewhere(day, near))) : null; // the only one there is comes back
     const again = (card: MemoryCard) => !!other && card.day === other.day && card.kind === other.kind;
-    cards = [...(other ? [other] : []), ...[...light, ...hard].filter((card) => !again(card))];
+    const others = [...light, ...hard].filter((card) => !again(card));
+    cards = other ? [other, ...mineToday, ...others] : [...others.slice(0, 1), ...mineToday, ...others.slice(1)];
     if (!other && cards.length > 1 && led(cards[0])) cards.push(cards.shift() as MemoryCard);
     before = cards[0];
   }
@@ -644,10 +675,13 @@ export const anyoneGone = (mine: Mine): boolean => saidUnder(mine, 'person:').so
 
 // ---------- one line about today ----------
 
-/** What the line about today says under it once it has words: where it goes next year. */
-export function keptLine(today: string): string {
-  return `Kept on this phone. Next year it's here under ${today.slice(0, 4)}.`;
+/** What the line about today says under it once it has words: where it is, and that it's here again next year. A line that tells of
+ * something hard doesn't come back by itself, so nothing is promised then. */
+export function keptLine(today: string, words = '', sample = false): string {
+  if (sample) return `This is Irene’s page, so it isn’t kept. In my own life it goes to My story under ${today.slice(0, 4)}.`;
+  return `Kept on this phone, in My story under ${today.slice(0, 4)}.${words && (!calm(words) || isDark(words) || FUNERAL.test(words)) ? '' : ' Next year it’s here again.'}`;
 }
+const FUNERAL = /(?<!\p{L})(?:buried|bury|burial|cremat\p{L}*|ashes|funeral|wake for|lost my|passed away|хорон\p{L}*|похорон\p{L}*|поминк\p{L}*|кремац\p{L}*|уволили|умер\p{L}*)(?!\p{L})/iu;
 
 /**
  * The part of my words that changes what Today shows besides my line: who is gone or quiet, also by my own lines alone
@@ -661,6 +695,7 @@ export function marksOf(mine: Mine): string {
   for (const { id, parts } of thingsOf(mine, 'theme')) if (parts.done) out[mineKey.part('theme', id, 'done')] = parts.done;
   for (const [name, kept] of saidUnder(mine, SAME)) out[`${SAME}${name}`] = kept; // the other names they go by
   for (const [name, lost] of saidUnder(mine, MAYBE_GONE)) out[`${MAYBE_GONE}${name}`] = lost;
+  for (const [key, words] of upMarks(mine)) out[key] = words; // what doesn't come up by itself
   return JSON.stringify(out);
 }
 
@@ -703,7 +738,7 @@ export function weekInOtherYears(
     let trip = '';
     for (let back = 6; back >= 0; back--) {
       const day = addDays(end, -back);
-      if (inCare(mine, day)) continue;
+      if (inCare(mine, day) || dayOff(mine, day)) continue;
       for (const m of momentsOn(life, day, replies)) {
         if (m.kind === 'photos') for (const id of m.photoIds ?? []) {
           const place = placeOf(id);

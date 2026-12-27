@@ -15,18 +15,18 @@ const ASKED = /^(?:(?:where|for whom|at what company|for which company) (?:did i
 const ASKED_RU = /^(?:где (?:я )?(?:работал[аи]?|трудил(?:ась|ся|ись))|кем (?:я )?(?:работал[аи]?|трудил(?:ась|ся|ись))|(?:в|на) как(?:ой|ом) (?:компании|фирме|работе|месте) (?:я )?(?:работал[аи]?|был[аи]?)|какая (?:у меня (?:был[аи]? )?|был[аи]? (?:у меня )?)работа|где (?:был[аи]? )?моя работа|какая (?:был[аи]? )?моя работа)(?: я)? (?<time>.+)$/u;
 const STARTED = /^Started (?:as (.+?) )?at (.+)$/u;
 
-type Job = { at: string; as: string | null; from: number; until: number | null; line: Entry };
+export type Job = { at: string; as: string | null; from: number; until: number | null; /** the month I left it, as its line has it */ left?: string; line: Entry };
 const month = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7) || 1) - 1;
 const key = (n: number) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
 
 /** Each job with the months it began and ended in, the first one first. */
-function jobsOf(found: Entry[]): Job[] {
+export function jobsOf(found: Entry[]): Job[] {
   const out: Job[] = [];
   for (const line of found) {
     if (line.kind !== 'LinkedIn') continue;
     const began = STARTED.exec(line.text);
     if (began) out.push({ at: began[2], as: began[1] ?? null, from: month(line.day), until: null, line });
-    else if (line.text.startsWith('Left ')) { const job = out.findLast(({ at, until }) => at === line.text.slice(5) && until === null); if (job) job.until = month(line.day); }
+    else if (line.text.startsWith('Left ')) { const job = out.findLast(({ at, until }) => at === line.text.slice(5) && until === null); if (job) Object.assign(job, { until: month(line.day), left: line.day }); }
   }
   return out;
 }

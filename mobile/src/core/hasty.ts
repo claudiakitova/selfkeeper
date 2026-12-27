@@ -17,6 +17,10 @@ const FORMS: Record<string, string> = {
   happend: 'happened', hapened: 'happened', happned: 'happened', happpened: 'happened', remeber: 'remember', rember: 'remember',
   januray: 'january', janurary: 'january', febuary: 'february', feburary: 'february', septemeber: 'september', ocotber: 'october', novemeber: 'november', decemeber: 'december',
   til: 'until', till: 'until', comin: 'coming', goin: 'going', doin: 'doing', gonna: 'going to', wanna: 'want to',
+  wen: 'when', whn: 'when', whne: 'when', wehn: 'when', hwen: 'when', wat: 'what', wht: 'what', waht: 'what', whta: 'what', wich: 'which', whcih: 'which', whihc: 'which', whod: 'who did', whatd: 'what did', whered: 'where did', whend: 'when did',
+  whare: 'where', whre: 'where', wehre: 'where', wheer: 'where', countrys: 'countries', contries: 'countries', countires: 'countries', coutries: 'countries', countrie: 'countries', contry: 'country', coutry: 'country',
+  poeple: 'people', peopel: 'people', peple: 'people', poepl: 'people', ppl: 'people', freind: 'friend', freinds: 'friends', frend: 'friend', frends: 'friends', frineds: 'friends', mesages: 'messages', messges: 'messages',
+  maried: 'married', marryed: 'married', visted: 'visited', grampa: 'grandpa', gramma: 'grandma',
   wher: 'where', u: 'you', ur: 'your', r: 'are', pls: 'please', plz: 'please', abt: 'about', w: 'with',
   gramps: 'grandpa', tgt: 'together', tgthr: 'together', '2gether': 'together', togther: 'together', togehter: 'together', bf: 'boyfriend', gf: 'girlfriend',
 };
@@ -44,8 +48,8 @@ const DOING = /^\s*what\s+(?:am|are)\s+(i|we)\s+doing\s+(?=(?:on|for|at|over)\s+
 /** "Where I was in January" is a question too. */
 const WHERE_I = /^(\s*(?:so\s+|and\s+)?where)\s+i\s+(was|worked|lived)(?=\s+(?:in|on|during|last|this|yesterday)(?!\p{L}))/iu;
 const whereDidI = (_all: string, where: string, did: string): string => `${where} ${/was/iu.test(did) ? 'was I' : `did I ${did.toLowerCase().slice(0, -2) === 'liv' ? 'live' : 'work'}`}`;
-/** "Remind me about Grandpa's birthday" asks when it is. */
-const REMIND = /^\s*(?:(?:can|could) you )?(?:please )?remind me (?:about|of) (?=(?:my |our )?[\p{L}'’ ]*\b(?:birthday|anniversary)\W*$)/iu;
+/** "Remind me about Grandpa's birthday" and "I forgot Mom's birthday" ask when it is. */
+const REMIND = /^\s*(?:(?:(?:can|could) you )?(?:please )?remind me (?:about|of)|i (?:always |keep )?(?:forgot|forget|forgetting|don['’]t remember|can['’]t remember)(?: when)?) (?=(?:my |our )?[\p{L}'’ ]*\b(?:birthday|anniversary)\W*$)/iu;
 
 /** "How long since Grandma died?" asks how long ago it was. */
 const SINCE_A_DEATH = /^\s*how (?:long|many (?:days|weeks|months|years))(?: (?:has it been|is it|it's been|it has been))? since ((?:my |our )?[\p{L}'’ -]+?) (?:has )?(?:died|passed away|passed)\W*$/iu;
@@ -69,9 +73,11 @@ const soonRu = (all: string, start: string, my: string | undefined, what: string
 /** «День рождения мамы» asks when it is, as "Mom's birthday" does. */
 const BARE_RU = /^\s*(день\s+рождения\s+(?:мо[ейияю]\p{L}*\s+)?(?!(?:в|на|с|со|у|и|к|о|об|за|по|где|был|было|будет)\s)\p{L}{2,}(?:\s+\p{L}{3,})?)[\s?.!]*$/iu;
 const NEW_YEAR_RU = /(?<!\p{L})(до\s+|после\s+)?нг(?!\p{L})/giu;
+const FORMS_RU: Record<string, string> = { кагда: 'когда', кгода: 'когда', когад: 'когда', кодга: 'когда', скоко: 'сколько', скока: 'сколько', сколка: 'сколько', сколко: 'сколько', пачему: 'почему', почиму: 'почему', ково: 'кого', седня: 'сегодня', сёдня: 'сегодня', седьня: 'сегодня', вчира: 'вчера' };
+const TYPED_RU = new RegExp(`(?<!\\p{L})(?:${Object.keys(FORMS_RU).join('|')}|(?<=^\\s*(?:(?:а|и|ну)\\s+)?)(?:че|чё|шо))(?!\\p{L})`, 'giu');
 /** A Russian question written out. */
 function typedOutRu(question: string, people: { name: string }[]): string {
-  let written = question.replace(BD_RU, birthdayRu).replace(NEW_YEAR_RU, (_, before: string | undefined) => (before ? `${before}Нового года` : 'Новый год'));
+  let written = question.replace(TYPED_RU, (word) => (word[0] !== word[0].toLowerCase() ? (FORMS_RU[word.toLowerCase()] ?? 'что').replace(/^./u, (one) => one.toUpperCase()) : (FORMS_RU[word] ?? 'что'))).replace(BD_RU, birthdayRu).replace(NEW_YEAR_RU, (_, before: string | undefined) => (before ? `${before}Нового года` : 'Новый год'));
   if (/ин\p{L}*\s+д\p{L}+\s+рождения/iu.test(written)) {
     written = written.replace(HERS_RU, (all, base: string, day: string) => {
       const low = base.toLowerCase().replace(/ё/gu, 'е');

@@ -93,11 +93,10 @@ test('every field on My story keeps what I typed if I leave before saving', () =
   assert.deepEqual(lost, []);
 });
 
-test('a chapter with no home known and a year with nothing in my words offer "Tell it"', () => {
-  const tell = code('ui/story/remember.tsx');
-  assert.match(tell, /export function TellIt[^]*goTo\('\/question'\)[^]*Tell it/);
-  assert.match(code(`${group}chapter/[from].tsx`), /!chapter\.place && !chapter\.before \? <TellIt \/>/);
-  assert.match(code(`${group}year/[year].tsx`), /Nothing in my own words for \{year\.year\} yet\.\s*<\/T>\s*<TellIt \/>/);
+test('a chapter with no home known offers to say where I lived, and no page a question about something else', () => {
+  assert.match(code('ui/story/remember.tsx'), /export function SayWhereILived[^]*\/homes\?say=1/);
+  assert.match(code(`${group}chapter/[from].tsx`), /!chapter\.place && !chapter\.before \? <SayWhereILived \/>/);
+  assert.match(code(`${group}year/[year].tsx`), /Nothing in my own words for \{year\.year\} yet\./);
 });
 
 test('a day of 3,000 notes and a long year show a first part, then "Show more"', () => {

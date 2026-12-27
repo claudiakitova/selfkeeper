@@ -58,7 +58,7 @@ export default function NoDayYet() {
         </Choices>
       ) : null}
       {off.map((one) => (
-        <DoneLine key={one.id} title={`${one.title} is off this list.`} detail="Later it waits under “What I took off this list”." onUndo={() => putBack(one)} />
+        <DoneLine key={one.id} title={`${one.title} is off this list`} detail="Later it waits under “What I took off this list”" onUndo={() => putBack(one)} />
       ))}
       {plan ? <Plan key={plan.id} read={read} plan={plan} plans={plans} onOff={() => takeOff(plan)} /> : null}
       {plans.length || off.length ? null : (
@@ -105,13 +105,13 @@ function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: No
     </View>
   ) : null;
 
-  if (agreed) return <DoneLine title={`${plan.title}, ${dateLabel(agreed)}.`} detail="It’s in my plans now." onUndo={undo} />;
+  if (agreed) return <DoneLine title={`${plan.title}, ${dateLabel(agreed)}`} detail="It’s in my plans now" onUndo={undo} />;
   if (offered) {
     return (
       <>
         {words}
         <Card>
-          <T kind="subheading">{`I suggested ${dateLabel(offered)} to ${who}.`}</T>
+          <T kind="subheading">{`I suggested ${dateLabel(offered)} to ${who}`}</T>
           <Button title={`${who} said yes`} icon="check" onPress={() => agree(offered)} />
           <Button title="Take it back" kind="quiet" onPress={() => setMine(part('offered'), null)} />
         </Card>
@@ -122,7 +122,7 @@ function Plan({ read, plan, plans, onOff }: { read: Read; plan: NoDay; plans: No
     <>
       {words}
       <PickDay read={read} plan={plan} who={who} taken={daysTaken(notes, plans, today)} onOffered={(day) => setMine(part('offered'), day)} />
-      <QuietLink strong title="Take it off this list" label={`Take ${plan.title} off this list`} onPress={onOff} />
+      <QuietLink title="Take it off this list" label={`Take ${plan.title} off this list`} onPress={onOff} />
     </>
   );
 }
@@ -160,7 +160,7 @@ function PickDay({ read, plan, who, taken, onOffered }: { read: Read; plan: NoDa
           <Chip key={each} title={dateLabel(each)} on={each === day} onPress={() => pick(each)} />
         ))}
       </View>
-      {more ? null : <QuietLink strong title="Another day" onPress={() => setMore(true)} />}
+      {more ? null : <QuietLink title="Another day" onPress={() => setMore(true)} />}
       {day ? (
         <>
           <SectionHeading title={`My words to ${who}`} />

@@ -16,6 +16,9 @@ const light = {
   accentSoft: '#F7E4DA',
   onAccent: '#FFFFFF',
   bad: '#B3261E',
+  /** the button that deletes everything, the same in the light and in the dark: there `bad` is nearly the color of every main button */
+  danger: '#B3261E',
+  onDanger: '#FFFFFF',
   note: '#FBF0D9',
   /** a soft shadow under cards; none in the dark, where cards are lighter than the page instead */
   shadow: '0px 1px 2px rgba(33, 28, 23, 0.05), 0px 8px 24px rgba(33, 28, 23, 0.07)',
@@ -34,6 +37,8 @@ const dark: typeof light = {
   accentSoft: '#3A2620',
   onAccent: '#1A120E',
   bad: '#FF8A80',
+  danger: '#B3261E',
+  onDanger: '#FFFFFF',
   note: '#2C2519',
   shadow: 'none',
   border: '#2E2822',

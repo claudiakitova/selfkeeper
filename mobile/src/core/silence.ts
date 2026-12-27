@@ -7,12 +7,14 @@
 // Phone only, so there is no Python twin.
 
 import { inCare } from './chapters.ts';
+import { comesUp } from './comesup.ts';
 import { fine } from './coming.ts';
 import { addDays, dayNumber, monthTitle } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
 import type { Life, Person } from './life.ts';
-import { mineKey, said, type Mine } from './mine.ts';
+import { mineKey, said, thingsOf, type Mine } from './mine.ts';
 import { ENOUGH } from './often.ts';
+import type { Hide } from './onething.ts';
 import { ofParting } from './over.ts';
 import { nobody, stillInTouch, whoIs } from './people.ts';
 import { shortName } from './person.ts';
@@ -125,6 +127,10 @@ const wroteAlready = (mine: Mine, { name, last }: Pick<Person, 'name' | 'last'>)
   return on !== null && last <= addDays(on, 30);
 };
 
+/** "Hide this" on "Write to Oliver": nobody suggests writing to them anymore. They stay on People and everywhere else. */
+export const notSuggested = (mine: Mine, name: string): boolean => said(mine, mineKey.part('letter', name, 'off')) !== null;
+export const hideWriting = (name: string, first: string, today: string): Hide & { ask: string } => ({ ask: `Don’t ask me to write to ${first}`, kind: 'letter', id: name, part: 'off', value: today, title: `I won’t be asked to write to ${first}`, detail: `Nothing else changes. On ${first}’s page I can turn it on again.` });
+
 let lastTime: { know: Know; out: Person[] } | null = null;
 const same = (a: Know, b: Know) => a.life === b.life && a.files === b.files && a.mine === b.mine && (a.ends ?? null) === (b.ends ?? null);
 
@@ -137,7 +143,7 @@ export function longSilent(know: Know): Person[] {
   const together = (person: Person) => months.get(person.name) ?? 0;
   const all = stillInTouch(quiet(life.people, ends, LEAST), (person) => person.name, mine)
     .filter((person) => Math.min(person.mine, person.messages - person.mine) >= person.messages * SIDE && together(person) >= MONTHS)
-    .filter((person) => !cut(person.name) && !nobody(mine, person.name) && !inCare(mine, person.last) && !wroteAlready(mine, person))
+    .filter((person) => !cut(person.name) && !nobody(mine, person.name) && !inCare(mine, person.last) && !wroteAlready(mine, person) && !notSuggested(mine, person.name))
     .sort((a, b) => together(b) - together(a) || b.messages - a.messages);
   const out: Person[] = [];
   for (const person of all.slice(0, TRIED)) {
@@ -149,8 +155,10 @@ export function longSilent(know: Know): Person[] {
   return out;
 }
 
-/** The one of today: they take turns by the day. */
+/** The one of today: they take turns by the day. Nobody when I hid someone today, so that the next one doesn't stand there at once, and
+ * nobody at all once I turned that off (comesup.ts). */
 export function silentToday(know: Know, today: string): Person | null {
+  if (!comesUp(know.mine, 'people') || thingsOf(know.mine, 'letter').some(({ parts }) => parts.off === today)) return null;
   const all = longSilent(know);
   return all.length ? all[dayNumber(today) % all.length] : null;
 }
@@ -171,7 +179,7 @@ const letters = (text: string): number => text.match(/\p{L}/gu)?.length ?? 0;
 
 /** Our last few words to each other, oldest first, as far back as it takes to say something; nothing that is hard, from a time
  * in care or about someone who doesn't come up. Empty when the very last ones can't be shown. */
-export function whereWeStopped({ files, mine }: Know, name: string): Turn[] {
+export function whereWeStopped({ files, mine }: Pick<Know, 'files' | 'mine'>, name: string): Turn[] {
   const out: Turn[] = [];
   const turns = kept(files).turns.get(name) ?? [];
   const last = turns.at(-1)?.day ?? '';

@@ -316,7 +316,7 @@ export function calendarOn(id: string, calendars: PhoneCalendar[], chosen: Recor
 
 /** My downloads with what came from this phone. The same object when nothing did; what was read from the downloads is
  * never changed, and how far they go (`held`) stays as it was. */
-export function withPhone(files: FileLife, { health, events, done = [], contacts = [] }: FromPhone): FileLife {
+export function withPhone(files: FileLife, { health, events, done = [], contacts = [] }: FromPhone, byHand: string[] = []): FileLife {
   if (!events.length && !done.length && !contacts.length && !Object.values(health).some((list) => list.length)) return files;
   const read: Counter = new Map(files.read);
   const itself: Itself = new Map();
@@ -418,12 +418,12 @@ export function withPhone(files: FileLife, { health, events, done = [], contacts
     came(REMINDERS, day, true);
   }
 
-  // of my contacts only the people I have messages with: a dentist's birthday isn't part of my life
+  // of my contacts only the people I have messages with, or added by hand: a dentist's birthday isn't part of my life
   const born = new Map(files.born);
   const bornIn = new Map(files.bornIn);
   const phones = new Map(files.phones);
   if (contacts.length) {
-    const people = new Map([...files.people.keys()].map((name) => [casefold(name), name]));
+    const people = new Map([...byHand, ...files.people.keys()].map((name) => [casefold(name), name]));
     for (const [name, day, numbers, year] of contacts) {
       const person = people.get(casefold(name));
       if (!person) continue;

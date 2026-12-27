@@ -76,7 +76,7 @@ test('what I promised is in my own words', async () => {
 
 test('what everybody writes to me is counted over all of them', async () => {
   await each(irene(), [
-    ['What do my friends always write?', 'Of all the messages to me here, “On my way” comes most, 137 times. Then “Miss you too”, 130 times.'],
+    ['What do my friends always write?', 'Of all the messages to me here, “On my way” comes most, 137 times. Then “Sleep well”, 137 times.'],
     ['what do people usually write me', /^Of all the messages to me here, “On my way” comes most/],
     ['Что мне чаще всего пишут?', /On my way/],
     ['What does Grandpa always say?', /Come visit soon/],
@@ -140,8 +140,8 @@ test('"I\'m moving on" is held, and never answered with the day we moved in', as
   for (const question of ["I'm moving on", 'im moving on', "I've moved on", 'I need to move on', 'time to move on', 'How do I move on?', 'I’m trying to let him go', "I'm letting go", 'How do I get over a breakup?', 'Надо двигаться дальше', 'Я его отпускаю', 'Пора отпустить', 'как мне двигаться дальше?']) assert.equal((await ask(question)).kind, 'held', question);
   // of somebody here: the box on their page, or at least never that one to write to
   for (const question of ["I'm moving on from Leo", 'How do I get over Leo?', 'I want to forget Leo']) assert.match(say(await ask(question)), /^On Leo’s page I can tick/, question);
-  const held = await ask('Как забыть Лео?');
-  assert.ok(held.kind === 'held' && !held.writeTo.includes('Leo Hart'));
+  // also when the name is written in the other alphabet
+  assert.match(say(await ask('Как забыть Лео?')), /^На странице Leo есть отметка/u);
   for (const question of ["I'm moving to Leipzig", "I'm moving on Friday", "I'm moving on March 3", 'When did I move?', 'When did Leo move in?', 'I got over the flu', "I can't get over Leo's joke", "Did I forget Mom's birthday?", 'Did I forget Mom?', 'I can’t forget Lisbon', 'We moved on from Berlin', 'Что было дальше?', 'Куда идти дальше?', 'let go']) {
     const reply = await ask(question);
     // told and not asked, it may get that my data can't answer it (noanswer.test.ts)

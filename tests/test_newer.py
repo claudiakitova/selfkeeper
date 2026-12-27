@@ -175,8 +175,29 @@ class Small(unittest.TestCase):
         for folder in "ab":
             self.write(f"{folder}/WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
         life = self.build()
-        self.assertEqual(life.people["Leo"]["messages"], 2)
-        self.assertEqual(life.people["Leo"]["mine"], 0)  # one chat doesn't say who I am, however many copies of it I have
+        self.assertEqual((life.people["Leo"]["messages"], life.people["Leo"]["mine"]), (2, 1))  # its file is named after Leo, so I am the other one
+
+    def test_who_i_am_in_the_only_chat(self):
+        chat = "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n"
+        self.write("WhatsApp Chat - Leo.zip/_chat.txt", chat)
+        self.assertEqual(self.build().replies, [["2026-06-14", "Leo", "Are you up?", "yes, and hungry"]])
+
+    def test_a_chat_that_does_not_say_who_i_am(self):
+        self.write("_chat.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
+        life = self.build()
+        self.assertEqual((life.replies, [line[2:] for line in life.said]), ([], [["Leo", "Are you up?"], ["Irene", "yes, and hungry"]]))  # each line is its writer's
+
+    def test_my_name_in_whatsapp_is_not_the_one_i_typed(self):
+        self.write("WhatsApp Chat with Leo.txt", "14/06/2026, 10:00 - Leo: Are you up?\n14/06/2026, 10:05 - Irene: yes, and hungry\n")
+        self.write("WhatsApp Chat with Anna.txt", "15/06/2026, 10:00 - Anna: Coffee?\n")
+        life = self.build("Irene Brooks")
+        self.assertEqual({name: card["mine"] for name, card in life.people.items()}, {"Leo": 1, "Anna": 0})
+
+    def test_who_i_am_in_one_telegram_chat(self):
+        said = [("Leo", "user777", "Are you up?"), ("Irene", "user111", "yes, and hungry")]
+        self.write("ChatExport/result.json", json.dumps({"name": "Leo", "type": "personal_chat", "id": 777, "messages": [
+            {"id": n, "type": "message", "date": f"2026-06-14T10:0{n}:00", "from": name, "from_id": who, "text": words} for n, (name, who, words) in enumerate(said)]}))
+        self.assertEqual(self.build().replies, [["2026-06-14", "Leo", "Are you up?", "yes, and hungry"]])
 
     def test_names_a_browser_changed(self):
         netflix = "Title,Date\n\"Dark: Season 1: Secrets\",6/1/26\n"

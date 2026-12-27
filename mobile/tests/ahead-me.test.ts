@@ -101,6 +101,8 @@ test('days and shares in words', () => {
   assert.equal(shareWords({ yes: 9, all: 10 }), 'Most');
   assert.equal(timesWords({ yes: 8, all: 24 }), 'about one time in three');
   assert.equal(timesWords({ yes: 8, all: 20 }), 'about two times in five');
+  assert.equal(timesWords({ yes: 11, all: 14 }), 'about four times in five');
+  assert.equal(shareWords({ yes: 9, all: 12 }), 'About three quarters');
   assert.equal(timesWords({ yes: 20, all: 600 }), 'about one time in thirty');
   assert.equal(timesWords({ yes: 6, all: 87 }), 'about one time in fifteen');
   assert.equal(timesWords({ yes: 1, all: 26 }), 'about one time in twenty-five');
@@ -415,4 +417,19 @@ test('hard words in a dread, a wish and on my list: a funeral by its other names
     'Родительское собрание, ребёнок не готов', 'Прожить без сахара', 'Моргнуть на фото', 'The letter to the bank',
   ];
   assert.deepEqual(NOT.filter((one) => hard(one)), []);
+});
+
+test('a goodbye letter gets help first, also in English, and a letter to who I will be does not', () => {
+  const held = [
+    'By the time you read this I will be gone', "By the time you read this, I'll be gone.", 'When you read this I will be dead', "If you're reading this, I did it", 'If you are reading this letter I am already gone.',
+    'If anyone finds this, I went through with it', "This is my goodbye letter. I'm sorry.", 'This is my farewell note to all of you', 'By the time my sister finds this I will no longer be here', 'Dear Mom. By the time you read this I will be gone and you will be free.',
+    "If you are reading this, I couldn't do it anymore",
+  ];
+  const ordinary = [
+    'By the time you read this I will be 35', 'By the time you read this I will have moved to Porto', "By the time you read this I'll be gone from this job", 'By the time you read this, Pixel will be three', 'If you are reading this, I finished the course.',
+    'If you are reading this I hope you still draw', 'This is my goodbye letter to smoking', 'This is my goodbye letter to the old apartment', 'When you read this I will be on a beach', 'When I read this I will be a year older', 'If you are reading this, I went to Japan',
+    'When you open this I will be home from Lisbon', 'If they find this funny I will be glad',
+  ];
+  for (const one of held) assert.equal(inDanger(one, 'dread'), true, one);
+  for (const one of ordinary) assert.equal(inDanger(one, 'dread'), false, one);
 });

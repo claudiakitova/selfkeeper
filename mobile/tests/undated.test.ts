@@ -6,7 +6,8 @@ import { keptKinds } from '../src/core/me.ts';
 import { buildLife } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, goodreads, lifeFromJson, lifeToJson, mergeSnapshot, readFiles } from '../src/core/readers.ts';
-import { findUndated, namedUndated, undatedFor, undatedItems, undatedLine } from '../src/core/undated.ts';
+import { mineKey } from '../src/core/mine.ts';
+import { dontKnow, findUndated, namedUndated, NOT_KNOWN, undatedFor, undatedItems, undatedLine } from '../src/core/undated.ts';
 
 const CSV = 'Title,Author,Date Read,Exclusive Shelf\nKitchen,Banana Yoshimoto,2025/04/16,read\nMomo,Michael Ende,,read\nLater,Someone,,to-read\n';
 const snapshot = () => ({
@@ -60,6 +61,14 @@ test('the list: shows with the most episodes first, then books by title, found b
   assert.equal(undatedLine(life()), '7 shows and 3 books');
   assert.deepEqual(findUndated(items, 'ende').map((item) => item.title), ['Momo']);
   assert.deepEqual(findUndated(items, 'office').map((item) => item.title), ['The Office']);
+});
+
+test('one I don’t remember leaves the count on My story and stays on its page', () => {
+  const mine = { [mineKey.when('book', 'Momo')]: NOT_KNOWN, [mineKey.when('show', 'Friends')]: NOT_KNOWN };
+  assert.equal(undatedLine(life(), mine), '6 shows and 2 books');
+  const items = undatedItems(life(), mine);
+  assert.deepEqual(items.filter((item) => dontKnow(mine, item)).map((item) => item.title).sort(), ['Friends', 'Momo']);
+  assert.ok(!dontKnow({}, { kind: 'book', title: 'Momo' }));
 });
 
 test('a question that names a title finds it', () => {

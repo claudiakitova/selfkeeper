@@ -11,6 +11,7 @@ import { mineKey } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { FileLife, type Reply } from '../src/core/readers.ts';
 import { myMessages, type Said } from '../src/core/said.ts';
+import { renaming } from '../src/core/same.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import {
   addMonths, copiesEnd, dataEnd, dataEndLine, dateLabel, greeted, greeting, howSoon, nextStep, keepOutLine, personNamed, QUESTION_LABEL, quiet, strangersBorn, upcoming, yearlyDates, yearlyText,
@@ -294,6 +295,10 @@ test('a birthday under a family word or another name is tied to the person I mar
     assert.deepEqual(soon(title, name, { ...is, [mineKey.personGone(name)]: 'yes' }), [], `${title}: ${name} has died`);
     assert.deepEqual(soon(title, name, { ...is, [mineKey.personQuiet(name)]: 'yes' }), [], `${title}: ${name} is kept out`);
   }
+  // a name I changed is on the birthday too, though my calendar has the old one
+  const changed = soon("Anna's birthday", 'Anya Berg', Object.fromEntries(renaming({}, 'Anna Berg', 'Anya Berg').filter((one): one is [string, string] => one[1] !== null)))[0];
+  assert.deepEqual([changed?.person, changed?.text], ['Anya Berg', "Anya's birthday"]);
+  assert.equal(soon("Gramps's birthday", 'Viktor Novak', { 'person:Viktor Novak:names': 'Gramps' })[0]?.text, "Gramps's birthday");
   // somebody else's dad is not mine
   assert.notEqual(soon("Dad's birthday", 'Oleg', { [mineKey.personIs('Oleg')]: "Leo's dad" })[0]?.person, 'Oleg');
 });

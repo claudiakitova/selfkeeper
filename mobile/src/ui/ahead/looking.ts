@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 
 import { guessingDay } from '../../core/ahead.ts';
-import type { Mine } from '../../core/mine.ts';
+import { marked, mineKey, type Mine } from '../../core/mine.ts';
 import type { Often } from '../../core/often.ts';
 import { cameBack, gather, quietNow, withMine, type QuietTheme } from '../../core/quiet.ts';
 import { heldBack, inMyNotes, onlyHere, storiesOf, tellings, timesOf, type Story, type Times } from '../../core/retold.ts';
@@ -23,11 +23,12 @@ export function useLookingDay(): string {
 }
 
 /** The slow changes of my life, undefined while they are looked for. */
-export function useShifts(): { found: Shift[] | undefined; day: string } {
+export function useShifts(): { found: Shift[] | undefined; all: Shift[] | undefined; day: string } {
   const { files, mine } = useLife();
   const day = useLookingDay();
   const care = useMemo(() => marksUnder(mine, 'care:'), [mine]);
-  return { found: useSlowly(files, `shifts ${day.slice(0, 7)} ${care}`, () => shiftsOf(files, mine, day)), day };
+  const all = useSlowly(files, `shifts ${day.slice(0, 7)} ${care}`, () => shiftsOf(files, mine, day));
+  return { found: all?.filter(({ id }) => !marked(mine, mineKey.notSo('change', id))), all, day };
 }
 
 const NOTHING: QuietTheme[] = [];

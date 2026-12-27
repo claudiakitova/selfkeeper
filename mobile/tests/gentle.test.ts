@@ -212,6 +212,20 @@ test('with no chat at all, my line about the death is what I get', async () => {
   assert.ok(reply.writeTo.includes('Anna Berg'));
 });
 
+test('the day someone died gets what missing them gets, and no other day does', async () => {
+  const { ask } = irene(note('2022-11-05', 'Grandma died', 'We were all there.'));
+  const missed = await ask('I miss Grandma');
+  for (const one of ["Today is the anniversary of Grandma's death", 'Four years since Grandma died', "It's been 4 years since Grandma died", 'Grandma died four years ago today', '4 years without Grandma']) assert.deepEqual(await ask(one), missed, one);
+  for (const one of ['Сегодня годовщина смерти бабушки', 'Четыре года, как не стало бабушки', 'Четыре года без бабушки']) {
+    const reply = held(await ask(one));
+    assert.match(String(reply.past), /Grandma died/u, one);
+  }
+  for (const one of ['Two years without sugar', "It's been 3 years since Berlin", 'Five years since Leo moved', 'Год без отпуска', 'Two years without Leo']) {
+    const reply = await ask(one);
+    assert.ok(reply.kind !== 'held' || (!reply.past && !reply.quote), one);
+  }
+});
+
 test('a death near someone is not theirs', async () => {
   for (const more of [note('2023-04-02', "Leo's grandma died", 'He flew home.'), note('2023-04-02', 'Leo called', 'His dog died last night.')]) {
     const { ask } = irene(more);

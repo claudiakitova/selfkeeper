@@ -137,10 +137,13 @@ const EVERY = 200; // lines read in one step
 
 /** Everything but my searches. Without a source a line can only say that a theme isn't quiet. */
 function* otherLines(files: FileLife): Generator<[source: string | null, day: string, kind: ThemeLine['kind'], text: string, to?: string]> {
-  for (const chats of files.asked.values()) for (const [day, title] of chats) yield ['AI chats', day, 'AI chat', title];
+  // which of two diaries, or of two AIs, a line is from isn't kept with it
+  const only = (what: string, others: string[]) => (others.some((other) => files.read.has(other)) ? null : what);
+  const [chats_, diary] = [only('AI chats', ['chats with Claude', 'chats with Gemini']), only('mood diary days', ['Journal entries', 'Day One entries', 'Journey entries'])];
+  for (const chats of files.asked.values()) for (const [day, title] of chats) yield [chats_, day, 'AI chat', title];
   for (const posts of files.posts.values()) for (const [day, where, text] of posts) yield [`${where} posts`, day, 'post', text];
   for (const some of files.notes.values()) for (const [day, title, note] of some) yield [OWN, day, 'note', note ? `${title}. ${note}` : title];
-  for (const lines of files.diary.values()) for (const [day, text] of lines) yield ['mood diary days', day, 'diary', text];
+  for (const lines of files.diary.values()) for (const [day, text] of lines) yield [diary, day, 'diary', text];
   for (const lines of files.kept.values()) for (const [day, text] of lines) yield ['Keep notes', day, 'note', text];
   for (const lines of files.stories.values()) for (const [day, text] of lines) yield ['Instagram stories', day, 'post', text];
   for (const lines of files.comments.values()) for (const [day, where, text] of lines) yield [`${where} comments`, day, 'comment', text];
@@ -289,7 +292,7 @@ function stoppedHard({ life, files, mine, themes }: At, id: string, last: string
     if (mineThen.some(isHard) || [...(files.searches.get(key)?.keys() ?? [])].some(hardSaid)) return true;
   }
   // what I wrote down on the pages about what is ahead of me, and beside a day: "Mom's funeral" among my dreads is a line of mine too
-  for (const kind of ['dread', 'wish', 'chore'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
+  for (const kind of ['dread', 'wish', 'chore', 'toself'] as const) for (const { parts } of thingsOf(mine, kind)) if ([parts.on, parts.day].some((day) => !!day && near(day)) && [parts.text, parts.line].some((text) => !!text && (isHard(text) || hard(text)))) return true;
   if (saidUnder(mine, 'day:').some(([day, text]) => near(day) && isHard(text))) return true;
   // "duets with Dad": the last year of it names someone who has died or whom I keep out, or was with them, or tells itself why it stopped
   const year = addMonths(`${last.slice(0, 7)}-01`, -12);

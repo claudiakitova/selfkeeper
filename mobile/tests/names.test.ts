@@ -15,6 +15,7 @@ import { mineKey, type Mine } from '../src/core/mine.ts';
 import { marksOf } from '../src/core/mywords.ts';
 import { firstOf, wordOf } from '../src/core/names.ts';
 import { todaysQuestions } from '../src/core/offer.ts';
+import { firstName } from '../src/core/person.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { memories } from '../src/core/thisday.ts';
@@ -64,6 +65,14 @@ test('someone called My Love who is kept out of Today takes no other line with "
   assert.ok(told(quiet) >= told({}) - 6, `${told(quiet)} of ${told({})}`);
 });
 
+test('a name from a computer keeps its service beside it, and is called by the name', () => {
+  assert.equal(firstOf('Instagram · Leo Hart'), 'Leo');
+  assert.equal(firstOf('Facebook Marketplace · Kim'), 'Kim');
+  assert.equal(firstOf('Instagram'), 'Instagram');
+  assert.equal(wordOf('Instagram · Leo Hart'), 'Leo');
+  assert.equal(firstName({ name: 'Book club (group)', group: false }), 'Book club');
+});
+
 test('two aunts, and a city that begins like a neighbor', () => {
   const people = ['Aunt Rose Miller', 'Aunt Kim', 'New Neighbor', 'Leo Hart'].map((name) => ({ name, group: false }));
   assert.equal(namedPlainly('What did Aunt Rose write about the wedding?', people), 'Aunt Rose Miller');
@@ -72,4 +81,27 @@ test('two aunts, and a city that begins like a neighbor', () => {
   assert.equal(namedPlainly('Where did I live in New York?', people), null);
   assert.equal(namedPlainly('What did the New Neighbor say?', people), 'New Neighbor');
   assert.equal(firstOf('Aunt Rose Miller'), 'Aunt Rose');
+});
+
+test('several people of one first name: the answer says which one it means, or that there are several', async () => {
+  const json = JSON.parse(read('../src/data/sample-life.json').toString('utf8').replaceAll('Nina Vogel', 'Leo Winter').replaceAll('Sofia Lind', 'Daniel Cole'));
+  const more = sampleFromJson(json);
+  const theirs = buildLife(more.photos, [], [], towns, more.files);
+  const found = records(more.files, theirs, []);
+  const said = async (question: string) => (await firstAnswer(question, lifeToAsk({ life: theirs, files: more.files, notes: [], mine: {}, today: TODAY, name: 'Irene Brooks', records: found, pairs: pairs(more.files) }))).reply;
+  const leo = await said('When did I last write to Leo?');
+  assert.match(leo.kind === 'answer' ? leo.say : '', /^The last message between Leo Hart and me was on /);
+  const daniel = await said('What did Daniel say about the wedding?');
+  assert.match(daniel.kind === 'unknown' ? daniel.why : '', /^There is more than one Daniel here: Daniel (?:Ross|Cole) and Daniel (?:Ross|Cole)\. I can ask with the last name\.$/);
+});
+
+test('a ring I lost is no death, and a dog or a person may be', async () => {
+  for (const question of ['Where did I lose my ring?', 'Did I lose my umbrella?', 'When did I lose my wedding ring?']) {
+    const reply = await ask(question);
+    assert.doesNotMatch(reply.kind === 'unknown' ? reply.why : reply.kind === 'answer' ? reply.say : '', /passed away/, question);
+  }
+  for (const question of ['Did I lose Leo?', 'Did I lose my dog?', 'Did I lose my uncle?']) {
+    const reply = await ask(question);
+    assert.match(reply.kind === 'unknown' ? reply.why : '', /^Nothing here says that .+ passed away\./, question);
+  }
 });

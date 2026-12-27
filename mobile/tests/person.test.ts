@@ -29,6 +29,7 @@ import {
   repliesHeading,
   shortName,
   stacked,
+  wordsFit,
   writeFirst,
   type Birthday,
 } from '../src/core/person.ts';
@@ -222,6 +223,14 @@ test('large text gives a name its own row; a phone at the usual size keeps rows 
   assert.equal(stacked(195, 1), true); // a browser zoomed to 200% in a phone-wide window
 });
 
+test('a word of a name that is too long for its place is seen before it breaks', () => {
+  assert.equal(wordsFit(['Leo Hart', 'Grandpa'], 85, 17), true); // beside the two buttons, 390 points wide
+  assert.equal(wordsFit(['Leo Hart', 'Grandpa'], 55, 17), false); // and 360 wide
+  assert.equal(wordsFit(['Oskar Ambervale'], 85, 17), false);
+  assert.equal(wordsFit(['Anna-Maria Berg'], 60, 17), true); // it breaks at the hyphen
+  assert.equal(wordsFit([], 0, 17), true);
+});
+
 test('a heading says its count with the noun, never a bare number', () => {
   assert.equal(headingWords('Everyone', 6, 'person', 'people', 'most messages first'), 'Everyone, 6 people, most messages first');
   assert.equal(headingWords('Group chats', 1, 'group chat', 'group chats'), 'Group chats, 1 group chat');
@@ -317,4 +326,15 @@ test('a first word that is no name by itself keeps the next one: Aunt Rose, Dr. 
   const at = (name: string) => ({ name, first: '2020-01-01', last: '2026-12-01', messages: 5, group: false }) as Person;
   assert.equal(personNamed([at('Мама Тани'), at('Мама')], 'Мама'), 'Мама');
   assert.equal(personNamed([at('Мама Тани')], 'Мама'), null);
+});
+
+test("Grandma Ann's birthday is not on Grandma Rose's page, and Grandma's is, while she is the only one", () => {
+  const of = (title: string, name: string) => {
+    const life = { people: [{ ...leo, name }], months: new Map([['2026-03', { calendar: [['2026-03-02', title]], notes: [], posts: [] }]]) } as unknown as Parameters<typeof birthdaysFound>[0] & { people: Person[] };
+    return birthdayFor(name, birthdaysFound(life), whoIsMeant(life.people, {}, (said) => personNamed(life.people, said)))?.day;
+  };
+  assert.equal(of("Grandma Ann's birthday", 'Grandma Rose'), undefined);
+  assert.ok(of("Grandma's birthday", 'Grandma Rose'));
+  assert.ok(of("Grandma Rose's birthday", 'Grandma Rose'));
+  assert.ok(of("Grandma Ann's birthday", 'Grandma'));
 });

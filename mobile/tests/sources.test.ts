@@ -62,13 +62,18 @@ test('every service is under one of the waits on the first screen', () => {
   assert.deepEqual([...listed].sort(), SOURCES.map((source) => source.name).sort());
 });
 
+test('ChatGPT and Claude stand next to each other', () => {
+  const ids = SOURCES.map(({ id }) => id);
+  assert.equal(ids.indexOf('claude'), ids.indexOf('chatgpt') + 1);
+});
+
 test('the waits go from quickest to slowest', () => {
   assert.deepEqual(
     byWait().map((group) => [group.when, group.names]),
     [
       ['Right away', ['WhatsApp', 'Google Maps Timeline', 'Netflix']],
       ['Minutes to an hour', ['Telegram', 'LinkedIn', 'Goodreads']],
-      ['Hours to a few days', ['Google', 'Facebook', 'X (Twitter)']],
+      ['Hours to a few days', ['Google', 'Facebook', 'X (Twitter)', 'Claude']],
       ['Up to a week', ['ChatGPT']],
       ['Up to a month', ['Instagram', 'Spotify']],
     ],

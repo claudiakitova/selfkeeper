@@ -2,14 +2,15 @@
 // someone by name.
 
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { Person } from '../../core/life.ts';
 import { chatName, personRowLine } from '../../core/me.ts';
 import { isGone, whoIs } from '../../core/people.ts';
 import { goTo } from '../go';
-import { Avatar, Group, Icon, IconTile, Label, T, whole, type IconName } from '../kit';
+import { Avatar, Group, Icon, IconTile, Label, T, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
+import { Text } from '../text';
 import { space, type, useColors, type Hue } from '../theme';
 
 /** Text this much larger than usual, or more, is large text: rows put their parts under each other instead of side by
@@ -124,14 +125,14 @@ export function Section({ children }: { children: string }) {
 /**
  * A chip to tap, at least 44 points tall. With `on` it is one of a few choices: the chosen one is filled, bold and has a
  * check mark (not told by color alone), and a screen reader hears it as a chosen radio button. `label` is what a screen
- * reader says instead of the title ("Mar 2023, one of my best months").
+ * reader says instead of the title ("Mar 2023, one of my best months"). `many`: more than one of them can be on.
  */
-export function Choice({ title, label, on, onPress }: { title: string; label?: string; on?: boolean; onPress: () => void }) {
+export function Choice({ title, label, on, many, onPress }: { title: string; label?: string; on?: boolean; many?: boolean; onPress: () => void }) {
   const c = useColors();
   const choice = on !== undefined;
   return (
     <Pressable
-      accessibilityRole={choice ? 'radio' : 'button'}
+      accessibilityRole={choice ? (many ? 'checkbox' : 'radio') : 'button'}
       accessibilityState={choice ? { checked: on, selected: on } : undefined}
       accessibilityLabel={label ?? title}
       onPress={onPress}
@@ -141,7 +142,7 @@ export function Choice({ title, label, on, onPress }: { title: string; label?: s
       ]}
     >
       {on ? <Icon name="check" size={14} color={c.onAccent} /> : null}
-      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500', flexShrink: 1 }]}>{whole(title)}</Text>
+      <Text style={[type.small, { color: on ? c.onAccent : c.ink, fontWeight: on ? '700' : '500', flexShrink: 1 }]}>{title}</Text>
     </Pressable>
   );
 }

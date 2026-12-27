@@ -95,6 +95,9 @@ export function slow(monthly: Monthly, items: number, few: number, least = LEAST
 /** The last month of what my copies hold of something, or "" when there is none. */
 const endOf = (files: Pick<FileLife, 'held'>, what: string, months: Iterable<string>): string => (files.held.get(what)?.last ?? [...months].reduce((last, month) => (month > last ? month : last), '')).slice(0, 7);
 
+/** The same for my chats with every AI. */
+const chatsEnd = (files: Pick<FileLife, 'held' | 'asked'>): string => ['AI chats', 'chats with Claude', 'chats with Gemini'].map((what) => files.held.get(what)?.last ?? '').reduce((a, b) => (b > a ? b : a), '').slice(0, 7) || endOf(files, 'AI chats', files.asked.keys());
+
 type Files = Pick<FileLife, 'searches' | 'asked' | 'music' | 'held'>;
 const hundred = (share: number) => Math.round(share * 100);
 /** Languages written without spaces: how many words a search has can't be counted. */
@@ -224,7 +227,7 @@ export function shifts(files: Files, mine: Mine, today: string): Shift[] {
 /** AI chats beside searches, over the months my copies hold both. Only more of them is told: fewer may only mean that a
  * second app's chats aren't here. */
 function askedMore(files: Files, mine: Mine, searchesEnd: string, now: (month: string) => boolean): Shift | null {
-  const [begins, until] = [[...files.asked.keys()].reduce((first, month) => (month < first ? month : first), '9999'), endOf(files, 'AI chats', files.asked.keys())];
+  const [begins, until] = [[...files.asked.keys()].reduce((first, month) => (month < first ? month : first), '9999'), chatsEnd(files)];
   const last = until < searchesEnd ? until : searchesEnd;
   if (!now(last)) return null;
   const monthly: Monthly = new Map();
@@ -353,7 +356,7 @@ export function noteOf(shift: Shift): Note {
 export function goesUntil(found: readonly Shift[], files: Files, today: string): string {
   const used: [string, string, boolean][] = [
     ['my searches', endOf(files, 'searches', files.searches.keys()), found.some(({ id }) => id.startsWith('searches') || id === 'asked')],
-    ['my AI chats', endOf(files, 'AI chats', files.asked.keys()), found.some(({ id }) => id === 'asked')],
+    ['my AI chats', chatsEnd(files), found.some(({ id }) => id === 'asked')],
     ['my music', endOf(files, 'songs played (Spotify)', files.music.keys()), found.some(({ id }) => id.startsWith('music'))],
   ];
   const old = used.filter(([, end, on]) => on && end && end < today.slice(0, 7));

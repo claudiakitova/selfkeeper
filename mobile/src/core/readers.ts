@@ -5,14 +5,17 @@
 // Photos inside downloads are left out here: the phone reads photos from its own library instead. Gmail's .mbox files
 // are read on a computer for now.
 
-import { Copies, findMe, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
+import { cleanName, isLinesFile, type LinesFile } from './anyfile.ts';
+import { Copies, findMe, findMeByTitle, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
+import { JOURNAL_PAGE, journalPage } from './pages.ts';
 import type { Towns } from './places.ts';
 import type { SaidAbout } from './same.ts';
 import type { Said } from './said.ts';
 import { exchange } from './theirday.ts';
 import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtml, xmlElements } from './text.ts';
+import { without, type Leave } from './without.ts';
 
 export type Counter = Map<string, number>;
 type Card = { first: string; last: string; messages: number; mine: number };
@@ -26,8 +29,9 @@ type Turn = [string, boolean, string, number | null];
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
  * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
- * second file), so the downloads the phone kept are read again once. */
-export const READERS = 9;
+ * second file; 10: which of two towns of one name a visit was in; 11: chats with Gemini, in the copy from Google; 12: who I am
+ * when only one chat is here), so the downloads the phone kept are read again once. */
+export const READERS = 12;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
 export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
 export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
@@ -129,6 +133,7 @@ export class FileLife {
   diary = new Map<string, [string, string][]>(); // month → (day, text) from a mood diary
   stories = new Map<string, [string, string][]>(); // month → (day, caption)
   comments = new Map<string, [string, string, string][]>(); // month → (day, where, text)
+  other = new Map<string, [string, string, string][]>(); // month → (day, from, text): lines of a service no reader knows, which I said yes to (anyfile.ts)
   periods = new Map<string, string[]>(); // month → day a period started
   sleep = new Map<string, Counter>(); // month → night (the day I woke up) → minutes asleep
   steps = new Map<string, Counter>(); // month → day → steps
@@ -139,6 +144,7 @@ export class FileLife {
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
   located = new Map<string, Counter>(); // town → day → photos (0 for a day known from the location history)
+  spots = new Map<string, Counter>(); // town → which of the towns of that name (Towns.spotOf) → days, for names several towns have
   toldHomes: [string, string, string][] = []; // (town, from, until) from my_homes.csv
   toldTrips: [string, string, string][] = []; // (from, until, note) from my_trips.csv: days that were one trip
   photoMonths = new Map<string, { photos: number; places: Counter }>(); // month → photos counted on a computer (from a snapshot)
@@ -153,11 +159,16 @@ export class FileLife {
   itself = new Map<string, [first: string, last: string]>(); // what this phone brings by itself (phone.ts) → from when to when
   encrypted = ''; // the last day in Facebook's second file, the one with the encrypted Messenger chats; '' when it isn't here
   numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
+  fixed = new Map<string, string>(); // a line as I put it right → the key of my correction (fixes.ts)
+  lostFixes = new Set<string>(); // my corrections of a line that no file has anymore
+  taken = new Set<string>(); // the downloads some reader knew a file of, whatever was in it; not kept
   /** only while reading */
   about: SaidAbout | null = null;
   copies: Copies | null = null;
   overlap: Overlap | null = null;
   from = ''; // the download being read
+  leave: Leave | null = null; // what I took out (without.ts): it goes nowhere
+  private nowhere: FileLife | null = null;
 
   constructor(me: string[] = []) {
     for (const name of me) if (name.trim()) this.me.add(casefold(name));
@@ -256,6 +267,7 @@ export class FileLife {
 
   /** The download being read has something of this service on this day, whether or not another one has it too. */
   gives(what: string, day: string): void {
+    if (this.leave?.kinds.has(what)) return;
     const has = within(this.gave, this.from, () => new Map<string, [string, string]>());
     const span = has.get(what);
     if (!span) has.set(what, [day, day]);
@@ -268,12 +280,19 @@ export class FileLife {
   /** Where something of a service goes: into this life, or beside it when the file from my computer reaches that far and
    * may have it already (mergeSnapshot puts the two together). */
   at(what: string, day: string, person?: string | null): FileLife {
+    if (this.leave?.kinds.has(what)) return (this.nowhere ??= new FileLife());
     return this.overlap?.reaches(what, day, person) ? this.overlap.beside : this;
   }
 
+  /** Everything has been read: what was only for that goes. */
+  whole(): void {
+    this.copies = this.overlap = this.about = this.leave = this.nowhere = null;
+  }
+
   /** A day spent in a town: for visits and trips. Only real towns, not "near ..." or coordinates. */
-  locate(day: string, place: string | null, photos = 0): void {
+  locate(day: string, place: string | null, photos = 0, spot = ''): void {
     if (place && day.length === 10 && !place.startsWith('near ') && !place.includes('°')) {
+      if (spot && !this.located.get(place)?.has(day)) bump(inner(this.spots, place), spot);
       bump(inner(this.located, place), day, photos);
     }
   }
@@ -336,7 +355,7 @@ const copiesOf = (life: FileLife): Copies => (life.copies ??= new Copies(life.ab
 
 /** Writes down something of mine that waited until all its copies were read: its day first, then the rest. `service`: where
  * it is from, when `what` doesn't say. */
-function written(life: FileLife, kind: 'posts' | 'notes' | 'calendar' | 'kept' | 'asked' | 'stories' | 'comments', what: string, service = what): (value: string[]) => void {
+function written(life: FileLife, kind: 'posts' | 'notes' | 'calendar' | 'kept' | 'asked' | 'stories' | 'comments' | 'diary', what: string, service = what): (value: string[]) => void {
   return (value) => {
     const into = life.at(service, value[0]);
     add(into[kind] as Map<string, string[][]>, value[0].slice(0, 7), value);
@@ -359,9 +378,10 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   let person: string | null = told ?? (name || chat.unnamed || 'deleted account');
   if (chat.kind === 'group' && !told) person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
+  const end = chat.kind === 'group' ? ' (group)' : '';
+  if (life.leave && (life.leave.kinds.has(what) || [person, ...chat.names.map(([, was]) => was && was + end)].some((one) => one && life.leave!.chats.has(one)))) return null; // I took it out
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
   const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
-  const end = chat.kind === 'group' ? ' (group)' : '';
   if (told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && realName(was)) life.overlap!.alsoNamed(life, was + end, told);
   if (name && !told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
   const people = person ? [person] : [];
@@ -374,7 +394,9 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   if (!each) bump(life.read, what);
   if (!person || chat.kind === 'channel') return person;
   const into = life.overlap ? new FileLife() : life;
-  if (chat.kind === 'one') into.conversation(person, rows);
+  // a chat of two people that doesn't say which one is me: each line is its writer's, and none is a reply of mine
+  const unknown = chat.kind === 'one' && mine.size > 1 && ![...mine.values()].some(Boolean);
+  if (chat.kind === 'one' && !unknown) into.conversation(person, rows);
   else into.inGroup(person, order.map((n) => [chat.day[n], mine.get(chat.who[n])! ? '' : writer(chat, n), chat.said[n], chat.at[n]]));
   if (into === life) return person;
   for (const reply of into.replies) life.at(what, reply[0], person).replies.push(reply);
@@ -446,6 +468,14 @@ function telegramText(message: Json): string {
 
 const TELEGRAM_KINDS = new Map<unknown, Kind>([['personal_chat', 'one'], ['private_group', 'group'], ['private_supergroup', 'group']]);
 
+/** Who I am in a chat with one person that was exported by itself: it has their number, so the other one who writes is me. */
+function meIn(chat: Json): string | null {
+  if (TELEGRAM_KINDS.get(chat.type) !== 'one' || !chat.id) return null;
+  const who = [...new Set(list(chat.messages).map((message) => text(dict(message).from_id || '')).filter(Boolean))];
+  const them = `user${text(chat.id)}`;
+  return who.length === 2 && who.includes(them) ? (who.find((one) => one !== them) as string) : null;
+}
+
 export function telegram(life: FileLife, data: Json): void {
   const info = dict(data.personal_information);
   let owner: string | null = info.user_id ? `user${text(info.user_id)}` : null;
@@ -465,6 +495,7 @@ export function telegram(life: FileLife, data: Json): void {
     }
     owner = senders.size && chats.length > 1 ? (mostCommon(senders) as string) : null;
   }
+  owner ??= chats.length === 1 ? meIn(dict(chats[0])) : null;
   const what = 'Telegram chats';
   const store = copiesOf(life).chats(what, (chat) => toldChat(life, what, chat));
   const found: [Kind, Json, Line[], Map<string, string>][] = [];
@@ -645,8 +676,8 @@ function one(life: FileLife, kind: string, read: () => void): void {
   }
 }
 
-/** All WhatsApp chats together: whoever writes in most of them is me (unless my name was given). They can be copies of each
- * other. */
+/** All WhatsApp chats together: the one who writes in a chat called after somebody else is me, or whoever writes in most of
+ * them (unless my name was given). They can be copies of each other. */
 export function whatsapp(life: FileLife, files: [string, string][]): void {
   const what = 'WhatsApp chats';
   if (!files.length) return;
@@ -663,6 +694,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
     chat.unnamed ||= stemOf(name);
     chat.files.add(life.from);
   }
+  findMeByTitle(life.me, chats);
   findMe(life.me, [chats]);
 }
 
@@ -678,14 +710,14 @@ function toldWhatsapp(life: FileLife, chat: Chat): void {
 }
 
 /** One visit, known by the minute it began: Google may have learned a better name for the place since. */
-function visitTo(life: FileLife, day: string, name: string, town: string | null, start: unknown): number {
+function visitTo(life: FileLife, day: string, name: string, town: string | null, spot: string, start: unknown): number {
   const at = instant(start);
   const what = 'location history files';
   life.gives(what, day);
   if (!copiesOf(life).fresh('visits', at === null ? `${day} ${name}` : String(Math.floor(at / 60)))) return 0;
   const into = life.at(what, day);
   bump(inner(into.visits, day.slice(0, 7)), name);
-  into.locate(day, town);
+  into.locate(day, town, 0, spot);
   into.hold(what, day);
   return 1;
 }
@@ -699,9 +731,10 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
     const place = dict(dict(visit).location);
     const duration = dict(dict(visit).duration);
     const day = dayOf(duration.startTimestamp || duration.startTimestampMs);
-    const town = towns.placeName((Number(place.latitudeE7) || 0) / 1e7, (Number(place.longitudeE7) || 0) / 1e7);
+    const [lat, lon] = [(Number(place.latitudeE7) || 0) / 1e7, (Number(place.longitudeE7) || 0) / 1e7];
+    const town = towns.placeName(lat, lon);
     const name = text(place.name) || town;
-    if (day && name) found += visitTo(life, day, name, town, duration.startTimestamp || duration.startTimestampMs);
+    if (day && name) found += visitTo(life, day, name, town, towns.spotOf(town, lat, lon), duration.startTimestamp || duration.startTimestampMs);
   }
   for (const segment of list(data.semanticSegments).map(dict)) {
     // the newer Timeline export from the phone
@@ -710,11 +743,12 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
     const latlng = text(dict(dict(dict(visit).topCandidate).placeLocation).latLng);
     const numbers = latlng.match(/-?\d+(?:\.\d+)?/g) ?? [];
     if (day && numbers.length === 2) {
-      const name = towns.placeName(Number(numbers[0]), Number(numbers[1]));
-      if (name) found += visitTo(life, day, name, name, segment.startTime);
+      const [lat, lon] = numbers.map(Number);
+      const name = towns.placeName(lat, lon);
+      if (name) found += visitTo(life, day, name, name, towns.spotOf(name, lat, lon), segment.startTime);
     }
   }
-  if (found) bump(life.read, 'location history files');
+  if (found) bump(life.at('location history files', '').read, 'location history files');
   return found;
 }
 
@@ -867,6 +901,7 @@ export function spotify(life: FileLife, items: unknown[]): void {
 /** Google's "My Activity" files from Takeout: videos watched on YouTube, and what was searched for. One download can have
  * the same video twice, in YouTube's own history and in My Activity: it is known by the second and the video. */
 export function youtube(life: FileLife, items: unknown[]): void {
+  if (items.some((item) => dict(item).header === 'Gemini Apps')) return geminiChats(life, items);
   for (const item of items.map(dict)) {
     const title = text(item.title ?? '');
     const day = dayOf(item.time);
@@ -953,12 +988,14 @@ function undatedBook(life: FileLife, title: string, author: string): void {
 }
 
 export function goodreads(life: FileLife, content: string): void {
+  if (life.leave?.kinds.has('books read')) return; // StoryGraph may have the same books: this one doesn't stand in its way
   for (const row of csvRecords(content)) {
     const stamp = (row['Date Read'] || '').trim().replace(/\//g, '-');
     if (/^\d{4}-\d{2}-\d{2}/.test(stamp) && row.Title) {
       const day = stamp.slice(0, 10);
       life.gives('books read', day);
-      if (!copiesOf(life).fresh('books', `${day} ${casefold((row['Book Id'] || row.Title).trim())}`)) continue;
+      const known = !copiesOf(life).fresh('books', `${day} ${casefold((row['Book Id'] || row.Title).trim())}`);
+      if (!copiesOf(life).fresh('titles', `${day} ${casefold(row.Title.trim())}`) || known) continue; // StoryGraph may have it too
       const into = life.at('books read', day);
       add(into.books, day.slice(0, 7), [day, row.Title.trim(), (row.Author || '').trim()]);
       bump(into.read, 'books read');
@@ -967,6 +1004,52 @@ export function goodreads(life: FileLife, content: string): void {
       undatedBook(life, row.Title.trim(), (row.Author || '').trim()); // read, but Goodreads doesn't know when
     }
   }
+}
+
+const STORYGRAPH = 'books read (StoryGraph)';
+/** StoryGraph's list of my books. "Dates Read" has each time I read it ("2023/05/01-2023/05/14, 2024/01/02"). */
+export function storygraph(life: FileLife, content: string): void {
+  if (life.leave?.kinds.has(STORYGRAPH)) return;
+  for (const row of csvRecords(content)) {
+    const title = (row.Title || '').trim();
+    const author = (row.Authors || '').trim();
+    if (!title || (row['Read Status'] || '').trim() !== 'read') continue;
+    const times = (row['Dates Read'] || '').split(',').map((time) => time.split('-').pop()!);
+    const days = [...times, row['Last Date Read']].map((time) => stampDay(time)).filter((day) => day !== null);
+    if (!days.length) undatedBook(life, title, author);
+    for (const day of new Set(days)) {
+      life.gives(STORYGRAPH, day);
+      if (!copiesOf(life).fresh('titles', `${day} ${casefold(title)}`)) continue;
+      const into = life.at(STORYGRAPH, day);
+      add(into.books, day.slice(0, 7), [day, title, author]);
+      bump(into.read, STORYGRAPH);
+      into.hold(STORYGRAPH, day);
+    }
+  }
+}
+
+/** Letterboxd: the diary of films I saw, and in another file what I wrote about them. */
+export function letterboxd(life: FileLife, content: string): void {
+  const what = 'films in my Letterboxd diary';
+  const said: Thing[] = [];
+  for (const row of csvRecords(content)) {
+    const name = (row.Name || '').trim();
+    const day = stampDay(row['Watched Date']) ?? stampDay(row.Date);
+    if (!name || !day) continue;
+    const link = (row['Letterboxd URI'] || '').trim() || name;
+    if (row.Review !== undefined) {
+      const words = squash(unescapeHtml(row.Review.replace(/<(?:br|\/?p)[^>]*>/gi, ' ').replace(/<[^>]*>/g, '')));
+      if (words) said.push([`Letterboxd ${link}`, [day, `Letterboxd, on ${name}`, words], words, 0]);
+      continue;
+    }
+    life.gives(what, day);
+    if (!copiesOf(life).fresh('films', `${day} ${link}`)) continue;
+    const into = life.at(what, day);
+    bump(inner(into.watched, day.slice(0, 7)), name);
+    bump(into.read, what);
+    into.hold(what, day);
+  }
+  commented(life, said);
 }
 
 function monthOf(value: string | undefined): string | null {
@@ -1123,6 +1206,288 @@ export function aiChats(life: FileLife, items: unknown[]): void {
   copiesOf(life).things('asked', rows, written(life, 'asked', 'AI chats'));
 }
 
+/** A copy of my chats with Claude (conversations.json): when each began and what it was called, or what I asked first. */
+export function claudeChats(life: FileLife, items: unknown[]): void {
+  const what = 'chats with Claude';
+  const rows: Thing[] = [];
+  for (const item of items.map(dict)) {
+    const day = dayOf(item.created_at);
+    const first = list(item.chat_messages).map(dict).find((message) => message.sender === 'human');
+    if (!day || !first) continue; // opened, and nothing asked
+    const asked = list(first.content).map((part) => text(dict(part).text ?? '')).join(' ') || text(first.text ?? '');
+    const title = squash(text(item.name || '')) || squash(asked) || '(no title)';
+    rows.push([text(item.uuid || item.created_at), [day, cut(title, 160)], title, instant(item.updated_at) ?? 0]);
+    life.gives(what, day);
+  }
+  copiesOf(life).things(what, rows, written(life, 'asked', what));
+}
+
+const PAUSE = 1800; // seconds without a question to Gemini: the next one begins another chat
+
+/** What I asked Gemini, in Google's "My Activity": it lists every question. Those of one chat, or within half an hour of
+ * each other where the file names no chat, are one, called by its first question. */
+export function geminiChats(life: FileLife, items: unknown[]): void {
+  const what = 'chats with Gemini';
+  const asked: [at: number, day: string, words: string, chat: string][] = [];
+  for (const item of items.map(dict)) {
+    const [day, at, title] = [dayOf(item.time), instant(item.time), text(item.title ?? '')];
+    if (!day || at === null || item.header !== 'Gemini Apps' || !title.startsWith('Prompted ')) continue;
+    const links = [item.titleUrl, ...list(item.details).map((one) => dict(one).url)].map((url) => /gemini\.google\.com\/(?:u\/\d+\/)?app\/([\w-]+)/.exec(text(url))?.[1]);
+    asked.push([at, day, squash(title.slice('Prompted '.length)), links.find(Boolean) ?? '']);
+    life.gives(what, day);
+  }
+  asked.sort((a, b) => a[0] - b[0]);
+  const rows: Thing[] = [];
+  const known = new Set<string>();
+  let last = -Infinity;
+  for (const [at, day, words, chat] of asked) {
+    if (chat ? !known.has(chat) : at - last > PAUSE) rows.push([chat || String(at), [day, cut(words, 160)], words, 0]);
+    if (chat) known.add(chat);
+    else last = at;
+  }
+  copiesOf(life).things(what, rows, written(life, 'asked', what));
+}
+
+// ---------- diaries ----------
+
+/** A day and its time zone, as an app writes them: "2024-06-15T03:20:00Z" and "America/Los_Angeles" are June 14. Without
+ * the zone, or on a phone that doesn't know it, the phone's own clock says which day it was. */
+function dayThere(value: unknown, zone: string): string | null {
+  const at = instant(value);
+  if (at === null) return dayOf(value);
+  const date = new Date(at * 1000);
+  if (Number.isNaN(date.getTime())) return null;
+  for (const timeZone of zone ? [zone, undefined] : [undefined]) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+      const part = (type: string) => parts.find((one) => one.type === type)!.value;
+      return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
+    } catch {
+      // not a zone this phone knows
+    }
+  }
+  return dayOf(at);
+}
+
+/** What I wrote, out of Markdown: without its marks, pictures and empty lines. */
+function plain(markdown: string): string {
+  return markdown
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .split('\n')
+    .map((line) => squash(line.replace(/^\s*(?:#{1,6}|>)\s+/, '').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, '$1')))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Day One's copy: a file for each of my journals. Where I was when I wrote it is a visit to that place. */
+export function dayOne(life: FileLife, data: Json, towns: Towns): void {
+  const what = 'Day One entries';
+  const rows: Thing[] = [];
+  for (const entry of list(data.entries).map(dict)) {
+    const place = dict(entry.location);
+    const day = dayThere(entry.creationDate, text(entry.timeZone || place.timeZoneName || ''));
+    if (!day) continue;
+    const words = plain(text(entry.text ?? ''));
+    const [lat, lon] = [place.latitude, place.longitude];
+    const town = typeof lat === 'number' && typeof lon === 'number' ? towns.placeName(lat, lon) : null;
+    if (town) life.at(what, day).locate(day, town, 0, towns.spotOf(town, lat as number, lon as number));
+    if (!words) continue; // a picture
+    rows.push([text(entry.uuid || entry.creationDate), [day, words], words, text(entry.modifiedDate ?? '')]);
+    life.gives(what, day);
+  }
+  copiesOf(life).things(what, rows, written(life, 'diary', what));
+}
+
+/** An entry of the Journey app: a small file for each. An entry without a place has 0 and 0 there, or a number no place has. */
+export function journeyEntry(life: FileLife, data: Json, towns: Towns): void {
+  const what = 'Journey entries';
+  const day = dayThere(typeof data.date_journal === 'number' ? new Date(data.date_journal).toISOString() : data.date_journal, text(data.timezone ?? ''));
+  const said = text(data.text ?? '');
+  const words = plain(/<\w+[^>]*>/.test(said) ? unescapeHtml(said.replace(/<br\s*\/?>|<\/(?:p|li|div|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')) : said);
+  const [lat, lon] = [data.lat, data.lon];
+  const town = typeof lat === 'number' && typeof lon === 'number' && (lat || lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? towns.placeName(lat, lon) : null;
+  if (day && town) life.at(what, day).locate(day, town, 0, towns.spotOf(town, lat as number, lon as number));
+  if (!day || !words) return;
+  life.gives(what, day);
+  copiesOf(life).things(what, [[text(data.id || data.date_journal), [day, words], words, text(data.date_modified ?? '').padStart(16, '0')]], written(life, 'diary', what));
+}
+
+/** One entry of Apple's Journal, a page for each. */
+export function journalEntry(life: FileLife, name: string, html: string): void {
+  const what = 'Journal entries';
+  const entry = journalPage(baseName(name), html);
+  if (!entry) throw new Error('not a Journal entry');
+  const [day, words] = entry;
+  if (!words) return; // only pictures
+  life.gives(what, day);
+  copiesOf(life).things(what, [[stemOf(baseName(name)), [day, words], words, 0]], written(life, 'diary', what));
+}
+
+// ---------- more chats ----------
+
+/** Snapchat's chats (chat_history.json), with the names from friends.json: a chat goes by the other one's user name. Until
+ * 2023 the file had two lists instead, what I got and what I sent, with an apostrophe written as on a web page. What says that a message was erased isn't a message. */
+export function snapchat(life: FileLife, histories: [string, Json][], friends: Json[]): void {
+  const what = 'Snapchat chats';
+  if (!histories.length) return;
+  const called = new Map<string, string>();
+  for (const lists of friends) {
+    for (const friend of Object.values(lists).flatMap(list).map(dict)) {
+      const [user, name] = [text(friend.Username ?? ''), squash(text(friend['Display Name'] ?? ''))];
+      if (user && name && !called.has(user)) called.set(user, name);
+    }
+  }
+  const store = copiesOf(life).chats(what, (chat) => one(life, '.json', () => toldChat(life, what, chat)));
+  for (const [file, data] of histories) one(life, '.json', () => {
+    life.from = file.split('/')[0];
+    const chats = new Map<string, { title: string; rows: Line[] }>();
+    for (const [key, messages] of Object.entries(data)) {
+      for (const message of list(messages).map(dict)) {
+        const stamp = message['Created(microseconds)'] || message.Created; // milliseconds, whatever its name says
+        const [day, kind] = [dayOf(stamp), text(message['Media Type'] ?? '').toUpperCase()];
+        const now = 'IsSender' in message;
+        const other = now ? key : text(message.From || message.To || '');
+        if (!day || !other || kind.startsWith('STATUS')) continue;
+        const mine = now ? message.IsSender === true : key.startsWith('Sent');
+        const chat = within(chats, other, () => ({ title: squash(text(message['Conversation Title'] ?? '')), rows: [] }));
+        chat.rows.push([clock(stamp), day, mine ? ME : text(message.From || other), kind === 'TEXT' ? chatText(now ? text(message.Content ?? message.Text ?? '') : unescapeHtml(text(message.Text ?? message.Content ?? ''))) : '', null]);
+        life.gives(what, day);
+      }
+    }
+    for (const [key, { title, rows }] of chats) {
+      rows.sort((a, b) => (a[0] as number) - (b[0] as number)); // the newest message comes first in the file
+      const others = [...new Set(rows.map((row) => row[2]))].filter((who) => who !== ME);
+      const group = !!title || others.length > 1;
+      const named = others.map((who) => called.get(who) ?? who);
+      store.add(key, group ? title || named.slice(0, 3).join(', ') : (called.get(key) ?? key), rows, { kind: group ? 'group' : 'one', called });
+    }
+  });
+}
+
+/** Signal's name for someone: the one in my contacts, which is what my other chats call them, else the one I gave them there, their own, or
+ * their number. */
+function signalName(contact: Json): string {
+  const nickname = dict(contact.nickname);
+  const full = (given: unknown, family: unknown) => squash(`${text(given ?? '')} ${text(family ?? '')}`);
+  return (
+    full(contact.systemGivenName, contact.systemFamilyName) || full(nickname.given, nickname.family) || full(contact.profileGivenName, contact.profileFamilyName) || (contact.e164 ? `+${text(contact.e164)}` : '') || text(contact.username ?? '')
+  );
+}
+
+/** What in a line of Signal's is a message of somebody. The rest is Signal's own: a call, a new member, a message that was deleted. */
+const SIGNAL_SAID = ['standardMessage', 'directStoryReplyMessage', 'contactMessage', 'stickerMessage', 'viewOnceMessage', 'poll', 'giftBadge', 'paymentNotification'];
+
+/** Signal's own export (main.jsonl): a line for each person, chat and message, first who, then the chats, then what was said. My notes to
+ * myself and Signal's news are no chat with anyone. A last line that was cut off is left out. */
+export function signal(life: FileLife, content: string): void {
+  const what = 'Signal chats';
+  const people = new Map<string, { name: string; key: string | null; group: boolean }>();
+  const chats = new Map<string, { person: string; rows: Line[] }>();
+  let ours = false;
+  for (const line of content.split('\n')) {
+    if (!line.trim()) continue;
+    let frame: Json;
+    try {
+      frame = dict(JSON.parse(line));
+    } catch {
+      continue;
+    }
+    ours ||= 'backupTimeMs' in frame;
+    if (!ours) break;
+    const [who, chat, item] = [dict(frame.recipient), dict(frame.chat), dict(frame.chatItem)];
+    if (who.id) {
+      const contact = dict(who.contact);
+      if (isDict(who.contact)) people.set(text(who.id), { name: signalName(contact), key: text(contact.aci ?? contact.e164 ?? '') || null, group: false });
+      else if (isDict(who.deletedContact)) people.set(text(who.id), { name: '', key: null, group: false });
+      else if (isDict(who.group)) people.set(text(who.id), { name: squash(text(dict(dict(dict(who.group).snapshot).title).title ?? '')), key: null, group: true });
+    } else if (chat.id) {
+      if (people.has(text(chat.recipientId))) chats.set(text(chat.id), { person: text(chat.recipientId), rows: [] });
+    } else if (item.chatId) {
+      const [into, day, mine] = [chats.get(text(item.chatId)), dayOf(item.dateSent), 'outgoing' in item];
+      if (!into || !day || (!mine && !('incoming' in item)) || !SIGNAL_SAID.some((kind) => kind in item)) continue;
+      const said = dict(dict(item.standardMessage).text).body ?? dict(dict(dict(item.directStoryReplyMessage).textReply).text).body;
+      into.rows.push([clock(item.dateSent), day, mine ? ME : people.get(text(item.authorId))?.name || 'deleted account', chatText(text(said ?? '').replace(/\ufffc/g, '')), null]); // the sign stands for a name
+      life.gives(what, day);
+    }
+  }
+  if (!ours) throw new Error("not Signal's export");
+  const store = copiesOf(life).chats(what, (chat) => toldChat(life, what, chat));
+  for (const { person, rows } of chats.values()) {
+    const { name, key, group } = people.get(person)!;
+    if (!rows.length) continue;
+    rows.sort((a, b) => (a[0] as number) - (b[0] as number));
+    store.add(key, name || null, rows, { kind: group ? 'group' : 'one' });
+  }
+}
+
+const letters = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** What stands under a name in TikTok's file, wherever it is: the parts were moved and renamed over the years ("Chat
+ * History" → "ChatHistory"), and one often stands inside another of the same name. */
+function under(data: unknown, name: string): unknown {
+  let level: unknown[] = [data];
+  for (let depth = 0; depth < 5 && level.length; depth++) {
+    const next: unknown[] = [];
+    for (const part of level.filter(isDict)) {
+      for (const [key, value] of Object.entries(part)) {
+        if (letters(key) !== name) next.push(value);
+        else {
+          const inside = under(value, name);
+          return isDict(inside) ? inside : value;
+        }
+      }
+    }
+    level = next;
+  }
+  return undefined;
+}
+/** The parts of one of TikTok's lines, whether their names begin with a capital or not. */
+const parts = (line: unknown): Record<string, string> => Object.fromEntries(Object.entries(dict(line)).map(([key, value]) => [letters(key), text(value)]));
+const WITH = /^Chat History with (.+?):?$/;
+/** A video passed on, a picture or a GIF: a link in the file, and nobody's words. */
+const TIKTOK_LINK = /https:\/\/www\.tiktokv?\.com\/\S+|\[https?:\/\/[^\]]+\]|^Camera_(?:Image|Video)\/\S*/g;
+
+/** TikTok's copy of me, one file: my chats, what I searched for, my comments, and my videos with words of their own. What I
+ * watched has only links in it. */
+export function tiktok(life: FileLife, data: Json): void {
+  const me = casefold(text(under(under(data, 'profilemap'), 'username') ?? ''));
+  const chats = 'TikTok chats';
+  const store = copiesOf(life).chats(chats, (chat) => one(life, '.json', () => toldChat(life, chats, chat)));
+  const talk = (messages: unknown, other: string | null) => {
+    const rows: Line[] = [];
+    for (const message of list(messages).map(parts)) {
+      const day = dayOf(message.date);
+      if (!day) continue;
+      const mine = me ? casefold(message.from) === me : other !== null && casefold(message.from) !== casefold(other);
+      rows.push([clock(message.date), day, mine ? ME : (other ?? message.from), chatText((message.content ?? '').replace(TIKTOK_LINK, '')), null]);
+      life.gives(chats, day);
+    }
+    rows.sort((a, b) => (a[0] as number) - (b[0] as number));
+    const others = [...new Set(rows.map((row) => row[2]))].filter((who) => who !== ME);
+    if (rows.length && (other || others.length)) store.add(null, other ?? others.slice(0, 3).join(', '), rows, { kind: other ? 'one' : 'group' });
+  };
+  for (const [key, messages] of Object.entries(dict(under(data, 'chathistory')))) if (WITH.test(key)) talk(messages, WITH.exec(key)![1]);
+  for (const messages of Object.values(dict(under(data, 'groupchat')))) talk(messages, null); // the file doesn't say what a group is called
+  const searched = 'searches on TikTok';
+  for (const line of list(under(data, 'searchlist')).map(parts)) {
+    const [day, words] = [dayOf(line.date), squash(line.searchterm ?? '')];
+    if (!day || !words) continue;
+    life.gives(searched, day);
+    if (!copiesOf(life).fresh(searched, `${line.date} ${words}`)) continue;
+    const into = life.at(searched, day);
+    bump(inner(into.searches, day.slice(0, 7)), words.slice(0, 120));
+    bump(into.read, searched);
+    into.hold(searched, day);
+  }
+  const rows = (name: string, said: string, from: unknown): Thing[] =>
+    list(under(from, name)).map(parts).flatMap((line): Thing[] => {
+      const [day, words] = [dayOf(line.date), squash(line[said] ?? '')];
+      return day && words && words !== 'N/A' ? [[`TikTok ${line.date} ${words}`, [day, 'TikTok', words], words, 0]] : [];
+    });
+  commented(life, rows('commentslist', 'comment', data));
+  posted(life, rows('videolist', 'title', under(data, 'post')));
+}
+
 /** A time tracker's CSV (aTimeLogger and similar): Activity type, Duration, From. The totals at the end have no date. */
 export function timeTracker(life: FileLife, content: string): void {
   for (const row of csvRecords(content)) {
@@ -1273,6 +1638,24 @@ export function readTrips(content: string): [string, string, string][] {
 
 // ---------- which files, in which order ----------
 
+/** The name in `read` of lines from a service no reader knows: "lines from Reddit". */
+export const LINES_FROM = 'lines from ';
+
+/** Lines of a service no reader knows, as I said yes to them (anyfile.ts). Another file of the same service repeats some: each counts once. */
+function otherLines(life: FileLife, data: LinesFile): void {
+  const from = cleanName(data.from) || 'another app';
+  const what = `${LINES_FROM}${from}`;
+  const rows = data.lines.flatMap((row): Thing[] => {
+    const [day, said] = [dayOf(text(list(row)[0])), text(list(row)[1]).trim()];
+    return day && said ? [[`${from} ${day} ${said}`, [day, from, said], said, 0]] : [];
+  });
+  for (const [, [day]] of rows) life.gives(what, day);
+  copiesOf(life).things('other', rows, ([day, where, said]) => {
+    add(life.other, day.slice(0, 7), [day, where, said]); // `where`: this is asked once, for the files of every such service
+    bump(life.read, `${LINES_FROM}${where}`);
+  });
+}
+
 /** A file Selfkeeper might read: its path (as in the export, "instagram.zip/your_activity/…/posts_1.json") and its bytes. */
 export type ExportFile = { name: string; read: () => Promise<Uint8Array> | Uint8Array };
 
@@ -1300,12 +1683,12 @@ export function suffixOf(name: string): string {
 /** Files the readers below can use. Everything else in a download (photos, videos, web pages) isn't kept on the phone. */
 export function wanted(name: string): boolean {
   const suffix = suffixOf(name);
-  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix);
+  return ['.txt', '.csv', '.ics', '.json', '.js', '.xml'].includes(suffix) || JOURNAL_PAGE.test(name) || firstName(baseName(name).toLowerCase()) === 'main.jsonl';
 }
 
 /** What Selfkeeper reads as JSON, in the HTML version of a download: Instagram, Facebook, Telegram and Google make that one,
  * for looking at, unless I choose JSON. */
-export const HTML_PAGE = /(?:^|\/)(?:message_\d+|messages\d*|your_posts[^/]*|posts_\d+|stories|post_comments[^/]*|reels_comments|comments|watch-history|search-history|my ?activity)\.html?$/i;
+export const HTML_PAGE = /(?:^|\/)(?:message_\d+|messages\d*|your_posts[^/]*|posts_\d+|stories|post_comments[^/]*|reels_comments|comments|chat_history|watch-history|search-history|my ?activity)\.html?$/i;
 export const HTML = 'pages in HTML (Selfkeeper reads the JSON version of a download)';
 
 /** A file's name without what a browser adds when the folder already has one: "positions (1).csv", "positions-2.csv". */
@@ -1315,13 +1698,14 @@ export function firstName(base: string): string {
 
 /** What all the files say together: selfkeeper.py's read_all, without photos. Files are read in the order given, except
  * the file from my computer: it says what the computer had, so it comes before the downloads that may repeat it. */
-export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null): Promise<FileLife> {
+export async function readFiles(files: ExportFile[], me: string[], towns: Towns, life = new FileLife(me), about: SaidAbout | null = null, leave: Leave | null = null): Promise<FileLife> {
   const first = new Set(files.filter(({ name }) => isLifeFile(baseName(name))));
   for (;;) {
     const work = new FileLife();
     work.me = new Set(life.me);
     work.skipped = new Map(life.skipped);
     work.about = about;
+    work.leave = leave;
     const late = await readAll([...first, ...files.filter((file) => !first.has(file))], work, towns, first.size);
     if (!late) return Object.assign(life, work);
     first.add(late); // it has another name than it was given: read again, with it first
@@ -1331,8 +1715,10 @@ export async function readFiles(files: ExportFile[], me: string[], towns: Towns,
 /** Reads the files into `life`; the first `fromComputer` of them came from my computer. When another one turns out to be
  * such a file, it is given back and what was read so far is worth nothing. */
 async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromComputer: number): Promise<ExportFile | null> {
+  const leave = life.leave;
   const whatsappFiles: [string, string][] = [];
   const threads: [string, Json][] = [];
+  const [snaps, friends]: [[string, Json][], Json[]] = [[], []];
   const copies = copiesOf(life);
   let computer: FileLife | null = null;
   for (let n = 0; n < files.length; n++) {
@@ -1340,6 +1726,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
     if (n === fromComputer && computer) life.overlap = new Overlap(computer);
     life.from = name.split('/')[0];
     copies.nextFile();
+    let known = true;
     const lower = name.toLowerCase();
     const suffix = suffixOf(lower);
     const base = firstName(baseName(lower));
@@ -1364,6 +1751,10 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         linkedinPositions(life, decode(await read()));
       } else if (base === 'tweets.js' || base === 'tweet.js') {
         twitter(life, decode(await read(), true));
+      } else if (JOURNAL_PAGE.test(name)) {
+        journalEntry(life, name, decode(await read(), true));
+      } else if (base === 'main.jsonl') {
+        signal(life, decode(await read(), true));
       } else if (suffix === '.ics') {
         calendarEvents(life, decode(await read(), true));
       } else if (suffix === '.csv') {
@@ -1374,35 +1765,44 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         if (columns.has('activity type') && columns.has('duration') && columns.has('from')) timeTracker(life, content);
         else if (columns.has('mood') && (columns.has('full_date') || columns.has('date'))) moodDiary(life, content);
         else if (columns.has('date') && columns.has('step count')) dailyActivity(life, content);
+        else if (columns.has('letterboxd uri') && columns.has('watched date')) letterboxd(life, content);
+        else if (columns.has('read status') && columns.has('authors')) storygraph(life, content);
+        else known = false;
       } else if (suffix === '.xml') {
         const bytes = await read();
         if (decode(bytes.subarray(0, 2000), true).includes('<smses')) textMessages(life, decode(bytes, true));
         else if (decode(bytes.subarray(0, 4000), true).includes('<HealthData')) appleHealth(life, decode(bytes, true));
+        else known = false;
       } else if (suffix === '.mbox') {
         bump(life.skipped, 'mailboxes (Selfkeeper on a computer reads them)');
       } else if (suffix === '.json') {
         const data: unknown = JSON.parse(decode(await read(), true));
-        if (isDict(data) && data.lifekeeper === 'snapshot') {
+        if (isLinesFile(data)) otherLines(life, data);
+        else if (isDict(data) && data.lifekeeper === 'snapshot') {
           if (n >= fromComputer) return files[n];
-          const snapshot = openSnapshot(data);
+          const snapshot = without(openSnapshot(data), leave);
           snapshot.computer!.file = life.from;
           for (const [what, { first, last }] of snapshot.held) for (const day of [first, last]) life.gives(what, day);
           if (computer) largest(computer, snapshot);
           computer ??= snapshot;
-        } else readJson(life, name, data, threads, towns);
-      }
+        } else if (base === 'chat_history.json' && isDict(data)) snaps.push([name, data]);
+        else if (base === 'friends.json' && isDict(data)) friends.push(data);
+        else known = readJson(life, name, data, threads, towns);
+      } else known = false;
+      if (known) life.taken.add(life.from);
     } catch {
       bump(life.skipped, `unreadable ${suffix || 'files'}`);
     }
   }
   whatsapp(life, whatsappFiles);
   metaThreads(life, threads);
+  snapchat(life, snaps, friends);
   copies.settle();
   if (computer) {
     if (life.overlap) largest(computer, life.overlap.beside);
     addSnapshot(life, computer);
   }
-  life.copies = life.overlap = life.about = null;
+  life.whole();
   life.skipped.delete(SECOND_FILE); // the computer may not have had that file when this phone does
   if (goesOn(life).size) life.skipped.set(SECOND_FILE, goesOn(life).size);
   datedAfterAll(life);
@@ -1455,23 +1855,30 @@ export function messengerEnd({ held, encrypted }: Pick<FileLife, 'held' | 'encry
   return encrypted && daysApart(encrypted, end) <= STILL ? end : encrypted > last ? encrypted : last;
 }
 
-function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): void {
+/** Hands what a .json holds to the reader that knows it. False when none does. */
+function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): boolean {
   const first = Array.isArray(data) && data.length && isDict(data[0]) ? (data[0] as Json) : {};
-  if (isDict(data) && ('photoTakenTime' in data || 'geoData' in data)) return; // a photo's own .json
-  if (isDict(data) && Array.isArray(data.ig_stories)) return instagramStories(life, data.ig_stories);
-  if (isDict(data) && Array.isArray(data.comments_reels_comments)) return instagramComments(life, data.comments_reels_comments);
-  if (isDict(data) && Array.isArray(data.comments_v2)) return facebookComments(life, data.comments_v2);
-  if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) return flo(life, data);
-  if ('string_map_data' in first && 'Comment' in dict(first.string_map_data)) return instagramComments(life, data as unknown[]);
-  if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, slim(data)]);
+  if (isDict(data) && ('photoTakenTime' in data || 'geoData' in data)) return true; // a photo's own .json
+  if (isDict(data) && Array.isArray(data.ig_stories)) instagramStories(life, data.ig_stories);
+  else if (isDict(data) && Array.isArray(data.comments_reels_comments)) instagramComments(life, data.comments_reels_comments);
+  else if (isDict(data) && Array.isArray(data.comments_v2)) facebookComments(life, data.comments_v2);
+  else if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) flo(life, data);
+  else if ('string_map_data' in first && 'Comment' in dict(first.string_map_data)) instagramComments(life, data as unknown[]);
+  else if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, slim(data)]);
   else if (isDict(data) && (isDict(data.chats) || (truthy(data.messages) && 'type' in data))) telegram(life, data);
   else if (isDict(data) && ('timelineObjects' in data || 'semanticSegments' in data)) locationHistory(life, data, towns);
   else if (isDict(data) && 'createdTimestampUsec' in data) keepNote(life, data);
+  else if (isDict(data) && Array.isArray(data.entries) && 'creationDate' in dict(data.entries[0])) dayOne(life, data, towns);
+  else if (isDict(data) && 'date_journal' in data && 'text' in data) journeyEntry(life, data, towns);
+  else if (/(?:^|\/)user_data[^/]*\.json$/i.test(name) && isDict(data)) tiktok(life, data);
   else if ('timestamp' in first && 'data' in first) facebookPosts(life, data as unknown[]);
   else if ('media' in first) instagramPosts(life, data as unknown[]);
   else if ('ms_played' in first || 'msPlayed' in first) spotify(life, data as unknown[]);
   else if ('header' in first && 'time' in first) youtube(life, data as unknown[]);
   else if ('mapping' in first && 'create_time' in first) aiChats(life, data as unknown[]);
+  else if ('chat_messages' in first && 'uuid' in first) claudeChats(life, data as unknown[]);
+  else return false;
+  return true;
 }
 
 /** Python's truthiness, for the values a JSON file holds. */
@@ -1484,6 +1891,13 @@ function truthy(value: unknown): boolean {
 // ---------- keeping it ----------
 
 /** FileLife as plain JSON, keeping every order (Maps become lists of pairs). */
+/** Whether a reader took a file by its name or its columns and found nothing at all in it: a broker's "positions.csv" is no LinkedIn, and a
+ * mood diary with "5/3/2024" isn't Daylio's. Such a file is asked about like any other nobody knows (anyfile.ts). `life`: that file alone. */
+export function saysNothing(life: FileLife): boolean {
+  const all = (one: FileLife) => JSON.stringify({ ...(lifeToJson(one) as object), me: null, skipped: null, read: null }); // it may count a chat it found no message in
+  return all(life) === all(new FileLife());
+}
+
 export function lifeToJson(life: FileLife): unknown {
   const pairs = <T,>(map: Map<string, T>, each: (value: T) => unknown = (v) => v) => [...map].map(([k, v]) => [k, each(v)]);
   const nested = (map: Map<string, Counter>) => pairs(map, (c) => pairs(c));
@@ -1514,12 +1928,14 @@ export function lifeToJson(life: FileLife): unknown {
     sleep: nested(life.sleep),
     steps: nested(life.steps),
     ...(life.did.size ? { did: pairs(life.did) } : {}),
+    ...(life.other.size ? { other: pairs(life.other) } : {}),
     replies: life.replies,
     ...(life.said.length ? { said: life.said } : {}),
     their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
     read: pairs(life.read),
     skipped: pairs(life.skipped),
     located: nested(life.located),
+    ...(life.spots.size ? { spots: nested(life.spots) } : {}),
     told_homes: life.toldHomes,
     told_trips: life.toldTrips,
     photo_months: [...life.photoMonths].map(([month, { photos, places }]) => [month, photos, pairs(places)]),
@@ -1565,6 +1981,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.sleep = counters('sleep');
   life.steps = counters('steps');
   life.did = maps('did');
+  life.other = maps('other');
   // a file made before the day they wrote was kept: which of these came the next day isn't known
   const told = (json as Json).their_days === true;
   life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
@@ -1572,6 +1989,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.read = maps('read');
   life.skipped = maps('skipped');
   life.located = counters('located');
+  life.spots = counters('spots');
   life.toldHomes = (data.told_homes ?? []) as [string, string, string][];
   life.toldTrips = (data.told_trips ?? []) as [string, string, string][];
   life.photoMonths = new Map(
@@ -1606,13 +2024,15 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
   addSnapshot(life, openSnapshot(data));
 }
 
-const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats']);
-const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
-const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located'] as const;
+const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Signal chats', 'Snapchat chats', 'TikTok chats']);
+const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did', 'other'] as const;
+const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each
   notes: 'notes of my own', books: 'books read', calendar: 'calendar events', kept: 'Keep notes', asked: 'AI chats', moods: 'mood diary days',
   stories: 'Instagram stories', comments: 'comments I wrote', periods: 'periods (Flo)', did: 'calls',
 };
+/** Lines of the same kind that count under names of their own: with one of them in, the lines don't say how many each has. */
+const BESIDE: Partial<Record<(typeof LISTS)[number], string[]>> = { asked: ['chats with Claude', 'chats with Gemini'], books: [STORYGRAPH] };
 
 /**
  * Puts into `computer`, the file from my computer, what the downloads on the phone say of the same services and the same
@@ -1654,7 +2074,7 @@ function largest(computer: FileLife, beside: FileLife): void {
       }
     }
     const what = LINES[key];
-    if (what && all.size && computer.read.has(what)) computer.read.set(what, Math.max(computer.read.get(what)!, [...all.values()].reduce((sum, items) => sum + items.length, 0)));
+    if (what && all.size && computer.read.has(what) && !BESIDE[key]?.some((other) => computer.read.has(other))) computer.read.set(what, Math.max(computer.read.get(what)!, [...all.values()].reduce((sum, items) => sum + items.length, 0)));
   }
   if (computer.replies.some((reply) => reply[4] === null)) {
     // an older file from the computer doesn't tell the day they wrote; the same exchange in a download here does

@@ -507,7 +507,7 @@ PLACES_TEXT = """
 Стамбул = Istanbul
 Анкара = Ankara
 Анталья, Анталия = Antalya
-Алания = Alanya
+Аланья, Алания = Alanya
 Бодрум = Bodrum
 Измир = İzmir, Izmir
 Краков = Kraków, Krakow
@@ -767,6 +767,124 @@ PLACES_TEXT = """
 
 PLACES = table(PLACES_TEXT)
 
+# Other names of a town, as people write it: the town list's name first. The Russian ones are above.
+TOWN_NAMES_TEXT = """
+Köln = Cologne, Koeln
+Munich = München, Muenchen
+Nuremberg = Nürnberg
+Hannover = Hanover
+Düsseldorf = Duesseldorf
+Frankfurt am Main = Frankfurt
+Vienna = Wien
+Zürich = Zuerich
+Geneva = Genève, Genf
+Bern = Berne
+Basel = Basle, Bâle
+Luzern = Lucerne
+Prague = Praha
+Warsaw = Warszawa
+Kraków = Cracow
+Gdańsk = Danzig
+Rome = Roma
+Florence = Firenze
+Venice = Venezia
+Milan = Milano
+Naples = Napoli
+Turin = Torino
+Genoa = Genova
+Lisbon = Lisboa
+Porto = Oporto
+Sevilla = Seville
+Zaragoza = Saragossa
+Marseille = Marseilles
+Lyon = Lyons
+Dunkirk = Dunkerque
+Brussels = Bruxelles, Brussel
+Antwerp = Antwerpen, Anvers
+Brugge = Bruges
+Gent = Ghent
+The Hague = Den Haag, Hague
+Copenhagen = København
+Gothenburg = Göteborg
+Athens = Athina, Αθήνα
+Thessaloníki = Salonica, Salonika
+Irákleion = Heraklion, Iraklio
+Belgrade = Beograd, Београд
+Bucharest = București
+Moscow = Moskva, Мск
+Saint Petersburg = Sankt-Peterburg, Leningrad, Petrograd, СПб, Ленинград, Петроград
+Yekaterinburg = Ekaterinburg, Екб
+Nizhniy Novgorod = Nizhni Novgorod
+Kyiv = Kiev, Київ
+Lviv = Lvov, Львів
+Odesa = Odessa, Одеса
+Kharkiv = Kharkov, Харків
+Dnipro = Dnepr, Дніпро
+Astana = Nur-Sultan
+Istanbul = Constantinople
+Marrakesh = Marrakech
+Tangier = Tanger
+Mumbai = Bombay
+Kolkata = Calcutta
+Chennai = Madras
+Bengaluru = Bangalore
+Yangon = Rangoon
+Beijing = Peking
+Ho Chi Minh City = Saigon
+Busan = Pusan
+New York City = New York, NYC, Нью Йорк
+Los Angeles = LA
+San Francisco = SF
+Washington = Washington DC, Washington D.C.
+"""
+
+
+def town_key(name):
+    """A town's name to compare by: no case, accents, dots or hyphens, and "Saint", "St." and "St" as one."""
+    key = re.sub(r"\s+", " ", re.sub(r"[-‐–]", " ", re.sub(r"[.'’]", "", plain(fold(name))))).strip()
+    return re.sub(r"^(?:the|город|г) ", "", re.sub(r"^(?:saint|sankt|sint) ", "st ", key))
+
+
+_same_towns = {}
+
+
+def same_towns(key):
+    """Every name that means the same town, its own among them: "Питер" is Saint Petersburg, "Cologne" is Köln."""
+    if not _same_towns:
+        for left, right in PLACES + table(TOWN_NAMES_TEXT):
+            names = [town_key(name.rstrip("*")) for name in left + right]
+            same = {one for name in names for one in {name} | _same_towns.get(name, set())}
+            for name in same:
+                _same_towns[name] = same
+    return _same_towns.get(key, {key})
+
+
+def town_spellings(typed):
+    """The other names of a town, as they are written: where a town is can be looked up by any of them."""
+    key, out = town_key(typed), []
+    for left, right in PLACES + table(TOWN_NAMES_TEXT):
+        names = [name.rstrip("*") for name in left + right]
+        if any(town_key(name) == key for name in names):
+            out += [name for name in names if name != typed]
+    return out
+
+
+def town_among(typed, known):
+    """The one of `known` that a town I typed is, however I spelled it: "krakow" is Kraków, "Munich, Germany" is Munich."""
+    names = list(known)
+    if typed in names:
+        return typed
+    for said in dict.fromkeys([typed, typed.split(",")[0]]):
+        key = town_key(said)
+        if not key:
+            continue
+        same = same_towns(key)
+        found = next((name for name in names if town_key(name) == key), None) \
+            or (next((name for name in names if town_key(name) in same), None) if len(same) > 1 else None)
+        if found:
+            return found
+    return None
+
 
 def plural(n, one, few, many):
     """The Russian form of a noun for a number: plural(1, "день", "дня", "дней") is "день", 3 is "дня", 5 and 11 are "дней"."""
@@ -936,6 +1054,11 @@ def _family_ru(name):
     return FAMILY_RU.get(low) or next((forms for forms in FAMILY_RU.values() if forms[0] == low), None)
 
 
+def is_family(word):
+    """Whether a word is a family word, in English or Russian: "mom", «бабушка»."""
+    return _family_ru(word) is not None
+
+
 def declines(name):
     """Whether a name can stand in any case of a Russian sentence: a family word, whose cases are known, or a name in
     Latin letters, which has none. «Игорь Петров» can't, so the sentence is turned to need no case."""
@@ -959,23 +1082,68 @@ def place_ru(name):
     return RUSSIAN_PLACE.get(name.casefold(), name)
 
 
+# "in" the places that don't follow the rules of place_in: islands take «на», «Израиль» and «Базель» are masculine,
+# «Афины» are many
+PLACES_IN_TEXT = """
+Багамы: на Багамах; Барбадос: на Барбадосе; Бермуды: на Бермудах; Кипр: на Кипре; Куба: на Кубе; Мальта: на Мальте; Мадагаскар: на Мадагаскаре
+Мальдивы: на Мальдивах; Маврикий: на Маврикии; Сейшелы: на Сейшелах; Филиппины: на Филиппинах; Тайвань: на Тайване; Ямайка: на Ямайке; Гаити: на Гаити
+Фиджи: на Фиджи; Бали: на Бали; Шри-Ланка: на Шри-Ланке; Кюрасао: на Кюрасао; Аруба: на Арубе; Гренада: на Гренаде; Самоа: на Самоа; Палау: на Палау
+Коморы: на Коморах; Тувалу: на Тувалу; Вануату: на Вануату; Кирибати: на Кирибати; Науру: на Науру; Тонга: на Тонга; Доминика: на Доминике; Гуам: на Гуаме
+Сент-Люсия: на Сент-Люсии; Маршалловы Острова: на Маршалловых Островах; Соломоновы Острова: на Соломоновых Островах; Фарерские острова: на Фарерских островах
+Каймановы острова: на Каймановых островах; Крит: на Крите; Родос: на Родосе; Тенерифе: на Тенерифе; Мадейра: на Мадейре; Сицилия: на Сицилии; Сардиния: на Сардинии
+Корсика: на Корсике; Пхукет: на Пхукете; Ибица: на Ибице; Майорка: на Майорке; Камчатка: на Камчатке; Сахалин: на Сахалине; Кавказ: на Кавказе
+Израиль: в Израиле; Базель: в Базеле; Брюссель: в Брюсселе; Ливерпуль: в Ливерпуле; Марсель: в Марселе; Неаполь: в Неаполе; Монреаль: в Монреале
+Ярославль: в Ярославле; Суздаль: в Суздале; Севастополь: в Севастополе; Симферополь: в Симферополе; Гомель: в Гомеле; Шэньчжэнь: в Шэньчжэне; Пномпень: в Пномпене
+Нидерланды: в Нидерландах; Афины: в Афинах; Салоники: в Салониках; Канны: в Каннах; Черновцы: в Черновцах; Сумы: в Сумах; Львов: во Львове
+Антигуа и Барбуда: на Антигуа и Барбуде; Босния и Герцеговина: в Боснии и Герцеговине; Тринидад и Тобаго: на Тринидаде и Тобаго; Сан-Томе и Принсипи: на Сан-Томе и Принсипи
+Сент-Винсент и Гренадины: на Сент-Винсенте и Гренадинах; Сент-Китс и Невис: на Сент-Китсе и Невисе; Гвинея-Бисау: в Гвинее-Бисау
+Мартиника: на Мартинике; Гваделупа: на Гваделупе; Реюньон: на Реюньоне; Шпицберген: на Шпицбергене; Занзибар: на Занзибаре
+Химки: в Химках; Мытищи: в Мытищах; Люберцы: в Люберцах; Черкассы: в Черкассах; Орёл: в Орле; Орел: в Орле; Елец: в Ельце
+Папуа Новая Гвинея: в Папуа Новой Гвинее; Никарагуа: в Никарагуа; Аланья: в Аланье; Ростов-на-Дону: в Ростове-на-Дону; Набережные Челны: в Набережных Челнах
+"""
+PLACES_IN = dict(one.strip().split(": ") for one in re.split(r"[;\n]", PLACES_IN_TEXT) if one.strip())
+
+
+def _word_in(word):
+    """One word of a place's name as it stands after "in": «Нижний» → «Нижнем», «Аравия» → «Аравии», «Йорк» → «Йорке»."""
+    if word.isupper():
+        return word  # США, ЮАР
+    if re.search(r"[шжчщ]ий$|ний$", word):
+        return word[:-2] + "ем"
+    if re.search(r"[кгх]ий$|ый$", word):
+        return word[:-2] + "ом"
+    if word.endswith("ая"):
+        return word[:-2] + "ой"
+    if word.endswith(("ые", "ие")):
+        return word[:-1] + "х"
+    if word.endswith(("ия", "ь")):
+        return word[:-1] + "и"
+    if word.endswith(("а", "я", "й")):
+        return word[:-1] + "е"
+    if word.endswith("ец"):
+        return word[:-2] + "це"
+    return word if word[-1].lower() in VOWELS else word + "е"  # Токио, Сочи: the same in every case
+
+
 def place_in(name):
-    """"in" a place in Russian, for a name of one word: "Japan" → "в Японии", "Lisbon" → "в Лиссабоне", "Tokyo" → "в
-    Токио". None when the name is longer or the place table doesn't have it."""
-    said = RUSSIAN_PLACE.get(name.casefold())
-    if not said or " " in said or "-" in said:
+    """"in" a place in Russian: "Japan" → "в Японии", "Lisbon" → "в Лиссабоне", "Tokyo" → "в Токио", "France" → "во Франции",
+    "Saint Petersburg" → "в Санкт-Петербурге", "Bali" → "на Бали". None when the place table doesn't have it and it isn't
+    written in Russian."""
+    said = RUSSIAN_PLACE.get(name.casefold()) or (name if re.fullmatch(r"[А-ЯЁ][а-яё]+(?:[ -][А-Яа-яЁё]+){0,2}", name) else None)
+    if not said:
         return None
-    if said.endswith("ия"):
-        return f"в {said[:-1]}и"
-    if said.endswith(("а", "я")):
-        return f"в {said[:-1]}е"
-    if said.endswith("ь"):
-        return f"в {said[:-1]}и"
-    if said.endswith("й"):
-        return f"в {said[:-1]}е"
-    if said[-1] in VOWELS:
-        return f"в {said}"  # Токио, Сочи: the same in every case
-    return f"в {said}е"
+    if said in PLACES_IN:
+        return PLACES_IN[said]
+    if " " in said:
+        *before, last = said.split(" ")
+        if not all(re.search(r"(?:ая|[иы]й|[иы]е)$", word) for word in before):
+            return None  # «Горки Ленинские»: which word changes, and how, isn't told by the ending
+        many = before[-1].endswith(("ые", "ие")) and last.endswith(("ы", "и"))  # «Великие Луки»
+        inside = " ".join([*map(_word_in, before), last[:-1] + "ах" if many else _word_in(last)])
+    else:
+        start, dash, last = said.rpartition("-")  # of «Нью-Йорк» only the end changes
+        inside = start + dash + _word_in(last)
+    return ("во " if re.match(r"[ВФ][^аеёиоуыэюя]", said) else "в ") + inside
 
 
 # Common words of everyday questions. A typo is read as another word only when it is none of these, so "what was I

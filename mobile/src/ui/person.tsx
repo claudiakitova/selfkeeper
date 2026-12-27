@@ -1,13 +1,14 @@
 // The parts of People and a person's page: headings a screen reader knows are headings, our messages by year as bars,
 // our busiest months (each opens on a tap), and my last answers to them with the message each answered.
 
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { count, monthTitle, thousands, when } from '../core/dates.ts';
 import { answeredLine } from '../core/person.ts';
 import type { Pair } from '../core/twin.ts';
 import { goTo } from './go';
 import { Group, Heading, Row, T, Title } from './kit';
+import { Text } from './text';
 import { type, useColors } from './theme';
 
 /**

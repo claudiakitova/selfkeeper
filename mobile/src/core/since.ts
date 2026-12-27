@@ -16,6 +16,8 @@ import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
 import { firstOf } from './names.ts';
 import { namesIt } from './jobday.ts';
 import { phrase, type LeadLife, type Reply } from './lead.ts';
+import { asksEnding, iDid, NOT_DONE } from './mydoing.ts';
+import { doingAsked, doneLines } from './oncemore.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -263,12 +265,18 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   // a hard word in a line of mine from those weeks keeps that line back, not the job
   const work = jobs(life).flatMap((job) => { const all = job.lines.filter(open); return all.length ? [{ ...job, lines: all }] : []; });
   const title = /(?<!\p{L})(?:been|was|as|am) (?:an? )?((?:\p{L}+ )?\p{L}+)$/u.exec(`${kind === 'span' ? 'was ' : ''}${about}`)?.[1];
+  // "since I quit coffee": my own line with every word of it says so, and no job I left does. I asked for it, so it may be told
+  if (kind === 'since' && AT_WORK.test(about) && !working_(about)) {
+    const all = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) || AT_WORK.test(stem));
+    const said = all.length > 1 ? life.found.filter((entry) => wrote(entry) && entry.day.length >= 7 && entry.day <= life.today).filter(({ text }) => all.every((stem) => words(text.split(': ')[0]).includes(stem)) && iDid(text)) : [];
+    if (said.length) return line(said.sort((a, b) => (day1(a.day) < day1(b.day) ? 1 : -1))[0]);
+  }
   // "the bookshop" is the job whose first day my own line tells: "Started at the bookshop"
   const itsWords = AT_WORK.test(about) ? [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !OF_WORK.has(stem)) : [];
   const company = work.find(({ at }) => at !== undefined && namesIt(about, at))
-    ?? (itsWords.length > 0 && itsWords.length < 4 ? work.find(({ at, lines: all }) => at !== undefined && itsWords.every((stem) => all.some(({ text }) => words(text).includes(stem)))) : undefined)
+    ?? (itsWords.length > 0 && itsWords.length < 4 ? work.find(({ at, lines: all }) => at !== undefined && itsWords.every((stem) => all.some(({ text }) => words(text.split(/[.!?:]\s/u)[0]).includes(stem)))) : undefined)
     ?? (kind === 'span' && title ? work.find(({ lines: all }) => all.some((entry) => entry.kind === 'LinkedIn' && words(title).length > 0 && words(title).every((stem) => words(entry.text.replace(/ at .+$/u, '')).includes(stem)))) : undefined);
-  const working = /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
+  const working = working_(about);
   if (company?.at) {
     // LinkedIn writes a line for each title: the newest "Left" is the one, and one from the month the newest title began is the older title's
     const again = work.some((one) => one !== company && one.at === company.at);
@@ -317,6 +325,10 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (pet && pet.lines.every(open)) return { day: pet.day, line: pet.lines[0] };
   if (who !== null && MET.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && !GOES_ON.test(about)) return null; // "How long have I waited?"
+  // "since I last ate sushi": the newest line that says I did, and never "Didn't eat sushi, sold out"
+  const again = kind === 'since' ? LAST_DID.exec(about)?.groups : undefined;
+  const doing = again ? doingAsked(again.ru ? `когда я последний раз ${again.ru}` : `when did i last ${again.en}`) : null;
+  if (doing) return line(doneLines(doing, mine, life.today)[0]);
   const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !(whole && GETS.test(stem)));
   if (!stems.length || stems.length > 4) return null;
   // a pet or a friend typed in Russian is in my notes in English: «у меня Пиксель»
@@ -327,7 +339,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   };
   // "since Leo", "between Lisbon and Anna": the day we met, and no line that only has the name in it
   if (kind === 'since' && who !== null && stems.every((stem) => sameName(who, stem))) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
-  const all = mine.filter(({ text }) => has(text));
+  const all = mine.filter(({ text }) => has(text) && (!asksEnding(about) || iDid(text)));
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
   // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
   const got = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/[:.!]\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
@@ -339,15 +351,17 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (kind !== 'since') return null;
   // between two things a line stands for one of them only when no other line has its words
   if (asked.until && all.length !== 1) return null;
-  const sorted = [...all].sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
+  const sorted = all.filter(({ text }) => !/^(?:i|we|я|мы) /u.test(about) || !NOT_DONE.test(text)).sort((a, b) => (day1(a.day) < day1(b.day) ? -1 : 1));
   return line(/(?<!\p{L})(?:first|перв\p{L}*)(?!\p{L})/u.test(about) ? sorted[0] : sorted[sorted.length - 1]);
 }
 
+const working_ = (about: string) => /(?<!\p{L})(?:work\p{L}*|job|position|role|employ\p{L}*|работ\p{L}*|проработ\p{L}*|должност\p{L}*)(?!\p{L})/u.test(about);
 const GOT = /^\W*(?:(?:i|we|today|finally|just|я|мы|сегодня|наконец) )*(?:started|began|adopted|got|bought|rented|brought|joined|took up|signed up|picked up|завел\p{L}*|завёл|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}* на)(?!\p{L})/iu;
 /** What I rented I got, but that doesn't say that I bought it, or began to play it. */
 const RENTED = /(?<!\p{L})rented(?!\p{L})/iu;
 const BUYS = /(?<!\p{L})(?:bought|buy|buying|purchased|own|owned|started|start|began|took up|learning|playing|купил\p{L}*|покупал\p{L}*|начал\p{L}*|играю)(?!\p{L})/u;
 const GETS = /(?<!\p{L})(?:got|get|getting|adopted|bought|started|began|joined|took up|signed up|picked up|brought|завел\p{L}*|взял\p{L}*|купил\p{L}*|начал\p{L}*|пошл\p{L}*|появил\p{L}*)(?!\p{L})/u;
+const LAST_DID = /^(?:the last time (?:that )?(?:i|we)|(?:i|we) (?:have |had )?last) (?<en>.+)$|^(?:я |мы )?(?:в )?последний раз (?:я |мы )?(?<ru>.+)$/u;
 const FIRST_TIME = /(?<!\p{L})(?:first|перв\p{L}*|впервые)(?!\p{L})/u;
 /** What goes on: "i had pixel", "i been doing pottery", «у меня Pixel», «я учу испанский». */
 const GOES_ON = /(?<!\p{L})(?:had|been|owned|kept|played|studied|learned|learnt|practi[cs]ed|taken|done|used|collected|painted|danced|attended|volunteered|taught|trained|blogged|у меня|у нас|с нами|занима\p{L}*|хожу|учу|учусь|играю|веду|рисую|бегаю|танцую|пою|преподаю|собираю|вожу|пишу)(?!\p{L})/u;

@@ -519,7 +519,7 @@ type Holds = { day: string; view: DayView; people: string[]; entries: Entry[] };
 function holding(life: LeadLife, days: string[], hidden: ((entry: Entry) => boolean) | null, out: ((name: string) => boolean) | null = null): Map<string, Holds> {
   const wanted = new Map(days.map((day) => [day, { entries: [] as Entry[], people: new Map<string, number>() }]));
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || entry.kind === 'person' || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
+    if (entry.day.length !== 10 || entry.kind === 'person' || entry.timeless || (entry.plan && entry.day === life.today)) continue; // a plan for today has not happened
     const at_ = wanted.get(entry.day) ?? (entry.wrote ? wanted.get(entry.wrote) : undefined);
     if (at_ && !hidden?.(entry) && !(out && entry.kind === 'chat' && out(chatOf(entry) ?? ''))) at_.entries.push(entry);
   }
@@ -760,7 +760,7 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
   const byMonth = (reply: Reply): Reply => (counts && reply.kind === 'answer' ? countedByMonth(reply, (held[held.length - 1]?.day ?? days[0]).slice(0, 7), null, life, russian) : reply);
   if (!one && closed()) return { kind: 'answer', say: russian ? `Этот день ${inCareToo(true)}` : `${when(days[0])} ${inCareToo(false)}`, from: 'data', lines: [], rest: [], sure: true, day: days[0] };
   if (asked.loose && !held.length) return null;
-  if (asked.week) return byMonth(weekTold(held, asked.week, asks, days, life, russian, asked.loose === 'month' ? days[0].slice(0, 7) : null));
+  if (asked.week) return byMonth(weekTold(held, asked.week, asks, days, life, russian, asked.loose === 'month' ? days[0].slice(0, 7) : null, hidden));
   if (!one) return nothingFrom(days[0], life, russian, spanOf(asked));
   // a weekend is told day by day, each that has what is asked
   const having = held.filter((each) => has(each, asks));
@@ -1098,6 +1098,13 @@ function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): R
   const days = Array.from({ length: 30 }, (_, i) => addDays(first, i)).filter(within);
   const held = holding(life, days, careHidden(marks, '', life.today), out);
   const whole = held.size ? asOne(days.flatMap((day) => held.get(day) ?? [])) : null;
+  // my copies end a few weeks ago: the last 30 days they have, with their dates, and not what I ticked off since
+  if (!marked && !now.length) {
+    const kept = [...all.flatMap((month) => month.moods.map(([day]) => day)), ...(['steps', 'sleep'] as const).flatMap((kind) => all.flatMap((month) => [...month[kind].keys()]))];
+    const last = kept.reduce((latest, day) => (day <= life.today && day > latest ? day : latest), '');
+    const then_ = last && last < first && last >= addDays(life.today, -120) ? howIAm(said, { ...life, today: last }, marks, russian) : null;
+    if (then_?.kind === 'answer' && then_.from === 'counted') return { ...then_, say: then_.say.replace(/^In the last 30 days/u, `From ${last.endsWith('-30') ? when(addDays(last, -29)).replace(/, \d{4}$/u, '') : when(addDays(last, -29))} to ${last.endsWith('-30') ? `30, ${last.slice(0, 4)}` : when(last)}`).replace(/^За последние 30 дней/u, `С ${dateSaid(addDays(last, -29), true)} по ${dateSaid(last, true)}`) };
+  }
   if (!whole && !marked && !now.length) return nothingFrom(life.today, life, russian, { en: 'the last 30 days', ru: 'последние 30 дней' });
   const people = whole?.people.length ? peopleSaid(life, whole.people, russian) : '';
   if (!marked && !now.length) return { ...weekTold(days.flatMap((day) => held.get(day) ?? []), { start: { en: 'In the last 30 days', ru: 'За последние 30 дней' }, from: { en: 'the last 30 days', ru: 'последние 30 дней' } }, 'do', days, life, russian) };
@@ -1115,7 +1122,7 @@ function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): R
 
 /** A week, a month or some days as one time: where I was, whom I wrote with on the most days, how many photos, and my own words that say the
  * most. A whole month has its page, and my home when no photo says where I was. */
-function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null): Reply {
+function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, asks: Asks, days: string[], life: LeadLife, russian: boolean, month: string | null = null, hidden: ((entry: Entry) => boolean) | null = null): Reply {
   if (!held.length) return nothingFrom(days[days.length - 1], life, russian, from);
   const whole = asOne(held);
   const people = whole.people.length ? peopleSaid(life, whole.people, russian) : '';
@@ -1125,10 +1132,13 @@ function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, ask
   const none = what || post ? null : noneOf(asks, from, life.homes?.get(days[days.length - 1].slice(0, 7)), russian);
   // where I was: what else the week had is no answer to that
   const all = post || (none && asks === 'where') ? '' : what || heldSaid(whole, life, russian, month ? life.homes?.get(month) : undefined);
-  const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? tells(whole) ?? (all ? null : whole.entries[0]) : null);
+  // a note of mine that is dated only by the month says more of it than a post from one of its days
+  const best = tells(whole);
+  const ofMonth = month && !/^my /u.test(best?.kind ?? '') ? life.found.find((entry) => entry.kind === 'my note' && entry.day === month && !hidden?.(entry)) : undefined;
+  const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? ofMonth ?? best ?? (all ? null : whole.entries[0]) : null);
   // the dates aren't said twice
   const then = !none ? start : /^\p{Lu}/u.test(from.en) ? { en: 'In those days', ru: 'В те дни' } : null;
-  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(phrase(line, russian))].filter(Boolean).join(' ');
+  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(upper(phrase(line, russian)))].filter(Boolean).join(' ');
   const lines = linesOf(whole, line ?? null);
   return { kind: 'answer', say: say || (russian ? `За ${from.ru} здесь есть только страницы дней.` : `The days of ${from.en} have their own pages here.`), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(month ? { see: month } : say ? {} : { day: whole.day }) };
 }
@@ -1242,7 +1252,7 @@ function withPerson(who: string, question: string, { groups, every, name, weeken
   const by = new Map<string, Entry[]>();
   const around: Entry[] = [];
   for (const entry of life.found) {
-    if (entry.day.length !== 10 || hidden?.(entry)) continue;
+    if (entry.day.length !== 10 || entry.timeless || hidden?.(entry)) continue;
     const day = wanted.has(entry.day) ? entry.day : entry.wrote && wanted.has(entry.wrote) ? entry.wrote : null;
     if (day) by.set(day, [...(by.get(day) ?? []), entry]);
     else if (near && Math.abs(dayNumber(entry.day) - dayNumber(near)) <= NEAR) around.push(entry);
@@ -1296,8 +1306,8 @@ export const saysDay = (say: string, day: string) => say.includes(when(day)) || 
 // ---------- a day still to come ----------
 
 const REMIND = /^\W*(?:(?:please|hey|ok) )*(?:(?:(?:can|could|will|would) you )?(?:please )?remind me (?:to|tomorrow|today|tonight|on|in|next|this|(about|that))\b|(?:set|make|create|add) (?:me )?a reminder\b)|^[^а-яё]*напомни(?:те)?(?: мне)?(?: (?:пожалуйста|завтра|сегодня|в [а-яё]+|через [а-яё]+))* [а-яё]+(?:ть|ться|ти|чь)(?![а-яё])/u;
-/** "Remind me to call Mom tomorrow": nothing here can ring, but a note with that day on it is on Today when the day is near. */
-export function reminder(question: string, today: string): Reply | null {
+/** "Remind me to call Mom tomorrow": a note with that day on it is on Today when the day is near, and an iPhone can say it (remind.ts). */
+export function reminder(question: string, today: string, android = false): Reply | null {
   const said = plainly(question);
   const found = REMIND.exec(said);
   if (!found) return null;
@@ -1310,10 +1320,15 @@ export function reminder(question: string, today: string): Reply | null {
   const what = squash(question.replace(/^.*?\b(?:remind me|reminder)(?: (?:to|about|that))?|^.*?напомни(?:те)?(?: мне)?/iu, ' ')
     .replace(/\b(?:tomorrow|today|tonight|(?:on|this|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:this|next) week(?:end)?|on (?:\w+ \d{1,2}(?:st|nd|rd|th)?|\d{1,2} \w+))(?!\w)|(?<![а-яё])(?:завтра|сегодня|послезавтра|пожалуйста|в (?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)|\d{1,2} [а-яё]+я)(?![а-яё])/giu, ' '))
     .replace(/^\s*(?:to|about|that)\s+/u, '').replace(/[\s.!?,]+$/u, '').trim();
+  const [near, nearRu] = close ? ['', ''] : [' when that day is near', ', когда этот день близко'];
+  const [then, thenRu] = android
+    ? [`Selfkeeper sends no reminders on Android yet, but it will be on Today${near}.`, `Напоминаний на Android Selfkeeper пока не присылает, но запись будет на экране «Сегодня»${nearRu}.`]
+    // a day that is today has its hour over, or nearly
+    : day === today ? ['It will be on Today.', 'Запись будет на экране «Сегодня».']
+      : [`Under it I choose when my phone reminds me, and it will be on Today${near}.`, `Под записью я выберу, когда телефон напомнит, и она будет на экране «Сегодня»${nearRu}.`];
   return {
     kind: 'answer', from: 'app', lines: [], rest: [], sure: true, plan: day ?? addDays(today, 1), ...(what ? { planned: upper(what) } : {}),
-    say: russian ? `Это можно записать ${called ? `на ${called}` : 'с датой'}. Напоминаний Selfkeeper не присылает, но запись будет на экране «Сегодня»${close ? '' : ', когда этот день близко'}.`
-      : `I can write it down ${called ? `for ${called}` : 'with a date'}. Selfkeeper sends no reminders, but it will be on Today${close ? '' : ' when that day is near'}.`,
+    say: russian ? `Это можно записать ${called ? `на ${called}` : 'с датой'}. ${thenRu}` : `I can write it down ${called ? `for ${called}` : 'with a date'}. ${then}`,
   };
 }
 

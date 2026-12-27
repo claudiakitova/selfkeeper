@@ -48,6 +48,10 @@ const SAID: [Kind, RegExp][] = [
   ['show', new RegExp(`^what did i watch (?:on netflix )?(?:(?<last>last|most recently)|(?<first>first))${TIME}$`, 'u')],
   ['post', new RegExp(`^what did i post (?:(?<last>last|most recently)|(?<first>first))${TIME}$`, 'u')],
   ['photo', new RegExp(`^when (?:did i (?:last take|take (?:my|the) (?<last>${LAST})) (?:a )?(?:photo|picture)?|was (?:my|the) ${LAST} (?:photo|picture)(?: taken)?)$`, 'u')],
+  // "When did I last write in my diary?", "When was the last time I read a book?"
+  ...([['diary', 'write (?:anything |something )?in (?:my |the )?(?:diary|journal)', 'wrote (?:anything |something )?in (?:my |the )?(?:diary|journal)'], ['note', '(?:write|make|take) a note', '(?:wrote|made|took) a note'], ['post', '(?:post|(?:write|make|share) a post)(?: anything| something)?', '(?:posted|(?:wrote|made|shared) a post)(?: anything| something)?'],
+    ['book', '(?:read|finish) (?:a|any) (?:book|novel)', '(?:read|finished) (?:a|any) (?:book|novel)'], ['show', '(?:watch|see) (?:a|any) (?:film|movie|show|series)', '(?:watched|saw) (?:a|any) (?:film|movie|show|series)'], ['photo', 'take (?:a|any) (?:photo|picture|pic)', 'took (?:a|any) (?:photo|picture|pic)']] as [Kind, string, string][])
+    .map(([kind, now, then]): [Kind, RegExp] => [kind, new RegExp(`^when (?:did i (?<last>last) ${now}|was the (?<last2>last) time (?:that )?i ${then})$`, 'u')]),
 ];
 
 const LAST_RU = 'последн(?:яя|юю|ей|ий|им|ее|его|ие|их)';
@@ -74,6 +78,9 @@ const patternsRu = THINGS_RU.map(([kind, thing, did]) => [kind, [
 ]] as const);
 const SAID_RU: [Kind, RegExp][] = ([['book', '(?:про)?читал[аи]?|прочл[аи]|прочел'], ['show', '(?:по)?смотрел[аи]?'], ['post', '(?:за)?постил[аи]?|выложил[аи]?|опубликовал[аи]?'], ['search', '(?:по)?искал[аи]?|(?:по)?гуглил[аи]?']] as [Kind, string][])
   .map(([kind, did]) => [kind, new RegExp(`^что я (?:(?:(?<last>последн(?:им|ее)|(?:в )?последний раз)|(?<first>перв(?:ым|ое)|(?:в )?первый раз|впервые)) (?:${did})|(?:${did}) (?:(?<last2>последн(?:им|ее)|(?:в )?последний раз)|(?<first2>перв(?:ым|ое)|(?:в )?первый раз|впервые)))${TIME_RU}$`, 'u')]);
+/** «Когда я последний раз писала в дневник?», «Когда я последний раз читала книгу?» */
+SAID_RU.push(...([['diary', 'писал[аи]? (?:что-нибудь |что-то )?в дневник\\p{L}?'], ['note', 'писал[аи]? заметк\\p{L}+|делал[аи]? заметк\\p{L}+'], ['post', '(?:постил[аи]?|выкладывал[аи]?|писал[аи]? пост)(?: что-нибудь| что-то)?'], ['book', '(?:про)?читал[аи]? (?:книг\\p{L}+|роман)'], ['show', '(?:по)?смотрел[аи]? (?:фильм|кино|сериал)'], ['photo', '(?:(?:с?делал|снимал)[аи]? (?:фото\\p{L}*|фотк\\p{L}+|снимок|снимки)|фотографировал[аи]?)']] as [Kind, string][])
+  .map(([kind, did]): [Kind, RegExp] => [kind, new RegExp(`^когда (?:я )?(?<last>(?:в )?последний раз) (?:я )?(?:${did})$`, 'u')]));
 
 /** "five" and «пять» as 5; "few" as 3. */
 function howMany(word: string): number {

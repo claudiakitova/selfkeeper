@@ -6,7 +6,7 @@ import { inRussian, stem } from './ask.ts';
 import { kinOf, rolesAsked, whoIsMeant } from './kin.ts';
 import type { Person } from './life.ts';
 import { saidUnder, type Mine } from './mine.ts';
-import { alsoCalled } from './people.ts';
+import { alsoCalled, oldNames } from './people.ts';
 import { firstOf, wordOf } from './names.ts';
 import { joins } from './same.ts';
 import { casefold } from './text.ts';
@@ -26,16 +26,18 @@ const base = (word: string) => stem(ru.fold(casefold(word)));
 const isCapital = (word: string) => /^\p{Lu}/u.test(word);
 
 /** The name to put in a question instead of another one, in the question's own letters: a Russian question gets «Виктор
- * Новак» or «дедушка», which Ask finds as Viktor Novak and Grandpa and still reads as Russian. */
+ * Новак» or «дедушка», which Ask finds as Viktor Novak and Grandpa and still reads as Russian. And an English one gets "Ilya
+ * Berezkin" and "Mama" for «Илья Берёзкин» and «Мама» of my contacts: with one Russian word in it, it read as Russian and found nothing. */
 function inLettersOf(russian: boolean, name: string): string {
+  const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+  if (!russian && ru.isCyrillic(name)) return name.split(' ').map((word) => capital(ru.latin(ru.fold(casefold(word))))).join(' ');
   if (!russian || ru.isCyrillic(name)) return name;
   const family = ru.personRu(name, 0);
   if (family !== name) return family;
-  return name.split(' ').map((word) => {
-    const cyrillic = ru.cyrillic(casefold(word));
-    return cyrillic.charAt(0).toUpperCase() + cyrillic.slice(1);
-  }).join(' ');
+  return name.split(' ').map((word) => capital(ru.cyrillic(casefold(word)))).join(' ');
 }
+
+const WHAT_NAME = /^[^\p{L}]*(?:(?:как\s+(?:зовут|звали)|what(?:['’]?s|\s+is|\s+was)\s+the\s+name\s+of)\s+(\S+(?:\s+\S+){0,2}?)|what(?:['’]?s|\s+is|\s+was)\s+(my\s+\S+(?:\s+\S+)?)['’]s\s+name)[\s?.!]*$/iu;
 
 /**
  * The question with the names I call people by put as my chats have them, so every rule of Ask finds the person: "when
@@ -43,8 +45,18 @@ function inLettersOf(russian: boolean, name: string): string {
  * way. An everyday word or a month that is also such a name counts only with a capital letter.
  */
 export function asMeant(question: string, people: readonly Someone[], mine: Mine): string {
+  // "What is my husband's name?", «Как зовут моего мужа?» ask who he is
+  const named = WHAT_NAME.exec(question);
+  const roles = named ? rolesAsked(named[1] ?? named[2], mine) : [];
+  if (roles.length === 1) {
+    const here = roles[0].names.filter((name) => people.some((person) => person.name === name && !person.group));
+    if (here.length === 1) return inRussian(question) ? `Кто ${inLettersOf(true, here[0])}?` : `Who is ${inLettersOf(false, here[0])}?`;
+  }
   const others = new Map<string, string>(); // another name → the name in my chats
-  for (const [other, name] of joins(mine)) others.set(other, name);
+  const joined = joins(mine);
+  for (const [other, name] of joined) others.set(other, name);
+  // "Anna", after I changed Anna Berg to Annie: my chats and I may still say it, and nobody else is called so
+  for (const name of new Set(joined.values())) for (const old of oldNames(mine, { name, group: false }, people)) if (!others.has(old) && !people.some((person) => person.name === old)) others.set(old, name);
   for (const [id] of saidUnder(mine, 'person:')) {
     if (!id.endsWith(':names')) continue;
     const name = id.slice(0, -':names'.length);

@@ -29,7 +29,6 @@ import { NoteLine } from '../../../../ui/parts';
 import { useChapterKeys, useStory } from '../../../../ui/story/book';
 import { More } from '../../../../ui/story/more';
 import { OwnRow } from '../../../../ui/story/own';
-import { TellIt } from '../../../../ui/story/remember';
 import { CareGate, CareMark } from '../../../../ui/story/care';
 import { BigPicture, Head, PictureRow, RowCard, Section, SectionLabel, StepLinks, TripRows } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
@@ -155,7 +154,6 @@ export default function Year() {
             <T kind="small" soft>
               Nothing in my own words for {year.year} yet.
             </T>
-            <TellIt />
           </>
         ) : null}
         <Button

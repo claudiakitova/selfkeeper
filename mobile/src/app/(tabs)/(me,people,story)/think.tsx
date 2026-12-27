@@ -17,6 +17,7 @@ import { inCare } from '../../../core/chapters.ts';
 import { records } from '../../../core/ask.ts';
 import { when } from '../../../core/dates.ts';
 import { mineKey } from '../../../core/mine.ts';
+import { markOf } from '../../../core/markof.ts';
 import { mattering, notThisQuoteKey, outsideCare, quotesOut, thinking, withoutOut, type Choice, type Mind, type Quote } from '../../../core/think.ts';
 import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, IconTile, Row, Screen, T, type IconName } from '../../../ui/kit';
@@ -71,8 +72,9 @@ export default function Think() {
     return () => clearTimeout(later);
   }, [life, files, notes, source, changePrefs]);
   const all = life ? read.get(life) : undefined;
-  const mind = useMemo(() => (all ? withoutOut(outsideCare(all, (day) => inCare(mine, day)), mine) : undefined), [all, mine]);
-  const out = useMemo(() => quotesOut(mine), [mine]);
+  const calm = useMemo(() => (all ? outsideCare(all, (day) => inCare(mine, day)) : undefined), [all, mine]);
+  const mind = useMemo(() => (calm ? withoutOut(calm, mine) : undefined), [calm, mine]);
+  const out = useMemo(() => quotesOut(mine, calm), [mine, calm]);
   const values = useMemo(() => (mind ? mattering(mind) : []), [mind]);
   const offer = useMemo(() => (mind ? mattersOffer(mind.values, mine) : null), [mind, mine]);
   if (!life) return <Loading />;
@@ -155,7 +157,7 @@ function OfferLine({ text, source }: { text: string; source: string }) {
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Button title="Add it" kind="outline" onPress={() => setMine(mineKey.about('matters'), text)} />
-        <Button title="No, leave it here" kind="outline" onPress={() => setMine(notThisLineKey, text)} />
+        <Button title="No, leave it here" kind="outline" onPress={() => setMine(notThisLineKey, markOf(text))} />
       </View>
     </Card>
   );
@@ -170,7 +172,7 @@ function TakeOut({ quote }: { quote: Quote }) {
       accessibilityRole="button"
       accessibilityLabel={`Take this line out of How I think: ${quote.text}`}
       onPress={() => {
-        setMine(notThisQuoteKey(quote), quote.text);
+        setMine(notThisQuoteKey(quote), 'yes');
         AccessibilityInfo.announceForAccessibility('Taken out. It is at the end of this page, to bring back.');
       }}
       style={({ pressed }) => [styles.out, { opacity: pressed ? 0.5 : 1 }]}

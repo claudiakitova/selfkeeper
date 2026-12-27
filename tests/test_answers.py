@@ -131,6 +131,16 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.summary(born, "where was I born", TODAY)["text"], "I was born in Brno in 1990.")
         self.assertEqual(ask.summary(born, "где я родилась", TODAY)["text"], "Место рождения: Brno, 1990.")
 
+    def test_i_live_with_nobody_after_an_end(self):
+        """The day we moved in together answers no question after a later line says they died, or that we parted."""
+        for text in ("Leo died", "Broke up with Leo", "Leo moved out", "Leo's funeral"):
+            later = self.found + [{"day": "2025-08-20", "kind": "my note", "text": text}]
+            said = ask.summary(later, "when did I last see Leo", TODAY)
+            self.assertNotIn("I live with", said["text"] if said else "", text)
+            self.assertNotIn("Moved in", " ".join(record["text"] for record in (said or {}).get("records", [])), text)
+        still = self.found + [{"day": "2025-08-20", "kind": "my note", "text": "Dinner with Leo"}]
+        self.assertTrue(ask.summary(still, "when did I last see Leo", TODAY)["text"].startswith("I live with Leo Hart"))
+
     def test_a_whole_time(self):
         """What a year, a season or a month was like: where I lived, my trips and whom I wrote with most, with my own lines
         from then first behind it. A day, a holiday, a trip or a person is another question."""
@@ -811,6 +821,11 @@ class Answers(unittest.TestCase):
         self.assertEqual(ask.corrected(self.found, "how many calendar events in 2021", TODAY)[1], [])
         self.assertEqual(ask.corrected(self.found, "what did grandma say", TODAY)[1], [])  # not "grandpa"
         self.assertEqual(ask.corrected(self.found, "did i ever go to brazil", TODAY)[1], [])  # nothing is one letter away
+        # a name nobody here has yet is a name, not Malta or Romania misspelled
+        for question in ("When is Marta's birthday?", "when did I meet Marta?", "photos with Milana", "Who is Romana?", "marta birthday", "когда день рождения Марты", "Кто такая Милана?"):
+            self.assertEqual(ask.corrected(self.found, question, TODAY)[1], [], question)
+        self.assertEqual(ask.corrected(self.found, "When did I go to Matla?", TODAY)[1], [("matla", "malta")])
+        self.assertEqual(ask.corrected(self.found, "trip to Romana", TODAY)[1], [("romana", "romania")])
         for question in ("I cheered when Leo sang", "is Leo alive", "это было с дедом", "он такой", "мне нужна мама", "где я рос"):
             self.assertEqual(ask.corrected(self.found, question, TODAY), (question, []), question)
 
@@ -827,6 +842,62 @@ class Answers(unittest.TestCase):
             self.assertEqual(who(f"{name}'s birthday"), name)
         for text in ("Anna's mom's birthday", "My best friend's birthday", "The old cat's birthday", "First day of Leo's birthday"):
             self.assertIsNone(who(text), text)
+
+    def test_a_calendar_titles_a_birthday_with_the_name_beside_it(self):
+        """And the last name says which Sasha (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Birthday: Leo Hart", "Leo Hart"),
+                ("Leo Hart - Birthday", "Leo Hart"),
+                ("🎂 Leo Hart (birthday)", "Leo Hart"),
+                ("День рождения: Саша Заречнов", "Саша Заречнов"),
+                ("День рождения — Саша Заречнов", "Саша Заречнов"),
+                ("Саша Заречнов — день рождения", "Саша Заречнов"),
+                ("Саша Заречнов: др", "Саша Заречнов"),
+                ("День рождения Саши Заречнова", "Саша Заречнов"),
+                ("День рождения у Саши Заречнова", "Саша Заречнов"),
+                ("День рождения Саши Новиковой", "Саша"),
+                ("День рождения: мама", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Birthday: Dinner", "Birthday - ideas", "Birthday, party at Kim's", "Leo Hart: birthday party plans"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart: birthday", "Facebook post"))
+
+    def test_a_calendar_puts_the_name_first(self):
+        """With no sign between, and the short ways to write it (as in birthdays.test.ts)."""
+        def who(text, kind="calendar"):
+            return (answers.birthday_in({"day": "2021-03-13", "kind": kind, "text": text}, {"Leo Hart", "Саша Заречнов", "Настя", "Маша"}.__contains__) or (None,))[0]
+        for text, name in (
+                ("Настя ДР", "Настя"),
+                ("Настя др", "Настя"),
+                ("Насти др", "Настя"),
+                ("Настя день рождения", "Настя"),
+                ("Насти день рождения", "Настя"),
+                ("у Насти день рождения", "Настя"),
+                ("Настин день рождения", "Настя"),
+                ("Машин др", "Маша"),
+                ("Мамин день рождения", "Mom"),
+                ("Папа ДР", "Dad"),
+                ("Д.р. Насти", "Настя"),
+                ("д/р Насти", "Настя"),
+                ("Днюха Насти", "Настя"),
+                ("Юбилей Насти", "Настя"),
+                ("Юбилей мамы", "Mom"),
+                ("🎂 Настя", "Настя"),
+                ("Настя 🎂", "Настя"),
+                ("Саша Заречнов ДР", "Саша Заречнов"),
+                ("Саши Заречнова день рождения", "Саша Заречнов"),
+                ("🎂 Leo Hart", "Leo Hart"),
+                ("Leo Hart birthday", "Leo Hart"),
+                ("Leo Hart bday", "Leo Hart"),
+                ("Mom birthday", "Mom"),
+        ):
+            self.assertEqual(who(text), name, text)
+        for text in ("Юбилей Театра", "Юбилей театра", "Office birthday", "Подарок на др", "🎂 заказать торт", "Купить торт на день рождения", "Магазин день рождения", "Рим 2 др"):
+            self.assertIsNone(who(text), text)
+        self.assertIsNone(who("Leo Hart birthday", "Facebook post"))
 
     def test_a_note_that_only_names_someone_does_not_say_when(self):
         """"Met Leo: At Anna's birthday party" is not when I met Anna."""

@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 25, 2026
+Last updated: Dec 26, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -21,6 +21,8 @@ Selfkeeper only reads: it never adds, changes or deletes anything there. It uses
 
 Your iPhone gives your messages and notes to no app by itself. If you want them in Selfkeeper, you can add a shortcut to Apple's Shortcuts app: it finds your messages, as far back as you choose, or your notes, and hands them to Selfkeeper on the same phone, as text. It runs when you tap the button for it in Selfkeeper. An iPhone finds 500 messages at a time, so Selfkeeper then starts it again for the next 500 until none are missing, or until you stop it. If you turn on the shortcut's automation in Shortcuts, it also runs whenever you open Selfkeeper, and brings only what is new. The page about it in Selfkeeper has a button that takes out everything that came in this way, and then no new ones come in.
 
+On iPhone, "Remind me" on a date or a plan sets a notification for the days you pick, at 10 in the morning. Your phone asks you the first time whether Selfkeeper may show them. They are set on the phone itself and go through no server. Your phone shows them while it's locked too: a birthday with its name unless the lock in Selfkeeper is on, and your own words only if you choose that. You can turn each one off under "My reminders", or all of them in your phone's Settings.
+
 On iPhone you can also send a file to Selfkeeper from another app's share sheet, for example a chat you export from WhatsApp or a note. Selfkeeper asks before it reads it, and deletes the copy it was sent if you say no.
 
 If you tap the microphone in Ask, Selfkeeper listens until you stop talking and turns what you say into your question, with your phone's own speech recognition, on the phone. It asks for the microphone the first time. Your voice isn't saved or sent anywhere. You can change this at any time: on iPhone in Settings → Selfkeeper → Microphone, on Android in Settings → Apps → Selfkeeper → Permissions.
@@ -28,13 +30,18 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 ## What it keeps, and where
 
 - the day and place of each photo
-- the text parts of the downloads you add (chats, posts, lists and the like), never the photos or videos inside them
+- the text parts of the downloads you add (chats, posts, journals, lists and the like), never the photos or videos inside them
+- from a file of an app Selfkeeper doesn't know, only what you say yes to: its lines that have a date, the name you give them, and the file's name. Selfkeeper looks into the file on your phone, shows you a few lines and asks first. If you say no, or it finds nothing it can read, nothing from the file is kept
 - from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
 - the other messages in your chats and groups, with who wrote them (the latest 20,000), so Ask can find them
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
 - if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts. Reminders that are due or waiting are read again each time, and only the ones you do something with on your list are kept
 - the messages and notes a shortcut handed over, if you added one
-- what you write or mark: notes, homes, plans, what you dread, what you want, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
+- what you write or mark: notes, homes, plans, what you are worried about, what you want, letters to yourself, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence and whom you don't want to be asked to write to, countries and towns you add, rename or take off your list, the last questions you tapped, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, people you add by hand, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
+- the reminders you chose: a mark of the date, how long before, and whether your phone may say what it is
+- what you hide or turn off: a memory, a date, a question, a person, a good thing or a line, and a home, a trip or a change you said isn't so. For a memory, a date, a good thing or a line only a mark is kept, not the words from your chats or your calendar
+- a line from your files that you corrected or took out: its day and its words, as the file has them and as you put them. Workouts can't be corrected, so nothing from Apple Health is kept this way
+- the names of the chats and services you took out, so a newer copy doesn't bring them back
 - words you began to type and didn't finish, so they are there when you come back
 - what you ticked under "Add to my digital self", and the day you asked a service for a copy
 
@@ -56,13 +63,13 @@ If you use Send to my phone in Selfkeeper on your computer, the app downloads th
 
 If you tap "Share or copy" under a drafted reply, or the button that opens your messages with words you wrote to someone, a day you offer them or a ready line for a hard day, your phone's own share sheet opens, and the words go only where you choose to send them.
 
-Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the WhatsApp or Google Maps app. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
+Under "Add to my digital self", a button opens a service's own download page (for example Google Takeout) in your browser, or the service's own app, for example WhatsApp, Google Maps or Instagram. What you do there is between you and that service, under its own privacy policy. Selfkeeper doesn't see it.
 
 A "Call" button opens your phone's own dialer with the number you typed or, if you turned on Contacts, the one saved there. Selfkeeper doesn't know whether you called.
 
 The button for the shortcut opens it in Apple's Shortcuts app, which gets it from iCloud. It is the same for everyone, and Selfkeeper sends nothing along.
 
-If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. On the pages where you write things down, the same help comes first, and your words are kept only if you choose to keep them. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
+If what you type into Ask may mean someone is in danger, Selfkeeper shows crisis numbers and the people whose number you typed. It decides that on the phone, tells no one and doesn't keep what you typed. On the pages about what is ahead of you, the same help comes first, and your words are kept only if you choose to keep them. A line about a day, a note or an answer to a question is kept as you write it, and the help stands under it. A crisis number opens your phone's dialer or messages, and "Find a helpline in my country" opens findahelpline.com in your browser, only when you tap it.
 
 ## Deleting it
 

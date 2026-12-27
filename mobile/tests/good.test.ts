@@ -130,11 +130,24 @@ test("someone who died: their words only when I chose them, and never the ones t
 test('"Not this one" never comes back, until I take it back; nothing else changes its place', () => {
   const before = goodOrder(goods, {}, '2026-12-13', 2);
   const no = before[0];
-  const mine = withMine({}, notThisKey(no), goodName(no));
+  const mine = withMine({}, notThisKey(no), no.day);
   assert.deepEqual(goodOrder(goods, mine, '2026-12-13', 2).filter((g) => g.kind !== 'photo').map((g) => g.key).sort(), before.slice(1).filter((g) => g.kind !== 'photo').map((g) => g.key).sort());
   for (let turn = 0; turn < 20; turn++) assert.ok(!goodOrder(goods, mine, '2027-01-02', turn).some((g) => g.key === no.key));
-  assert.deepEqual(takenOut(mine), [[notThisKey(no), goodName(no)]]);
+  assert.deepEqual(takenOut(mine, goods), [[notThisKey(no), goodName(no)]]);
   assert.ok(goodOrder(goods, withMine(mine, takenOut(mine)[0][0], null), '2026-12-13', 2).some((g) => g.key === no.key));
+});
+
+test('what somebody wrote is not kept beside what I typed when I hide it; its name is read from the chat while it is there', () => {
+  for (const kind of ['words', 'mine', 'trip', 'photo'] as const) {
+    const no = goods.find((good) => good.kind === kind);
+    if (!no) continue;
+    const mine = withMine({}, notThisKey(no), no.day);
+    const text = no.kind === 'words' ? no.said : no.kind === 'mine' ? no.text : '';
+    if (text) for (const word of [text, text.toLowerCase(), 'person' in no ? no.person : text]) assert.ok(!JSON.stringify(mine).includes(word), kind);
+    assert.deepEqual(takenOut(mine, goods).map(([, name]) => name), [goodName(no)]);
+    assert.match(takenOut(mine)[0][1], /^(?:Kind words|My own words|A trip|A photo), \w{3} \d/u, 'the chat is gone');
+    assert.ok(!allowed(no, mine));
+  }
 });
 
 test('it begins with another card and another kind each time, and the first cards are of more than one kind', () => {
@@ -163,4 +176,12 @@ test('each card says which kind of good it is', () => {
 test('a life with nothing has nothing good to show, and says so instead of failing', () => {
   assert.deepEqual(goodThings({ life: null, replies: [], photos: new Map(), moods: new Map() }), []);
   assert.deepEqual(goodOrder([], {}, '2026-12-13'), []);
+});
+
+test('kind words with a password in them, and a link alone, are no good thing to open a page with', () => {
+  const from = (said: string) => words(goodThings({ life: null, replies: [['2026-02-03', 'Leo Hart', said, 'thanks', '2026-02-03']], photos: new Map(), moods: new Map() }));
+  assert.deepEqual(from('Love you, sweetheart'), ['Leo Hart: Love you, sweetheart']);
+  assert.deepEqual(from('Love you. The wifi password is tulip'), []);
+  assert.deepEqual(from('Люблю тебя. Пароль tulip'), []);
+  assert.deepEqual(from('https://example.com/love-you'), []);
 });

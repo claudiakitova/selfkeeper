@@ -10,38 +10,48 @@ If Google says the name is too close to another app's: **Selfkeeper: My Digital 
 
 ## Short description (80)
 
-Reclaim your data and start your digital self, on your own phone.
+Reclaim your digital self. Ask it about your life, on your own phone.
+
+Google doesn't want a price or a promotion here, so "free" and "no ads" stand only in the full description.
 
 ## Full description (4,000)
 
-Companies have known for years where you went, who you wrote to and what you looked for. Selfkeeper lets you take a copy of that back and ask it about your own life.
+The same as in the App Store ([listing.md](listing.md)), without what only the iPhone app has: Health, the phone's calendar, reminders and contacts, and its own messages and notes. Paste everything from "Companies use" down.
 
-It puts your photos, chats and posts together on your phone as a digital self that you can ask. When did Leo and I meet? Who am I losing touch with? What would I say to this? It answers from your own life, and you correct it when it's wrong.
+Companies use what they know about you to predict what you'll do next. Take back a copy, and see for yourself what comes next.
+Free, with no ads and no in-app purchases.
 
-It also knows your year ahead. My 2027 lists the dates that are already in your own photos, chats, notes and calendar: Grandpa turning 94 in June, six years since you met Leo, five since the trip to Lisbon. If you wrote something back then, it's under the date, and a tap shows the years before. Ask "How will a new job go?" and it tells you how your last one began.
+Selfkeeper puts your chats, notes, photos and posts together on your phone as your digital self. You ask it about your life, and it answers from them.
 
-It starts with your photos: from the day and place each one was taken, it works out your trips and the places you lived, which takes a minute or two. After that you can type "Where did I go in 2023?" or "How many countries have I been to?" and get a short answer.
+ASK IT ABOUT YOUR LIFE
+• When did I meet Leo?
+• Who am I losing touch with?
+• How will a new job go?
+If the answer isn't there, it says it doesn't know.
 
-Add a chat, and you can ask about people. "What did Grandpa write to me?" shows his words with their dates, and "When did I first write to Leo?" gives you the day. Under an answer you can see what it came from. If nothing you added has the answer, Selfkeeper says it doesn't know, and you can write it down for next time.
+WHAT IT PREDICTS
+• Where will I go next?
+• Will my wishes come true?
+• Will it be as bad as I think?
+• Will an old friend write back?
 
-IN THE APP
-• My 2027: birthdays, how long it has been since you met someone, moved or took a trip, your plans and your calendar, with the days left until the nearest one. Photos with places, a few notes or a longer chat with a friend are enough for the first dates.
-• Today: a memory from around this date in another year, birthdays coming up, and someone you haven't written to in a while.
-• My story: your years and months, and a page for every trip. You can name the chapters.
-• People: a page for each person, with kind things they wrote to you. If you don't know what to write back, it finds how you answered a message like that before. On phones with Gemini Nano it can draft the reply, and you send it yourself.
-• Me: a few lines about who you are, drafted from your life, for you to fix where they're wrong.
-• I'm having a hard day: a quiet page in large type with your people, one of them a tap away if you typed in the number, and a note you left yourself on a better day. Emergency numbers and crisis lines are there too.
+ALSO INSIDE
+• Your years and trips, back to your first photo
+• The dates you already know in the year ahead
+• What your people wrote to you
+• A quiet page for a hard day
 
-WHAT YOU ADD, AND HOW LONG IT TAKES
-Photos are enough to start. A photo gives a place only if the camera saved one.
-A WhatsApp chat can be added right away. For Google, Telegram, Facebook, Instagram, Spotify and others, you ask the company for a copy of your data, and Selfkeeper shows you the steps. Some copies are ready in minutes and most within a few days, but Instagram and Spotify can take up to a month.
+WHERE TO START
+Photos are enough. Your homes and trips appear once Selfkeeper has read the day and place of each one, which takes longer if you have many.
 
-PRIVACY
-Selfkeeper sends nothing anywhere. It has no account, no ads and no tracking. It doesn't change your photos or keep copies of them. If your phone's backup is on, it includes what Selfkeeper keeps. You can lock the app with your face, your fingerprint or your phone's passcode, and delete everything in Settings.
+A WhatsApp chat can come in right away. For Google, Instagram or Spotify you ask for a copy first, and some take a couple of weeks.
 
-You can look around before you add anything. The app comes with the life of a made-up woman, Irene Brooks, with a grandfather, a cat named Pixel and somebody called Leo.
+You can also look around a made-up life first.
 
-Selfkeeper is free and open source: github.com/claudiakitova/selfkeeper
+YOU DECIDE
+You can correct it, hide what you don't want to see, and delete everything with one button.
+
+Selfkeeper is free, with no in-app purchases, no ads, no account and no tracking. It sends nothing anywhere. If your phone's Google backup is on, Google keeps a copy of what's in the app.
 
 Selfkeeper is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It only shows the sleep, steps, mood and period dates from files you add. For medical advice, diagnosis or treatment, talk to a doctor.
 
@@ -49,7 +59,18 @@ Selfkeeper is not a medical device and does not diagnose, treat, cure, or preven
 
 - App icon (512 × 512): [play/icon-512.png](play/icon-512.png)
 - Feature graphic (1024 × 500): [play/feature-graphic.png](play/feature-graphic.png)
-- Phone screenshots (2 to 8): of the made-up life only, so your own stays out of the store. On an Android phone, tap "Skip", then "Look around a made-up life first", and take Me, Today, My story, a trip, People, an answer and the page for a hard day.
+- Phone screenshots: Google takes 2 to 8, no more than 2.3 times as tall as they are wide. An app can be recommended on Google Play only with four or more in 9:16, at least 1080 x 1920. These are eight, 1980 x 3520, each with a line on top, one real card of the app, and a painting of Irene's made-up life:
+
+1. Reclaim your digital self
+2. Ask it about your life
+3. See what it predicts
+4. What worried you, and how it really went
+5. See what's coming in your 2027
+6. Keep what your people wrote to you
+7. Your years, back to your first photo
+8. Selfkeeper sends nothing anywhere
+
+The App Store has two more: Write to someone after a long silence, and A quiet page for a hard day.
 
 ## Store settings
 
@@ -58,9 +79,18 @@ Selfkeeper is not a medical device and does not diagnose, treat, cure, or preven
 - Email: the developer email you chose for the account. Google shows it on the app's page.
 - Privacy policy: https://selfkeeper.app/privacy/
 
-## Release notes (500)
+## Release notes (500, version 0.2.1)
 
-The first version: your life on your phone, from your photos and the copies of your data you add. Me, Today, My story and People; answers to your questions in a short sentence; a page for a hard day; and nothing is sent anywhere.
+Paste them with the language's tag around them:
+
+<en-US>
+Selfkeeper now shows what it predicts: where you'll go next, whether your wishes come true, and whether it will be as bad as you think.
+
+• Three tabs: Me, My story and People
+• Your years, made of your photos
+• Write down what worries you, and see later how it really went
+• "This isn't right" under an answer lets you correct it
+</en-US>
 
 # Play Console's questions (Policy → App content)
 

@@ -70,7 +70,7 @@ test('"Not today" brings it back after a week; "I’d rather not say" never; eit
   mine = keepAll({}, putOff(born, TODAY, true));
   assert.equal(doneToday(NO_LIFE, mine, TODAY)?.outcome, 'never');
   assert.notEqual(pickQuestion(NO_LIFE, mine, '2030-01-01')?.id, 'born');
-  for (const key of undoPutOff(born)) mine = withMine(mine, key, null);
+  for (const [key, words] of undoPutOff(born, mine)) mine = withMine(mine, key, words);
   assert.equal(pickQuestion(NO_LIFE, mine, TODAY)?.id, 'born');
 });
 

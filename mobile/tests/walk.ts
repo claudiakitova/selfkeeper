@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { bump, HTML, HTML_PAGE, kept, SAMPLE_MARKER, suffixOf, type Counter, type ExportFile } from '../src/core/readers.ts';
+import { bump, HTML, HTML_PAGE, kept, SAMPLE_MARKER, suffixOf, wanted, type Counter, type ExportFile } from '../src/core/readers.ts';
 import { listZip, readZipEntry, type ZipSource } from '../src/core/zip.ts';
 
 export function bufferSource(bytes: Uint8Array): ZipSource {
@@ -62,7 +62,7 @@ export async function exportEntries(files: Map<string, Uint8Array>, skipped: Cou
         out.push({ name: `exports/${path}/${entry.name}`, read: () => readZipEntry(bufferSource(bytes), entry) });
       }
     } else {
-      if (HTML_PAGE.test(path)) bump(skipped, HTML); // the phone leaves it out before it reads anything (reading.ts: whyNot)
+      if (HTML_PAGE.test(path) && !wanted(path)) bump(skipped, HTML); // the phone leaves it out before it reads anything (reading.ts: whyNot)
       out.push({ name: `exports/${path}`, read: () => bytes });
     }
   }

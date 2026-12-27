@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { addDays } from '../src/core/dates.ts';
 import {
-  answering, askedToday, better, betterWords, BETTER, closedOnes, closedWords, closing, dreadLine, dreads, howLine, onAnotherDay, openedApart, over, SAME, sampleDreads, WORSE,
+  answering, askedToday, better, betterWords, BETTER, closedOnes, closedWords, closing, DREAD_INVITE, dreadInvite, dreadLine, dreads, howLine, onAnotherDay, openedApart, over, SAME, sampleDreads, WORSE,
 } from '../src/core/dread.ts';
 import { mineKey, withMine, type Mine } from '../src/core/mine.ts';
 import { apartIn, partsOf, RISKY, type Part } from '../src/core/ahead-me.ts';
@@ -54,7 +54,7 @@ test('without an answer it is not in the count', () => {
   for (let i = 0; i < 20; i += 1) mine = put(mine, `b${i}`, [...closing(`Other ${i}`, '2026-08-01', '2026-07-01'), ['asked', '2026-08-02']]);
   const count = better(read(mine));
   assert.deepEqual(count, { yes: 6, all: 9 });
-  assert.equal(count && betterWords(count), 'Of 9 things I dreaded, 6 went better than I wrote.');
+  assert.equal(count && betterWords(count), 'Of 9 things I was worried about, 6 went better than I wrote.');
 });
 
 test('no count of a hard year, and none of a few', () => {
@@ -109,7 +109,7 @@ test('everything can be taken back', () => {
   assert.deepEqual(out, {});
   assert.deepEqual(put(out, 'a', all), answered);
   // it hasn't been yet: another day, closed again, and it will ask then
-  const later = read(put(answered, 'a', onAnotherDay('2027-01-20')));
+  const later = read(put(answered, 'a', onAnotherDay('2027-01-20', TODAY)));
   assert.ok(later[0].closed);
   assert.deepEqual([later[0].opens, later[0].asked, later[0].how, later[0].line], ['2027-01-21', null, null, 'Fine.']);
 });
@@ -175,4 +175,30 @@ test('for three months after a death nothing I dreaded is asked about: my words 
   }
   // a death long ago keeps nothing quiet
   assert.equal(askedToday(read(put({ [mineKey.personGone('Viktor Novak')]: '2024-03' }, 'a', closing('The presentation', addDays(TODAY, -1), '2027-01-02'))), TODAY)?.id, 'a');
+});
+
+test('two of one day are asked about one after the other, and one without a day never gets one', () => {
+  let mine = put({}, 'a', closing('The exam', '2027-01-06', '2027-01-05'));
+  mine = put(mine, 'b', closing('The dinner', '2027-01-06', '2027-01-05'));
+  const first = askedToday(read(mine, '2027-01-07'), '2027-01-07')!;
+  mine = put(put(mine, first.id, [['asked', '2027-01-07']]), first.id, answering(BETTER));
+  const second = askedToday(read(mine, '2027-01-07'), '2027-01-07')!;
+  assert.notEqual(second.id, first.id);
+  assert.equal(askedToday(read(mine, '2027-01-08'), '2027-01-08')?.id, second.id, 'also a day later, when I did not see it yet');
+  // no day: it opens in a month, and no page says a day I never gave
+  const none = put({}, 'c', closing('I will forget things', null, '2027-01-05'));
+  assert.equal(none['dread:c:day'], undefined);
+  const [one] = read(none, '2027-02-20');
+  assert.deepEqual([one.opens, one.dayless, one.closed], ['2027-02-04', true, false]);
+  assert.equal(howLine(one, '2027-02-20'), 'I wrote it on January 5');
+  const [again] = read(put(none, 'c', onAnotherDay(null, '2027-02-20')), '2027-02-20');
+  assert.deepEqual([again.closed, again.dayless, again.opens], [true, true, '2027-03-22']);
+});
+
+test('one that is not asked about says on Me that it is here, and nothing of what it is', () => {
+  const mine = put({}, 'a', closing("The test results from Leo's doctor", '2027-01-06', '2027-01-05'));
+  const all = read(mine, '2027-01-07');
+  assert.deepEqual([askedToday(all, '2027-01-07'), dreadLine(all, '2027-01-07')], [null, null]);
+  assert.equal(dreadInvite(all), 'What I wrote is here, open again');
+  assert.equal(dreadInvite(read(put(mine, 'a', [['asked', '2027-01-07']]), '2027-01-08')), DREAD_INVITE, 'once I put it away');
 });

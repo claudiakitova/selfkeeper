@@ -14,6 +14,7 @@ later (a post, an event), and `Chats` for messages, where a chat is put together
 counted, so my replies come out right too. mobile/src/core/copies.ts is the same in TypeScript; the two must agree.
 """
 import re
+import unicodedata
 from bisect import bisect_left
 from collections import Counter
 from datetime import date, timedelta
@@ -416,6 +417,29 @@ class Chats:
     def settle(self):
         for chat in self.all:
             self.put(chat)
+
+
+def bare(name):
+    """A name as it is compared: a file's name loses the signs a folder can't have, and an iPhone writes "ë" as two letters."""
+    return "".join(sign for sign in unicodedata.normalize("NFKC", name).casefold() if sign.isalnum()) or name.casefold()
+
+
+def find_me_by_title(me, chats):
+    """Adds my name to `me` when nobody in any of these chats is known as me: two people write in a chat that is called
+    after one of them, so the other one is me. So one chat is enough, and so is a service that calls me by another name
+    than the rest. Someone a chat of mine is called after is never me."""
+    in_it = [chat.called_by(me) for chat in chats.all]
+    if any(any(who.values()) for who in in_it):
+        return
+    titles = [bare(chat.name()[0] or "") for chat in chats.all]
+    others = Counter()
+    for chat, names, title in zip(chats.all, in_it, titles):
+        who = [chat.called.get(name) or name for name in names if name[:1] != "\0"]
+        rest = [name for name in who if bare(name) != title]
+        if len(who) == 2 and len(rest) == 1 and bare(rest[0]) not in titles:
+            others[rest[0]] += 1
+    if others:
+        me.add(others.most_common(1)[0][0].casefold())
 
 
 def find_me(me, stores, people=lambda chat: dict.fromkeys(chat.who)):
