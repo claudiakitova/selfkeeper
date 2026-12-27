@@ -6,6 +6,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { Platform } from 'react-native';
 
+import { pickedName } from '../../modules/picked-name';
 import type { AnyEntry } from '../core/anyfile.ts';
 import { localDay } from '../core/dates.ts';
 import { bump, suffixOf, wanted, type Counter, type ExportFile } from '../core/readers.ts';
@@ -34,7 +35,12 @@ export async function loadDownloads(): Promise<Download[]> {
 /** The system's picker, for one or more files from Files, iCloud Drive or another app's folder. */
 export async function pickDownloads(): Promise<File[]> {
   const picked = await File.pickFileAsync({ multipleFiles: true });
-  return picked.canceled ? [] : picked.result;
+  if (picked.canceled) return [];
+  for (const file of picked.result) {
+    const name = await pickedName(file.uri); // on Android, where file.name is a number out of its address
+    if (name) Object.defineProperty(file, 'name', { value: name });
+  }
+  return picked.result;
 }
 
 function fileSource(file: File): { source: ZipSource; close: () => void } {
