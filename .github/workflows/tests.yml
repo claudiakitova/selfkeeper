@@ -1,8 +1,15 @@
 name: tests
 
+# Once for a pull request and once for main, not twice for each commit: GitHub has few Macs, and a run that waited too
+# long for one was marked as failed. A newer commit on a pull request stops the run of the older one.
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   test:
