@@ -5,6 +5,7 @@
 // Photos inside downloads are left out here: the phone reads photos from its own library instead. Gmail's .mbox files
 // are read on a computer for now.
 
+import { cleanName, isLinesFile, type LinesFile } from './anyfile.ts';
 import { Copies, findMe, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
 import { dayFromNumber, pad, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
@@ -131,6 +132,7 @@ export class FileLife {
   diary = new Map<string, [string, string][]>(); // month → (day, text) from a mood diary
   stories = new Map<string, [string, string][]>(); // month → (day, caption)
   comments = new Map<string, [string, string, string][]>(); // month → (day, where, text)
+  other = new Map<string, [string, string, string][]>(); // month → (day, from, text): lines of a service no reader knows, which I said yes to (anyfile.ts)
   periods = new Map<string, string[]>(); // month → day a period started
   sleep = new Map<string, Counter>(); // month → night (the day I woke up) → minutes asleep
   steps = new Map<string, Counter>(); // month → day → steps
@@ -158,6 +160,7 @@ export class FileLife {
   numbers = new Map<string, string>(); // a service and its own number for a chat → who it is with (from a snapshot): the name there can be another
   fixed = new Map<string, string>(); // a line as I put it right → the key of my correction (fixes.ts)
   lostFixes = new Set<string>(); // my corrections of a line that no file has anymore
+  taken = new Set<string>(); // the downloads some reader knew a file of, whatever was in it; not kept
   /** only while reading */
   about: SaidAbout | null = null;
   copies: Copies | null = null;
@@ -1622,6 +1625,24 @@ export function readTrips(content: string): [string, string, string][] {
 
 // ---------- which files, in which order ----------
 
+/** The name in `read` of lines from a service no reader knows: "lines from Reddit". */
+export const LINES_FROM = 'lines from ';
+
+/** Lines of a service no reader knows, as I said yes to them (anyfile.ts). Another file of the same service repeats some: each counts once. */
+function otherLines(life: FileLife, data: LinesFile): void {
+  const from = cleanName(data.from) || 'another app';
+  const what = `${LINES_FROM}${from}`;
+  const rows = data.lines.flatMap((row): Thing[] => {
+    const [day, said] = [dayOf(text(list(row)[0])), text(list(row)[1]).trim()];
+    return day && said ? [[`${from} ${day} ${said}`, [day, from, said], said, 0]] : [];
+  });
+  for (const [, [day]] of rows) life.gives(what, day);
+  copiesOf(life).things('other', rows, ([day, where, said]) => {
+    add(life.other, day.slice(0, 7), [day, where, said]); // `where`: this is asked once, for the files of every such service
+    bump(life.read, `${LINES_FROM}${where}`);
+  });
+}
+
 /** A file Selfkeeper might read: its path (as in the export, "instagram.zip/your_activity/…/posts_1.json") and its bytes. */
 export type ExportFile = { name: string; read: () => Promise<Uint8Array> | Uint8Array };
 
@@ -1692,6 +1713,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
     if (n === fromComputer && computer) life.overlap = new Overlap(computer);
     life.from = name.split('/')[0];
     copies.nextFile();
+    let known = true;
     const lower = name.toLowerCase();
     const suffix = suffixOf(lower);
     const base = firstName(baseName(lower));
@@ -1732,15 +1754,18 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
         else if (columns.has('date') && columns.has('step count')) dailyActivity(life, content);
         else if (columns.has('letterboxd uri') && columns.has('watched date')) letterboxd(life, content);
         else if (columns.has('read status') && columns.has('authors')) storygraph(life, content);
+        else known = false;
       } else if (suffix === '.xml') {
         const bytes = await read();
         if (decode(bytes.subarray(0, 2000), true).includes('<smses')) textMessages(life, decode(bytes, true));
         else if (decode(bytes.subarray(0, 4000), true).includes('<HealthData')) appleHealth(life, decode(bytes, true));
+        else known = false;
       } else if (suffix === '.mbox') {
         bump(life.skipped, 'mailboxes (Selfkeeper on a computer reads them)');
       } else if (suffix === '.json') {
         const data: unknown = JSON.parse(decode(await read(), true));
-        if (isDict(data) && data.lifekeeper === 'snapshot') {
+        if (isLinesFile(data)) otherLines(life, data);
+        else if (isDict(data) && data.lifekeeper === 'snapshot') {
           if (n >= fromComputer) return files[n];
           const snapshot = without(openSnapshot(data), leave);
           snapshot.computer!.file = life.from;
@@ -1749,8 +1774,9 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
           computer ??= snapshot;
         } else if (base === 'chat_history.json' && isDict(data)) snaps.push([name, data]);
         else if (base === 'friends.json' && isDict(data)) friends.push(data);
-        else readJson(life, name, data, threads, towns);
-      }
+        else known = readJson(life, name, data, threads, towns);
+      } else known = false;
+      if (known) life.taken.add(life.from);
     } catch {
       bump(life.skipped, `unreadable ${suffix || 'files'}`);
     }
@@ -1816,15 +1842,16 @@ export function messengerEnd({ held, encrypted }: Pick<FileLife, 'held' | 'encry
   return encrypted && daysApart(encrypted, end) <= STILL ? end : encrypted > last ? encrypted : last;
 }
 
-function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): void {
+/** Hands what a .json holds to the reader that knows it. False when none does. */
+function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): boolean {
   const first = Array.isArray(data) && data.length && isDict(data[0]) ? (data[0] as Json) : {};
-  if (isDict(data) && ('photoTakenTime' in data || 'geoData' in data)) return; // a photo's own .json
-  if (isDict(data) && Array.isArray(data.ig_stories)) return instagramStories(life, data.ig_stories);
-  if (isDict(data) && Array.isArray(data.comments_reels_comments)) return instagramComments(life, data.comments_reels_comments);
-  if (isDict(data) && Array.isArray(data.comments_v2)) return facebookComments(life, data.comments_v2);
-  if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) return flo(life, data);
-  if ('string_map_data' in first && 'Comment' in dict(first.string_map_data)) return instagramComments(life, data as unknown[]);
-  if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, slim(data)]);
+  if (isDict(data) && ('photoTakenTime' in data || 'geoData' in data)) return true; // a photo's own .json
+  if (isDict(data) && Array.isArray(data.ig_stories)) instagramStories(life, data.ig_stories);
+  else if (isDict(data) && Array.isArray(data.comments_reels_comments)) instagramComments(life, data.comments_reels_comments);
+  else if (isDict(data) && Array.isArray(data.comments_v2)) facebookComments(life, data.comments_v2);
+  else if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) flo(life, data);
+  else if ('string_map_data' in first && 'Comment' in dict(first.string_map_data)) instagramComments(life, data as unknown[]);
+  else if (isDict(data) && 'participants' in data && Array.isArray(data.messages)) threads.push([name, slim(data)]);
   else if (isDict(data) && (isDict(data.chats) || (truthy(data.messages) && 'type' in data))) telegram(life, data);
   else if (isDict(data) && ('timelineObjects' in data || 'semanticSegments' in data)) locationHistory(life, data, towns);
   else if (isDict(data) && 'createdTimestampUsec' in data) keepNote(life, data);
@@ -1837,6 +1864,8 @@ function readJson(life: FileLife, name: string, data: unknown, threads: [string,
   else if ('header' in first && 'time' in first) youtube(life, data as unknown[]);
   else if ('mapping' in first && 'create_time' in first) aiChats(life, data as unknown[]);
   else if ('chat_messages' in first && 'uuid' in first) claudeChats(life, data as unknown[]);
+  else return false;
+  return true;
 }
 
 /** Python's truthiness, for the values a JSON file holds. */
@@ -1879,6 +1908,7 @@ export function lifeToJson(life: FileLife): unknown {
     sleep: nested(life.sleep),
     steps: nested(life.steps),
     ...(life.did.size ? { did: pairs(life.did) } : {}),
+    ...(life.other.size ? { other: pairs(life.other) } : {}),
     replies: life.replies,
     ...(life.said.length ? { said: life.said } : {}),
     their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
@@ -1931,6 +1961,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.sleep = counters('sleep');
   life.steps = counters('steps');
   life.did = maps('did');
+  life.other = maps('other');
   // a file made before the day they wrote was kept: which of these came the next day isn't known
   const told = (json as Json).their_days === true;
   life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
@@ -1974,7 +2005,7 @@ export function mergeSnapshot(life: FileLife, data: Json): void {
 }
 
 const CHATS = new Set(['Telegram chats', 'WhatsApp chats', 'Messenger chats', 'Instagram chats', 'Signal chats', 'Snapchat chats', 'TikTok chats']);
-const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did'] as const;
+const LISTS = ['posts', 'notes', 'work', 'books', 'calendar', 'kept', 'asked', 'moods', 'diary', 'stories', 'comments', 'periods', 'did', 'other'] as const;
 const COUNTED = ['visits', 'talk', 'music', 'watched', 'searches', 'hours', 'located', 'spots'] as const;
 const LINES: Partial<Record<(typeof LISTS)[number], string>> = { // a kind of line → what it is called in `read`; a job and a diary aren't one line each
   notes: 'notes of my own', books: 'books read', calendar: 'calendar events', kept: 'Keep notes', asked: 'AI chats', moods: 'mood diary days',

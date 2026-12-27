@@ -20,7 +20,7 @@ import { squash } from './text.ts';
 import { date } from './words.ts';
 
 type Row = string[];
-type List = 'posts' | 'work' | 'calendar' | 'did' | 'kept' | 'books' | 'diary' | 'stories' | 'comments' | 'asked';
+type List = 'posts' | 'work' | 'calendar' | 'did' | 'kept' | 'books' | 'diary' | 'stories' | 'comments' | 'asked' | 'other';
 
 /** How a row of each list reads as a line of Ask, which part of it can say something else, and the row with that part changed. */
 const LISTS: Record<List, { kind: (row: Row) => string; words: (row: Row) => string; own: (row: Row) => string; put: (row: Row, words: string) => Row }> = {
@@ -33,12 +33,14 @@ const LISTS: Record<List, { kind: (row: Row) => string; words: (row: Row) => str
   diary: { kind: () => 'diary', words: ([, text]) => text, own: ([, text]) => text, put: ([day], text) => [day, text] },
   stories: { kind: () => 'Instagram story', words: ([, caption]) => caption, own: ([, caption]) => caption, put: ([day], caption) => [day, caption] },
   comments: { kind: () => 'comment', words: ([, where, text]) => `${where}: ${text}`, own: ([, , text]) => text, put: ([day, where], text) => [day, where, text] },
+  other: { kind: ([, from]) => `from ${from}`, words: ([, , text]) => text, own: ([, , text]) => text, put: ([day, from], text) => [day, from, text] },
   asked: { kind: () => 'AI chat', words: ([, title]) => title, own: ([, title]) => title, put: ([day], title) => [day, title] },
 };
 const NAMES = Object.keys(LISTS) as List[];
 
 /** Which list a kind of line stands in, or null for a line that is no row of my files: a trip, a chat, a month of music. */
 export function listOf(kind: string): List | null {
+  if (kind.startsWith('from ')) return 'other'; // before a post: a service can be called "my old post"
   if (kind.endsWith(' post')) return 'posts';
   if (kind === 'workout' || kind === 'reminder' || kind === 'call') return 'did';
   return NAMES.find((list) => list !== 'posts' && list !== 'did' && LISTS[list].kind([]) === kind) ?? null;
@@ -177,18 +179,18 @@ export type Source = { from: string[]; files: string[]; phone: string | null };
 
 /** `day` is the day the file gives the line. A file says only from when to when it has a service, so with two of them it is one of the two. */
 export function sourceOf(files: Pick<FileLife, 'gave' | 'itself'>, kind: string, day: string, words = ''): Source {
-  const whats = kind.endsWith(' post') ? [`${kind}s`] : kind === 'comment' ? [`${words.split(/[,:]/u)[0]} comments`] : (FROM[kind] ?? []);
+  const whats = kind.startsWith('from ') ? [`lines ${kind}`] : kind.endsWith(' post') ? [`${kind}s`] : kind === 'comment' ? [`${words.split(/[,:]/u)[0]} comments`] : (FROM[kind] ?? []);
   const has = (span: [string, string] | undefined) => !!span && span[0].slice(0, day.length) <= day && day <= (span[1].length < day.length ? `${span[1]}~` : span[1]);
   const phone = whats.find((what) => PHONE[what] && has(files.itself.get(what))) ?? null;
   const [from, names] = [new Set<string>(), new Set<string>()];
   for (const [name, gave] of files.gave) {
     for (const what of whats) {
       if (!has(gave.get(what))) continue;
-      from.add(SERVICE[what] ?? what.replace(/ (?:posts|comments)$/u, ''));
+      from.add(SERVICE[what] ?? what.replace(/^lines from | (?:posts|comments)$/u, ''));
       if (name.includes('.')) names.add(name); // a folder on my computer says nothing here
     }
   }
-  if (!from.size && !phone) for (const what of whats.slice(0, 1)) if (!PHONE[what]) from.add(SERVICE[what] ?? what.replace(/ (?:posts|comments)$/u, ''));
+  if (!from.size && !phone) for (const what of whats.slice(0, 1)) if (!PHONE[what]) from.add(SERVICE[what] ?? what.replace(/^lines from | (?:posts|comments)$/u, ''));
   return { from: [...from], files: [...names], phone };
 }
 
