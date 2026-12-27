@@ -18,6 +18,7 @@ import { ALL_SOURCES, MORE_SOURCES, SOURCES, type Source, type SourceState } fro
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, StoppedNow, StoppedRows, WaitingRows } from '../../../ui/add/again';
 import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
+import { StrangeFiles } from '../../../ui/add/unknown';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
 import { goTo } from '../../../ui/go';
 import { asHeader, Button, Card, Group, Icon, IconTile, Label, Screen, T } from '../../../ui/kit';
@@ -57,7 +58,7 @@ export default function More() {
     // a new number starts the screen again from its top, where what came in is said: the button may be far below it
     setResult(({ n }) => ({ n: n + 1, adding }));
     setDoing(null);
-    AccessibilityInfo.announceForAccessibility([itsIn(adding.newer, today, mine)?.title ?? adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
+    AccessibilityInfo.announceForAccessibility([itsIn(adding.newer, today, mine)?.title ?? adding.came?.line, ...adding.problems, adding.strange?.length ? 'Is this mine? What is it?' : ''].filter(Boolean).join(' '));
   };
   const canAdd = sample || !canAddFiles ? undefined : add;
   // what the steps end with, so they never stop at "they email me a link"
@@ -90,6 +91,7 @@ export default function More() {
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
+      {result.adding ? <StrangeFiles key={result.n} adding={result.adding} /> : null}
       {sample ? null : <StoppedFiles />}
       {justStopped ? <StoppedNow name={justStopped.source.name} onUndo={() => takeBack(justStopped.source.id, stopped.was)} /> : null}
       {asking && askedFor ? (
@@ -125,7 +127,8 @@ export default function More() {
       <T kind="subheading">Add a file I downloaded</T>
       <T kind="small" soft>
         I pick the files from {android ? 'my Downloads or Google Drive' : 'Files or iCloud Drive'}: zip files as they came, a WhatsApp chat,
-        Telegram&apos;s result.json, or what I typed on another phone. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
+        Telegram&apos;s result.json, or what I typed on another phone. A file from any other app works too, when it has dates and words in it: Selfkeeper shows me some lines and asks before
+        anything comes in. I can pick several at once. Selfkeeper keeps only the text parts, never the photos or videos
         inside.
       </T>
       {importing ? (

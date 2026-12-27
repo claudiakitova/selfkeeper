@@ -22,6 +22,7 @@ export function CameIn({ adding }: { adding: Adding }) {
   const see = came?.see;
   // with a service that was here before, what is new in it, counted once; for first copies, what came in
   const line = newer && (newer.services.some((one) => !one.first) || (!newer.services.length && !see)) ? newer.line : came?.line;
+  if (!line && !problems.length) return null;
   return (
     <Card tint="note">
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>

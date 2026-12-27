@@ -113,6 +113,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.diary.values()) for (const [day, text] of items) add(day, 'diary', text);
   for (const items of files.stories.values()) for (const [day, caption] of items) if (caption) add(day, 'Instagram story', caption);
   for (const items of files.comments.values()) for (const [day, where, text] of items) add(day, 'comment', `${where}: ${text}`);
+  for (const items of files.other.values()) for (const [day, from, text] of items) add(day, `from ${from}`, text);
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
   if (chats) for (const [day, person, said, reply, wrote] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`, wrote);

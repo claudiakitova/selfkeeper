@@ -295,4 +295,4 @@ const KIND_NAMES: Record<Lang, Record<string, string>> = {
     watched: 'просмотренное', sleep: 'сон', steps: 'шаги',
   },
 };
-export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? kind;
+export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? (lang === 'ru' && kind.startsWith('from ') ? `из ${kind.slice(5)}` : kind);
