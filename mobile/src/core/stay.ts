@@ -26,8 +26,8 @@ export type Share = Often & { people: number };
 export type YearLater = { often: Share | null; some: Share | null; from: string; until: string };
 
 /** Null when my chats don't go back over two years, or there are too few people for either. It ends where my chats end, not
- * today, and leaves out whoever has died: that isn't somebody who stopped writing. */
-export function yearLater(life: Life, mine: Mine, today: string, ends: Ends = null): YearLater | null {
+ * today, and leaves out whoever has died: that isn't somebody who stopped writing. In the made-up life (`sample`) a few people are enough. */
+export function yearLater(life: Life, mine: Mine, today: string, ends: Ends = null, sample = false): YearLater | null {
   const until = chatsUntil(life, today, ends);
   const talk = until === null ? null : talkOf(life, until, ends);
   if (!talk || talk.months.length < 24) return null;
@@ -57,7 +57,7 @@ export function yearLater(life: Life, mine: Mine, today: string, ends: Ends = nu
       if (months.slice(at + 10, at + 13).some((month) => month.has(name))) to.yes += 1;
     }
   }
-  const share = ({ yes, all, who }: (typeof counted)['often']): Share | null => (all >= TRIES && who.size >= PEOPLE ? { yes, all, people: who.size } : null);
+  const share = ({ yes, all, who }: (typeof counted)['often']): Share | null => (sample ? all > 0 : all >= TRIES && who.size >= PEOPLE) ? { yes, all, people: who.size } : null;
   const [often, some] = [share(counted.often), share(counted.some)];
   const nameOf = (month: number) => `${Math.floor((talk.from + month) / 12)}-${String(((talk.from + month) % 12) + 1).padStart(2, '0')}`;
   return often || some ? { often, some, from: nameOf(first - 11), until: nameOf(last) } : null;

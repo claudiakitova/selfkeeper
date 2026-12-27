@@ -73,7 +73,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
     return (
       <>
         <ForecastCard forecast={reply.forecast} to={pageOf} />
-        <NotRight reply={reply} lang={lang} />
+        <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />
       </>
     );
   }
@@ -111,7 +111,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
-      {reply.from === 'app' ? null : <NotRight reply={reply} lang={lang} />}
+      {reply.from === 'app' ? null : <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );

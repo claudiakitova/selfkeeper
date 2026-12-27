@@ -2,7 +2,7 @@
 // own words), then a note in my own words, which comes first in Ask, and the way to say that the app itself got it wrong.
 
 import { type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
@@ -12,6 +12,7 @@ import type { Life, Note } from '../../core/life.ts';
 import { lineRu } from '../../core/linesru.ts';
 import type { FileLife } from '../../core/readers.ts';
 import { squash } from '../../core/text.ts';
+import { noteInstead } from '../../core/writedown.ts';
 import { goTo } from '../go';
 import { Button, Group, Row } from '../kit';
 import { useLife } from '../LifeContext';
@@ -41,9 +42,12 @@ function wayTo(entry: Entry, files: FileLife, notes: Note[]): Href | null {
   return null;
 }
 
-export function NotRight({ reply, lang }: { reply: Extract<Reply, { kind: 'answer' }>; lang: Lang }) {
-  const { files, life } = useLife();
+/** `kept`: what stands here once I've written how it really was. */
+export function NotRight({ question, reply, lang, kept }: { question: string; reply: Extract<Reply, { kind: 'answer' }>; lang: Lang; kept: ReactNode }) {
+  const { files, life, notes: typed } = useLife();
   const [open, setOpen] = useState(false);
+  // I wrote a note from here when there is one more than when I left
+  const [left, setLeft] = useState<number | null>(null);
   const say = replyWords(lang).notRight;
   const lines = useMemo(() => {
     if (!open) return [];
@@ -60,6 +64,12 @@ export function NotRight({ reply, lang }: { reply: Extract<Reply, { kind: 'answe
       .slice(0, FEW);
   }, [open, reply, files, life]);
   const words = (entry: Entry) => clip(entry.kind === 'trip' ? (lang === 'ru' ? lineRu({ ...entry, text: entry.text.replace(TRIP_COUNTS, '') }) : entry.text.replace(TRIP_COUNTS, '')) : entry.text);
+  const write = () => {
+    setLeft(typed.length);
+    const note = noteInstead(question);
+    goTo(note ? { pathname: '/note', params: note } : '/note');
+  };
+  if (left !== null && typed.length > left) return <>{kept}</>;
   return (
     <>
       <Button title={say.title} kind="quiet" onPress={() => setOpen(!open)} />
@@ -70,7 +80,7 @@ export function NotRight({ reply, lang }: { reply: Extract<Reply, { kind: 'answe
             const from = fromWords(entry.kind === 'their words' || entry.kind === 'chat' ? 'chats' : fromOf(entry), lang === 'ru');
             return <Row key={`${entry.kind}${entry.day}${entry.text}`} icon={icon} tint={tint} title={words(entry)} detail={entry.timeless ? from : `${dateIn(lang, when(entry.day))}, ${from}`} onPress={() => goTo(to)} />;
           })}
-          <Row icon="note" tint="photo" title={say.write} detail={say.writeHint} onPress={() => goTo('/note')} />
+          <Row icon="note" tint="photo" title={say.write} detail={say.writeHint} onPress={write} />
           <Row icon="mail" tint="people" title={say.app} detail={say.appHint} onPress={() => goTo('/settings')} last />
         </Group>
       ) : null}

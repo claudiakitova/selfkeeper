@@ -133,7 +133,7 @@ const OLD: RegExp[] = [
 ].map(re);
 
 const MET = re(`${B}(when|how|where)\\s+did\\s+i\\s+(?:first\\s+)?(?:meet|get\\s+to\\s+know)${E}|${B}(когда|как|где)\\s+(?:\\p{L}+\\s+){0,4}?(?:по)?знаком(?:илась|ился|ились)${E}`);
-const HOMES = re(`^\\s*how\\s+many\\s+(?:homes|houses|apartments|flats|addresses)\\s*[?.!]*$|^\\s*сколько\\s+(?:было\\s+)?(?:домов|квартир|адресов)\\s*[?.!]*$|${B}how\\s+many\\s+(?:homes|houses|places|cities|towns|apartments|flats|addresses)\\s+(?:have|did|had)\\s+i\\s+(?:lived?|had)${E}|${B}(?:в\\s+)?скольких?\\s+(?:домов|домах|городов|городах|квартир|квартирах|местах|мест)${E}.*${B}жил|${B}сколько\\s+(?:у\\s+меня\\s+было\\s+)?(?:домов|квартир)${E}`);
+const HOMES = re(`^\\s*how\\s+many\\s+(?:homes|houses|apartments|flats|addresses)\\s*[?.!]*$|^\\s*сколько\\s+(?:было\\s+)?(?:домов|квартир|адресов)\\s*[?.!]*$|${B}how\\s+many\\s+(?:homes|houses|places|cities|towns|apartments|flats|addresses)\\s+(?:have|did|had)\\s+i\\s+(?:lived?|ha[dv]e?)${E}|${B}(?:в\\s+)?скольких?\\s+(?:домов|домах|городов|городах|квартир|квартирах|местах|мест)${E}.*${B}жил|${B}сколько\\s+(?:у\\s+меня\\s+было\\s+)?(?:домов|квартир)${E}`);
 
 /** Whom a question about meeting names, when nobody in my chats has the name. */
 const MET_WHOM = re(`${B}(?:meet|get\\s+to\\s+know)\\s+(?:my\\s+)?(\\p{L}[\\p{L}’'-]*(?:\\s+\\p{Lu}[\\p{L}’'-]*)?)\\s*[?.!]*$|${B}знаком\\p{L}*\\s+со?\\s+(\\p{L}+)\\s*[?.!]*$`);

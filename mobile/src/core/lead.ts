@@ -107,6 +107,8 @@ export type LeadLife = {
   saved?: () => { on: string | null; fresh: boolean };
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
   kept?: () => KeptKind[];
+  /** the towns I was in on a day of a trip, as the trip's page has them (trip.ts), for how long I was in one of them (intown.ts) */
+  townsOn?: (day: string) => string[];
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
   dayOf?: (day: string) => DayView;
   days?: () => string[];
@@ -114,6 +116,8 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the made-up life */
+  sample?: boolean;
   /** the homes I typed, for the last time I moved (again.ts) */
   toldHomes?: ToldHome[];
   /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
