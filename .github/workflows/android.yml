@@ -94,6 +94,28 @@ jobs:
           if [ -z "$manifests" ]; then echo "The app's merged manifest wasn't found"; exit 1; fi
           if grep -l "TransportBackendDiscovery" $manifests; then echo "ML Kit's usage reports could leave the phone"; exit 1; fi
           echo "Checked: $manifests"
+      - name: the app asks for these permissions and no others
+        run: |
+          # A package can bring a permission along without a word. What isn't in this list stops the build.
+          cat > ../allowed.txt <<'LIST'
+          android.permission.ACCESS_MEDIA_LOCATION
+          android.permission.ACCESS_NETWORK_STATE
+          android.permission.INTERNET
+          android.permission.READ_EXTERNAL_STORAGE
+          android.permission.READ_MEDIA_IMAGES
+          android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+          android.permission.RECORD_AUDIO
+          android.permission.USE_BIOMETRIC
+          android.permission.USE_FINGERPRINT
+          com.google.android.apps.aicore.service.BIND_SERVICE
+          io.github.claudiakitova.selfkeeper.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          LIST
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$aapt2" dump permissions android/app/build/outputs/apk/release/app-release.apk | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort -u > ../asked.txt
+          test -s ../asked.txt || { echo "The app's permissions weren't found"; exit 1; }
+          more=$(grep -vxFf ../allowed.txt ../asked.txt || true)
+          if [ -n "$more" ]; then echo "New permissions:"; echo "$more"; exit 1; fi
+          cat ../asked.txt
       - name: name the files
         run: |
           version=$(node -p "require('./app.json').expo.version")

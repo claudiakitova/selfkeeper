@@ -139,5 +139,5 @@ test('the app takes in only the parts that work on the phone, asks for no messag
   assert.doesNotMatch(code, /from 'expo-notifications'|PushToken|Registration/);
   const app = JSON.parse(read('../app.json').toString('utf8')).expo;
   assert.deepEqual(app.plugins.find((one: unknown) => Array.isArray(one) && one[0] === 'expo-notifications')?.[1], { enableRemoteNotifications: false });
-  assert.deepEqual(JSON.parse(read('../package.json').toString('utf8')).expo.autolinking.android.exclude, ['expo-notifications']);
+  assert.deepEqual(JSON.parse(read('../package.json').toString('utf8')).expo.autolinking.android.exclude, ['expo-notifications', 'expo-application']); // the second one only comes with the first, and asks Google Play where I found the app
 });
