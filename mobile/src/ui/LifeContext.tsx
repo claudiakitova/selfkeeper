@@ -680,7 +680,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await readDownloads(settings.me, deleted).finally(() => setImporting(null));
       }).catch(() => undefined);
     },
-    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+    [changePrefs, inTurn, keepDownloads, keepStops, readDownloads, settings.me],
   );
 
   const tryAgain = useCallback(

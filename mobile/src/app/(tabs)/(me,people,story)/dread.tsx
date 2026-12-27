@@ -9,7 +9,6 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { dateIn, dayAhead, RISKY } from '../../../core/ahead-me.ts';
-import { addDays } from '../../../core/dates.ts';
 import { answering, askedToday, better, betterWords, closedOnes, closedWords, closing, dreads, howLine, HOWS, onAnotherDay, openedApart, opensOn, over, WORSE, type Dread, type How } from '../../../core/dread.ts';
 import { DoneLine, HowOften, RemovedRow, Said } from '../../../ui/ahead/parts';
 import { DayPick, OnlyMine, OpenRow, RemovedCard, RemoveIt, ShowAll, Small, upTo, useApart, useParts, useRemoved, Write } from '../../../ui/ahead/writing';
