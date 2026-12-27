@@ -14,6 +14,7 @@ import { buildLife, type Note } from '../src/core/life.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
+import { spokenFact } from '../src/core/spoken.ts';
 import { oftenWords } from '../src/core/stay.ts';
 import { pairs } from '../src/core/twin.ts';
 import { noteInstead } from '../src/core/writedown.ts';
@@ -99,4 +100,23 @@ test('Irene’s page says about her people what her own chats say', () => {
   const found = yearNow({ life, files, mine: {}, ends: null, today: '2027-01-05', now: '2026-12-01', sample: true } as Parameters<typeof yearNow>[0]);
   assert.ok(found?.often && found.often.yes / found.often.all > 0.9);
   assert.equal(oftenWords(found.often), 'Of the people I wrote with in 9 or more months of a year, nearly everyone still wrote with me a year later.');
+});
+
+test('where I live is said as it is now, not as a home I left, however new my last note is', async () => {
+  for (const ask of [irene(), irene({ notes: [{ ...JAN, date: '2027-01-03' }] })]) {
+    for (const question of ['Where do I live?', 'where do i live now', 'Where is my home?', 'what city do i live in']) assert.equal(say(await ask(question)), 'I live in Berlin, as of November 2026.', question);
+    assert.equal(say(await ask('Do I still live in Berlin?')), 'Yes. I live in Berlin, as of November 2026.');
+    assert.equal(say(await ask('do i live in Lisbon')), 'I live in Berlin, as of November 2026.');
+    assert.equal(say(await ask('Где я живу?')), 'Я живу в Берлине, судя по данным за ноябрь 2026 года.');
+    assert.equal(say(await ask('where did I live in 2021')), 'In 2021 I lived in Berlin.');
+  }
+  assert.equal(say(await irene({ today: '2026-12-10' })('Where do I live?')), 'I live in Berlin.');
+});
+
+test('a voice hears what a fact says, not only what its icon means', () => {
+  const T = (children: unknown) => ({ props: { children } });
+  assert.equal(spokenFact('where', 'Tokyo, Kyoto'), 'where: Tokyo, Kyoto');
+  assert.equal(spokenFact('time', [T(['', 'Reading', T(' (12 h)')]), T([', ', 'Running', T(' (3 h)')]), null]), 'time: Reading (12 h), Running (3 h)');
+  assert.equal(spokenFact('period', 'Period: Nov 3'), 'Period: Nov 3');
+  assert.equal(spokenFact('mood', null), 'mood');
 });

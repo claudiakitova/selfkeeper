@@ -90,7 +90,7 @@ export default function More() {
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
-      {result.adding ? <StrangeFiles key={result.n} adding={result.adding} /> : null}
+      {result.adding ? <StrangeFiles key={result.n} adding={result.adding} onAnswered={(adding) => setResult(({ n }) => ({ n: n + 1, adding }))} /> : null}
       {sample ? null : <StoppedFiles />}
       {justStopped ? <StoppedNow name={justStopped.source.name} onUndo={() => takeBack(justStopped.source.id, stopped.was)} /> : null}
       {asking && askedFor ? (

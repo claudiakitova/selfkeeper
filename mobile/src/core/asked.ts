@@ -539,17 +539,25 @@ async function lostNow(who: string, question: string, at: LeadLife): Promise<boo
 }
 
 /** "Where do I live?" when the home I typed has no end: my own word, also when nothing else here has a day after it. */
-const LIVE_NOW = /^\s*(?:where\s+do\s+i\s+live|(?:what|which)\s+(?:city|town|place)\s+do\s+i\s+live\s+in)(?:\s+(?:now|today|these\s+days|currently|at\s+the\s+moment))?[\s?.!]*$/iu;
+const LIVE_NOW = /^\s*(?:where\s+(?:do\s+i\s+(?:currently\s+)?live|(?:is|['’]s)\s+(?:my\s+)?home)|(?:what|which)\s+(?:city|town|place)\s+do\s+i\s+live\s+in)(?:\s+(?:now|today|these\s+days|currently|at\s+the\s+moment))?[\s?.!]*$|^\s*(?:где|в\s+как(?:ом|ой)\s+(?:городе|стране))\s+я\s+(?:сейчас\s+|теперь\s+)?живу(?:\s+(?:сейчас|теперь))?[\s?.!]*$/iu;
+/** "Do I still live in Berlin?" */
+const STILL_LIVE = /^\s*do\s+i\s+(?:still\s+)?live\s+in\s+\p{L}.*$|^\s*(?:я\s+)?(?:вс[её]\s+)?ещ[её]\s+(?:я\s+)?живу\s+в\s+\p{L}.*$/iu;
 function homeNow(question: string, at: LeadLife): Reply | null {
-  if (!LIVE_NOW.test(question)) return null;
-  if (at.sample && !at.toldHomes?.length) {
-    // her data ends a month ago, and nothing of hers says she moved: it is still where she lives
-    const last = at.found.filter(({ kind }) => kind === 'home').sort((a, b) => (a.day < b.day ? 1 : -1))[0];
-    const place = last && /^Home in (.+?), /u.exec(last.text)?.[1];
-    return place ? { kind: 'answer', say: `I've lived in ${place} since ${monthTitle(last.day.slice(0, 7))}.`, from: 'data', lines: [last], rest: [], sure: true } : null;
-  }
+  const still = STILL_LIVE.test(question);
+  if (!still && !LIVE_NOW.test(question)) return null;
   const open = (at.toldHomes ?? []).filter(({ from, until }) => !until && from && from <= at.today).sort((a, b) => (a.from < b.from ? 1 : -1))[0];
-  if (!open || (at.toldHomes ?? []).some(({ from }) => from > open.from && from <= at.today)) return null;
+  if (still || !open || (at.toldHomes ?? []).some(({ from }) => from > open.from && from <= at.today)) {
+    // the line on Me ("I live in Berlin, as of November 2026"), so the two never disagree: a note I wrote after my last photo is no move
+    const russian = ru.isCyrillic(question);
+    const mine = (at.me?.lines ?? []).find((one) => (russian ? /^(?:я\s+)?живу\s/iu : /^I live in /u).test(one));
+    const [, place, month, year] = (russian && (at.me?.lines ?? []).map((one) => /^I live in ([^,.]+)(?:, as of (\p{L}+) (\d{4}))?\.$/u.exec(one)).find(Boolean)) || [];
+    const asOf = month ? `, судя по данным за ${ru.monthLabel(Number(year) * 12 + MONTH_NAMES.indexOf(month))} года` : '';
+    const line = mine ?? (place ? `Я живу ${ru.placeIn(place) ?? `в ${ru.placeRu(place)}`}${asOf}.` : null);
+    if (!line) return null;
+    const shown = at.found.filter((entry) => entry.kind === 'home').sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 1);
+    const yes = still && placeAsked(question).is((/^Home in (.+?), /u.exec(shown[0]?.text ?? '')?.[1]) ?? '');
+    return { kind: 'answer', say: `${yes ? (russian ? 'Да. ' : 'Yes. ') : ''}${line.replace(/\.?$/u, '.')}`, from: 'data', lines: shown, rest: [], sure: true };
+  }
   const lines = at.found.filter((entry) => entry.kind === 'home' && entry.text.includes(open.place) && entry.day.slice(0, 7) >= open.from.slice(0, 7)).slice(0, 1);
   return { kind: 'answer', say: `I've lived in ${open.place} since ${open.from.length < 7 ? open.from : monthTitle(open.from.slice(0, 7))}.`, from: 'data', lines, rest: [], sure: true };
 }

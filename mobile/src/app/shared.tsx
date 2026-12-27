@@ -79,10 +79,11 @@ function Page({ shared }: { shared: ReturnType<typeof sharedFile> }) {
   }
   if (adding) {
     const said = itsIn(adding.newer, today, mine);
+    // a file's answer starts the page over, so what came in is at the top of the screen
     return (
-      <Screen padTop={false}>
+      <Screen key={adding.strange?.length ?? 0} padTop={false}>
         {said && adding.newer ? <ItsIn said={said} newer={adding.newer} problems={adding.problems} /> : <CameIn adding={adding} />}
-        <StrangeFiles adding={adding} />
+        <StrangeFiles adding={adding} onAnswered={setAdding} />
         <Button title={adding.came || adding.already || adding.strange?.length ? 'Go to my life' : 'Close'} kind="plain" onPress={leave} />
       </Screen>
     );

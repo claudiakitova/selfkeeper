@@ -6,6 +6,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../core/dates.ts';
 import type { Note } from '../core/life.ts';
+import { spokenFact } from '../core/spoken.ts';
 import { goTo } from './go';
 import { Icon, T, type IconName } from './kit';
 import { More } from './story/more';
@@ -61,10 +62,10 @@ export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boo
   );
 }
 
-/** One fact of a month: a small colored icon, then the fact ("Berlin (12 photos)"). The label is for screen readers. */
+/** One fact of a month: a small colored icon, then the fact ("Berlin (12 photos)"). The label is what the icon says, for screen readers. */
 export function Fact({ label, icon, tint, children }: { label: string; icon: IconName; tint: Hue; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 10 }} accessible accessibilityLabel={label}>
+    <View style={{ flexDirection: 'row', gap: 10 }} accessible accessibilityLabel={spokenFact(label, children)}>
       <View style={{ width: 20, alignItems: 'center', paddingTop: 2 }}>
         <Icon name={icon} size={15} color={hue[tint]} />
       </View>

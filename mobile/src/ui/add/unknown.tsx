@@ -10,13 +10,14 @@ import { count, when } from '../../core/dates.ts';
 import { Button, Card, Chip, IconTile, T } from '../kit';
 import { useLife, type Adding } from '../LifeContext';
 import { useColors } from '../theme';
-import { CameIn } from './cards';
 
 const SHOWN = 3;
 
 /** Every file of this kind among the ones I just added, each with its own question. */
-export function StrangeFiles({ adding }: { adding: Adding }) {
-  return adding.strange?.map((looked, i) => <Unknown key={`${looked.file}${i}`} looked={looked} />) ?? null;
+/** `onAnswered`: the page takes over what came of it, together with the files still waiting for an answer, and shows it at its top. */
+export function StrangeFiles({ adding, onAnswered }: { adding: Adding; onAnswered: (next: Adding) => void }) {
+  const files = adding.strange ?? [];
+  return files.map((looked, i) => <Unknown key={`${looked.file}${i}`} looked={looked} onAnswered={(next) => onAnswered({ ...next, strange: [...(next.strange ?? []), ...files.filter((one) => one !== looked)] })} />);
 }
 
 /** Three lines to know a file by: one from each of its times, so that three of one day don't stand for all of it. */
@@ -26,21 +27,12 @@ function someOf(parts: readonly AnyPart[]): AnyLine[] {
   return Array.from({ length: SHOWN }, (_, i) => lines[Math.round((i * (lines.length - 1)) / (SHOWN - 1))]);
 }
 
-function Unknown({ looked }: { looked: Looked }) {
+function Unknown({ looked, onAnswered }: { looked: Looked; onAnswered: (next: Adding) => void }) {
   const { addLines, today, importing } = useLife();
   const c = useColors();
   const [parts, setParts] = useState(looked.parts);
   const [name, setName] = useState(looked.guess);
-  const [answer, setAnswer] = useState<Adding | 'no' | 'adding' | null>(null);
-
-  if (answer === 'no') {
-    return (
-      <Card tint="note">
-        <T kind="small">{`Nothing from ${looked.file} came in, and the file isn't kept on this phone.`}</T>
-      </Card>
-    );
-  }
-  if (answer && answer !== 'adding') return <CameIn adding={answer} />;
+  const [working, setWorking] = useState(false);
 
   const on = parts.filter((part) => part.on);
   const lines = on.reduce((n, part) => n + part.lines.length, 0);
@@ -48,11 +40,12 @@ function Unknown({ looked }: { looked: Looked }) {
   const either = on.some(canTurn);
   const days = on.flatMap((part) => (part.lines.length ? [part.lines[0][0], part.lines[part.lines.length - 1][0]] : [])).sort();
   const add = async () => {
-    setAnswer('adding');
+    setWorking(true);
     const adding = await addLines(from, looked.file, parts);
-    setAnswer(adding);
     AccessibilityInfo.announceForAccessibility([adding.came?.line, ...adding.problems].filter(Boolean).join(' '));
+    onAnswered(adding);
   };
+  const no = () => onAnswered({ came: null, problems: [`Nothing from ${looked.file} came in, and the file isn't kept on this phone.`] });
   const span = days.length ? (days[0] === days[days.length - 1] ? when(days[0]) : `${when(days[0])} to ${when(days[days.length - 1])}`) : '';
 
   return (
@@ -120,9 +113,9 @@ function Unknown({ looked }: { looked: Looked }) {
           maxLength={40}
         />
       </View>
-      <Button title={answer === 'adding' ? 'Adding…' : 'It’s mine, add it'} icon="download" onPress={() => void add()} disabled={!from || !lines || !!importing || answer === 'adding'} />
+      <Button title={working ? 'Adding…' : 'It’s mine, add it'} icon="download" onPress={() => void add()} disabled={!from || !lines || !!importing || working} />
       <View style={{ alignSelf: 'center' }}>
-        <Button title="Not this one" kind="quiet" onPress={() => setAnswer('no')} disabled={answer === 'adding'} />
+        <Button title="Not this one" kind="quiet" onPress={no} disabled={working} />
       </View>
       <T kind="small" soft>
         The lines go to their days in my story, and Ask finds them. I can take them out again under Files I added.
