@@ -529,7 +529,7 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   if (reads || ADD.test(q)) {
     if (EMAIL.test(q)) return answer("The phone app doesn't read email. Selfkeeper on a computer reads the mail I sent from Gmail.", 'Почту приложение на телефоне не читает. Selfkeeper на компьютере читает письма, отправленные из Gmail.', { open: 'more' });
     const unread = unreadIn(q);
-    if (unread) return answer(`Selfkeeper doesn't read ${unread}. What it does read is on the page Add to my digital self, with the steps for each service.`, `${unread} Selfkeeper не читает. Всё, что он читает, есть на странице «Добавить мои данные», с шагами для каждого сервиса.`, { open: 'more' });
+    if (unread) return answer(`Selfkeeper has no steps for ${unread}, but I can try its file. When I have a copy of my data from there, I add it on the page Add to my digital self: the app shows a few lines from it and asks before it keeps any.`, `Шагов для ${unread} здесь нет, но файл оттуда можно попробовать. Копию своих данных добавляют на странице «Добавить мои данные»: приложение покажет несколько строк и спросит, прежде чем что-то сохранить.`, { open: 'more' });
     if (reads) return answer('Yes, from a copy that I add. The steps are on the page Add to my digital self.', 'Да, из копии, которую я добавлю. Шаги есть на странице «Добавить мои данные».', { open: 'more' });
     if (OF_THE_PHONE.test(q) && !android) {
       return answer(
