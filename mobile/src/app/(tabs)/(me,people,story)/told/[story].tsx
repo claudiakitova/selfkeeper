@@ -43,7 +43,7 @@ export default function ToldPage() {
   const held = one !== undefined && heldBack(one.story);
   return (
     <Screen padTop={false}>
-      <Stack.Screen options={{ title: one ? 'A story we tell' : 'Stories we tell' }} />
+      <Stack.Screen options={{ title: one ? 'A story I tell' : 'Stories I tell' }} />
       {!stories ? <T soft>Looking through my messages…</T> : null}
       {one && held ? <OnlyKept story={one.story} onRemove={() => remove(one.story)} /> : null}
       {one && !held ? <Told key={id} one={one} /> : null}
@@ -147,7 +147,7 @@ function Told({ one: { story, times, here } }: { one: MyOwn }) {
     <>
       <View style={{ gap: 4 }}>
         <Name story={story} />
-        <T soft>{`${timesWords(times)}.`}</T>
+        <T soft>{timesWords(times)}</T>
         {!days.length ? <T soft>When it’s told in a message I add, it shows up here.</T> : null}
         {!days.length && !left && manyWords(story.name) ? <T soft>A name with one or two words finds more.</T> : null}
         {often ? <T soft>One more word would find the story itself. I can name it again with two.</T> : null}
@@ -235,10 +235,10 @@ function NameOne({ today, open }: { today: string; open: boolean }) {
     <>
       <Card>
         <Head>
-          <T kind="heading">Name a story we tell</T>
+          <T kind="heading">Name a story I tell</T>
         </Head>
         <T kind="small" soft>
-          I give it a name, and the phone finds every day it was told.
+          I give it a name, and the phone finds every day it was told
         </T>
         <Write typing="story:new" field="other" label="What we call it" placeholder="The lost keys" button="Find it" anyway="Keep it all the same" onKeep={keep} />
       </Card>

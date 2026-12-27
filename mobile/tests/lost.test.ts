@@ -94,7 +94,7 @@ test("a line on the app's own pages counts: \"Mom's funeral\" among what I dread
 
 test('"Leo and I broke up" and "Leo moved out" close Leo, and only him', () => {
   const ends = { 'Leo Hart': '2026-09-11' };
-  const home = note('2022-04-01', 'Moved in with Leo', 'The flat near the park.');
+  const home = note('2022-04-01', 'Moved in with Leo', 'The apartment near the park.');
   for (const line of [note('2026-09-14', 'Leo and I broke up', 'He took the plant.'), note('2026-09-14', 'Leo Hart and I split up'), note('2026-09-14', 'Broke up with Leo'), note('2026-09-14', 'Leo left me'), note('2026-09-14', 'Ended things with Leo'), note('2026-09-14', 'Мы с Лео расстались'), note('2026-09-14', 'Leo moved out', 'He took the plant.'), note('2026-09-14', 'He moved out'), note('2026-09-14', 'We broke up')]) {
     assert.deepEqual(lost(made([home, line], ends)), ['Leo Hart over'], line.title);
     // also when he went on writing for a while

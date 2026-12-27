@@ -139,12 +139,13 @@ export function endedLine<L extends Line>(question: string, lines: L[], today: s
   return newest && ENDED.test(newest.text) && !undone(newest.text) ? newest : null;
 }
 const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$|^когда (?:был[аои]?|появил\p{L}+) (?:мо\p{L}+ |наш\p{L}+ )?(перв\p{L}+ \p{L}+)$/iu;
-/** "When were the first tomatoes?": the line that has just these words, "First tomatoes", and not the day they were planted. */
-export function firstOfAll<L extends Line>(question: string, lines: L[]): L | null {
+/** "When were the first tomatoes?": the line that has just these words, "First tomatoes", and not the day they were planted.
+ * `may`: whether a line may be told, asked of the few that have the words (a long life has thousands of lines). */
+export function firstOfAll<L extends Line>(question: string, lines: L[], may: (line: L) => boolean): L | null {
   const words_ = FIRST_OF.exec(cleaned(question))?.slice(1).find(Boolean);
   if (!words_) return null;
   const has = new RegExp(`(?<!\\p{L})${words_}(?!\\p{L})`, 'iu');
-  return lines.filter(({ day, text }) => day.length === 10 && has.test(text) && !undone(text)).sort((a, b) => (a.day < b.day ? -1 : 1))[0] ?? null;
+  return lines.filter(({ day, text }) => day.length === 10 && has.test(text) && !undone(text)).filter(may).sort((a, b) => (a.day < b.day ? -1 : 1))[0] ?? null;
 }
 const EVER = /^(?:(?:so|and) )*(?:did|have) i ever (?<en>.+)$|^(?:а |и )?(?:я )?когда-(?:нибудь|либо) (?:я )?(?<ru>.+)$/iu;
 /** "Have I ever broken my arm?", «Я когда-нибудь ломала руку?» */

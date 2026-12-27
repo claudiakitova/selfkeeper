@@ -231,7 +231,7 @@ export function myPeopleList(life: Pick<Life, 'months' | 'people'> | null, mine:
   if (life && end) for (const name of closest(life, mine, end, (name) => lostBy(mine, name) !== null || isOff(mine, name))) if (names.length < PEOPLE && !isEx(said(mine, mineKey.personIs(name)) ?? '')) add(name);
   const gone = new Set(saidUnder(mine, 'person:').flatMap(([id]) => (id.endsWith(':gone') ? [id.slice(0, -':gone'.length)] : [])));
   if (life && gone.size) {
-    for (const person of life.people) if (gone.has(person.name) && !person.group && closest(life, mine, person.last.slice(0, 7)).includes(person.name)) add(person.name);
+    for (const person of life.people) if (gone.has(person.name) && !person.group && person.last && closest(life, mine, person.last.slice(0, 7)).includes(person.name)) add(person.name);
   }
   const kept = rows ? names : names.filter((name) => gone.has(name) || lostBy(mine, name) !== 'died');
   const shown = firstNames(kept);

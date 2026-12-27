@@ -76,7 +76,7 @@ test('what I promised is in my own words', async () => {
 
 test('what everybody writes to me is counted over all of them', async () => {
   await each(irene(), [
-    ['What do my friends always write?', 'Of all the messages to me here, “On my way” comes most, 137 times. Then “Miss you too”, 130 times.'],
+    ['What do my friends always write?', 'Of all the messages to me here, “On my way” comes most, 137 times. Then “Sleep well”, 137 times.'],
     ['what do people usually write me', /^Of all the messages to me here, “On my way” comes most/],
     ['Что мне чаще всего пишут?', /On my way/],
     ['What does Grandpa always say?', /Come visit soon/],

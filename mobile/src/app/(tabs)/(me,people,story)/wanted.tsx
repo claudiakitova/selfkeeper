@@ -82,7 +82,7 @@ export default function WantedPage() {
         </>
       ) : (
         <Card>
-          <T>No place keeps coming up now.</T>
+          <T>No place keeps coming up now</T>
           <T soft>A town I search for or write about in two of the last three months shows here.</T>
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>

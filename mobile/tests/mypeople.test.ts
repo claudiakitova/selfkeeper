@@ -67,7 +67,7 @@ test('someone among my people who died stays, as someone I remember', () => {
   assert.match(ofMineLine(grandpa, withMine(mine, mineKey.personIs('Grandpa'), 'my grandfather'), ''), /^my grandfather/);
   const chosen = withMine(mine, mineKey.personClose('Grandpa'), 'yes');
   assert.ok(names(chosen).includes('Grandpa'));
-  assert.equal(closeWords(now(chosen), 'Grandpa', true), 'Stays here as someone I remember.');
+  assert.equal(closeWords(now(chosen), 'Grandpa', true), 'Stays here as someone I remember');
 });
 
 test('People finds someone by any name I call them, by who they are to me, and by a name I joined', () => {

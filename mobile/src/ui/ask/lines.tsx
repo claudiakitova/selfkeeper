@@ -16,7 +16,7 @@ import { useColors, type Hue } from '../theme';
 import { dateIn, fold, kindName, opens, type Lang } from './say.ts';
 
 /** Each kind of line with its icon and color, as months show them. */
-const LOOK: Record<string, [IconName, Hue]> = {
+export const LOOK: Record<string, [IconName, Hue]> = {
   'my note': ['note', 'note'],
   'my line': ['note', 'note'],
   'my answer': ['note', 'note'],

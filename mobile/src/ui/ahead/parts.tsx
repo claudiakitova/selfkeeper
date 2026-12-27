@@ -23,7 +23,24 @@ export function Dots({ count }: { count: Often }) {
   );
 }
 
-/** "Of 9 things I dreaded, 6 went better than I wrote." with its dots, and what belongs under it. */
+/** A count as small dots, the times it came true filled, and the same in words beside them. */
+export function Share({ yes, of, words }: { yes: number; of: number; words: string }) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, paddingTop: 3 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {Array.from({ length: of }, (_, i) => (
+          <View key={i} style={[styles.small, { backgroundColor: i < yes ? c.accent : c.line }]} />
+        ))}
+      </View>
+      <T kind="tiny" soft>
+        {words}
+      </T>
+    </View>
+  );
+}
+
+/** "Of 9 things I was worried about, 6 went better than I wrote." with its dots, and what belongs under it. */
 export function HowOften({ words, count, note, children }: { words: string; count: Often; note?: string; children?: ReactNode }) {
   return (
     <Card>
@@ -66,7 +83,7 @@ export function DidISend({ onYes, onNo }: { onYes: () => void; onNo: () => void 
 }
 
 /** What I just did, with the way back. */
-export function DoneLine({ title, detail, onUndo, also }: { title: string; detail?: string; onUndo: () => void; also?: { title: string; go: () => void } }) {
+export function DoneLine({ title, detail, undo = 'Undo', onUndo, also }: { title: string; detail?: string; undo?: string; onUndo: () => void; also?: { title: string; go: () => void } }) {
   useSaid(title);
   return (
     <Card>
@@ -77,7 +94,7 @@ export function DoneLine({ title, detail, onUndo, also }: { title: string; detai
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
-        <Button title="Undo" kind="quiet" onPress={onUndo} />
+        <Button title={undo} kind="quiet" onPress={onUndo} />
         {also ? <Button title={also.title} kind="quiet" onPress={also.go} /> : null}
       </View>
     </Card>
@@ -126,6 +143,7 @@ export const UNDO_UNTIL = 'I can undo this until I leave this page';
 const styles = StyleSheet.create({
   row: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12 },
   dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, maxWidth: 220 },
+  small: { width: 10, height: 10, borderRadius: 5 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
   said: { borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 11 },
 });

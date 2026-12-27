@@ -4,8 +4,8 @@ selfkeeper.py puts it into my life. The phone reads the same pages (mobile/src/c
 import html
 import re
 
-# An entry in the folder that Journal makes: AppleJournalEntries/Entries/2024-05-04_The lake.html
-JOURNAL_PAGE = re.compile(r"(?i)(?:^|[/\\])AppleJournalEntries[^/\\]*[/\\](?:.*[/\\])?Entries[/\\][^/\\]+\.html?$")
+# An entry in the folder that Journal makes: AppleJournalEntries/Entries/2024-05-04_The lake.html. Without the outer folder it needs its day.
+JOURNAL_PAGE = re.compile(r"(?i)(?:^|[/\\])(?:AppleJournalEntries[^/\\]*[/\\](?:.*[/\\])?Entries[/\\][^/\\]+|Entries[/\\]\d{4}-\d\d-\d\d[^/\\]*)\.html?$")
 SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 

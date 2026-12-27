@@ -217,6 +217,14 @@ test('one line about today: kept under the day, and next year it is that year\'s
   assert.match(keptLine('2026-12-13', 'First frost'), /Next year/);
   for (const hard of ['We buried Leo today', "I don't want to be here anymore", 'I wish I was dead', 'Сегодня хоронили бабушку', 'Lost my job'])
     assert.equal(keptLine('2026-12-13', hard), 'Kept on this phone, in My story under 2026.', hard);
+  // a loss said softly doesn't come back either, on its card or in next year's list
+  for (const soft of ['Grandpa passed in his sleep', 'I lost Grandpa', 'We lost Rex today', 'Rex was put to sleep', 'Grandpa is gone', 'Leo moved out', 'Daniel and I split up', 'Marta left me', 'Лео съехал']) {
+    assert.doesNotMatch(keptLine('2026-12-13', soft), /Next year/, soft);
+    assert.ok(!shown(linesOn('2027-12-13', { [mineKey.day('2026-12-13')]: soft })).some((line) => line.includes(soft)), soft);
+  }
+  for (const light of ['Leo passed his exam', 'I moved out of the old flat', 'Marta left me a note', 'Leo moved out of the way', 'We split up the cake', 'Put the kettle on'])
+    assert.match(keptLine('2026-12-13', light), /Next year/, light);
+  assert.match(keptLine('2026-12-13', 'First frost', true), /isn’t kept/, 'the made-up life keeps nothing, and says so');
   assert.deepEqual(shown(linesOn('2026-12-13', mine)), shown(linesOn('2026-12-13')), 'not in this year\'s list: it is today');
   const next = shown(linesOn('2027-12-13', mine));
   assert.equal(next[0], '2026 · Snow on the balcony, tea with Leo · my line that day');

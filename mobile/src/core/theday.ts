@@ -1098,6 +1098,13 @@ function howIAm(said: string, life: LeadLife, marks: Marks, russian: boolean): R
   const days = Array.from({ length: 30 }, (_, i) => addDays(first, i)).filter(within);
   const held = holding(life, days, careHidden(marks, '', life.today), out);
   const whole = held.size ? asOne(days.flatMap((day) => held.get(day) ?? [])) : null;
+  // my copies end a few weeks ago: the last 30 days they have, with their dates, and not what I ticked off since
+  if (!marked && !now.length) {
+    const kept = [...all.flatMap((month) => month.moods.map(([day]) => day)), ...(['steps', 'sleep'] as const).flatMap((kind) => all.flatMap((month) => [...month[kind].keys()]))];
+    const last = kept.reduce((latest, day) => (day <= life.today && day > latest ? day : latest), '');
+    const then_ = last && last < first && last >= addDays(life.today, -120) ? howIAm(said, { ...life, today: last }, marks, russian) : null;
+    if (then_?.kind === 'answer' && then_.from === 'counted') return { ...then_, say: then_.say.replace(/^In the last 30 days/u, `From ${last.endsWith('-30') ? when(addDays(last, -29)).replace(/, \d{4}$/u, '') : when(addDays(last, -29))} to ${last.endsWith('-30') ? `30, ${last.slice(0, 4)}` : when(last)}`).replace(/^За последние 30 дней/u, `С ${dateSaid(addDays(last, -29), true)} по ${dateSaid(last, true)}`) };
+  }
   if (!whole && !marked && !now.length) return nothingFrom(life.today, life, russian, { en: 'the last 30 days', ru: 'последние 30 дней' });
   const people = whole?.people.length ? peopleSaid(life, whole.people, russian) : '';
   if (!marked && !now.length) return { ...weekTold(days.flatMap((day) => held.get(day) ?? []), { start: { en: 'In the last 30 days', ru: 'За последние 30 дней' }, from: { en: 'the last 30 days', ru: 'последние 30 дней' } }, 'do', days, life, russian) };
@@ -1299,8 +1306,8 @@ export const saysDay = (say: string, day: string) => say.includes(when(day)) || 
 // ---------- a day still to come ----------
 
 const REMIND = /^\W*(?:(?:please|hey|ok) )*(?:(?:(?:can|could|will|would) you )?(?:please )?remind me (?:to|tomorrow|today|tonight|on|in|next|this|(about|that))\b|(?:set|make|create|add) (?:me )?a reminder\b)|^[^а-яё]*напомни(?:те)?(?: мне)?(?: (?:пожалуйста|завтра|сегодня|в [а-яё]+|через [а-яё]+))* [а-яё]+(?:ть|ться|ти|чь)(?![а-яё])/u;
-/** "Remind me to call Mom tomorrow": nothing here can ring, but a note with that day on it is on Today when the day is near. */
-export function reminder(question: string, today: string): Reply | null {
+/** "Remind me to call Mom tomorrow": a note with that day on it is on Today when the day is near, and an iPhone can say it (remind.ts). */
+export function reminder(question: string, today: string, android = false): Reply | null {
   const said = plainly(question);
   const found = REMIND.exec(said);
   if (!found) return null;
@@ -1313,10 +1320,15 @@ export function reminder(question: string, today: string): Reply | null {
   const what = squash(question.replace(/^.*?\b(?:remind me|reminder)(?: (?:to|about|that))?|^.*?напомни(?:те)?(?: мне)?/iu, ' ')
     .replace(/\b(?:tomorrow|today|tonight|(?:on|this|next) (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:this|next) week(?:end)?|on (?:\w+ \d{1,2}(?:st|nd|rd|th)?|\d{1,2} \w+))(?!\w)|(?<![а-яё])(?:завтра|сегодня|послезавтра|пожалуйста|в (?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)|\d{1,2} [а-яё]+я)(?![а-яё])/giu, ' '))
     .replace(/^\s*(?:to|about|that)\s+/u, '').replace(/[\s.!?,]+$/u, '').trim();
+  const [near, nearRu] = close ? ['', ''] : [' when that day is near', ', когда этот день близко'];
+  const [then, thenRu] = android
+    ? [`Selfkeeper sends no reminders on Android yet, but it will be on Today${near}.`, `Напоминаний на Android Selfkeeper пока не присылает, но запись будет на экране «Сегодня»${nearRu}.`]
+    // a day that is today has its hour over, or nearly
+    : day === today ? ['It will be on Today.', 'Запись будет на экране «Сегодня».']
+      : [`Under it I choose when my phone reminds me, and it will be on Today${near}.`, `Под записью я выберу, когда телефон напомнит, и она будет на экране «Сегодня»${nearRu}.`];
   return {
     kind: 'answer', from: 'app', lines: [], rest: [], sure: true, plan: day ?? addDays(today, 1), ...(what ? { planned: upper(what) } : {}),
-    say: russian ? `Это можно записать ${called ? `на ${called}` : 'с датой'}. Напоминаний Selfkeeper не присылает, но запись будет на экране «Сегодня»${close ? '' : ', когда этот день близко'}.`
-      : `I can write it down ${called ? `for ${called}` : 'with a date'}. Selfkeeper sends no reminders, but it will be on Today${close ? '' : ' when that day is near'}.`,
+    say: russian ? `Это можно записать ${called ? `на ${called}` : 'с датой'}. ${thenRu}` : `I can write it down ${called ? `for ${called}` : 'with a date'}. ${then}`,
   };
 }
 

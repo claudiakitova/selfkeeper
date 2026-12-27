@@ -13,7 +13,7 @@ It looks everywhere inside EXPORTS_FOLDER, including inside .zip files, for:
     photo's own data when Pillow is installed (pip install pillow; iPhone .heic photos also need pillow-heif), or else
     the date in the file name
   - Google location history: Takeout's "Semantic Location History" and the newer phone Timeline export
-  - Snapchat (chat_history.json) and TikTok (user_data.json: chats, comments and searches)
+  - Signal (main.jsonl from its own export), Snapchat (chat_history.json) and TikTok (user_data.json: chats, comments and searches)
   - Google searches and what I asked Gemini (Takeout's My Activity), ChatGPT and Claude conversations (conversations.json), a time
     tracker's CSV (aTimeLogger), and a mood diary's CSV (Daylio, DailyBean)
   - diaries: Apple's Journal (AppleJournalEntries.zip), Day One (JSON) and Journey (its zip)
@@ -50,12 +50,12 @@ from pathlib import Path
 
 try:  # installed with pip: part of the selfkeeper package
     from . import pages, places
-    from .copies import Copies, ME, THEM, find_me, one_note, real_name
+    from .copies import Copies, ME, THEM, find_me, find_me_by_title, one_note, real_name
 except ImportError:  # run as a script from this folder
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pages  # noqa: E402
     import places  # noqa: E402
-    from copies import Copies, ME, THEM, find_me, one_note, real_name  # noqa: E402
+    from copies import Copies, ME, THEM, find_me, find_me_by_title, one_note, real_name  # noqa: E402
 
 try:
     from PIL import Image
@@ -406,7 +406,9 @@ def told_chat(life, what, chat, each=False):
     for n in order:
         life.message(chat.day[n], person, mine[chat.who[n]])
         life.hold(what, chat.day[n], (person,) if person else ())
-    if chat.kind == "one":
+    # a chat of two people that doesn't say which one is me: each line is its writer's, and none is a reply of mine
+    unknown = chat.kind == "one" and len(mine) > 1 and not any(mine.values())
+    if chat.kind == "one" and not unknown:
         life.conversation(person, [(chat.day[n], mine[chat.who[n]], chat.said[n], chat.at[n]) for n in order])
     elif chat.kind != "channel":
         life.in_group(person, [(chat.day[n], "" if mine[chat.who[n]] else writer(chat, n), chat.said[n], chat.at[n]) for n in order])
@@ -414,6 +416,15 @@ def told_chat(life, what, chat, each=False):
 
 
 TELEGRAM_KINDS = {"personal_chat": "one", "private_group": "group", "private_supergroup": "group"}
+
+
+def me_in(chat):
+    """Who I am in a chat with one person that was exported by itself: it has their number, so the other one who writes is me."""
+    who = list(dict.fromkeys(str(message["from_id"]) for message in chat.get("messages", []) if message.get("from_id")))
+    them = f"user{chat.get('id')}"
+    if TELEGRAM_KINDS.get(chat.get("type")) != "one" or len(who) != 2 or them not in who:
+        return None
+    return next(one for one in who if one != them)
 
 
 def telegram(life, data):
@@ -427,6 +438,8 @@ def telegram(life, data):
         for chat in chats:
             senders.update(list(dict.fromkeys(message.get("from_id") for message in chat.get("messages", []) if message.get("from_id"))))
         owner = senders.most_common(1)[0][0] if senders and len(chats) > 1 else None
+    if not owner and len(chats) == 1:
+        owner = me_in(chats[0])
     store = life.copies.chats("Telegram chats", lambda chat: told_chat(life, "Telegram chats", chat))
     found, made = [], 0
     for chat in chats:
@@ -618,6 +631,7 @@ def whatsapp(life, files):
             chat.unnamed = chat.unnamed or Path(name).stem
         elif not nobody_wrote(text):
             life.skipped["WhatsApp chats with dates Selfkeeper can't read"] += 1
+    find_me_by_title(life.me, chats)
     find_me(life.me, [chats])
 
 
@@ -1411,12 +1425,15 @@ def day_one(life, data):
 
 
 def journey_entry(life, data):
-    """An entry of the Journey app: a small file for each."""
+    """An entry of the Journey app: a small file for each. An entry without a place has 0 and 0 there, or a number no place has."""
     what, stamp, said = "Journey entries", data["date_journal"], str(data.get("text") or "")
     day = day_there(stamp, str(data.get("timezone") or ""))
     if re.search(r"<\w+[^>]*>", said):
         said = html.unescape(re.sub(r"<[^>]*>", "", re.sub(r"(?i)<br\s*/?>|</(?:p|li|div|h[0-9])>", "\n", said)))
-    words = plain(said)
+    words, lat, lon = plain(said), data.get("lat"), data.get("lon")
+    if day and isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and (lat or lon) and abs(lat) <= 90 and abs(lon) <= 180:
+        town = place_name(lat, lon)
+        life.locate(day, town, spot=places.spot_of(town, lat, lon))
     if day and words:
         life.copies.things(what, [(str(data.get("id") or stamp), (day, words), words, str(data.get("date_modified") or "").zfill(16))], written(life, "diary", what))
 
@@ -1434,7 +1451,8 @@ def journal_entry(life, name, page):
 
 def snapchat(life, histories, friends):
     """Snapchat's chats (chat_history.json), with the names from friends.json: a chat goes by the other one's user name. Until
-    2023 the file had two lists instead, what I got and what I sent. What says that a message was erased isn't a message."""
+    2023 the file had two lists instead, what I got and what I sent, with an apostrophe written as on a web page. What says that
+    a message was erased isn't a message."""
     what, called = "Snapchat chats", {}
     if not histories:
         return
@@ -1457,6 +1475,7 @@ def snapchat(life, histories, friends):
                 mine = message["IsSender"] is True if now else key.startswith("Sent")
                 chat = chats.setdefault(other, (" ".join(str(message.get("Conversation Title") or "").split()), []))
                 words = message.get("Content") if message.get("Content") is not None else message.get("Text")
+                words = words if now else html.unescape(str(words or ""))
                 chat[1].append((clock(stamp), day, ME if mine else str(message.get("From") or other), chat_text(words) if kind == "TEXT" else "", None))
         for key, (title, rows) in chats.items():
             rows.sort(key=lambda row: row[0])  # the newest message comes first in the file
@@ -1464,6 +1483,64 @@ def snapchat(life, histories, friends):
             group = bool(title) or len(others) > 1
             name = (title or ", ".join([called.get(who, who) for who in others][:3])) if group else called.get(key, key)
             store.add(key, name, rows, "group" if group else "one", called=called)
+
+
+def signal_name(contact):
+    """Signal's name for someone: the one in my contacts, which is what my other chats call them, else the one I gave them
+    there, their own, or their number."""
+    nickname = contact.get("nickname") if isinstance(contact.get("nickname"), dict) else {}
+    full = lambda given, family: " ".join(f"{given or ''} {family or ''}".split())  # noqa: E731
+    return (full(contact.get("systemGivenName"), contact.get("systemFamilyName")) or full(nickname.get("given"), nickname.get("family"))
+            or full(contact.get("profileGivenName"), contact.get("profileFamilyName")) or (f"+{contact['e164']}" if contact.get("e164") else "") or str(contact.get("username") or ""))
+
+
+# what in a line of Signal's is a message of somebody; the rest is Signal's own: a call, a new member, a message that was deleted
+SIGNAL_SAID = {"standardMessage", "directStoryReplyMessage", "contactMessage", "stickerMessage", "viewOnceMessage", "poll", "giftBadge", "paymentNotification"}
+
+
+def signal(life, content):
+    """Signal's own export (main.jsonl): a line for each person, chat and message, first who, then the chats, then what was
+    said. My notes to myself and Signal's news are no chat with anyone. A last line that was cut off is left out."""
+    what, people, chats, ours = "Signal chats", {}, {}, False
+    part = lambda data, *names: part(data.get(names[0]), *names[1:]) if names and isinstance(data, dict) else data if not names else None  # noqa: E731
+    for line in content.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            frame = json.loads(line)
+        except ValueError:
+            continue
+        frame = frame if isinstance(frame, dict) else {}
+        ours = ours or "backupTimeMs" in frame
+        if not ours:
+            break
+        who, chat, item = (frame.get(name) if isinstance(frame.get(name), dict) else {} for name in ("recipient", "chat", "chatItem"))
+        if who.get("id"):
+            contact = who.get("contact")
+            if isinstance(contact, dict):
+                people[str(who["id"])] = (signal_name(contact), str(contact.get("aci") or contact.get("e164") or "") or None, False)
+            elif isinstance(who.get("deletedContact"), dict):
+                people[str(who["id"])] = ("", None, False)
+            elif isinstance(who.get("group"), dict):
+                people[str(who["id"])] = (" ".join(str(part(who, "group", "snapshot", "title", "title") or "").split()), None, True)
+        elif chat.get("id"):
+            if str(chat.get("recipientId")) in people:
+                chats[str(chat["id"])] = (str(chat["recipientId"]), [])
+        elif item.get("chatId"):
+            into, day, mine = chats.get(str(item["chatId"])), day_of(item.get("dateSent")), "outgoing" in item
+            if not into or not day or not (mine or "incoming" in item) or not SIGNAL_SAID & item.keys():
+                continue
+            said = part(item, "standardMessage", "text", "body")
+            said = part(item, "directStoryReplyMessage", "textReply", "text", "body") if said is None else said
+            author = ME if mine else people.get(str(item.get("authorId")), ("",))[0] or "deleted account"
+            into[1].append((clock(item["dateSent"]), day, author, chat_text(str(said or "").replace("\ufffc", "")), None))  # the sign stands for a name
+    if not ours:
+        raise ValueError("not Signal's export")
+    store = life.copies.chats(what, lambda chat: told_chat(life, what, chat))
+    for person, rows in chats.values():
+        name, key, group = people[person]
+        if rows:
+            store.add(key, name or None, sorted(rows, key=lambda row: row[0]), "group" if group else "one")
 
 
 def key_letters(key):
@@ -1886,6 +1963,8 @@ def read_all(root, me, opened):
                 linkedin_positions(life, read().decode("utf-8-sig", "replace"))
             elif base in ("tweets.js", "tweet.js"):
                 twitter(life, read().decode("utf-8", "replace"))
+            elif base == "main.jsonl":
+                signal(life, read().decode("utf-8", "replace"))
             elif suffix == ".ics":
                 calendar_events(life, read().decode("utf-8", "replace"))
             elif suffix == ".csv":  # told apart by their first line
@@ -2072,7 +2151,7 @@ def people_in_photos(life, root):
 
 # ---------- the page ----------
 
-ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Snapchat chats", "TikTok chats", "text messages", "calls", "emails I sent",
+ORDER = ["photos", "Telegram chats", "WhatsApp chats", "Messenger chats", "Instagram chats", "Signal chats", "Snapchat chats", "TikTok chats", "text messages", "calls", "emails I sent",
          "location history files", "Facebook posts", "Instagram posts", "X posts", "TikTok posts", "retweets left out", "Instagram stories", "comments I wrote", "calendar events",
          "songs played (Spotify)", "YouTube videos watched", "Netflix titles watched", "films in my Letterboxd diary", "books read", STORYGRAPH, "books read without a date", "shows watched without a date", "Keep notes",
          "searches", "searches on TikTok", "AI chats", "chats with Claude", "chats with Gemini", "time tracker entries", "Journal entries", "Day One entries", "Journey entries",

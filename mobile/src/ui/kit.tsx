@@ -150,6 +150,8 @@ export function Screen({ children, padTop = true, tab = false, scroller }: { chi
 
 /** A sentence that Ask says too, as a header or as the one line under it: without its period (tests/headers.test.ts). */
 export const asHeader = (sentence: string): string => sentence.replace(/(?<!\.)\.$/u, '');
+/** The one line under a title that may also be a paragraph: only one sentence loses its period. */
+export const asLine = (text: string): string => (/[.!?…]["”’')]*\s+\S/u.test(text) ? text : asHeader(text));
 
 /** A tab's big title, a line under it, and room for one button on the right. */
 export function Title({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
@@ -273,6 +275,10 @@ export function TapCard({
   );
 }
 
+/** A tap that comes sooner than this after a button appeared was meant for what stood there before: the second one of a
+ * double tap on "Keep it" landed on "It happened". */
+const JUST_HERE = 350;
+
 export function Button({
   title,
   label,
@@ -295,6 +301,10 @@ export function Button({
   const quiet = kind === 'quiet';
   // a button that can't be pressed is plain with gray words: still readable, never mistaken for the main one
   const color = disabled ? c.soft : primary ? c.onAccent : quiet ? c.accent : c.ink;
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = Date.now();
+  }, []);
   const word = !/\s/u.test(title.trim()); // one word gets smaller when it doesn't fit, instead of breaking: "Ne-xt"
   return (
     <Pressable
@@ -302,7 +312,9 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        if (Date.now() - since.current >= JUST_HERE) onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         quiet
@@ -506,6 +518,7 @@ const ICONS = {
   send: { ios: 'arrow.up', android: 'arrow_upward' },
   close: { ios: 'xmark', android: 'close' },
   check: { ios: 'checkmark', android: 'check' },
+  bell: { ios: 'bell.fill', android: 'notifications' },
 } as const;
 export type IconName = keyof typeof ICONS;
 

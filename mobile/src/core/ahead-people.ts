@@ -36,14 +36,14 @@ export const noDayToday = (given: Given): OneThing | null => noDayNow(readPeople
 export function writeNow(read: Read): OneThing | null {
   const person = silentToday(read, read.today);
   if (!person) return null;
-  return { key: 'write', title: `Write to ${person.name}`, detail: `${lastWrote(read, person, read.now)}.`, button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name }, hide: hideWriting(person.name, shortName(person, read.life.people), read.today) };
+  return { key: 'write', title: `Write to ${person.name}`, detail: lastWrote(read, person, read.now), button: `Ask ${shortName(person, read.life.people)} something`, to: '/silence', params: { name: person.name }, hide: hideWriting(person.name, shortName(person, read.life.people), read.today) };
 }
 
 /** "Coffee with Kai has no day yet": the one we said last. */
 export function noDayNow(read: Read): OneThing | null {
   const [plan] = openPlans(plansNow(read));
   if (!plan) return null;
-  return { key: 'noday', title: `${plan.title} has no day yet`, detail: `${saidLine(plan, read)}.`, button: 'Pick a day', to: '/noday', params: { id: plan.id }, hide: { kind: 'noday', id: plan.id, part: 'gone', title: `${plan.title} is off my list`, detail: 'I can put it back under Plans with no day yet, on People.' } };
+  return { key: 'noday', title: `${plan.title} has no day yet`, detail: saidLine(plan, read), button: 'Pick a day', to: '/noday', params: { id: plan.id }, hide: { kind: 'noday', id: plan.id, part: 'gone', title: `${plan.title} is off my list`, detail: 'I can put it back under Plans with no day yet, on People' } };
 }
 
 export const plansNow = (read: Read): NoDay[] => plansWithoutDay(read, read.today, read.now);
@@ -53,7 +53,7 @@ export const saidLine = (plan: Pick<NoDay, 'day'>, { today }: Pick<Read, 'today'
 
 /** The other times I wrote first after a silence, and how many still wrote a year later. */
 export const timesNow = (read: Read): Times => (read.sample ? HER_TIMES : longSilences(read));
-export const yearNow = (read: Read): YearLater | null => (read.sample ? HER_YEARS : yearLater(read.life, read.mine, read.today, read.ends && typeof read.ends !== 'string' ? read.ends : null));
+export const yearNow = (read: Read): YearLater | null => yearLater(read.life, read.mine, read.today, read.ends && typeof read.ends !== 'string' ? read.ends : null, read.sample);
 
 // ---------- the made-up life ----------
 
@@ -79,7 +79,6 @@ const HER: Time[] = [
   time('Kai', '2024-09-14', 6, 0), time('Lena', '2024-04-06', 12, 0), time('Mira', '2023-12-17', 5, 1), time('Paul', '2023-07-22', 8, 7), time('Lena', '2022-10-30', 4, 0), time('Nora', '2022-03-12', 23, 1), time('Ben', '2021-05-16', 11, 0),
 ];
 const HER_TIMES: Times = { times: HER, sameDay: HER.filter(({ after }) => after === 0).length, later: HER.filter(({ after }) => after).length, since: null, until: '2026-11-29' };
-const HER_YEARS: YearLater = { often: { yes: 74, all: 121, people: 23 }, some: { yes: 31, all: 98, people: 41 }, from: '2019-02', until: '2026-11' };
 
 /** What her calendar has in the next evenings, so that not every one of them is free. */
 export function sampleEvenings(today: string): Pick<RawEvent, 'from' | 'until' | 'allDay'>[] {

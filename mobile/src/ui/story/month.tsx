@@ -99,6 +99,7 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
   const workouts = month.did.filter(([, kind]) => kind === 'workout');
   const calls = month.did.filter(([, kind]) => kind === 'call');
   const ticked = month.did.filter(([, kind]) => kind === 'reminder');
+  const others = [...new Set((month.other ?? []).map(([, from]) => from))]; // services no reader knows, each a list of its own
   const lookedUp = month.calendar.length || month.searches.length || month.asked.length;
   return (
     <>
@@ -252,6 +253,24 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               items={month.kept.map(([day, text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 300) }))}
             />
           ) : null}
+        </Section>
+      ) : null}
+
+      {others.length ? (
+        <Section label="From other apps">
+          {others.map((from) => {
+            const lines = (month.other ?? []).filter((line) => line[1] === from);
+            return (
+              <DayFolded
+                key={from}
+                icon="archive"
+                tint="plain"
+                noun={[`line from ${from}`, `lines from ${from}`]}
+                glimpse={cut(lines[0][2], 70)}
+                items={lines.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 400) }))}
+              />
+            );
+          })}
         </Section>
       ) : null}
 

@@ -13,14 +13,17 @@ import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
 import { findNote, noteKey } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
 import { savedByMe } from '../core/planned.ts';
+import { canBefore, dropReminder, remindId, reminderOf, setReminder } from '../core/remind.ts';
 import { SAMPLE_PERSON } from '../core/sample.ts';
 import { birthdayTitle, saysBirthday } from '../core/writedown.ts';
+import { canRemind } from '../data/remind';
 import { forgotten, load, save } from '../data/store';
 import { HelpAfter, useNeedsHelp } from '../ui/ask/HelpAfter';
 import { goTo } from '../ui/go';
 import { Button, Icon, MadeUp, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
+import { hourNow, NOTHING_CHOSEN, RemindChoice, type Chosen } from '../ui/me/remind';
 import { Problem } from '../ui/story/when';
 import { useColors } from '../ui/theme';
 
@@ -30,7 +33,7 @@ const SAVED_FOR = 1500;
 
 export default function NoteEditor() {
   const params = useLocalSearchParams<{ id?: string; date?: string; title?: string; text?: string; birthday?: string; asked?: string; when?: string }>();
-  const { life, notes, saveNote, deleteNote, today, source } = useLife();
+  const { life, notes, saveNote, deleteNote, today, source, mine: said, setMine } = useLife();
   const c = useColors();
   // found once: saving a file's note changes the ids of the others
   const [existing] = useState(() => notes.find((n) => n.id === params.id) ?? (life && params.id ? findNote(life, params.id) : undefined));
@@ -61,6 +64,10 @@ export default function NoteEditor() {
     setDay(next.day);
     setProblem(null); // what was wrong is being fixed
   };
+  // a plan with a day can have a reminder; what I choose here is kept with Save, under the plan's own id
+  const planKey = (id: string) => `plan ${id}`;
+  const [had] = useState(() => (existing ? reminderOf(said, planKey(existing.id)) : null));
+  const [remind, setRemind] = useState<Chosen>(had ?? NOTHING_CHOSEN);
   const [kept, setKept] = useState(false); // the words came back from a draft
   const [saved, setSaved] = useState<string | null>(null); // where the saved note is now: "April 2024"
   const [moved, setMoved] = useState<string | null>(null); // the month or year the note went to, when I changed its date
@@ -147,6 +154,8 @@ export default function NoteEditor() {
 
   // a day still to come makes it a plan; while the date is being typed, the one it was opened with counts
   const say = noteWords(noteDate(year, month, day) ?? existing?.date ?? params.date ?? null, today, birthday);
+  const whole = noteDate(year, month, day);
+  const planDay = whole?.length === 10 && !dateProblem(year, month, day, true, today) ? whole : null;
   const done = () => {
     const date = noteDate(birthday ? birthdayYear(month, day, today) : year, month, day);
     // "Leo" is enough for a birthday, and what isn't read as one would never come up
@@ -156,7 +165,10 @@ export default function NoteEditor() {
     const wrong = birthday ? (date?.length === 10 ? null : birthdayProblem(month, day)) : dateProblem(year, month, day, Boolean(date), today);
     if (wrong || !date) return setProblem({ at: 'date', words: wrong ?? '' });
     closed.current = true;
-    saveNote(savedByMe(existing, { ...mine(), date, title: called, note: text.trim() }, today));
+    const own = mine();
+    saveNote(savedByMe(existing, { ...own, date, title: called, note: text.trim() }, today));
+    if (had && existing) keepAll(dropReminder(remindId(planKey(existing.id))));
+    if (canRemind && !birthday && date.length === 10) keepAll(setReminder({ key: planKey(own.id), day: date }, remind.before.filter((one) => canBefore(date, hourNow(today)).includes(one)), remind.shown === true));
     dropDraft();
     // a note that left the month (or year) I opened it from says where it went, so it doesn't seem to vanish
     const place = (day: string) => day.slice(0, day.length >= 7 ? 7 : 4);
@@ -164,6 +176,7 @@ export default function NoteEditor() {
     else setSaved(savedWhere(date));
   };
 
+  const keepAll = (words: [key: string, words: string | null][]) => words.forEach(([key, value]) => setMine(key, value));
   const remove = () =>
     Alert.alert('Delete this note?', existing?.title, [
       { text: 'Keep it', style: 'cancel' },
@@ -175,6 +188,7 @@ export default function NoteEditor() {
           dropDraft();
           if (existing?.fromFile) saveNote({ ...mine(), date: existing.date, title: existing.title, note: existing.note, removed: true });
           else if (existing) deleteNote(existing.id);
+          if (existing && had) keepAll(dropReminder(remindId(planKey(existing.id))));
           close();
         },
       },
@@ -286,6 +300,14 @@ export default function NoteEditor() {
           ))}
         </Choices>
         <Problem words={problem?.at === 'date' ? problem.words : ''} />
+        {canRemind && !birthday && planDay && canBefore(planDay, hourNow(today)).length ? (
+          <>
+            <View accessible accessibilityRole="header">
+              <T kind="subheading">Remind me</T>
+            </View>
+            <RemindChoice date={{ text: title.trim() || 'my plan', why: text, day: planDay, birthday: false }} chosen={remind} onChange={setRemind} />
+          </>
+        ) : null}
         <Button title="Save" onPress={done} />
         <T kind="tiny" soft>
           {source === 'sample' ? 'I can leave and come back while the app is open.' : 'I can leave and come back. My words will still be here.'}

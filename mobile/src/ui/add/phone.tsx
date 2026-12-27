@@ -208,10 +208,10 @@ export function ContactsPage() {
       what="contacts"
       title="Birthdays and numbers, from my contacts"
       lines={[
-        { icon: 'star', tint: 'trip', title: 'Birthdays, on their page and on Today', detail: on ? (n ? `Of ${count(n, 'person', 'people')} in my chats` : 'Nobody in my chats has one in my contacts') : null },
-        { icon: 'phone', tint: 'people', title: 'Their number, to call them', detail: on ? (numbers ? `Of ${count(numbers, 'person', 'people')} in my chats` : 'Nobody in my chats has one in my contacts') : null },
+        { icon: 'star', tint: 'trip', title: 'Birthdays, on their page and on Today', detail: on ? (n ? `Of ${count(n, 'person', 'people')} here` : 'Nobody here has one in my contacts') : null },
+        { icon: 'phone', tint: 'people', title: 'Their number, to call them', detail: on ? (numbers ? `Of ${count(numbers, 'person', 'people')} here` : 'Nobody here has one in my contacts') : null },
       ]}
-      about="Shown only for the people I have chats with, when the name is the same in both. A birthday I add to a contact later comes in when I open Selfkeeper."
+      about="Shown only for someone who is in People already, when the name is the same in both. A birthday I add to a contact later comes in when I open Selfkeeper."
       asks="The phone asks next, and I can choose all my contacts or only some. Selfkeeper reads names, birthdays and numbers, nothing else. It changes nothing and sends them nowhere."
     />
   );

@@ -295,6 +295,22 @@ export const SOURCES: Source[] = [
     },
   },
   {
+    id: 'claude',
+    asked: { says: 'The link comes by email.', look: 0, late: 3 },
+    reads: ['chats with Claude'],
+    name: 'Claude',
+    gives: 'What I asked about, with dates',
+    wait: 'Ready in hours to a few days',
+    open: { title: 'Open claude.ai', url: 'https://claude.ai/settings' },
+    steps: [
+      'The Claude app on a phone has no export, so I sign in on this page.',
+      'Open "Privacy" and press "Export data".',
+      'A link comes by email. It works for 24 hours and maybe only once, so I download the file as soon as it comes.',
+    ],
+    help: { title: 'The steps on their help page', url: 'https://support.claude.com/en/articles/9450526-export-your-claude-data' },
+    again: { where: 'On the page', steps: ['Open "Privacy" and press "Export data".', 'Download the file as soon as the link comes: it works for 24 hours.'] },
+  },
+  {
     id: 'telegram',
     reads: ['Telegram chats'],
     name: 'Telegram',
@@ -373,7 +389,7 @@ export const SOURCES: Source[] = [
   },
 ];
 
-/** Where more of my words are, beside the twelve services above: they stand under one row of their own, and don't count in "5 of 12 services". */
+/** Where more of my words are, beside the services above: they stand under one row of their own, and don't count in "5 of 13 services". */
 export const MORE_SOURCES: Source[] = [
   {
     id: 'journal',
@@ -405,27 +421,27 @@ export const MORE_SOURCES: Source[] = [
     id: 'journey',
     reads: ['Journey entries'],
     name: 'Journey',
-    gives: 'My entries, with dates',
+    gives: 'My entries, with dates and places',
     wait: 'Ready right away',
     now: true,
     steps: ['In the Journey app: "Settings", then "Data & Cloud Services", then the place my journal is kept in.', 'Press "Export" and choose the ZIP file, not a document.', 'Save the zip to this phone.'],
     again: { where: 'In the Journey app', steps: ['"Settings", "Data & Cloud Services", the place my journal is kept in, then "Export".', 'Choose the ZIP file, and save it to this phone.'] },
   },
   {
-    id: 'claude',
-    asked: { says: 'The link comes by email.', look: 0, late: 3 },
-    reads: ['chats with Claude'],
-    name: 'Claude',
-    gives: 'What I asked about, with dates',
-    wait: 'Ready in hours to a few days',
-    open: { title: 'Open claude.ai', url: 'https://claude.ai/settings' },
+    id: 'signal',
+    reads: ['Signal chats'],
+    name: 'Signal',
+    gives: 'Who I talked to, and when',
+    wait: 'Ready right away',
+    now: true,
     steps: [
-      'The Claude app on a phone has no export, so I sign in on this page.',
-      'Open "Privacy" and press "Export data".',
-      'A link comes by email. It works for 24 hours and maybe only once, so I download the file as soon as it comes.',
+      'In Signal: my picture, "Settings", "Chats", then "Export chat history". If it isn\'t there, Signal needs an update first.',
+      'Export without media, and save it to my files. My photos are here already.',
+      'It makes a folder called signal-export and the date. The file to add here is main.jsonl in it.',
     ],
-    help: { title: 'The steps on their help page', url: 'https://support.claude.com/en/articles/9450526-export-your-claude-data' },
-    again: { where: 'On the page', steps: ['Open "Privacy" and press "Export data".', 'Download the file as soon as the link comes: it works for 24 hours.'] },
+    notes: ['Messages that disappear by themselves are not in this copy.', 'In that folder my chats are open to read for anyone. Once they are in Selfkeeper, I can delete it.'],
+    help: { title: "Signal's help page", url: 'https://support.signal.org/hc/articles/360007059752' },
+    again: { where: 'In Signal', steps: ['"Settings", "Chats", then "Export chat history", without media.', 'Add main.jsonl from the new folder.'] },
   },
   {
     id: 'snapchat',
@@ -507,7 +523,8 @@ export function byWait(sources: Source[] = SOURCES): { when: string; names: stri
 /** Services whose copy I make in the app itself have nothing to ask for; the others say so with `asked`. */
 export const asksForIt = (source: Pick<Source, 'asked' | 'now'>) => !!source.asked && !source.now;
 
-export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string };
+/** `out`: I took it out of everything (without.ts), so nothing asks me for it. */
+export type SourceState = { status: 'asked' | 'have' | 'skip'; on: string; out?: true };
 
 /** "Dec 13" this year, "Dec 13, 2025" another year: the day I asked for a copy. */
 export function askedOn(day: string, today: string): string {

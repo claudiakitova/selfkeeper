@@ -5,7 +5,7 @@
 import { localDay } from './dates.ts';
 import { BIRTHDAYS, CALLS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, WORKOUTS } from './itself.ts';
 import type { Mine } from './mine.ts';
-import type { Counter } from './readers.ts';
+import { LINES_FROM, type Counter } from './readers.ts';
 import { copyStands, SOURCES, type Source, type SourceState } from './sources.ts';
 
 /** in: something of it has been read; asked: I asked the service and I'm waiting; skip: I said I don't use it. */
@@ -53,7 +53,7 @@ export function building(
 
 /**
  * How much of my digital self is in, in words. With three services or more in, how many of how many ("My photos and 5
- * of 12 services are in"); with fewer, their names ("My photos and WhatsApp are in"), because "0 of 12" reads as a
+ * of 13 services are in"); with fewer, their names ("My photos and WhatsApp are in"), because "0 of 13" reads as a
  * failure on the first day. Services I said I don't use aren't counted.
  */
 export function inWords(b: Building): string {
@@ -73,15 +73,15 @@ export function inWords(b: Building): string {
 /** Whether to show how many of how many as a bar: only once three services are in, as inWords says it. */
 export const showBar = (b: Building) => b.parts.filter((part) => part.id !== 'photos' && part.state === 'in').length >= 3;
 
-/** What is read from elsewhere than the twelve services, in words, in this order. */
+/** What is read from elsewhere than the services of sources.ts, in words, in this order. */
 const OTHER_APPS: [string, string][] = [
   ['Journal entries', 'Apple Journal'],
   ['Day One entries', 'Day One'],
   ['Journey entries', 'Journey'],
+  ['Signal chats', 'Signal'],
   ['Snapchat chats', 'Snapchat'],
   ['TikTok chats', 'TikTok'],
   ['searches on TikTok', 'TikTok'],
-  ['chats with Claude', 'Claude'],
   ['films in my Letterboxd diary', 'Letterboxd'],
   ['books read (StoryGraph)', 'StoryGraph'],
   ['text messages', 'my text messages'],
@@ -101,11 +101,13 @@ const OTHER_APPS: [string, string][] = [
   ['notes of my own', 'a file of my own notes'],
 ];
 
-/** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. */
-export function alsoIn(read: Counter): string {
-  const found = [...new Set(OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words))];
+/** "Also in: my mood diary, my time tracker, sleep and steps.", or "" when nothing from other apps is in. An app
+ * Selfkeeper doesn't know has the name I gave it ("Reddit"). `first`: nothing else is in. */
+export function alsoIn(read: Counter, first = false): string {
+  const unknown = [...read].filter(([key, n]) => n > 0 && key.startsWith(LINES_FROM)).map(([key]) => key.slice(LINES_FROM.length));
+  const found = [...new Set([...OTHER_APPS.filter(([key]) => (read.get(key) ?? 0) > 0).map(([, words]) => words), ...unknown])];
   if (!found.length) return '';
-  return `Also in: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
+  return `${first ? 'In' : 'Also in'}: ${found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found[found.length - 1]}`}.`;
 }
 
 /**

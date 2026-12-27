@@ -209,3 +209,8 @@ export function* xmlElements(text: string, tag: string): Generator<Record<string
     yield found;
   }
 }
+
+/** The last part of a path, whichever slashes it was made with. */
+export function baseName(name: string): string {
+  return name.replace(/\\/g, '/').split('/').pop() ?? name;
+}

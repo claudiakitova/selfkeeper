@@ -3,7 +3,8 @@
 // repeats what the older one had: only what is new in it is said.
 
 import { count, joined } from './dates.ts';
-import type { Counter, FileLife } from './readers.ts';
+import { kindOf } from './me.ts';
+import { LINES_FROM, type Counter, type FileLife } from './readers.ts';
 
 /** Where "See them" leads: my people, one person, my story, or the titles without a date. */
 export type See = { to: 'people' | 'story' | 'undated' } | { to: 'person'; name: string };
@@ -109,6 +110,7 @@ function pieces(before: FileLife, now: FileLife): Piece[] {
   things('kept', 'Keep note');
   const ai = [['AI chats', 'ChatGPT'], ['chats with Claude', 'Claude'], ['chats with Gemini', 'Gemini']].filter(([what]) => now.read.get(what)).map(([, name]) => name);
   things('asked', `chat with ${ai.length > 1 ? 'an AI' : (ai[0] ?? 'ChatGPT')}`, `chats with ${ai.length > 1 ? 'an AI' : (ai[0] ?? 'ChatGPT')}`);
+  for (const [what, n] of now.read) if (what.startsWith(LINES_FROM) && n > (before.read.get(what) ?? 0)) add(kindOf(what, n - (before.read.get(what) ?? 0)));
   running('searches', 'searches');
   lists('periods', 'my cycle');
   const had = new Set(before.undatedBooks.map((book) => JSON.stringify(book)));

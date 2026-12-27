@@ -14,7 +14,7 @@ test('without my birthday in my data a line about somebody else’s is no answer
     ...['Did Mom write to me on my birthday?', 'did leo text me on my bday', 'Where was I on my birthday in 2023?', 'Where did I celebrate my birthday?', 'What did I say about my birthday?', 'How old was I on my last birthday?'].map((q): [string, string] => [q, MISSING]),
     ...['Мама писала мне в мой день рождения?', 'Где я была в день рождения?', 'что я делала в день рождения', 'Где я была в день рождения в 2023 году?'].map((q): [string, string] => [q, MISSING_RU]),
     // somebody else's is told as before
-    ["When is Mom's birthday?", /May 9/], ["What did I do on Mom's birthday?", /May 9/], ['Где я была в день рождения мамы?', /9 мая/], ["When was Anna's birthday party?", /^Anna's birthday is on March 13/], ['Did I say happy birthday to Mom on her birthday?', /С днём рождения, мама/],
+    ["When is Mom's birthday?", /May 9/], ["What did I do on Mom's birthday?", /May 9/], ['Где я была в день рождения мамы?', /9 мая/], ["When was Anna's birthday party?", /^Anna's birthday is on March 13/], ['Did I say happy birthday to Mom on her birthday?', /Happy birthday, Mom/],
   ]);
   await none(irene(), ["When is Mom's birthday?", "How was Anna's birthday?", "Did Mom write to me on Leo's birthday?", 'When is my wedding?', 'Whose birthday is next?', 'Когда день рождения у мамы?', 'Что писала мама в день рождения Анны?'], /My own birthday|Моего дня рождения/u);
 });

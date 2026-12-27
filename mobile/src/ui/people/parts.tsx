@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addToMyPeople, takeOffMyPeople } from '../../core/about.ts';
+import { isByHand } from '../../core/byhand.ts';
 import type { Entry } from '../../core/ask.ts';
 import { when as when_ } from '../../core/dates.ts';
 import type { Person } from '../../core/life.ts';
@@ -493,15 +494,19 @@ export function MyPersonRow({ one, last, stacked, under, onAdded, onNo }: { one:
 export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birthday: string | null; /** the note that would tell their birthday, when none does (writedown.ts) */ add?: string | null }) {
   const { today } = useLife();
   const c = useColors();
+  const wrote = !!(card.last || card.before || card.theirs || card.mine);
+  if (!wrote && !card.met && !birthday && !add) return null;
   return (
     <Card style={{ gap: 6 }}>
-      <View accessible accessibilityLabel={[card.last, card.before, card.theirs, card.mine]
+      {wrote ? <View accessible accessibilityLabel={[card.last, card.before, card.theirs, card.mine]
           .filter((part): part is string => !!part)
           .map((part) => (/[.!?:]$/.test(part) ? part : `${part}.`))
           .join(' ')} style={{ gap: 3 }}>
-        <T kind="small" style={{ fontWeight: '600' }}>
-          {card.last}
-        </T>
+        {card.last ? (
+          <T kind="small" style={{ fontWeight: '600' }}>
+            {card.last}
+          </T>
+        ) : null}
         {card.before ? (
           <T kind="small" soft style={{ marginTop: 6 }}>
             {card.before}
@@ -517,7 +522,7 @@ export function BeforeCallCard({ card, birthday, add }: { card: BeforeCall; birt
             {card.mine}
           </Text>
         ) : null}
-      </View>
+      </View> : null}
       {birthday ? <T kind="small">{birthday}</T> : null}
       {add ? <QuietLink title={birthday ? 'Change the birthday' : `Add ${add}`} onPress={() => goTo({ pathname: '/note', params: { title: add, date: today.slice(0, 4), birthday: '1' } })} /> : null}
       {card.met ? <T kind="small">{card.met}</T> : null}
@@ -667,12 +672,13 @@ export function Marks({ person, ofMine }: { person: Person; ofMine: OfMine[] }) 
       {/* the smaller choice, for someone I haven't written to in a while: nobody else is suggested in the first place */}
       {gone || quiet || maybeGone(mine, person.name) ? null : notSuggested(mine, person.name) ? (
         <Button title={`Ask me to write to ${first} again`} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), null), setAsked(`Writing to ${first} may be suggested again.`))} />
-      ) : !person.group && person.last < addMonths(today, -STALE) ? (
+      ) : !person.group && person.last && person.last < addMonths(today, -STALE) ? (
         <Button title={hideWriting(person.name, first, today).ask} kind="quiet" onPress={() => (setMine(mineKey.part('letter', person.name, 'off'), today), setAsked(hideWriting(person.name, first, today).title))} />
       ) : null}
       {asked && !gone && !quiet ? <Told key={asked} words={asked} /> : null}
-      {/* for someone who has died it stands last on the page (Died): it isn't the first thing to offer then */}
-      {gone ? null : <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />}
+      {/* for someone who has died it stands last on the page (Died): it isn't the first thing to offer then. Someone I added by hand is
+       taken out altogether, lower on the page */}
+      {gone || isByHand(person) ? null : <Button title={off.take} kind="quiet" onPress={() => say(offPeople(mine, person.name, true))} />}
     </View>
   );
 }

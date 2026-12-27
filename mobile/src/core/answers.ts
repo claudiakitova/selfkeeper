@@ -59,6 +59,10 @@ export type Reading = {
    * most and least: by the owner's decision of Dec 21, 2026, "Don't bring X up" only means the app never brings X up
    * by itself, so someone kept out of Today is never left out of an answer to what I asked. */
   leftOut?: (name: string) => boolean;
+  /** The same people by name, also those who have no chat here: a birthday can be anybody's. */
+  out?: string[];
+  /** Whether a line of mine says that somebody died who is only a name in a birthday: phone only. */
+  died?: (who: string, alive: string) => boolean;
   /** Whether I marked them as gone, or a line of mine says that they died or that we parted: phone only. */
   lost?: (name: string) => boolean;
   /** Phone-only: for someone I said has died, the line that says so ("Grandpa died in March 2026."), else null */
@@ -919,13 +923,13 @@ function whoIs(who: string): Set<string> {
   return names;
 }
 
-/** The birthdays told of a person, the calendar's first. */
+/** The birthdays told of a person, the calendar's first. ё and е are one letter here: «Лёва» and «Лева» are the same boy. */
 function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday[] {
-  const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
+  const said = new Set([ru.fold(name), ...(name.match(WORD) ?? []).map(ru.fold)]);
   // «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
-  const full = new Set([...said].flatMap((word) => [...whoIs(word)]));
+  const full = new Set([...said].flatMap((word) => [...whoIs(word)].map(ru.fold)));
   const mine = birthdays(found, chats).filter((each) =>
-    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(casefold(each.who)) || [...whoIs(each.who)].some((word) => said.has(word))));
+    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(ru.fold(each.who)) || [...whoIs(each.who)].some((word) => said.has(ru.fold(word)))));
   return mine.sort(byTrust);
 }
 
@@ -940,10 +944,9 @@ export function birthdayTold(found: Entry[], who: string, chats: Entry[]): strin
 function leftOutWords(found: Entry[], reading: Reading): Set<string> {
   const out = new Set<string>();
   if (!reading.leftOut) return out;
-  for (const person of people(found)) {
-    if (!reading.leftOut(person.name)) continue;
-    out.add(casefold(person.name));
-    out.add(casefold(person.name.split(' ')[0]));
+  for (const name of reading.out ?? []) {
+    out.add(casefold(name));
+    out.add(casefold(name.split(' ')[0]));
   }
   return out;
 }
@@ -983,8 +986,8 @@ function askedAbout(reading: Reading): string | null {
 /** Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there. */
 function onlyThere(found: Entry[], reading: Reading): string | null {
   const said = /рождения\s+(?:у\s+)?(\p{L}[\p{L}-]*)|(?<![\p{L}\p{N}_])у\s+(\p{L}[\p{L}-]*)\s+(?:(?:скоро|будет)\s+)?день\s+рождения/iu.exec(reading.asked ?? reading.text);
-  const who = said ? casefold(nominative(capital(said[1] ?? said[2]))) : null;
-  return who ? birthdays(found, reading.chats).find((each) => casefold(each.who) === who)?.who ?? null : null;
+  const who = said ? ru.fold(nominative(capital(said[1] ?? said[2]))) : null;
+  return who ? birthdays(found, reading.chats).find((each) => ru.fold(each.who) === who)?.who ?? null : null;
 }
 
 /** The month of the year a question names, whatever year: 2 for March; null when it names none (answers.py: month_named). */
@@ -1064,6 +1067,7 @@ const birthday: Shape = (found, reading) => {
   for (const told of birthdays(found, reading.chats)) {
     if (told.who === 'me') continue;
     if (leftOut.size && [...whoIs(told.who)].some((word) => leftOut.has(word))) continue;
+    if (reading.died?.(told.who, told.entry.kind === 'chat' ? told.entry.day : '')) continue;
     const key = full.get(casefold(told.who)) ?? [...whoIs(told.who)].sort()[0]; // "Anna" of my calendar is Anna Berg of my chats
     const had = eachOne.get(key);
     if (!had || byTrust(told, had) < 0) eachOne.set(key, told);

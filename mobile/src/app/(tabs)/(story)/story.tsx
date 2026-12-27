@@ -37,9 +37,12 @@ export default function MyStory() {
   return (
     <Screen tab>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <Head>
-          <Title title={view === 'years' || empty ? 'My story' : "Where I've been"} />
-        </Head>
+        {/* on a phone a title takes only the width it is given, and next to a button that would be none */}
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
+          <Head>
+            <Title title={view === 'years' || empty ? 'My story' : "Where I've been"} />
+          </Head>
+        </View>
         {!empty && view === 'years' ? <Button title="Where I've been" kind="quiet" onPress={() => router.setParams({ view: 'trips' })} /> : null}
       </View>
       {!empty && view !== 'years' ? (

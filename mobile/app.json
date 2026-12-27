@@ -54,7 +54,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f5f5f2"
+        "backgroundColor": "#C4DDCB"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -90,6 +90,12 @@
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#141416"
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
         }
       ],
       "./plugins/with-android-signing.js",

@@ -470,7 +470,7 @@ test('hiding the section keeps what I answered, and it comes back as it was', ()
 test('one name in two alphabets, the last name first, and Mom in two languages are asked about', () => {
   const asked = (people: string[]) => names(people).map(({ keep, join }) => [keep, join].sort().join(' = ')).sort();
   assert.deepEqual(asked(['Аня Верескова', 'Anya Vereskova', 'Marta Lind']), ['Anya Vereskova = Аня Верескова']);
-  assert.deepEqual(asked(['Alexey Khokhlov', 'Алексей Хохлов']), ['Alexey Khokhlov = Алексей Хохлов']);
+  assert.deepEqual(asked(['Alexey Verkhov', 'Алексей Верхов']), ['Alexey Verkhov = Алексей Верхов']);
   assert.deepEqual(asked(['Anna Berg', 'Berg Anna']), ['Anna Berg = Berg Anna']);
   assert.deepEqual(asked(['Mom', 'Мама']), ['Mom = Мама']);
   assert.deepEqual(asked(['Игорь', 'Igor']), ['Igor = Игорь']);

@@ -19,6 +19,21 @@ const HOME = /^Home in (.+), (\w{3} \d{4}) to (\w{3} \d{4})$/u;
 const SLEPT = /^Slept (\d+) h (\d+) min a night on average \((\d+) nights?\)$/u;
 const STEPS = /^([\d,]+) steps a day on average \((\d+) days?\)$/u;
 const JOB = /^Started (?:as (.+?) )?at (.+)$/u;
+/** What the app writes before my words of the pages (mywords.ts), and how that is said in Russian. */
+const OF_MINE: [RegExp, string][] = [
+  [/^Who (.+?) (?:is|was) to me: /u, '$1: '],
+  [/^The phone number of (.+?): /u, '$1, телефон: '],
+  [/^A wish of mine that came true: /u, 'Моё желание сбылось: '],
+  [/^A wish of mine: (.*) My first step: /su, 'Моё желание: $1 Первый шаг: '],
+  [/^A wish of mine: /u, 'Моё желание: '],
+  [/^Done from my list: /u, 'Сделано из списка: '],
+  [/^On my list: /u, 'В моём списке: '],
+  [/^A worry of mine: (.*) How it was: /su, 'Моя тревога: $1 Как вышло: '],
+  [/^A story I tell: /u, 'История, которую я рассказываю: '],
+  [/^My chapter “([^”]*)”/u, 'Моя глава «$1»'],
+  [/^About this chapter of mine/u, 'Об этой главе'],
+  [/^My note for a hard day: /u, 'Моя запись для трудного дня: '],
+];
 const BOTH = /^([^“]+): “(.*)” Me: “(.*)”$/su;
 
 /** The words of a line in Russian, without its day. */
@@ -42,6 +57,10 @@ export function lineRu({ kind, text, by }: Pick<Entry, 'kind' | 'text' | 'by'>):
     case 'LinkedIn': return is(JOB) ? `Начало работы: ${at(1) ? `${at(1)}, ` : ''}${at(2)}` : text.replace(/^Left /u, 'Конец работы: ');
     case 'contact': return text.endsWith(CONTACT) ? `День рождения: ${text.slice(0, -CONTACT.length)}` : text;
     case 'period': return text === 'Period started' ? 'Начались месячные' : text;
+    case 'my words': {
+      const own = OF_MINE.find(([start]) => start.test(text));
+      return own ? text.replace(own[0], own[1]) : text;
+    }
     case 'reminder': return text.replace(/^Done: /u, 'Сделано: ');
     case 'chat': case 'their words': {
       if (is(BOTH)) return `${at(1)}: «${at(2)}» Мой ответ: «${at(3)}»`;

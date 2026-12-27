@@ -27,6 +27,7 @@ import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Icon, MadeUp, Pill, Row, Screen, T } from '../../../ui/kit';
 import { useLife } from '../../../ui/LifeContext';
 import { EmptyLine, MyLines } from '../../../ui/me/about';
+import { FirstBirthdays } from '../../../ui/me/birthdays';
 import { useNewer } from '../../../ui/me/newer';
 import { Notebook } from '../../../ui/me/notebook';
 import { useLargeText } from '../../../ui/me/parts';
@@ -151,6 +152,7 @@ export default function Me() {
           <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
         </Card>
       ) : null}
+      {shows.row === 'quiet' ? null : <FirstBirthdays />}
       <HardDay />
       {/* a line about today, a question for me and what is ahead need nothing of mine to be in: on the first evening they are what I
           can already do */}

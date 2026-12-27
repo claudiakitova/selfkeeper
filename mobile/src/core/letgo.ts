@@ -1,5 +1,6 @@
 // "Don't show me Leo anymore", "I broke up with Leo". Ask can't tick a box for me, so it says where the box is and opens
 // that page. Without this it counted our messages, which is the last thing I want to read that evening.
+import { isByHand } from './byhand.ts';
 import { tells } from './danger.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { namedPlainly } from './meant.ts';
@@ -58,6 +59,10 @@ export function letGo(given: string, people: LeadLife['people'], mine: Mine): Ex
     // every word of it is the name: "Delete Leo's birthday" is about something else
     if (one && !one.group && whom.split(/\s+/u).length <= one.name.split(/\s+/u).length && !/['’]s?(?!\p{L})/u.test(whom)) {
       const first = firstName(one);
+      if (isByHand(one)) return {
+        kind: 'answer', from: 'app', lines: [], rest: [], sure: true, person: one.name,
+        say: isCyrillic(words) ? `Это имя добавлено вручную (${first}). Убрать его можно на этой странице внизу: «Take ${first} out».` : `I added ${first} by hand. At the bottom of ${first}’s page there is “Take ${first} out”.`,
+      };
       return {
         kind: 'answer', from: 'app', lines: [], rest: [], sure: true, person: one.name,
         say: isCyrillic(words)

@@ -53,7 +53,7 @@ function momentIndex(life: Life, replies: Replied): Index {
     }
   }
   for (const [day, ids] of life.photosByDay) if (ids.length) add(day, { kind: 'photos', text: count(ids.length, 'photo'), photoIds: ids });
-  for (const person of life.people) if (!person.group) add(person.first, { kind: 'first', text: `First message with ${person.name}` });
+  for (const person of life.people) if (!person.group && person.first) add(person.first, { kind: 'first', text: `First message with ${person.name}` });
   for (const month of months) for (const [d, where, text] of month.posts) add(d, { kind: 'post', text: `${where}: ${text}` });
   for (const month of months) for (const [d, text] of month.diary) add(d, { kind: 'diary', text });
   for (const month of months) for (const [d, text] of month.calendar) add(d, { kind: 'calendar', text });
@@ -137,7 +137,7 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mi
   const longest = [...life.trips].sort((a, b) => b.days - a.days).find((trip) => !tripCared(trip)) ?? null;
   const facts = [
     life.photos ? count(life.photos, 'photo') : '',
-    life.people.length ? count(life.people.filter((p) => !p.group).length, 'person', 'people') + ' I wrote to' : '',
+    life.people.some(({ messages }) => messages > 0) ? count(life.people.filter((p) => !p.group && p.messages > 0).length, 'person', 'people') + ' I wrote to' : '',
     life.messages ? count(life.messages, 'message') : '',
     life.trips.length ? count(life.trips.length, 'trip') : '',
     countries.length ? count(countries.length, 'country', 'countries') : '',

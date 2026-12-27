@@ -19,6 +19,7 @@ import { isEx, kinOf, relationOf } from './kin.ts';
 import { firstDay } from './jobday.ts';
 import { jobNews, type Wrote } from './newnews.ts';
 import type { Life, Note } from './life.ts';
+import { openings } from './letters.ts';
 import { mineKey, said, type Mine } from './mine.ts';
 import { plans } from './moments.ts';
 import { wordOf } from './names.ts';
@@ -32,7 +33,7 @@ import { HEAVY, inCare, mayMention, namesGone, speaksToday } from './thisday.ts'
 import { addMonths, endWith, personNamed, turning, upcoming, yearly, yearlyDates, type ChatEnds, type Coming } from './today.ts';
 import * as ru from './words.ts';
 
-export type Kind = 'birthday' | 'yearly' | 'since' | 'friend' | 'days' | 'trip' | 'work' | 'home' | 'plan' | 'calendar';
+export type Kind = 'birthday' | 'yearly' | 'since' | 'friend' | 'days' | 'trip' | 'work' | 'home' | 'plan' | 'calendar' | 'letter';
 
 /** One date of the year: `day` is null when only its month is known, and `month` too for a plan for the whole `year`. */
 export type Sure = Pick<Coming, 'key' | 'day' | 'text' | 'person' | 'who' | 'birthday' | 'plan' | 'from' | 'note' | 'born'> & {
@@ -390,8 +391,10 @@ export function sureDates(known: Known, from: string, until: string, born: strin
     .map((one) => [`${one[0]} ${one[1].toLowerCase()}`, one])).values()];
   const calendar = events.filter(([day, title]) => day >= start && day <= until && !told.has(`${day} ${title.toLowerCase()}`) && !yearly(title) && mayMention(mine, title) && !namesGone(mine, title) && !inCare(mine, day))
     .map(([day, title, why]): Item => ({ ...blank, key: `calendar ${day} ${title}`, kind: 'calendar', day, month: day.slice(0, 7), text: title, ru: title, why, weight: 80 }));
+  const mail = openings(mine, today).filter(({ day }) => day >= start && day <= until && !inCare(mine, day))
+    .map(({ id, day, why }): Item => ({ ...blank, key: `letter ${id}`, kind: 'letter', day, month: day.slice(0, 7), text: 'My letter to myself opens', ru: 'откроется моё письмо себе', why, weight: 72 }));
   const whole = ({ day, month }: Item) => day !== null || month === null || until >= addDays(addMonths(`${month}-01`, 1), -1);
-  const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar];
+  const all = [...birthdays, ...mineToo, ...notes, ...fromChats(known, start, until, notes), ...fromTrips(known, start, until), ...fromWork(known, start, until, notes), ...fromHomes(known, start, until), ...later, ...calendar, ...mail];
   const at = (one: Item) => one.day ?? one.month ?? '';
   return all.filter((one) => whole(one) && (hidden || !dateOff(mine, one.key))).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : b.weight - a.weight || (a.text < b.text ? -1 : 1)));
 }
@@ -447,7 +450,7 @@ const AGO = /^(.+), (\S+ (?:years?|days)) ago$/u; // a line of mine that can't b
 export function untilWords({ text }: Pick<Sure, 'text'>): string {
   const ago = AGO.exec(text);
   if (ago) return `until it's ${ago[2]} since “${ago[1]}”`;
-  return / (?:years?|days) since /u.test(text) ? `until it's ${text[0].toLowerCase()}${text.slice(1)}` : `until ${text}`;
+  return / (?:years?|days) since /u.test(text) ? `until it's ${text[0].toLowerCase()}${text.slice(1)}` : `until ${text.replace(/^My letter/u, 'my letter')}`;
 }
 
 /** The first date with a day: how many days are left until it. "79 days until Anna's birthday". With `todayToo` a date of
@@ -463,6 +466,7 @@ function sentence({ kind, day, month, year, text, birthday }: Sure): string {
   const on = day ? `on ${onMonth(day)} ${Number(day.slice(8, 10))}` : `in ${month ? onMonth(month) : year}`;
   if (birthday) return / turns? \d+$/.test(text) ? `${text} ${on}` : `${text} is ${on}`;
   if (kind === 'yearly' || kind === 'plan') return `${text} is ${on}`;
+  if (kind === 'letter') return `${capital(on)} ${text[0].toLowerCase()}${text.slice(1)}`;
   if (kind === 'calendar') return `${capital(on)} my calendar has “${text}”`;
   const ago = AGO.exec(text);
   return ago ? `${capital(on)}, “${ago[1]}” was ${ago[2]} ago` : `${capital(on)} it's ${text[0].toLowerCase()}${text.slice(1)}`;

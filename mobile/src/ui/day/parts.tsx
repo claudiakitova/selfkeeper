@@ -2,11 +2,13 @@
 // where it's from, my reply in a chat (it opens that person's page), the days before and after, and for a month the
 // lists of my own words whose days open on a tap (a note, a diary line, a post).
 
+import type { Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../../core/dates.ts';
 import type { Reply } from '../../core/day.ts';
+import { fixedKey, fixKey, lineAt } from '../../core/fixes.ts';
 import type { Note } from '../../core/life.ts';
 import { mineKey, said } from '../../core/mine.ts';
 import { DoneLine } from '../ahead/parts';
@@ -15,6 +17,7 @@ import { goTo } from '../go';
 import { Button, Card, Icon, T, Thumb, type IconName } from '../kit';
 import { useLife } from '../LifeContext';
 import { WordsField, useFieldTyping } from '../people/parts';
+import { Fact } from '../parts';
 import { More } from '../story/more';
 import { BigPicture } from '../story/rows';
 import { hue, useColors, type Hue } from '../theme';
@@ -112,9 +115,42 @@ export function AccentWords({ children }: { children: string }) {
   );
 }
 
-/** A line I wrote that day: where it's from on top, then the words. A note can be changed from here. */
-export function WroteLine({ from, title, text, note }: { from: string; title: string; text: string; note: Note | null }) {
+/** A line of a file as Ask names it: its kind, its day and its words (core/fixes.ts). */
+export type OfFile = { kind: string; day: string; words: string };
+
+/** The page where a line of my files is put right, or null when no file has it: a book whose day I said myself. */
+function useLinePage(line: OfFile | null): (() => void) | null {
+  const { files, mine } = useLife();
+  if (!line) return null;
+  const key = fixedKey(files, line.kind, line.day, line.words) ?? fixKey(line.kind, line.day, line.words);
+  return lineAt(files, mine, key) ? () => goTo({ pathname: '/line', params: { key } } as Href) : null;
+}
+
+/** A line of my calendar, a workout, a book I finished: a tap says where it is from and puts it right. */
+export function FileFact({ line, children, ...fact }: { line: OfFile; label: string; icon: IconName; tint: Hue; children: string }) {
   const c = useColors();
+  const open = useLinePage(line);
+  if (!open) return <Fact {...fact}>{children}</Fact>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${fact.label}: ${children}`}
+      accessibilityHint="Says where it is from, and puts it right"
+      onPress={open}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ flex: 1 }}>
+        <Fact {...fact}>{children}</Fact>
+      </View>
+      <Icon name="note" size={15} color={c.faint} />
+    </Pressable>
+  );
+}
+
+/** A line I wrote that day: where it's from on top, then the words. A note can be changed from here, and a line of a file put right. */
+export function WroteLine({ from, title, text, note, line = null }: { from: string; title: string; text: string; note: Note | null; line?: OfFile | null }) {
+  const c = useColors();
+  const open = useLinePage(line);
   const body = (
     <View style={{ gap: 3 }}>
       <T kind="tiny" soft style={{ fontWeight: '600' }}>
@@ -126,12 +162,12 @@ export function WroteLine({ from, title, text, note }: { from: string; title: st
       </T>
     </View>
   );
-  if (!note) return body;
+  if (!note && !open) return body;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Change this note"
-      onPress={() => goTo({ pathname: '/note', params: { id: note.id } })}
+      accessibilityHint={note ? 'Change this note' : 'Says where it is from, and puts it right'}
+      onPress={() => (note ? goTo({ pathname: '/note', params: { id: note.id } }) : open?.())}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flex: 1 }}>{body}</View>

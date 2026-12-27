@@ -1185,12 +1185,12 @@ def wished_once(chats, name):
 
 
 def birthday_of(found, name, chats=()):
-    """The birthdays told of a person, the calendar's first."""
-    words_ = {word.casefold() for word in WORD.findall(name)}
-    words_.add(name.casefold())
-    full = set().union(*map(who_is, words_))  # «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
+    """The birthdays told of a person, the calendar's first. ё and е are one letter here: «Лёва» and «Лева» are the same boy."""
+    words_ = {ru.fold(word) for word in WORD.findall(name)}
+    words_.add(ru.fold(name))
+    full = {ru.fold(one) for word in words_ for one in who_is(word)}  # «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
     mine = [each for each in birthdays(found, chats)
-            if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (each["who"].casefold() in full or who_is(each["who"]) & words_))]
+            if (name == "me" and each["who"] == "me") or (name != "me" and each["who"] != "me" and (ru.fold(each["who"]) in full or {ru.fold(one) for one in who_is(each["who"])} & words_))]
     return sorted(mine, key=by_trust)
 
 
@@ -1217,8 +1217,8 @@ def asked_about(reading):
 def only_there(found, reading):
     """Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there."""
     said = re.search(r"рождения\s+(?:у\s+)?(" + _LETTERS + r")|(?<!\w)у\s+(" + _LETTERS + r")\s+(?:(?:скоро|будет)\s+)?день\s+рождения", reading.get("asked") or reading["text"], re.IGNORECASE)
-    who = nominative(capital(said.group(1) or said.group(2))).casefold() if said else None
-    return next((each["who"] for each in birthdays(found, reading.get("chats") or ()) if each["who"].casefold() == who), None) if who else None
+    who = ru.fold(nominative(capital(said.group(1) or said.group(2)))) if said else None
+    return next((each["who"] for each in birthdays(found, reading.get("chats") or ()) if ru.fold(each["who"]) == who), None) if who else None
 
 
 def month_named(asked, russian):

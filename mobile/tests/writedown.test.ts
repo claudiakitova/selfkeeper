@@ -170,3 +170,12 @@ test('a note with only a year is told with "in", not "on"', async () => {
   const told = await answer(records(files, life, [note('1994', 'Learned to swim')]), 'When did I learn to swim?', undefined, Infinity, 30, today);
   assert.equal(told.kind === 'found' && told.summary, 'In 1994, my note says: “Learned to swim.”');
 });
+
+test('any name has a birthday: other letters, and a heart beside it', () => {
+  for (const name of ['שרה', 'محمد', '李娜', 'Mom ❤️', 'Kasia 🇵🇱']) {
+    const title = birthdayTitle(name);
+    assert.equal(title, `${name}'s birthday`);
+    assert.ok(saysBirthday(title, []), title);
+  }
+  for (const nobody of ["the king's birthday", "Went to a friend's birthday", "Leo, my husband's birthday"]) assert.ok(!saysBirthday(nobody, []), nobody);
+});

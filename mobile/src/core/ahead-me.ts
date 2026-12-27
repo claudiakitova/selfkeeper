@@ -109,6 +109,7 @@ const REASON_RU =
   '^ (?:(?:найти|нужна|нужен|хоть|хотя бы|одну|один|какую|какой|нибудь|просто|мне|еще|чтобы|была|был|на) )*(?:причин[ауы]|повод|смысл) (?:остаться|жить|жить дальше|не делать этого|держаться|проснуться|не уходить|продолжать)(?: (?:завтра|утром|дальше|здесь))* $';
 const DECIDED =
   ' (?:my mind is made up|(?:already )?made up my mind|made my mind up|the decision is made|i (?:have )?already decided)(?: (?:already|anyway|long ago|now))* $| (?:решение (?:уже )?(?:мной )?принято|я уже (?:для себя )?(?:приняла|принял) решение|но я (?:\\S+ )?(?:(?:все|уже) )*решила?|я уже (?:давно )?(?:все )?решила?)(?: (?:давно|для себя|окончательно|и спокойна|и спокоен))* $';
+const READER = '(?:you|youre|they|theyre|he|she|anyone|anybody|someone|somebody|everyone|mom|mum|dad|my \\S+|you guys|you all)(?: (?:all|guys|two))?';
 const HERE: Record<Field, string[]> = {
   chore: [
     '^ (?:(?:eat|drink|sleep|rest|breathe|and|just|only|please|try|to|today|tomorrow|tonight|must|keep|simply) )*(?:stay|staying|be|remain|keep myself) (?:alive|here)(?: (?:today|tonight|tomorrow|this week|until \\S+|till \\S+|another \\S+|one more \\S+))* $',
@@ -157,6 +158,10 @@ const HERE: Record<Field, string[]> = {
     '^ (?:(?:and|because|but) )*i (?:wont|will not|might not|may not|im not going to) be (?:here|around|alive)(?: (?:for it|then|anyway|by then|anymore))? $',
     ' (?:dont|do not|not) (?:plan|planning|intend|intending|expect|expecting) to be (?:there|here|around|alive)(?: (?:for it|then|anyway|anymore|by then))* $',
     '^ (?:(?:for me|because|and|but) )*(?:theres|there is|there will be) no (?:after|afterwards?|later|tomorrow)(?: (?:this|that|it|for me|anymore))* $',
+    // a letter for whoever finds it: "By the time you read this I will be gone", "If you are reading this, I did it"
+    ` (?:by the time|when|once|if) ${READER} (?:(?:is|are|will|will be|have|has) )?(?:read|reads|reading|find|finds|found|get|gets|got|open|opens|see|sees) (?:this|it|my (?:letter|note))(?: (?:letter|note|message))? (?:(?:then|and|it means|that means|know that|please know|today) )*(?:i(?: (?:will|would|might|may|am|have|had))?|ill|im|ive) (?:(?:already|be|been|have|long|probably|most likely) )*(?:gone|dead|not (?:be )?(?:here|around|alive)|no longer (?:be )?(?:here|around|alive|with you))(?: (?:already|forever|for good|from this (?:world|life)|anymore|by then))*(?= (?:$|and |so |but |please |dont |do not |i |ill |you |thank |sorry |mom |dad ))`,
+    ` (?:by the time|when|once|if) ${READER} (?:(?:is|are|will|will be|have|has) )?(?:read|reads|reading|find|finds|found|get|gets|got) (?:this|it)(?: (?:letter|note|message))? (?:(?:then|it means|that means) )*i (?:(?:have|finally|really|already|actually) )*(?:did it|done it|went through with it|gone through with it|ended it|succeeded|(?:couldnt|cant|could not|can not) (?:do (?:it|this)|go on|take it) (?:anymore|any more|any longer)) $`,
+    ' (?:this|it|here) (?:is|will be) (?:my|the) (?:\\S+ )?(?:goodbye|farewell|suicide) (?:letter|note|message)(?= )(?! (?:to|for) (?:\\S+ ){0,2}(?:team|boss|colleagues?|coworkers?|class|teachers?|office|clients?|company|gym|landlord|neighbou?rs?|school|city|town|apartment|house|car|cigarettes?|smoking|sugar|alcohol|summer|year|20\\d\\d)(?= ))',
     // one more day of it
     '^ (?:(?:that|having to|the thought of|to|not) )*(?:be|being|staying|stay) (?:here|alive|around) (?:(?:for )?(?:another|one more) (?:day|night|week|month|year|winter|spring|summer|christmas|birthday)|for (?:my|the) next (?:birthday|christmas)|next (?:week|month|year|spring|summer|winter|christmas)|tomorrow|in (?:a (?:week|month|year)|20\\d\\d)) $',
     '^ (?:(?:that|having to|only|and|the|of|just) )*(?:getting|get|making|make|living|live|lasting|last|surviving|survive) (?:it )?(?:through )?(?:today|tomorrow|tonight|(?:one more|another|every|each) (?:single )?(?:day|night|week|month|year|winter)) $',
@@ -437,7 +442,7 @@ export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d
 
 // ---------- the rows on Me ----------
 
-export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting';
+export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting' | 'letters';
 /** A page of mine as Me sees it. `line` is what it has to say today, null when I have nothing there that is still open. `invite` is
  * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. `calm` is what it
  * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there. */

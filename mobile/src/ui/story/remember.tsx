@@ -136,19 +136,13 @@ function RememberCard({ year, saved, onKept, onPass }: { year: string; saved: st
   );
 }
 
-/** A quiet link to the question page, where what the app can't know is told in my own words: under a chapter with no
- * home known, and under a year with nothing in my words. */
-export function TellIt() {
+/** A quiet link under a chapter with no home known: the page where I say where I lived. */
+export function SayWhereILived() {
   const c = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Opens a question to answer in my own words"
-      onPress={() => goTo('/question')}
-      style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}
-    >
+    <Pressable accessibilityRole="button" onPress={() => goTo('/homes?say=1')} style={{ alignSelf: 'flex-start', minHeight: 44, minWidth: 44, paddingHorizontal: 4, justifyContent: 'center' }}>
       <T kind="small" style={{ color: c.accent, fontWeight: '600' }}>
-        Tell it
+        Say where I lived
       </T>
     </Pressable>
   );

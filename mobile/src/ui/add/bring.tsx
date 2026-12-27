@@ -355,7 +355,7 @@ function First({ kind, bring }: { kind: Kind; bring: () => void }) {
 
 export function BringPage() {
   const { what } = useLocalSearchParams<{ what?: string }>();
-  const { phone, source, today, files } = useLife();
+  const { phone, source, today, files, changePrefs } = useLife();
   const c = useColors();
   const kind: Kind = what === 'notes' ? 'notes' : 'messages';
   const messages = kind === 'messages';
@@ -383,7 +383,7 @@ export function BringPage() {
   const drop = () =>
     Alert.alert('Take them out?', `The ${kind} that came from this phone leave Selfkeeper, and no new ones come in. In ${messages ? 'Messages' : 'Notes'} they stay.`, [
       { text: 'Keep them', style: 'cancel' },
-      { text: 'Take them out', style: 'destructive', onPress: () => phone.dropShortcuts(kind) },
+      { text: 'Take them out', style: 'destructive', onPress: () => (phone.dropShortcuts(kind), changePrefs({ ownWords: null })) }, // nor are their sentences on Me and in Something good
     ]);
   const last = road.at ? localDay(road.at) : null;
   const missing = messages && unfinished(road);
@@ -459,7 +459,7 @@ export function BringPage() {
         </Card>
       ) : !n ? (
         <>
-          <T soft>{messages ? 'Once they are in, I can ask who wrote what, and when.' : 'What I wrote down, on the day I began it.'}</T>
+          <T soft>{messages ? 'Once they are in, I can ask who wrote what, and when' : 'What I wrote down, on the day I began it'}</T>
           <First kind={kind} bring={() => bring()} />
         </>
       ) : null}

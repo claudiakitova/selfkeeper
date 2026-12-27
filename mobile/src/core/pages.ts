@@ -5,8 +5,8 @@
 import { pad, SHORT } from './dates.ts';
 import { squash, unescapeHtml } from './text.ts';
 
-/** An entry in the folder that Journal makes: AppleJournalEntries/Entries/2024-05-04_The lake.html. */
-export const JOURNAL_PAGE = /(?:^|\/)AppleJournalEntries[^/]*\/(?:.*\/)?Entries\/[^/]+\.html?$/i;
+/** An entry in the folder that Journal makes: AppleJournalEntries/Entries/2024-05-04_The lake.html. Without the outer folder it needs its day. */
+export const JOURNAL_PAGE = /(?:^|\/)(?:AppleJournalEntries[^/]*\/(?:.*\/)?Entries\/[^/]+|Entries\/\d{4}-\d\d-\d\d[^/]*)\.html?$/i;
 
 /** The words of a piece of a page: a line for each paragraph, none of them empty. */
 function words(html: string): string {

@@ -44,7 +44,7 @@ export function hostileFrom(more: Mine = {}): OfferFrom {
   note('2019-05-04', 'Planted tomatoes on the balcony', 'I will water them in the morning. May was warm.');
   note('2021-03-14', 'Met Leo', "At Anna's birthday party.");
   note('2021-08-02', 'The worst summer', 'I may never talk about it.');
-  note('2022-04-01', 'Moved in with Leo', 'The flat near the park.');
+  note('2022-04-01', 'Moved in with Leo', 'The apartment near the park.');
   note('2023-06-18', 'Grandpa turned 90', 'The whole family came.');
   note('2024-03-09', 'Adopted Roma the cat');
   note('2024-07-01', 'Friends came over', 'We cooked until midnight.');

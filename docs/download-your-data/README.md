@@ -62,6 +62,7 @@ Selfkeeper reads these too. I haven't tried a real export of any of them yet, so
 - **Journey:** **Settings → Data & Cloud Services** → the place your journal is kept in → **Export**, as a ZIP and not as a document.
 - **Claude:** on [claude.ai](https://claude.ai/settings) in a browser (the phone app has no export): **Settings → Privacy → Export data**. The link comes by email, works for 24 hours, and maybe only once. [Their steps](https://support.claude.com/en/articles/9450526-export-your-claude-data).
 - **Gemini:** in Google Takeout, **My Activity** as **JSON** has it. The box called Gemini doesn't: it has only your Gems.
+- **Signal:** in the app: **Settings → Chats → Export chat history**, without media. It makes a folder called `signal-export-` and the date; the file you need is `main.jsonl` in it. If the button isn't there, Signal needs an update. The folder isn't locked: anyone who opens it can read your chats, so delete it once they're in. [Signal's steps](https://support.signal.org/hc/articles/360007059752).
 - **Snapchat:** [My Data](https://accounts.snapchat.com/accounts/downloadmydata) → JSON files, with your chat history and friends. It has only the messages that were saved in a chat.
 - **TikTok:** in the app: **Settings and privacy → Account → Download your data**, format **JSON**. You have about 4 days to download it once it's ready.
 - **Letterboxd:** [Settings → Data](https://letterboxd.com/settings/data/) → **Export your data**.

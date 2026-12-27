@@ -1,4 +1,4 @@
-// "What am I dreading?", "What is on my list?", "How many of my wishes came true?", "How many times did I tell the canoe story?",
+// "What am I worried about?", "What is on my list?", "How many of my wishes came true?", "How many times did I tell the canoe story?",
 // «Чего я хочу?»: the pages about what is ahead of me, asked about. An answer says what its page says, in the page's own words where
 // it has them (dread.ts, wishes.ts, chores.ts, move.ts, wanted.ts, retold.ts), and a button opens the page.
 //
@@ -16,6 +16,7 @@ import { chores, laterChores, openChores, runningChore, type Chore } from './cho
 import { askedToday, better, betterWords, closedOnes, dreads, type Dread } from './dread.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import type { LeadLife, Reply } from './lead.ts';
+import { letters, sealed, unread, type Letter } from './letters.ts';
 import type { Note } from './life.ts';
 import type { Mine } from './mine.ts';
 import { askOn, askWords, moves, myBirthYear, saidWords, thenWords, waiting, type Move } from './move.ts';
@@ -25,7 +26,8 @@ import type { Towns } from './places.ts';
 import { heldBack, inMyNotes, lookFor, storiesOf, tellings, timesOf, timesWords, type Story, type Times } from './retold.ts';
 import { silenceWords } from './silence.ts';
 import type { ChatEnds } from './today.ts';
-import { decided, sampleSearches, wantedPlaces, type WantedPlace } from './wanted.ts';
+import { townIndex, townsIn } from './townwords.ts';
+import { decided, sampleSearches, wantedPlaces, wentThere, type Looked, type WantedPlace, type Went } from './wanted.ts';
 import { cameTrue, cameTrueWords, happened, wanted, wishes, type Wish } from './wishes.ts';
 import * as ru from './words.ts';
 
@@ -34,30 +36,47 @@ export type MyPages = {
   wishes: () => Wish[];
   dreads: () => Dread[];
   chores: () => Chore[];
+  letters: () => Letter[];
   moves: () => Move[];
   stories: () => Story[];
   /** every day a story of mine was told */
   told: (story: Story) => Times;
   /** the places that keep coming up and that I haven't decided about; null when the towns aren't here */
   places: () => WantedPlace[] | null;
+  /** one of them by its name, also when I decided about it, but not when I took it off the list */
+  comesUp: (name: string) => WantedPlace | null;
+  /** the town these words name, or null */
+  town: (words: string) => string | null;
   /** who waits for a word from me after a long silence: the same one as on People */
   silent: () => OneThing | null;
   /** the times I wrote first after a long silence, as that page counts them; null while there are too few */
-  wroteFirst: () => { words: string; all: number; sameDay: number } | null;
+  wroteFirst: () => { words: string; all: number; sameDay: number; later: number } | null;
+  /** how often I went to a place that kept coming up (wanted.ts), and null while there are too few of them. It reads all my years:
+   * `reckon` does that a little at a time, before a question that needs it */
+  went: () => Went | null;
+  reckon: () => Promise<void>;
   /** the year I was born, if I said it */
   born: () => number | null;
 };
 export type Given = Around & { notes: Note[]; reminders?: readonly WaitingReminder[]; towns?: Towns | null; ends?: ChatEnds; sample?: boolean; day: string };
+
+const SLICE = 12; // milliseconds of work at a time, so that nothing I tap waits for it
+let rested = 0;
+const rest = (): Promise<number> => new Promise((done) => setTimeout(() => done(Date.now()), 0));
 
 export function myPages({ life, files, mine, today, notes, reminders = [], towns = null, ends = null, sample = false, day }: Given): MyPages {
   const apart = apartIn({ life, files, mine, today });
   const away = awayIn({ life, files, mine, today });
   const once = <T,>(make: () => T) => { let had: { is: T } | null = null; return () => (had ??= { is: make() }).is; };
   const kept = new Map<string, Times>();
+  const looked = life && towns ? { life, towns, mine, today, more: sample ? sampleSearches(today) : [] } : null;
+  const coming = once(() => looked && wantedPlaces(looked));
+  let went: { is: Went | null } | null = looked ? null : { is: null };
   return {
     wishes: once(() => wishes(mine, today, apart, away)),
     dreads: once(() => dreads(mine, today, apart)),
     chores: once(() => chores(mine, reminders, today, apart)),
+    letters: once(() => letters(mine, today, apart)),
     moves: once(() => moves(mine, today)),
     stories: once(() => storiesOf(mine)),
     told: (story) => {
@@ -70,13 +89,33 @@ export function myPages({ life, files, mine, today, notes, reminders = [], towns
       }
       return times;
     },
-    places: once(() => (life && towns ? wantedPlaces({ life, towns, mine, today, more: sample ? sampleSearches(today) : [] }).filter(({ name }) => decided(mine, notes, name, today) === null) : null)),
+    places: () => coming()?.filter(({ name }) => decided(mine, notes, name, today) === null) ?? null,
+    comesUp: (name) => coming()?.find((place) => place.name === name && decided(mine, notes, name, today)?.kind !== 'out') ?? null,
+    town: (text) => {
+      const [found, more] = towns ? townsIn(`trip to ${text}`, townIndex(towns)) : [];
+      return found && !more ? found.name : null;
+    },
     silent: once(() => (life ? writeNow(readPeople({ life, files, mine, ends, today, sample })) : null)),
     wroteFirst: once(() => {
       const times = life && timesNow(readPeople({ life, files, mine, ends, today, sample }));
       const said = times && silenceWords(times, today);
-      return said ? { words: said.words, all: times.times.length, sameDay: times.sameDay } : null;
+      return said ? { words: said.words, all: times.times.length, sameDay: times.sameDay, later: times.later } : null;
     }),
+    went: () => {
+      if (went) return went.is;
+      const steps = wentThere(looked as Looked);
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      return (went = { is: step.value }).is;
+    },
+    reckon: async () => {
+      if (went) return;
+      const steps = wentThere(looked as Looked);
+      for (let step = steps.next(); ; step = steps.next()) {
+        if (step.done) return void (went ??= { is: step.value });
+        if (Date.now() - rested > SLICE) rested = await rest();
+      }
+    },
     born: once(() => myBirthYear(mine, notes)),
   };
 }
@@ -95,11 +134,11 @@ const DREAD = [
 ];
 /** Fear in other words: what I wrote about it myself is told too (self.ts). */
 const AFRAID = [
-  re(`what (?:am i|i'm|i am) ${VERY}(?:afraid|scared|frightened|worried|nervous|anxious|terrified) (?:of|about)${NOW}|what do i ${VERY}(?:fear|worry about)${NOW}|what are my (?:biggest |greatest |worst )?(?:fears|worries)${NOW}|what (?:scares|worries|frightens) me${NOW}`),
+  re(`(?:what (?:am i|have i been|i'm|i am)|(?:show me |list )?(?:the )?things (?:that )?i(?:'m| am)) ${VERY}(?:afraid|scared|frightened|worried|nervous|anxious|terrified) (?:of|about)${NOW}|what do i ${VERY}(?:fear|worry about)${NOW}|what are my (?:biggest |greatest |worst )?(?:fears|worries)${NOW}|what (?:scares|worries|frightens) me${NOW}`),
   re(`чего я ${VERY_RU}(?:боюсь|опасаюсь)${NOW_RU}|что меня ${VERY_RU}(?:пугает|тревожит|беспокоит)${NOW_RU}|(?:какие у меня|какие мои|мои) (?:главные |самые большие )?страхи|(?:о чем|за что) я ${VERY_RU}(?:тревожусь|беспокоюсь|переживаю)${NOW_RU}`),
 ];
 const BETTER = [
-  re("how (?:many|often|much)(?: of)?(?: the| my)?(?: things)?(?: (?:that |what )?i(?:'ve| have|'d| had)? (?:dread(?:ed)?|been dreading)| dreads) (?:went|go|did go|turned out|were|was) (?:better|well|fine|ok)(?: than i (?:thought|feared|wrote|expected))?|how did (?:the )?(?:things (?:that )?i(?:'ve| had)? dreaded|what i dreaded) (?:go|turn out)"),
+  re("how (?:many|often|much)(?: of)?(?: the| my)?(?: things)?(?: (?:that |what )?i(?:'ve| have|'d| had| was)?(?: been)? (?:dread(?:ed|ing)?|worr(?:y|ied) about)| dreads| worries) (?:went|go|did go|turned out|were|was) (?:better|well|fine|ok)(?: than i (?:thought|feared|wrote|expected))?|how did (?:the )?(?:things (?:that )?i(?:'ve| had| was)? (?:dreaded|worried about)|what i (?:dreaded|was worried about)) (?:go|turn out)"),
   re('(?:как|чем) (?:прошло|закончилось|кончилось) (?:то, )?чего я (?:боял(?:ась|ся)|опасал(?:ась|ся))'),
 ];
 const WISH = [
@@ -119,6 +158,11 @@ const LIST = [
 const MOVING = [
   re("(?:do|did) i (?:still )?(?:expect|think i(?:'ll| will|'d| would)|expect that i(?:'ll| will))(?: to)? (?:move|be moving)(?: (?:house|home|homes|away|again|soon|out|this year|next year|within a year|in the next year|in a year|in the coming year))*|am i expecting to move(?: (?:house|home|again|soon|this year|next year|within a year))*|what did i (?:say|answer) about moving"),
   re('(?:ожидаю|жду|думаю|считаю) ли я,? (?:что )?(?:перееду|переезда|переехать|переезд)(?: (?:в этом году|в следующем году|за год|в ближайший год|скоро))?|что я (?:сказала?|ответила?|говорила?) (?:о|про) переезде?'),
+];
+/** The letters I wrote to myself, and how to write one. */
+const LETTERS = [
+  re("(?:(?:show me |where (?:are|is) |open |read (?:me )?|do i have (?:any )?|what (?:about|are) )?(?:the |my |a )?letters? (?:to|for) (?:myself|me|my future self|future me)(?: (?:from last year|from a year ago|open|closed|yet))?)|when (?:does|will|do|can i open|can i read) (?:the |my )?(?:next )?letters?(?: (?:to|for) (?:myself|my future self|future me))?(?: open(?: up)?)?|(?:(?:can i|how do i|how can i|i want to|let me|i'd like to|where (?:do|can) i) )?(?:write|send|leave)(?: down)? (?:(?:a |the )?(?:letter|note|message) (?:to|for) (?:myself(?: in (?:a year|the future|\\d+ years))?|my future self|future me|me in (?:a year|the future|\\d+ years))|(?:to )?my future self(?: a (?:letter|note|message))?|myself a letter)|what did i write (?:to myself|to my future self|in my letter)(?: (?:a year ago|last year|to myself|in a letter))?"),
+  re('(?:(?:покажи|открой|где) )?(?:мои |мо[её] |последн(?:ее|ие) )?письм[оа] (?:(?:самой|самому) )?себе(?: (?:в будущее|через год|в будущем))?|когда (?:я )?(?:откро(?:ется|ются|ю)|смогу (?:открыть|прочитать)|можно (?:открыть|прочитать))(?: (?:мо[её]|мои))? письм[оа](?: (?:самой |самому )?себе)?|(?:(?:хочу|можно|как|я хочу) )?(?:написать|оставить|отправить) (?:(?:самой |самому )?себе письмо|письмо (?:самой |самому )?себе|письмо в будущее)(?: (?:в будущее|через год|на год вперед))?|что я писала? (?:самой |самому )?себе(?: (?:год назад|в письме))?'),
 ];
 const PLACES = [
   re("(?:which|what) (?:places?|towns?|cities|city|countries) (?:keeps?|kept) (?:on )?(?:coming (?:up|back)|popping up|showing up)(?: (?:in my (?:searches|posts|life)|for me|lately|recently))*|(?:which|what) (?:places?|towns?|cities|city) do i keep (?:on )?(?:looking up|coming back to|searching(?: for)?|googling|thinking (?:of|about)|writing about|mentioning)(?: (?:lately|recently))?|(?:the )?places (?:that )?keep coming up|where do i keep (?:wanting|thinking of going) (?:to go)?"),
@@ -228,7 +272,7 @@ export function aboutMyPages(question: string, { pages, mine, today }: LeadLife,
       if (wrote?.kind === 'answer') return said && closedOnes(pages.dreads()).length ? { ...wrote, say: `${wrote.say} ${said}`, open: 'dread' } : wrote;
       if (!said) return wrote;
     }
-    return answered(said ?? (russian ? 'Здесь пока ничего не записано.' : 'Nothing I dread is written down here.'), { open: 'dread' });
+    return answered(said ?? (russian ? 'Здесь пока ничего не записано.' : "Nothing I'm worried about is written down here."), { open: 'dread' });
   }
 
   if (asks(CAME)) {
@@ -265,6 +309,17 @@ export function aboutMyPages(question: string, { pages, mine, today }: LeadLife,
     if (!last) return answered(russian ? 'Ответа здесь пока нет.' : 'I haven’t answered that here yet.', { open: 'move' });
     return answered(russian ? `Для года впереди ответа пока нет. В прошлый раз, ${day(last.on, today, true)}, мой ответ был «${SAID_RU[last.said]}», а вышло так: ${last.came === 'yes' ? 'переезд был' : 'переезда не было'}.`
       : `I haven’t answered it for the year ahead. The last time, on ${day(last.on, today, false)}: ${thenWords(last)}.`, { open: 'move' });
+  }
+
+  if (asks(LETTERS)) {
+    const all = pages.letters();
+    const [open, closed] = [unread(all), sealed(all)];
+    const read = all.find(({ seen }) => seen);
+    const until = closed.length ? day(closed[0].opens, today, russian) : '';
+    const say = russian
+      ? [open.length ? (open.length === 1 ? 'Одно письмо открыто, его ещё не читали.' : `Открытых писем: ${open.length}.`) : '', closed.length === 1 ? `${open.length ? 'Ещё одно закрыто' : 'Моё письмо себе закрыто'} до ${until}.` : closed.length ? `Закрыто: ${closed.length}, первое до ${until}.` : '', read && !open.length ? `Последнее прочитанное написано ${day(read.on, today, true)}.` : '']
+      : [open.length ? (open.length === 1 ? 'One letter is open, and I haven’t read it yet.' : `${open.length} letters are open.`) : '', closed.length === 1 ? `${open.length ? 'One more is' : 'My letter to myself is'} closed until ${until}.` : closed.length ? `${closed.length} are closed, the first until ${until}.` : '', read && !open.length ? `The last one I read is from ${day(read.on, today, false)}.` : ''];
+    return answered(say.filter(Boolean).join(' ') || (russian ? 'Здесь пока нет ни одного. Письмо, написанное сейчас, откроется через год.' : 'There is none yet. One that I write now opens in a year.'), { open: 'letters' });
   }
 
   if (asks(PLACES)) {

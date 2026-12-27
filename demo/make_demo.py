@@ -4,12 +4,12 @@
     python demo/make_demo.py
 
 Everything is invented and the same on every run. The exports copy the real formats closely: a Telegram Desktop export,
-a WhatsApp chat, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
+a WhatsApp chat, the text messages of her phone, a Google Takeout zip (photos with their .json files, Semantic Location History), the newer phone
 Timeline export, Facebook posts with Meta's broken text encoding, Instagram posts, and a my_events.csv of her own notes.
 In her chats, what she answers fits what she was asked (TALK), so her twin has real replies to learn from, and comes
 minutes or a few hours later, now and then the next morning (answered).
 Her last year and a bit (NEW: September 2025 to November 2026) was added later, with dice of its own, so that everything
-before it stayed as it was. The same goes for what "Looking back" and "Stories we tell" need (LOOKED_UP and after it): six
+before it stayed as it was. The same goes for what "Looking back" and "Stories I tell" need (LOOKED_UP and after it): six
 years of searches that turn from English to German, more AI chats every year, a cello that went quiet in May 2026, and
 a canoe that got away from her and Anna in 2019. None of it is in her chats, so every count of her messages stays as it was.
 """
@@ -19,6 +19,7 @@ import random
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from xml.etree import ElementTree
 
 OUT = Path(__file__).resolve().parent / "exports"
 RNG = random.Random(42)
@@ -52,7 +53,7 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
             ("It's cold, wear a scarf", "I'm wearing two"), ("How is Grandpa's knee?", "better. he walked to the garden today"),
             ("Send me a photo", "sending one now"), ("Good night, my dear", "good night, Mom ❤️"),
             ("Did you get the package?", "it came today, thank you!"), ("When will I see you?", "next weekend, I'll take the early train"),
-            ("Как ты?", "всё хорошо, мам. позвоню вечером"), ("Спокойной ночи", "спокойной ночи, мам ❤️")],
+            ("How are you?", "all good, Mom. I'll call you tonight"), ("Sleep well", "sleep well, Mom ❤️")],
     "Leo Hart": [("See you at 7?", "yes! I'll bring wine"), ("What do you want for dinner?", "pasta. it's always pasta"),
                  ("Running late, sorry", "no rush, I'm still at the studio"), ("I miss you", "miss you more. home by 8"),
                  ("How was your day?", "long. tell you over dinner"), ("Movie tonight?", "yes, you pick this time"),
@@ -80,10 +81,10 @@ TALK = {  # what each person writes to her and what she answers; some only fit c
 }
 TALK_DICE = random.Random(11)  # its own dice, so the rest of the made-up data stays as it was
 HOURS = {  # the hours a message of theirs makes sense in; any other message can come at any hour of the day
-    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Спокойной ночи": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
+    "Good morning": (7, 9), "Good night, my dear": (21, 23), "Sleep well": (21, 23), "Movie tonight?": (17, 20), "See you at 7?": (9, 18),
     "What do you want for dinner?": (15, 19), "Are you free tonight?": (12, 18), "Did you eat today?": (18, 21), "Running late, sorry": (16, 19),
     "Did you get home ok?": (21, 23), "Did you get home safely?": (19, 22), "Lunch?": (11, 13), "How was your day?": (17, 20),
-    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "Как ты?": (9, 17), "Are you home?": (16, 21),
+    "Meeting moved to 3": (9, 13), "Are you in tomorrow?": (14, 18), "Call me when you can": (9, 16), "How are you?": (9, 17), "Are you home?": (16, 21),
 }
 CAN_WAIT = {  # messages it is natural to answer the next morning
     "Love you, sweetheart", "How are you, sweetheart?", "The tomatoes are ripe", "I found your old drawings", "Come visit soon", "How are you holding up?",
@@ -218,6 +219,9 @@ def telegram():
                 messages.append({"id": 50000 + int(user_id[-1]) * 10000 + len(messages), "type": "message", "date": when.isoformat(),
                                  "date_unixtime": str(int(when.replace(tzinfo=timezone.utc).timestamp())),
                                  "from": ME if mine else name, "from_id": ME_ID if mine else user_id, "text": text})
+        if name == "Leo Hart":
+            text_messages(name, messages)
+            continue
         chats.append({"name": name, "type": "personal_chat", "id": int(user_id[4:]), "messages": messages})
     chats.append({"name": "Nina Vogel", "type": "personal_chat", "id": 2000008, "messages": now_and_then()})
     group = []
@@ -234,6 +238,19 @@ def telegram():
     path = OUT / "telegram" / "DataExport_2026-12-01" / "result.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
+def text_messages(name, messages):
+    """Her chat with Leo is on her phone, in Messages: a file of the "SMS Backup & Restore" app. The number is one of those kept
+    free for films and books in Berlin, and never reaches the page."""
+    root = ElementTree.Element("smses", count=str(len(messages)))
+    for message in messages:
+        ElementTree.SubElement(root, "sms", address="+493023125014", date=message["date_unixtime"] + "000", type="2" if message["from"] == ME else "1",
+                               body=message["text"], read="1", contact_name=name)
+    path = OUT / "text-messages" / "sms-20261201000000.xml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ElementTree.indent(root)
+    path.write_bytes(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n")
 
 
 def whatsapp():
@@ -336,7 +353,7 @@ def meta(text):
 def social():
     posts = [("2019-03-02", "First day at the bookshop. Smells like paper and coffee."), ("2019-09-02", "Back to school: evening design course, twice a week. I want to make things, not just sell them."),
              ("2019-10-13", "Krakow in the fall is unreal."), ("2020-04-11", "Week four at home. Baking bread like everyone else."),
-             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "С днём рождения, мама! Happy birthday, Mom."),
+             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "Happy birthday, Mom. Thank you for everything."),
              ("2021-08-16", "Lisbon, you have my heart."), ("2022-04-02", "Boxes everywhere. We wanted a home with room for both our desks."),
              ("2023-06-18", "Grandpa turned 90 today. Four generations around one table."), ("2024-03-10", "Meet Pixel. She owns us now."),
              ("2025-04-15", "Two weeks in Japan, and I want to stay forever."),
@@ -364,7 +381,7 @@ def notes():
                                        "2019-09-02,Started an evening design course,Twice a week after work.\n"
                                        "2020-12-01,First design job,Junior designer at a small studio.\n"
                                        "2021-03-14,Met Leo,At Anna's birthday party.\n"
-                                       "2022-04-01,Moved in with Leo,The flat near the park.\n"
+                                       "2022-04-01,Moved in with Leo,The apartment near the park.\n"
                                        "2023-06-18,Grandpa turned 90,The whole family came.\n"
                                        "2024-03-09,Adopted Pixel the cat,\n"
                                        "2025-04-05,Two weeks in Japan,Tokyo and a day in Kyoto.\n"
@@ -481,7 +498,7 @@ TOLD = {"X": [("2019-07-21", "The canoe went down the river without Anna and me 
 
 GERMAN = {2021: 5, 2022: 12, 2023: 28, 2024: 50, 2025: 70, 2026: 87}  # of a hundred; some say nothing of a language, so the app counts 12, 47 and 84 in 2022, 2024 and 2026
 LOOKED_UP = [  # what she looks up in English and in German; the months it is looked up in, when it has a season; "cat": since Pixel
-    ("weather this week", "wetter diese woche"), ("train to potsdam", "zug nach potsdam"), ("train to leipzig timetable", "zug nach leipzig fahrplan"), ("library opening hours", "öffnungszeiten bibliothek"),
+    ("weather this week", "wetter diese woche"), ("train to potsdam", "zug nach potsdam"), ("train to leipzig schedule", "zug nach leipzig fahrplan"), ("library opening hours", "öffnungszeiten bibliothek"),
     ("flea market on sunday", "flohmarkt am sonntag"), ("how to repair a lamp", "lampe reparieren anleitung"), ("candle wax on a tablecloth", "kerzenwachs aus tischdecke entfernen"),
     ("how to hang a heavy mirror", "schweren spiegel aufhängen wie"), ("descale a kettle with vinegar", "wasserkocher entkalken mit essig"), ("bike tire keeps going flat", "fahrrad ständig platt warum"),
     ("used bookshelf near me", "gebrauchtes bücherregal in der nähe"), ("how to get a sticker off glass", "aufkleber von glas entfernen"), ("museums open on monday", "museum montag geöffnet"),
@@ -496,8 +513,8 @@ LOOKED_UP = [  # what she looks up in English and in German; the months it is lo
     ("how to keep basil alive", "basilikum gießen wie oft"), ("quiet dishwasher which one", "leise spülmaschine welche"), ("desk lamp warm light", "schreibtischlampe warmes licht"),
     ("balcony tomatoes when to plant", "tomaten auf dem balkon pflanzen wann", (3, 4, 5)), ("asparagus soup how to make", "spargelsuppe wie kochen", (4, 5, 6)), ("balcony flowers for shade", "balkonblumen für den schatten", (4, 5)),
     ("when do the clocks change", "wann ist zeitumstellung", (3, 10)), ("rhubarb crumble how long", "rhabarberkuchen wie lange backen", (4, 5, 6)), ("clear lake near berlin", "klarer see in der nähe", (6, 7, 8)),
-    ("how to keep a flat cool", "wohnung kühl halten wie", (6, 7, 8)), ("where to pick strawberries", "erdbeeren selbst pflücken wo", (6, 7)), ("ferry timetable wannsee", "fähre wannsee fahrplan", (5, 6, 7, 8, 9)),
-    ("fruit flies what helps", "fruchtfliegen was hilft", (7, 8, 9)), ("open air cinema tonight", "freiluftkino heute", (6, 7, 8)), ("pumpkin soup without cream", "kürbissuppe ohne sahne", (9, 10, 11)),
+    ("how to keep an apartment cool", "wohnung kühl halten wie", (6, 7, 8)), ("where to pick strawberries", "erdbeeren selbst pflücken wo", (6, 7)), ("ferry schedule wannsee", "fähre wannsee fahrplan", (5, 6, 7, 8, 9)),
+    ("fruit flies what helps", "fruchtfliegen was hilft", (7, 8, 9)), ("outdoor movies tonight", "freiluftkino heute", (6, 7, 8)), ("pumpkin soup without cream", "kürbissuppe ohne sahne", (9, 10, 11)),
     ("where to find chestnuts", "kastanien sammeln wo", (9, 10)), ("plum cake how long in the oven", "pflaumenkuchen wie lange backen", (8, 9)), ("fall colors when", "wann färben sich die blätter", (9, 10)),
     ("quiet christmas market", "weihnachtsmarkt wo ist es ruhig", (11, 12)), ("how to dry wet boots", "nasse schuhe trocknen wie", (1, 2, 11, 12)), ("snow this week", "schnee diese woche", (1, 2, 12)),
     ("gingerbread how long does it keep", "lebkuchen wie lange haltbar", (11, 12)), ("wool socks which are warm", "warme wollsocken welche", (1, 2, 11, 12)), ("cat hair on the sofa", "katzenhaare vom sofa entfernen", "cat"),
@@ -525,7 +542,7 @@ ASKED_AI = """
 Explain kerning to a friend | Soup from what is in the fridge | Fix one German sentence | A walk for a rainy Sunday | Layout for a museum guide
 Questions for a book club | Why bread sinks in the middle | Short bio for a design fair | Order of colors on a tram map | Dinner from chickpeas and lemon
 A riddle for my grandfather | How to thank a client nicely | Which paper for screen printing | Games for eight people in one kitchen | Better words for "modern"
-How ferries keep to the timetable | A polite no in German | Grid for a small poster | Names for a cat shelf | History of the postage stamp
+How ferries keep to the schedule | A polite no in German | Grid for a small poster | Names for a cat shelf | History of the postage stamp
 Two trains or one bus | How long clay has to dry | Shorter text for a sign | A menu for four and one vegetarian | Explain glaze in simple words
 Feedback on a logo in black and white | Weimar in the rain | A speech bubble that is easy to read | Titles for a photo wall | What makes a map readable
 Compare two shades of brick red | Plan for a slow Saturday | Formal or informal in an email | Icons for a library | Checklist for a print shop
@@ -615,7 +632,7 @@ def newer():
     dice = random.Random(7)
     searched = {"2021-03": ["birthday gift ideas for a friend", "how to stop overthinking a text"],
                 "2021-08": ["flights berlin lisbon", "pastel de nata recipe", "lisbon tram 28 route", "flights berlin lisbon"],
-                "2022-03": ["flats near the park berlin", "how to split rent fairly", "moving checklist"],
+                "2022-03": ["apartments near the park berlin", "how to split rent fairly", "moving checklist"],
                 "2024-03": ["kitten first week", "is my cat allowed cheese", "cat names"],
                 "2024-06": ["senior designer salary berlin", "how to give notice politely"],
                 "2025-09": ["pottery class berlin beginners", "why does clay crack"],

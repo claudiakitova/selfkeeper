@@ -7,7 +7,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
-import { agreed, ASKS, CHOSEN, hiddenKey, hiddenSlots, inMyVoice, isSlot, ownSlot, yesKey } from '../../../core/about.ts';
+import { agreed, ASKS, BEGINS, CHOSEN, hiddenKey, hiddenSlots, inMyVoice, isSlot, ownSlot, yesKey } from '../../../core/about.ts';
 import { mineKey, said } from '../../../core/mine.ts';
 import { Button, Group, Row, Screen, T } from '../../../ui/kit';
 import { goTo } from '../../../ui/go';
@@ -28,12 +28,16 @@ export default function AboutLine() {
   const draft = drafted ? drafts[slot] : undefined;
   const words = said(mine, mineKey.about(slot));
   // what I keep is said by me: "I work at ...", not "LinkedIn says I work at ..."
-  const start = draft ? inMyVoice(draft) : '';
+  // and an empty line begins with the words it was tapped by, "I live in", so that it ends up a sentence and not only "Hamburg"
+  const begins = drafted && !draft && !words ? `${BEGINS[slot]} ` : '';
+  const start = draft ? inMyVoice(draft) : begins;
   const { words: text, setWords, cameBack, done } = useTyping('about-typing', slot, words ?? start, source === 'sample');
   const ask = drafted ? ASKS[slot] : { title: 'A line of my own', placeholder: 'Like: I sing in a choir on Tuesdays.' };
 
+  const nothing = !text.trim() || text.trim() === begins.trim();
+
   const keep = () => {
-    if (!text.trim()) return;
+    if (nothing) return;
     // a yes to what the app worked out stays with it: when my homes change, so does the line
     const yes = !!draft && !words && text.trim() === start.trim();
     if (yes) setMine(yesKey(slot), start);
@@ -102,7 +106,7 @@ export default function AboutLine() {
           autoFocus={!draft && !words}
           accessibilityLabel={ask.title}
         />
-        <Button title={guess && text.trim() === start ? 'Yes, this is right' : 'Save'} onPress={keep} disabled={!text.trim()} />
+        <Button title={guess && text.trim() === start ? 'Yes, this is right' : 'Save'} onPress={keep} disabled={nothing} />
         <T kind="tiny" soft>
           I can leave and come back. My words will still be here.
         </T>

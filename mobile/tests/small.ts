@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { records } from '../src/core/ask.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import type { Reply } from '../src/core/lead.ts';
+import { lifeWithByHand } from '../src/core/byhand.ts';
 import { buildLife, type Note } from '../src/core/life.ts';
 import type { Mine } from '../src/core/mine.ts';
 import { withDied } from '../src/core/over.ts';
@@ -27,7 +28,7 @@ const life = buildLife(sample.photos, [], [], towns, sample.files);
 const [lines, replies] = [records(sample.files, life), pairs(sample.files)];
 /** Asking Irene Brooks's life. */
 export function irene(mine: Mine = {}, today = TODAY, more: Partial<Parameters<typeof lifeToAsk>[0]> = {}): Ask {
-  const at = lifeToAsk({ life, files: sample.files, notes: [], mine, today, name: 'Irene Brooks', records: lines, pairs: replies, ...more });
+  const at = lifeToAsk({ life: lifeWithByHand(life, mine), files: sample.files, notes: [], mine, today, name: 'Irene Brooks', records: lines, pairs: replies, ...more });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
 }
 /** Asking her one question after the other, each with the one before it as the screen gives it. */
@@ -70,7 +71,7 @@ export function small({ notes = [], posts = [], diary = [], calendar = [], searc
   for (const [month, town] of visits) f.visits.set(month, new Map(f.visits.get(month)).set(town, 1));
   f.toldHomes.push(...homes);
   const own: Note[] = notes.map(([date, title, note = '']) => ({ id: `${date} ${title}`, date, title, note }));
-  const built = buildLife(photos.map(([day, place], i) => ({ id: `p${i}`, day, place })), own, [], towns, f);
+  const built = lifeWithByHand(buildLife(photos.map(([day, place], i) => ({ id: `p${i}`, day, place })), own, [], towns, f), mine); // as ui/LifeContext.tsx does
   const at = lifeToAsk({ life: built, files: f, notes: own, mine: withDied(withMaybeGone(mine, built), built, f), today, name: 'Irene Brooks', records: records(f, built, own), pairs: pairs(f) });
   return async (question, before) => (await firstAnswer(question, at, before)).reply;
 }

@@ -40,8 +40,8 @@ export function useAway(): Apart {
 /** The pages where I began to write something new and haven't kept it: each keeps its row on Me (core/me-ahead.ts: `half`). */
 export function useHalfWritten(): ReadonlySet<RowKey> {
   const { source } = useLife();
-  const left = useLeftTyped('ahead-typing', 'wish:new dread:new chore:new', source === 'sample');
-  return useMemo(() => new Set(left.split(' ').flatMap((key): RowKey[] => (key === 'wish:new' ? ['wishes'] : key === 'dread:new' ? ['dread'] : key === 'chore:new' ? ['waiting'] : []))), [left]);
+  const left = useLeftTyped('ahead-typing', 'wish:new dread:new chore:new toself:new', source === 'sample');
+  return useMemo(() => new Set(left.split(' ').flatMap((key): RowKey[] => (key === 'wish:new' ? ['wishes'] : key === 'dread:new' ? ['dread'] : key === 'chore:new' ? ['waiting'] : key === 'toself:new' ? ['letters'] : []))), [left]);
 }
 
 /** Keeps the parts of one thing, and takes a whole thing out with a way to put it back. */
@@ -330,9 +330,9 @@ export function RemoveIt({ what, onPress }: { what: string; onPress: () => void 
 }
 
 /** One of a list, in a row that opens in place: what it was, one soft line under it, and inside what I can still do with it. */
-export function OpenRow({ title, line, last, children }: { title: string; line: string; last: boolean; children: ReactNode }) {
+export function OpenRow({ title, line, last, startOpen = false, children }: { title: string; line: string; last: boolean; startOpen?: boolean; children: ReactNode }) {
   const c = useColors();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <View style={{ borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
       <Pressable

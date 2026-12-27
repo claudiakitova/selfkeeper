@@ -658,7 +658,7 @@ function pageLines(mine: Mine): Line[] {
     if (day && A_DAY.test(day) && text.trim()) out.push({ day, text, chat: false, ...(fear ? { fear } : {}) });
   };
   for (const key of Object.keys(mine)) {
-    const page = /^(dread|wish|chore|story|day|chapter):(.+?)(?::(text|line|step|name))?$/su.exec(key);
+    const page = /^(dread|wish|chore|story|toself|day|chapter):(.+?)(?::(text|line|step|name))?$/su.exec(key);
     if (!page) continue;
     const [, kind, id, part] = page;
     if (kind === 'day') add(id, mine[key]);
@@ -969,8 +969,9 @@ const again = (line: Line, called: string[][], loves: () => Loves): boolean => l
  */
 function lostIn(life: Life, mine: Mine, { own, typed, loves, dayOf, lines: written }: Had, hurting: Set<string>, noted: Map<string, string>): Map<string, 'died' | 'over'> {
   const out = new Map<string, 'died' | 'over'>();
-  const end = life.people.reduce((day, { last, group }) => (!group && last > day ? last : day), '');
-  if (!end) return out; // no chats: nobody to bring up
+  // no chats: nobody to bring up, but for those I added by hand, and they have no last day to go by
+  const end = life.people.reduce((day, { last, group }) => (!group && last > day ? last : day), life.people.some(({ group }) => !group) ? '2000-01-01' : '');
+  if (!end) return out;
   const [quiet, longQuiet] = [addDays(end, -SEEN), addDays(end, -SEEN_OTHERS)];
   const all = [own, typed];
   const parted = all.flatMap((lines) => lines.parted);

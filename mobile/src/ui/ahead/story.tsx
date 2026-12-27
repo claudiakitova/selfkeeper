@@ -41,7 +41,7 @@ export function NameAStory() {
   const { files, mine } = useLife();
   const { stories } = useStories();
   const rows: Line[] = [];
-  if (stories && !stories.length && hasWords(files)) rows.push({ key: 'new', title: 'Name a story we tell', detail: 'The phone finds every day it was told', open: nameOne });
+  if (stories && !stories.length && hasWords(files)) rows.push({ key: 'new', title: 'Name a story I tell', detail: 'The phone finds every day it was told', open: nameOne });
   if (doneThemes(mine).length) rows.push({ key: 'rest', title: 'What I let rest', detail: 'Here I can bring it back', open: () => goTo({ pathname: '/quiet/[theme]', params: { theme: REST } }) });
   return <Lines lines={rows} />;
 }

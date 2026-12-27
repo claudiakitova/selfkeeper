@@ -107,6 +107,7 @@ const HAS: Record<string, string> = {
   dayone: 'My diary',
   journey: 'My diary',
   claude: 'What I asked about',
+  signal: 'My chats',
   snapchat: 'My chats',
   tiktok: 'My chats and searches',
   letterboxd: 'Films I saw',
@@ -118,6 +119,14 @@ export function waitWords(source: Source): string {
   if (source.computer) return 'Needs a computer';
   if (source.now) return 'I can save it right away';
   return source.wait.replace(/^Ready in /, 'Takes ').replace(/^Can take /, 'Takes ');
+}
+
+/** ChatGPT and Claude stand next to each other in every list that has both. */
+function together(rows: Row[]): void {
+  const at = rows.findIndex(({ source }) => source.id === 'claude');
+  if (at < 0 || !rows.some(({ source }) => source.id === 'chatgpt')) return;
+  const [claude] = rows.splice(at, 1);
+  rows.splice(rows.findIndex(({ source }) => source.id === 'chatgpt') + 1, 0, claude);
 }
 
 /**
@@ -155,6 +164,7 @@ export function round(all: Holding[], later: PutOff, today: string, mine: Mine =
   const more = (a: Row, b: Row) => (brings.get(b.source.id) ?? 0) - (brings.get(a.source.id) ?? 0);
   out.worth.sort((a, b) => order(b) - order(a) || more(a, b));
   out.canWait.sort(more);
+  for (const rows of [out.worth, out.canWait, out.fresh, out.asked]) together(rows);
   return out;
 }
 
