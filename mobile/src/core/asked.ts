@@ -813,7 +813,7 @@ function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>
   if (reply.kind !== 'unknown' && !(reply.kind === 'answer' && FROM_A_LINE.has(reply.from))) return found;
   const hide = careHidden(marksOf(at.mine), question, at.today);
   const russian = ru.isCyrillic(question);
-  const did = (doing: Doing) => doneLines(doing, at.found.filter((entry) => OWN.has(entry.kind) && !at.over?.(entry.day, entry.text)), at.today, !doing.last);
+  const did = (doing: Doing) => doneLines(doing, at.found.filter((entry) => OWN.has(entry.kind)), at.today, !doing.last).filter((entry) => !at.over?.(entry.day, entry.text));
   // the line it was told by; whether that says I didn't do it, or somebody else did
   const by = reply.kind === 'answer' ? (reply.lines.find(({ text }) => reply.say.includes(text)) ?? at.found.find(({ kind, text }) => OWN.has(kind) && text.length > 5 && reply.say.includes(text))) : undefined;
   const wrong = by !== undefined && (undone(by.text) || saysOfOthers(by.text, at));
@@ -843,7 +843,7 @@ function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>
     if (by && asksHave(question) && [...by.text.matchAll(/(?<=[\s,(])\p{Lu}\p{L}+/gu)].some(([name]) => died(at, name, by.day))) return { ...found, reply: { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
     // the newest line about it is one that is held back: the one before it would say that it goes on
     const still = stillLine(question, mine, at.today) ?? endedLine(question, mine, at.today);
-    const one = still && (!by || still.day > by.day) ? (open(still) ? still : null) : by ? firstOfAll(question, mine.filter(open)) : null;
+    const one = still && (!by || still.day > by.day) ? (open(still) ? still : null) : by ? firstOfAll(question, mine, open) : null;
     if (one && one !== by) return { ...found, reply: { kind: 'answer', say: phrase(one, russian), from: 'note', lines: by && one === still ? [by] : [], rest: [], sure: true } };
   }
   const ever = reply.kind === 'unknown' || wrong ? everAsked(question) : null;
