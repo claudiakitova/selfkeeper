@@ -25,9 +25,9 @@ const { photos, files } = sampleFromJson(JSON.parse(read('../src/data/sample-lif
 const places = new Map(photos.map(({ id, place }) => [id, place]));
 
 /** Asking Irene on a day in January: her chats, photos and music end in November. */
-function irene({ notes = [], mine = {}, today = '2027-01-05' }: { notes?: Note[]; mine?: Mine; today?: string } = {}) {
+function irene({ notes = [], mine = {}, today = '2027-01-05', sample = true }: { notes?: Note[]; mine?: Mine; today?: string; sample?: boolean } = {}) {
   const life = buildLife(photos, notes, [], towns, files);
-  const at = lifeToAsk({ life, files, notes, mine, today, name: 'Irene Brooks', records: records(files, life, notes), pairs: pairs(files), sample: true, placeOf: (id) => places.get(id) ?? null });
+  const at = lifeToAsk({ life, files, notes, mine, today, name: 'Irene Brooks', records: records(files, life, notes), pairs: pairs(files), sample, placeOf: (id) => places.get(id) ?? null });
   return async (question: string) => (await firstAnswer(question, at)).reply;
 }
 const say = (reply: Reply) => (reply.kind === 'answer' ? reply.say : reply.kind);
@@ -103,14 +103,21 @@ test('Irene’s page says about her people what her own chats say', () => {
 });
 
 test('where I live is said as it is now, not as a home I left, however new my last note is', async () => {
-  for (const ask of [irene(), irene({ notes: [{ ...JAN, date: '2027-01-03' }] })]) {
-    for (const question of ['Where do I live?', 'where do i live now', 'Where is my home?', 'what city do i live in']) assert.equal(say(await ask(question)), 'I live in Berlin, as of November 2026.', question);
-    assert.equal(say(await ask('Do I still live in Berlin?')), 'Yes. I live in Berlin, as of November 2026.');
-    assert.equal(say(await ask('do i live in Lisbon')), 'I live in Berlin, as of November 2026.');
-    assert.equal(say(await ask('Где я живу?')), 'Я живу в Берлине, судя по данным за ноябрь 2026 года.');
-    assert.equal(say(await ask('where did I live in 2021')), 'In 2021 I lived in Berlin.');
+  const NEW = [{ ...JAN, date: '2027-01-03' }];
+  const QUESTIONS = ['Where do I live?', 'where do i live now', 'Where is my home?', 'what city do i live in'];
+  // the made-up life, and a life of my own that was just added to: since when
+  for (const ask of [irene(), irene({ notes: NEW }), irene({ today: '2026-12-10', sample: false })]) {
+    for (const question of QUESTIONS) assert.equal(say(await ask(question)), "I've lived in Berlin since January 2019.", question);
+    assert.equal(say(await ask('Где я живу?')), 'Я живу в Берлине с января 2019 года.');
+    assert.equal(say(await ask('Do I still live in Berlin?')), "Yes. I've lived in Berlin since January 2019.");
+    assert.equal(say(await ask('do i live in Lisbon')), "I've lived in Berlin since January 2019.");
   }
-  assert.equal(say(await irene({ today: '2026-12-10' })('Where do I live?')), 'I live in Berlin.');
+  // a life of my own whose photos end earlier: as Me says it
+  const ask = irene({ notes: NEW, sample: false });
+  for (const question of QUESTIONS) assert.equal(say(await ask(question)), 'I live in Berlin, as of November 2026.', question);
+  assert.equal(say(await ask('Где я живу?')), 'Я живу в Берлине, судя по данным за ноябрь 2026 года.');
+  assert.equal(say(await ask('Do I still live in Berlin?')), 'Yes. I live in Berlin, as of November 2026.');
+  assert.equal(say(await ask('where did I live in 2021')), 'In 2021 I lived in Berlin.');
 });
 
 test('a voice hears what a fact says, not only what its icon means', () => {

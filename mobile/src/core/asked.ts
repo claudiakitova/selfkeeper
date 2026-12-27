@@ -547,16 +547,24 @@ function homeNow(question: string, at: LeadLife): Reply | null {
   if (!still && !LIVE_NOW.test(question)) return null;
   const open = (at.toldHomes ?? []).filter(({ from, until }) => !until && from && from <= at.today).sort((a, b) => (a.from < b.from ? 1 : -1))[0];
   if (still || !open || (at.toldHomes ?? []).some(({ from }) => from > open.from && from <= at.today)) {
-    // the line on Me ("I live in Berlin, as of November 2026"), so the two never disagree: a note I wrote after my last photo is no move
+    // as Me says it ("I live in Berlin, as of November 2026"), so the two never disagree: a note I wrote after my last photo is no move
     const russian = ru.isCyrillic(question);
-    const mine = (at.me?.lines ?? []).find((one) => (russian ? /^(?:я\s+)?живу\s/iu : /^I live in /u).test(one));
-    const [, place, month, year] = (russian && (at.me?.lines ?? []).map((one) => /^I live in ([^,.]+)(?:, as of (\p{L}+) (\d{4}))?\.$/u.exec(one)).find(Boolean)) || [];
-    const asOf = month ? `, судя по данным за ${ru.monthLabel(Number(year) * 12 + MONTH_NAMES.indexOf(month))} года` : '';
-    const line = mine ?? (place ? `Я живу ${ru.placeIn(place) ?? `в ${ru.placeRu(place)}`}${asOf}.` : null);
-    if (!line) return null;
     const shown = at.found.filter((entry) => entry.kind === 'home').sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 1);
-    const yes = still && placeAsked(question).is((/^Home in (.+?), /u.exec(shown[0]?.text ?? '')?.[1]) ?? '');
-    return { kind: 'answer', say: `${yes ? (russian ? 'Да. ' : 'Yes. ') : ''}${line.replace(/\.?$/u, '.')}`, from: 'data', lines: shown, rest: [], sure: true };
+    const seen = /^Home in (.+?), /u.exec(shown[0]?.text ?? '')?.[1] ?? '';
+    const lines = at.me?.lines ?? [];
+    const [line, place, month, year] = lines.map((one) => /^I live in ([^,.]+)(?:, as of (\p{L}+) (\d{4}))?\.$/u.exec(one)).find(Boolean) ?? [lines.find((one) => (russian ? /^(?:я\s+)?живу\s/iu : /^I live in /u).test(one))];
+    if (!line) return null;
+    const where = place && russian ? (ru.placeIn(place) ?? `в ${ru.placeRu(place)}`) : place;
+    // since when, while my data still sees me there; the made-up life ends a month ago, and nothing of hers says she moved
+    const began = place && place === seen && (at.sample || !month) ? shown[0].day.slice(0, 7) : null;
+    const from = began && Number(began.slice(0, 4)) * 12 + Number(began.slice(5)) - 1;
+    const say = !place
+      ? line.replace(/\.?$/u, '.')
+      : russian
+        ? `Я живу ${where}${from ? ` с ${ru.OF_MONTHS[from % 12]} ${Math.floor(from / 12)} года` : month ? `, судя по данным за ${ru.monthLabel(Number(year) * 12 + MONTH_NAMES.indexOf(month))} года` : ''}.`
+        : began ? `I've lived in ${where} since ${monthTitle(began)}.` : line;
+    const yes = still && seen !== '' && placeAsked(question).is(seen);
+    return { kind: 'answer', say: `${yes ? (russian ? 'Да. ' : 'Yes. ') : ''}${say}`, from: 'data', lines: shown, rest: [], sure: true };
   }
   const lines = at.found.filter((entry) => entry.kind === 'home' && entry.text.includes(open.place) && entry.day.slice(0, 7) >= open.from.slice(0, 7)).slice(0, 1);
   return { kind: 'answer', say: `I've lived in ${open.place} since ${open.from.length < 7 ? open.from : monthTitle(open.from.slice(0, 7))}.`, from: 'data', lines, rest: [], sure: true };
