@@ -4,6 +4,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 
+import { cantRead, cleanName, keptLines, lookInto, type AnyPart, type Looked } from '../core/anyfile.ts';
+import { monthComesFirst } from '../core/anydate.ts';
 import { handNames, lifeWithByHand } from '../core/byhand.ts';
 import { localDay } from '../core/dates.ts';
 import { fixesText, withFixes } from '../core/fixes.ts';
@@ -13,13 +15,13 @@ import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { lived } from '../core/planned.ts';
-import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
+import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles, saysNothing } from '../core/readers.ts';
 import { SAMPLE_MARKS, SAMPLE_SAVED, sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
 import type { PutOff } from '../core/renew.ts';
-import { aboutFile, again, atStart, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
+import { aboutFile, again, atStart, maybeUnknown, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
 import { File } from 'expo-file-system';
 import * as Linking from 'expo-linking';
@@ -34,6 +36,8 @@ import {
   forgetDownload,
   forgetFetched,
   forgetPicked,
+  insideOf,
+  linesFile,
   loadDownloads,
   loadReading,
   newDownloadId,
@@ -66,6 +70,8 @@ export type Adding = {
   already?: boolean;
   /** what the files brought, per service, over what was here before (core/newer.ts) */
   newer?: Newer | null;
+  /** files no reader knows, and what is in them: nothing of them is in before I say so (ui/add/unknown.tsx) */
+  strange?: Looked[];
 };
 /** Files the app closed at while reading: each is left alone until I say (core/reading.ts). `lost` never came in;
  * `waits` when the app no longer reads the others by itself. */
@@ -73,6 +79,8 @@ export type Stops = { files: Stopped[]; lost: string | null; waits: boolean };
 
 type Mode = 'loading' | 'welcome' | 'reading' | 'ready';
 type Source = 'mine' | 'sample';
+
+const LOOKED_AT_AGAIN = 100 * 1024 * 1024; // a picked copy bigger than that goes as soon as its text parts are kept
 
 /** For work that takes a while (reading the photo library, taking in files): the check it returns says whether
  * "Delete everything" has run since the work began. What it read is then dropped, not kept or shown again. */
@@ -156,6 +164,8 @@ type Value = {
   addFromComputer: (link: ComputerLink) => Promise<Adding>;
   /** A file sent here from another app ("Selfkeeper" in its share sheet), by its place in the app's own inbox. */
   addShared: (uri: string) => Promise<Adding>;
+  /** The parts I said yes to of a file no reader knows, under the name I gave it. */
+  addLines: (from: string, file: string, parts: readonly AnyPart[]) => Promise<Adding>;
   removeDownload: (id: string) => Promise<void>;
   /** Health, my calendar, reminders and contacts, and what a shortcut handed over, which come in by themselves once they are on; off in the made-up life */
   phone: Phone;
@@ -572,6 +582,26 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       return inTurn(async () => {
         const problems: string[] = [];
         const why = (error: unknown) => (error instanceof Error ? ` ${error.message}` : '');
+        const strange: Looked[] = [];
+        const came: { file: File; d: Download }[] = [];
+        // a file no reader knows: what is in it is shown, and nothing of it is kept before I say so
+        const lookAt = async (file: File, d: Download, onlyIf = false): Promise<boolean> => {
+          setImporting({ label: file.name, done: 0, total: 0 });
+          try {
+            await keepStops({ ...stopsNow.current, at: { id: d.id, label: file.name }, begun: [], lost: null });
+            const { entries, close } = await insideOf(file, d);
+            const looked = await lookInto(file.name, entries, localDay(Date.now()), monthComesFirst()).finally(close);
+            if (looked.parts.length) strange.push(looked);
+            else if (!onlyIf) problems.push(cantRead(looked));
+            return looked.parts.length > 0;
+          } catch (error) {
+            if (!onlyIf) problems.push(`${file.name} couldn't be read.${why(error)}`);
+            return false;
+          }
+        };
+        // one table or list that a reader took for its own, and found nothing in: read alone, with nothing left out
+        const swallowed = async (d: Download, life: FileLife): Promise<boolean> =>
+          d.files.length === 1 && /\.(?:csv|json|txt)$/i.test(d.label) && !isLifeFile(d.label) && life.taken.has(d.label) && !life.gave.get(d.label)?.size && saysNothing(await readFiles(downloadFiles([d]), settings.me, await loadTowns()));
         let added = 0;
         let already = false;
         let replaced = false;
@@ -596,34 +626,51 @@ export function LifeProvider({ children }: { children: ReactNode }) {
               d = await addDownload(id, file, others, (done, total) => setImporting({ label: file.name, done, total }));
             } catch (error) {
               problems.push(`${file.name} couldn't be read.${why(error)}`);
-              continue;
-            } finally {
               forgetPicked([file]);
+              continue;
             }
+            if (file.size > LOOKED_AT_AGAIN) forgetPicked([file]); // a small copy stays until the file is known; then they all go
             if (deleted()) {
               forgetDownload(d);
               return nothing;
             }
             const same = sameAs(d, list);
             if (!d.files.length || same) forgetDownload(d);
+            if (!d.files.length && !same && maybeUnknown(d.left)) {
+              await lookAt(file, d);
+              continue;
+            }
             const unread = stopsNow.current.stopped.some((one) => one.id === same?.id);
             const said = aboutFile(file.name, d, same?.label ?? null, unread);
             if (said) problems.push(said);
             already ||= !!same && !unread;
             if (!d.files.length || same) continue;
             added += 1;
+            came.push({ file, d });
             replaced ||= others.length < list.length;
             await keepStops({ ...stopsNow.current, fresh: [...stopsNow.current.fresh, id] });
             await keepDownloads([...list, d]);
           }
-          if (!added) return { came: back ? { line: back, see: null, button: null } : null, problems, already };
+          if (!added) return { came: back ? { line: back, see: null, button: null } : null, problems, already, strange };
           if (back) problems.unshift(back);
           setImporting({ label: 'everything together', done: 0, total: 0 });
           const before = filesNow.current;
           const life = await readDownloads(settings.me, deleted);
+          // the computer's own file is never a stranger, also when a newer one stands in its place or a newer Selfkeeper made it
+          const unknown = came.filter(({ d }) => life && !life.taken.has(d.label) && !isLifeFile(d.label) && maybeUnknown(d.left));
+          for (const one of came) if (life && !unknown.includes(one) && (await swallowed(one.d, life)) && (await lookAt(one.file, one.d, true))) unknown.push(one);
+          if (unknown.length && !deleted()) {
+            await keepDownloads(downloadsNow.current.filter((d) => !unknown.some((one) => one.d.id === d.id)));
+            for (const { file, d } of unknown) {
+              if (!strange.some((one) => one.file === file.name)) await lookAt(file, d);
+              forgetDownload(d);
+            }
+            if (deleted()) return nothing;
+            if (unknown.length === came.length) return { came: back ? { line: back, see: null, button: null } : null, problems: problems.filter((one) => one !== back), already, strange };
+          }
           // names I joined are one person in what is new too, so someone marked as died is known under each of them
           const joined = (one: FileLife) => joinSame(one, joinsNow.current);
-          return { came: life && whatCame(before, life, replaced), newer: life && whatIsNew(joined(before), joined(life), localDay(Date.now())), problems };
+          return { came: life && whatCame(before, life, replaced), newer: life && whatIsNew(joined(before), joined(life), localDay(Date.now())), problems, strange };
         } catch (error) {
           return deleted() ? nothing : { came: null, problems: [...problems, `That couldn't be read.${why(error)}`] };
         } finally {
@@ -663,6 +710,17 @@ export function LifeProvider({ children }: { children: ReactNode }) {
 
   const addShared = useCallback((uri: string) => addThese([new File(uri)]), [addThese]);
 
+  const addLines = useCallback(
+    async (from: string, file: string, parts: readonly AnyPart[]): Promise<Adding> => {
+      try {
+        return await addThese([await linesFile(`${cleanName(from)}.json`, JSON.stringify(keptLines(from, file, parts)))]);
+      } finally {
+        forgetFetched();
+      }
+    },
+    [addThese],
+  );
+
   const removeDownload = useCallback(
     (id: string) => {
       const deleted = sinceDeleted();
@@ -671,6 +729,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         if (!gone || deleted()) return;
         const was = stopsNow.current;
         const unread = was.stopped.some((one) => one.id === id && !one.shown);
+        changePrefs({ ownWords: null }); // sentences How I think found, maybe in this file; it finds them again
         await keepDownloads(downloadsNow.current.filter((d) => d.id !== id));
         forgetDownload(gone);
         await keepStops({ ...was, fresh: was.fresh.filter((one) => one !== id), stopped: was.stopped.filter((one) => one.id !== id) });
@@ -679,7 +738,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await readDownloads(settings.me, deleted).finally(() => setImporting(null));
       }).catch(() => undefined);
     },
-    [inTurn, keepDownloads, keepStops, readDownloads, settings.me],
+    [changePrefs, inTurn, keepDownloads, keepStops, readDownloads, settings.me],
   );
 
   const tryAgain = useCallback(
@@ -829,6 +888,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     (key: string, out: boolean) => {
       setMine(key, out ? localDay(Date.now()) : null);
       if (sample) return;
+      if (out) changePrefs({ ownWords: null }); // sentences How I think found, maybe in what goes; it finds them again
       const deleted = sinceDeleted();
       void inTurn(async () => {
         if (deleted() || !downloadsNow.current.length || readWithout.current === leaveText(wordsNow.current)) return; // read without it already
@@ -837,7 +897,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         await readDownloads(settings.me, deleted).finally(() => setImporting(null));
       }).catch(() => undefined);
     },
-    [inTurn, readDownloads, sample, setMine, settings.me],
+    [changePrefs, inTurn, readDownloads, sample, setMine, settings.me],
   );
   const mark = useCallback((id: string, state: SourceState | null) => {
     setChecklist((now) => {
@@ -946,6 +1006,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     addDownloads,
     addFromComputer,
     addShared,
+    addLines,
     removeDownload,
     phone,
     stops: stopsShown,

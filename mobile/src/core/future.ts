@@ -30,7 +30,7 @@ import { addMonths, endWith, quiet, STALE } from './today.ts';
 import { MIN_DAYS } from './well.ts';
 import { keepsComing } from './willit.ts';
 import * as ru from './words.ts';
-import { forecast, forecastSaid } from './yearahead.ts';
+import { forecast, forecastSaid, placeSaid } from './yearahead.ts';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Answered = Extract<Reply, { kind: 'answer' | 'unknown' }>;
@@ -678,7 +678,7 @@ function withoutTitles(q: string, { titles }: LeadLife): string {
 /** The next trip: what I wrote down for later, or that none is and how often I went before. */
 export function nextTrip(question: string, life: LeadLife, marks: Marks): Reply | null {
   const russian = ru.isCyrillic(question);
-  return NEXT_TRIP[+russian].test(tidy(question)) ? aboutFuture(russian ? 'Куда я поеду?' : 'Where will I travel?', life, marks) : null;
+  return NEXT_TRIP[+russian].test(tidy(question)) ? aboutFuture(russian ? 'Я поеду путешествовать?' : 'Will I travel?', life, marks) : null; // when, and not where: what is written down comes first
 }
 
 /** The answer to a question about the future, or null when it isn't one, or is one for the search. `named` finds a
@@ -933,6 +933,9 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const before = tripsBefore(life, russian);
     // "Where will I go next?", with no month and no year: the place that keeps coming up, and its page says how often I went to one
     const [place] = (!soon && year === null && life.pages?.places()) || [];
+    // asked where, it is the same prediction as in "Predict my 2027" (yearahead.ts), and never a second answer beside it
+    const likely = !soon && (year === null || year === guessYear) && /\bwhere\b|(?<!\p{L})(?:куда|где)(?!\p{L})/u.test(q) ? placeSaid(life, russian) : null;
+    if (likely) return { kind: 'answer', say: `${likely} ${none}`, from: 'guess', lines: [], rest: [], sure: true, apart: true, plan, open: 'wanted' };
     if (place) return { kind: 'answer', say: [none, before, keepsComing(place, russian)].filter(Boolean).join(' '), from: 'data', lines: [], rest: [], sure: true, plan, open: 'wanted' };
     return before ? { kind: 'answer', say: `${none} ${before}`, from: 'trips', lines: [], rest: [], sure: true, plan } : { kind: 'unknown', why: none, rest: [], sure: true, plan };
   }

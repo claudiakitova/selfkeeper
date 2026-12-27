@@ -101,7 +101,8 @@ const TIMES = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 
 /** The place a question asks about and nothing else: "Porto", «Порту», a town of mine, a town a search would find. */
 function placeIn(typed: string, question: string, life: LeadLife): { name: string; is: (place: string) => boolean; named: (text: string) => boolean } | null {
-  const text = COUNTRY[typed.replace(/^the /u, '')] ?? typed;
+  const short = typed.replace(/^the /u, '');
+  const text = Object.hasOwn(COUNTRY, short) ? COUNTRY[short] : typed;
   if (namesOfMine(life.people).has(text)) return null; // "Will I see Victoria again?"
   const asked = placeAsked(text);
   if (asked.known.length) {

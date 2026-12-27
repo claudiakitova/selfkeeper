@@ -17,7 +17,7 @@ export function KeepReminders() {
   const own = mode === 'ready' && source === 'mine';
   const events = phone.ahead;
   // the phone's calendar is read a moment after the app opens: until it is, its dates aren't gone
-  const early = phone.on.calendar && !events.length;
+  const early = phone.on.calendar && !phone.aheadRead;
   useEffect(() => {
     if (!canRemind || !own || !life) return undefined;
     const wait = setTimeout(() => {

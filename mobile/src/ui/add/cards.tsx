@@ -7,7 +7,7 @@ import { Alert, View } from 'react-native';
 
 import type { See } from '../../core/came.ts';
 import { goTo } from '../go';
-import { Button, Card, IconTile, T } from '../kit';
+import { asLine, Button, Card, IconTile, T } from '../kit';
 import { useLife, type Adding } from '../LifeContext';
 
 function open(see: See) {
@@ -22,12 +22,13 @@ export function CameIn({ adding }: { adding: Adding }) {
   const see = came?.see;
   // with a service that was here before, what is new in it, counted once; for first copies, what came in
   const line = newer && (newer.services.some((one) => !one.first) || (!newer.services.length && !see)) ? newer.line : came?.line;
+  if (!line && !problems.length) return null;
   return (
     <Card tint="note">
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <IconTile name={came ? 'check' : 'info'} tint={came ? 'book' : 'plain'} />
         <View style={{ flex: 1, gap: 6 }}>
-          {line ? <T kind="subheading">{line}</T> : null}
+          {line ? <T kind="subheading">{asLine(line)}</T> : null}
           {problems.map((line) => (
             <T key={line} kind="small">
               {line}

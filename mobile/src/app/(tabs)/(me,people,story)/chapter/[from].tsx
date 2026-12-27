@@ -15,7 +15,7 @@ import { Button, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { useChapterKeys, useStory } from '../../../../ui/story/book';
 import { ChapterHead } from '../../../../ui/story/chapter';
-import { Remember, RememberedYear, TellIt } from '../../../../ui/story/remember';
+import { Remember, RememberedYear, SayWhereILived } from '../../../../ui/story/remember';
 import { PictureRow, RowCard, StepLinks } from '../../../../ui/story/rows';
 import { space } from '../../../../ui/theme';
 
@@ -63,7 +63,7 @@ export default function ChapterScreen() {
       <Stack.Screen options={{ title: '' }} />
       <ChapterHead chapter={chapter} only={book.chapters.length === 1} keys={keys} />
       {/* where I lived then isn't known: I can tell it */}
-      {!chapter.place && !chapter.before ? <TellIt /> : null}
+      {!chapter.place && !chapter.before ? <SayWhereILived /> : null}
 
       <View style={{ gap: 22, marginTop: 8, paddingHorizontal: 4 }}>
         {groups.map((group) =>

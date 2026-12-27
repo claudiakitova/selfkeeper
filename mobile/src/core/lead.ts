@@ -107,6 +107,8 @@ export type LeadLife = {
   saved?: () => { on: string | null; fresh: boolean };
   /** everything Selfkeeper has read, a line for each kind (me.ts: keptKinds) */
   kept?: () => KeptKind[];
+  /** the towns I was in on a day of a trip, as the trip's page has them (trip.ts), for how long I was in one of them (intown.ts) */
+  townsOn?: (day: string) => string[];
   /** one day as its page shows it, and every day that has something (day.ts), for a question about a day (theday.ts) */
   dayOf?: (day: string) => DayView;
   days?: () => string[];
@@ -114,6 +116,8 @@ export type LeadLife = {
   well?: () => Well | null;
   /** a birthday my data knows, as "06-03": of a person, or mine ("me") */
   birthday?: (who: string) => string | null;
+  /** the made-up life */
+  sample?: boolean;
   /** the homes I typed, for the last time I moved (again.ts) */
   toldHomes?: ToldHome[];
   /** whether what a line of mine told of that day has ended since, or was about someone, or a pet, who has died since (coming.ts: isOver) */
@@ -421,7 +425,7 @@ const itsPage = (entry: Entry): { day?: string; see?: string } => (!OWN.has(entr
 export function phrase(entry: Entry, russian = false): string {
   const day = dateOf(entry.day, russian);
   const on = entry.day.length === 10 ? 'On' : 'In';
-  if (entry.kind === 'my words') return entry.text;
+  if (entry.kind === 'my words') return russian ? lineRu(entry) : entry.text;
   if (entry.kind === 'my answer') return answerSaid(entry.text, russian);
   if (OWN.has(entry.kind)) return russian ? `${day}, мои слова: ${quoted(clip(entry.text), true)}` : `${on} ${day} I wrote: ${clip(entry.text)}`;
   if (entry.kind === 'chat') {

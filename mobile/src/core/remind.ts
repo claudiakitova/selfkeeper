@@ -57,11 +57,10 @@ export const canBefore = (day: string | null, now: Now): Before[] => (day ? BEFO
 /** Whether the phone may say what the date is, also while it is locked: nothing hard, and nobody I keep out. */
 export const mayShow = (mine: Mine, date: Pick<Date_, 'text' | 'why'>): boolean => fine(mine, `${date.text}. ${date.why}`) && !isDark(date.text) && !isDark(date.why);
 
-/** How a new reminder begins: a birthday with its name; my own words the way I chose the last time, and without them the first time. With
- * the app's lock on nothing is said until I choose it. */
+/** How a new reminder begins: a birthday with its name, my own words always without them: each time it is my choice, since one plan can be
+ * a picnic and the next one a test at the doctor's. With the app's lock on nothing is said until I choose it. */
 export function showsAtFirst(mine: Mine, date: Pick<Date_, 'text' | 'why' | 'birthday'>, locked: boolean): boolean {
-  if (!mayShow(mine, date)) return false;
-  return date.birthday ? !locked : (remindersOf(mine).at(-1)?.shown ?? false);
+  return !!date.birthday && !locked && mayShow(mine, date);
 }
 
 /** What the phone says: "Tomorrow: Anna's birthday", with the day under it, or only that there is a date. */

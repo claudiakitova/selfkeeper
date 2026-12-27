@@ -112,6 +112,8 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
     if (d === day) wrote.push({ key: `comment${wrote.length}`, from: `my ${where2.split(',')[0]} comment`, title: '', text, note: null, kind: 'comment', words: `${where2}: ${text}` });
   }
 
+  for (const [d, from, text] of month?.other ?? []) if (d === day) wrote.push({ key: `other${wrote.length}`, from: `from ${from}`, title: '', text, note: null, kind: `from ${from}` });
+
   const calendar = (month?.calendar ?? []).filter(([d]) => d === day).map(([, text]) => text);
   const did = (month?.did ?? []).filter(([d]) => d === day).map(([, kind, text], i) => ({ key: `did${i}`, kind, text }));
   const also: DayView['also'] = [];
@@ -177,7 +179,7 @@ export function daysWithSomething(life: Life, files: Files, today: string, mine:
   for (const [day] of saidUnder(mine, 'day:')) if (realDay(day)) days.add(day);
   for (const m of life.months.values()) {
     for (const note of m.notes) if (note.date.length === 10) days.add(note.date);
-    for (const list of [m.diary, m.posts, m.calendar, m.did, m.kept, m.comments, m.books]) for (const [day] of list) days.add(day);
+    for (const list of [m.diary, m.posts, m.calendar, m.did, m.kept, m.comments, m.books, m.other ?? []]) for (const [day] of list) days.add(day);
     for (const [day, caption] of m.stories) if (caption) days.add(day);
   }
   for (const person of life.people) if (!person.group && person.first) days.add(person.first);

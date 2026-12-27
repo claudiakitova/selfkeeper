@@ -327,3 +327,14 @@ test('a first word that is no name by itself keeps the next one: Aunt Rose, Dr. 
   assert.equal(personNamed([at('Мама Тани'), at('Мама')], 'Мама'), 'Мама');
   assert.equal(personNamed([at('Мама Тани')], 'Мама'), null);
 });
+
+test("Grandma Ann's birthday is not on Grandma Rose's page, and Grandma's is, while she is the only one", () => {
+  const of = (title: string, name: string) => {
+    const life = { people: [{ ...leo, name }], months: new Map([['2026-03', { calendar: [['2026-03-02', title]], notes: [], posts: [] }]]) } as unknown as Parameters<typeof birthdaysFound>[0] & { people: Person[] };
+    return birthdayFor(name, birthdaysFound(life), whoIsMeant(life.people, {}, (said) => personNamed(life.people, said)))?.day;
+  };
+  assert.equal(of("Grandma Ann's birthday", 'Grandma Rose'), undefined);
+  assert.ok(of("Grandma's birthday", 'Grandma Rose'));
+  assert.ok(of("Grandma Rose's birthday", 'Grandma Rose'));
+  assert.ok(of("Grandma Ann's birthday", 'Grandma'));
+});

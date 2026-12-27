@@ -254,6 +254,10 @@ export function renumbered<T extends { label: string; files: { name: string }[] 
   });
 }
 
+/** Whether a file that no reader knew may be of a service Selfkeeper has never seen, so that it is worth looking into (anyfile.ts). The HTML
+ * version of a download it knows, or one too big for a phone, has its own words. */
+export const maybeUnknown = (left: [string, number][]): boolean => !left.some(([why]) => why === HTML || why === TOO_BIG || why === TOO_MUCH);
+
 /** What I should know about one file after it was taken in, or null when all of it is in: it was in already (`same` is the
  * name it has there, `unread` when the app closed at it), nothing in it is read, some of it is too much for a phone, or
  * some of it, or all, is HTML. */

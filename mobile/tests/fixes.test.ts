@@ -98,6 +98,11 @@ test('every kind of line can be moved, reworded and taken out, and is named the 
   const all = records(small, { trips: [], months: new Map() });
   assert.equal(all.length, 14);
   for (const entry of all) {
+    if (entry.kind === 'workout') {
+      // from Health: what I say about a line goes into the phone's backup with its words, so of this one nothing can be said here
+      assert.deepEqual([canFix(entry), lineAt(small, {}, fixKey(entry.kind, entry.day, entry.text))], [false, null]);
+      continue;
+    }
     assert.ok(canFix(entry), entry.kind);
     const key = fixKey(entry.kind, entry.day, entry.text);
     const as = (value: Said) => withFixes(small, fixesText({ [key]: keptAs(value) }));

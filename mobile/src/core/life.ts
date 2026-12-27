@@ -91,6 +91,8 @@ export type MonthView = {
   searches: [string, number][];
   asked: Dated2[];
   posts: Dated3[];
+  /** lines of services no reader knows, which I said yes to (core/anyfile.ts): day, from, text */
+  other?: Dated3[];
   /** what I typed on the phone about this month, only on My story (core/own.ts) */
   own?: Own[];
 };
@@ -265,7 +267,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
   const keys = new Set<string>([...photoMonths.keys(), ...monthNotes.keys()]);
   for (const map of [files.visits, files.sent, files.talk, files.posts, files.work, files.music, files.watched, files.books,
     files.calendar, files.kept, files.searches, files.asked, files.hours, files.moods, files.diary, files.stories, files.comments, files.periods,
-    files.sleep, files.steps, files.did]) {
+    files.sleep, files.steps, files.did, files.other]) {
     for (const key of (map as Map<string, unknown>).keys()) keys.add(key);
   }
   const monthKeys = [...keys].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort();
@@ -300,6 +302,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
       searches: mostCommon(files.searches.get(month)),
       asked: sorted(files.asked.get(month)),
       posts: sorted(files.posts.get(month)),
+      ...(files.other.has(month) ? { other: sorted(files.other.get(month)) } : {}),
     });
   }
 

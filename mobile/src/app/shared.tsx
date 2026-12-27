@@ -10,6 +10,7 @@ import { isNote, noteIn, sharedFile, sharedWords } from '../core/shared.ts';
 import { clearShared, sharedText } from '../data/imports';
 import { ItsIn } from '../ui/add/again';
 import { CameIn } from '../ui/add/cards';
+import { StrangeFiles } from '../ui/add/unknown';
 import { goTo } from '../ui/go';
 import { Avatar, Button, Card, IconTile, Screen, T } from '../ui/kit';
 import { useLife, type Adding } from '../ui/LifeContext';
@@ -78,10 +79,12 @@ function Page({ shared }: { shared: ReturnType<typeof sharedFile> }) {
   }
   if (adding) {
     const said = itsIn(adding.newer, today, mine);
+    // a file's answer starts the page over, so what came in is at the top of the screen
     return (
-      <Screen padTop={false}>
+      <Screen key={adding.strange?.length ?? 0} padTop={false}>
         {said && adding.newer ? <ItsIn said={said} newer={adding.newer} problems={adding.problems} /> : <CameIn adding={adding} />}
-        <Button title={adding.came || adding.already ? 'Go to my life' : 'Close'} kind="plain" onPress={leave} />
+        <StrangeFiles adding={adding} onAnswered={setAdding} />
+        <Button title={adding.came || adding.already || adding.strange?.length ? 'Go to my life' : 'Close'} kind="plain" onPress={leave} />
       </Screen>
     );
   }

@@ -70,7 +70,7 @@ const ASKS = any([
 const ASKS_RU = any([
   '^(?:кем|чем|насколько|скольк\\p{L}*|котор\\p{L}+|(?:про|на|за|через) что)(?!\\p{L})',
   '(?<!(?:^|\\s)(?:не|ни) )(?<!\\p{L})(?:в|во|на|с|со|из|от|до|к|по|о|об|за|у|для|про|при|через|под) (?:как(?:ой|ом|ого|ому|их|им|ими|ие|ую|ая)(?! (?:то|нибудь|либо)(?!\\p{L}))|скольк\\p{L}+|кем|чем|ком|кого|чего|когда)(?!\\p{L}| (?:то|нибудь|либо)(?!\\p{L}))',
-  '(?<!\\p{L})(?:когда|зовут|называется|с какого|сколько)$', '^\\S+(?: \\S+)? (?:что|когда|где|куда|сколько|как часто)(?: (?:я|мы|раз))* \\p{L}+(?:л|ла|ли)(?: \\S+)?$', '^давно (?:ли )?(?:я|мы) ', '^(?:месяц\\p{L}*|год\\p{L}*|дн\\p{L}+) (?:когда|в котор\\p{L}+) (?:я|мы) (?:больше|чаще|реже|меньше)', '(?<!\\p{L})(?:больше|чаще|меньше|реже) .*(?<!\\p{L})или(?!\\p{L})', '^мы с \\S+(?: \\S+)?$', '^(?:\\S+ и )?(?:я|мы)(?: \\S+){1,3} (?:в|на|с|из)$', '^(?:мои |все )*(?:истории|вещи|слова|шутки|песни|рецепты|люди|друзья) котор\\p{L}+ (?:я|мы) \\p{L}+(?: чаще всего| часто)?$',
+  '(?<!\\p{L})(?:когда|зовут|называется|с какого|сколько)$', '^\\S+(?: \\S+)? (?:что|когда|где|куда|сколько|как часто)(?: (?:я|мы|раз))* \\p{L}+(?:л|ла|ли|лся|лась|лись)(?: \\S+)?$', '^давно (?:ли )?(?:я|мы) ', '^(?:месяц\\p{L}*|год\\p{L}*|дн\\p{L}+) (?:когда|в котор\\p{L}+) (?:я|мы) (?:больше|чаще|реже|меньше)', '(?<!\\p{L})(?:больше|чаще|меньше|реже) .*(?<!\\p{L})или(?!\\p{L})', '^мы с \\S+(?: \\S+)?$', '^(?:\\S+ и )?(?:я|мы)(?: \\S+){1,3} (?:в|на|с|из)$', '^(?:мои |все )*(?:истории|вещи|слова|шутки|песни|рецепты|люди|друзья) котор\\p{L}+ (?:я|мы) \\p{L}+(?: чаще всего| часто)?$',
   `(?<!\\p{L})(?:${TIME})`,
 ]);
 const OF_A_TIME = new RegExp(`(?<!\\p{L})(?:${TIME})`, 'u');
@@ -130,10 +130,48 @@ const EVERYDAY = any([
 const EVERYDAY_RU = any([
   '^(?:(?:а|и|ну|ой|блин|опять|снова|сегодня) )*(?:(?:я|мне|у меня|очень|так|просто|тоже|уже|опять|всегда) )*(?:хочу|хочется|нуж(?:ен|на|но|ны)|надо|люблю|обожаю|нрав(?:ится|ятся)|потерял[а-я]*|забыл[а-я]*|нашл?[аё]?л?|купил[а-я]*|заказал[а-я]*|не могу найти|съел[а-я]*) (?:(?:я|мне|мо[йеяюи]|свои|свой|свою|нов\\p{L}{2}|стар\\p{L}{2}|вкусн\\p{L}{2}|дома) )*(?:ключи|кошел[её]к|телефон|зарядк[ау]|ноутбук|парол[ьи]|зонт|зонтик|очки|сумк[ау]|билеты?|паспорт|карт[ау]|чеки?|наушники|перчатки|шапк[ау]|шарф|носки|фото|фотографии|туфли|кроссовки|сапоги|пальто|куртк[ау]|платье|джинсы|велосипед|машин[ау]|диван|ламп[ау]|цветы|продукты|молоко|яйца|хлеб|сыр|фрукты|пицц[ау]|кофе|чай|суши|паст[ау]|бургер|мороженое|мороженого|шоколад|шоколадку|шоколада|торт|суп|салат|стрижк[ау]|маникюр|отпуск|кот(?:ов|ики)|кош(?:ек|ки)|собак[аи]?|животных|музык[ау]|книги|кино|фильмы|лето|зим[ау]|весн[ау]|осень|дождь|снег|море|на море|в горы|в кино|в музей|на концерт|в бассейн|в отпуск)(?: (?:сегодня|завтра|опять|снова|уже|очень|сильно))*$',
 ]);
+/** "Help me answer a message", «помоги ответить Ане», "I have a brother", «меня зовут Саша»: something to do, or a plain fact. What may be a
+ * goodbye, an illness or a danger isn't one of these. */
+const MAY_BE_HARD = /(?<!\p{L})(?:goodbye|farewell|last|suicid\p{L}*|di(?:e|es|ed|ing)|dead|death|kill\p{L}*|gone|funeral|will|eulogy|obituary|sick|ill|dying|hospital|cancer|police|lawyer|court|pain|hurt\p{L}*|abus\p{L}*|left|lost|never|anymore|прощальн\p{L}*|прощани\p{L}*|предсмертн\p{L}*|последн\p{L}*|суицид\p{L}*|смерт\p{L}*|умер\p{L}*|умир\p{L}*|похорон\p{L}*|завещани\p{L}*|некролог\p{L}*|бол(?:ен|ьн|е|и)\p{L}*|рак\p{L}{0,2}|полици\p{L}*|суд\p{L}{0,2}|боль\p{L}*|бьет|бил|ушел|ушла|погиб\p{L}*|убить|убива\p{L}*)(?!\p{L})/u;
+const DOING = 'answer|reply(?: to)?|respond(?: to)?|write(?: to)?|draft|text|email|call|remember|recall|find|choose|pick|plan|pack for|translate|spell|cook|name|sort|count|learn';
+const DONE_TO = '(?:a|an|the|my|our|this|that|some|his|her|their|old|new|short|nice) ';
+const A_THING = 'messages?|texts?|emails?|letters?|notes?|reply|postcards?|cards?|names?|words?|titles?|songs?|films?|movies?|books?|photos?|pictures?|recipes?|gifts?|presents?|trips?|vacation|holiday|party|dinner|lunch|weekend|day|week|list|address|number|password|birthday|dates?|places?|dress|outfit|cv|resume|cover letter|speech|toast|homework|essay|post|caption|flight|hotel|ticket';
+const DOING_RU = 'ответить|написать|составить|вспомнить|найти|выбрать|придумать|перевести|спланировать|собрать|приготовить|посчитать|подобрать|позвонить|поздравить|разобрать|выучить';
+const A_THING_RU = 'сообщени\\p{L}+|письм\\p{L}+|ответ\\p{L}*|открытк\\p{L}+|записк\\p{L}+|им(?:я|ена)|слов\\p{L}*|названи\\p{L}+|песн\\p{L}+|фильм\\p{L}*|книг\\p{L}*|фот\\p{L}+|рецепт\\p{L}*|подар\\p{L}+|поездк\\p{L}+|отпуск\\p{L}*|праздник\\p{L}*|ужин\\p{L}*|обед\\p{L}*|выходные|список|списк\\p{L}+|адрес\\p{L}*|номер\\p{L}*|пароль|дат[уы]|мест\\p{L}+|плать\\p{L}+|чемодан|резюме|речь|тост|домашк\\p{L}+|пост|билет\\p{L}*|день рождения|поздравлени\\p{L}+';
+const RELATIVES = 'brothers?|sisters?|sons?|daughters?|cousins?|nephews?|nieces?|aunts?|uncles?|husband|wife|boyfriend|girlfriend|cats?|dogs?|kids|children|car|garden|bike';
+const RELATIVES_RU = 'брат\\p{L}*|сестр\\p{L}+|с[её]стры|сестер|сын\\p{L}*|доч\\p{L}+|племянни\\p{L}+|т[её]т\\p{L}+|дяд\\p{L}+|муж|жена|парень|девушка|кот|кошка|собак\\p{L}+|дет(?:и|ей)|машин\\p{L}+|сад|дача';
+const MANY = '(?:(?:a|an|one|two|three|four|five|\\d|little|big|older|younger|elder|twin|new) )*';
+const MANY_RU = '(?:(?:один|одна|два|две|три|четыре|двое|трое|\\d|старш\\p{L}+|младш\\p{L}+|двоюродн\\p{L}+|родн\\p{L}+|новая|новый) )*';
+const PLAIN = any([
+  `^(?:(?:please|can you|could you|ok|hey|so) )*help me (?:to )?(?:${DOING}) (?:${DONE_TO})*(?:${A_THING})(?: (?:to|for|from|about|of) (?:my |the |a )?\\S+(?: \\S+)?)?$`,
+  '^(?:(?:please|can you|could you|ok|hey|so) )*help me (?:to )?(?:answer|reply to|respond to|write to|text|email|call|name|congratulate) (?:my )?\\p{L}+$',
+  '^(?:hi |hello |hey )?(?:my name is|call me) \\p{L}+(?: \\p{L}+)?$', `^i(?: have|'ve got| have got) ${MANY}(?:${RELATIVES})(?: and ${MANY}(?:${RELATIVES}))?$`,
+]);
+const PLAIN_RU = any([
+  `^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:${DOING_RU}) (?:(?:на|мо\\p{L}+|наш\\p{L}*|это|этот|эту|новое|новый|его|ее|их|как[а-я]+ то|хорош\\p{L}+|коротк\\p{L}+) )*(?:${A_THING_RU})(?: (?:(?:для|к|от|на|про|о|об|в) )?(?:мо\\p{L}+ )?\\p{L}+)?$`,
+  '^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:ответить|написать|позвонить|поздравить) (?:мо\\p{L}+ )?\\p{L}+$',
+  '^(?:привет )?(?:меня зовут|мое имя|зови меня) \\p{L}+(?: \\p{L}+)?$', `^у меня(?: есть)? ${MANY_RU}(?:${RELATIVES_RU})(?: и ${MANY_RU}(?:${RELATIVES_RU}))?$`,
+]);
+const TO_ANSWER = /^(?:(?:please|can you|could you|ok|hey|so) )*(?:help me (?:to )?(?:answer|reply|respond|draft (?:a |my )?reply|write (?:a |my )?(?:reply|answer))|draft (?:a |my )?reply)(?: to)?(?: (?:a|an|the|this|that|my|his|her|their))?(?: (message|text|email|it|\p{L}+))?$/u;
+const TO_ANSWER_RU = /^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:ответить|написать ответ)(?: на)?(?: (?:это|одно|его|ее|мо[её]))?(?: (сообщение|письмо|смс|\p{L}+))?$/u;
+/** "Help me answer a message", «помоги ответить Ане»: what the button of that name on Ask does, and whom it is for when the words name one of
+ * `people`. Null for anything else. */
+export function toAnswerSomeone(question: string, people: string[]): { person: string | null } | null {
+  const said = plain(question);
+  const russian = ru.isCyrillic(question);
+  const found = (russian ? TO_ANSWER_RU : TO_ANSWER).exec(said);
+  if (!found || MAY_BE_HARD.test(said)) return null;
+  const word = found[1];
+  if (!word || /^(?:message|text|email|it|сообщение|письмо|смс)$/u.test(word)) return { person: null };
+  const them = people.filter((name) => { const first = plain(name).split(' ')[0]; return first === word || (russian && ru.isCyrillic(name) && ru.stemRu(first) === ru.stemRu(word)); });
+  return { person: them.length === 1 ? them[0] : null };
+}
+
 /** Told, and plainly an everyday thing; `place`: whether some words are only a town or a country. */
 export function everydayTold(question: string, place: (words: string) => boolean): boolean {
   const said = plain(question);
   if ((ru.isCyrillic(question) ? EVERYDAY_RU : EVERYDAY).test(said)) return true;
+  if ((ru.isCyrillic(question) ? PLAIN_RU : PLAIN).test(said) && !MAY_BE_HARD.test(said)) return true;
   const to = /^i (?:(?:really|just|also|still) )*(?:want|would like|need|have) to (?:go to|visit|see|move to|fly to) (\p{L}+(?: \p{L}+)?)$/u.exec(said) ?? /^(?:(?:я|мне|очень|так) )*(?:хочу|хочется) (?:(?:поехать|съездить|слетать|полететь) )?(?:в|на) (\p{L}+(?: \p{L}+)?)$/u.exec(said);
   return !!to && place(to[1]);
 }

@@ -923,13 +923,13 @@ function whoIs(who: string): Set<string> {
   return names;
 }
 
-/** The birthdays told of a person, the calendar's first. */
+/** The birthdays told of a person, the calendar's first. ё and е are one letter here: «Лёва» and «Лева» are the same boy. */
 function birthdayOf(found: Entry[], name: string, chats: Entry[] = []): Birthday[] {
-  const said = new Set([casefold(name), ...(name.match(WORD) ?? []).map(casefold)]);
+  const said = new Set([ru.fold(name), ...(name.match(WORD) ?? []).map(ru.fold)]);
   // «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
-  const full = new Set([...said].flatMap((word) => [...whoIs(word)]));
+  const full = new Set([...said].flatMap((word) => [...whoIs(word)].map(ru.fold)));
   const mine = birthdays(found, chats).filter((each) =>
-    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(casefold(each.who)) || [...whoIs(each.who)].some((word) => said.has(word))));
+    name === 'me' ? each.who === 'me' : each.who !== 'me' && (full.has(ru.fold(each.who)) || [...whoIs(each.who)].some((word) => said.has(ru.fold(word)))));
   return mine.sort(byTrust);
 }
 
@@ -986,8 +986,8 @@ function askedAbout(reading: Reading): string | null {
 /** Someone who is in my calendar and not in my chats: «когда день рождения Антона», with «День рождения Антона» there. */
 function onlyThere(found: Entry[], reading: Reading): string | null {
   const said = /рождения\s+(?:у\s+)?(\p{L}[\p{L}-]*)|(?<![\p{L}\p{N}_])у\s+(\p{L}[\p{L}-]*)\s+(?:(?:скоро|будет)\s+)?день\s+рождения/iu.exec(reading.asked ?? reading.text);
-  const who = said ? casefold(nominative(capital(said[1] ?? said[2]))) : null;
-  return who ? birthdays(found, reading.chats).find((each) => casefold(each.who) === who)?.who ?? null : null;
+  const who = said ? ru.fold(nominative(capital(said[1] ?? said[2]))) : null;
+  return who ? birthdays(found, reading.chats).find((each) => ru.fold(each.who) === who)?.who ?? null : null;
 }
 
 /** The month of the year a question names, whatever year: 2 for March; null when it names none (answers.py: month_named). */

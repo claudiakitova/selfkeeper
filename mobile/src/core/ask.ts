@@ -113,6 +113,7 @@ export function records(files: FileLife, life: Pick<Life, 'trips' | 'months'> & 
   for (const items of files.diary.values()) for (const [day, text] of items) add(day, 'diary', text);
   for (const items of files.stories.values()) for (const [day, caption] of items) if (caption) add(day, 'Instagram story', caption);
   for (const items of files.comments.values()) for (const [day, where, text] of items) add(day, 'comment', `${where}: ${text}`);
+  for (const items of files.other.values()) for (const [day, from, text] of items) add(day, `from ${from}`, text);
   for (const days of files.periods.values()) for (const day of days) add(day, 'period', 'Period started');
   for (const items of files.asked.values()) for (const [day, title] of items) add(day, 'AI chat', title);
   if (chats) for (const [day, person, said, reply, wrote] of files.replies) add(day, 'chat', `${person}: “${said}” Me: “${reply}”`, wrote);
@@ -997,8 +998,11 @@ export function timesIn(question: string, today?: string): { times: Time[]; vagu
   return { times, vague: months.size > 0 && !years.size };
 }
 
-/** Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones (ask.py: in_russian). */
+const ASKS_IN_RUSSIAN = /^[^\p{L}\p{N}_]*(?:(?:а|и|ну|о|об|с|в|у|от|к)\s+)?(?:кто|кого|кому|кем|ком|что|чего|чему|чем|чём|где|куда|откуда|когда|как|как(?:ой|ая|ое|ие|ого|ом|ую|их|ими?)|сколько|почему|зачем|чей|чья|чьё|чье|чьи)(?![\p{L}\p{N}_])/iu;
+
+/** Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones, or begins with a Russian question word («что за Lumen»; ask.py: in_russian). */
 export function inRussian(question: string): boolean {
+  if (ASKS_IN_RUSSIAN.test(question)) return true;
   let cyrillic = 0;
   let latin = 0;
   for (const letter of question) {

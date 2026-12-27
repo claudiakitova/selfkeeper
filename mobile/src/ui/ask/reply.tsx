@@ -8,6 +8,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Entry } from '../../core/ask.ts';
+import { helpWords } from '../../core/danger.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
 import { date } from '../../core/words.ts';
@@ -73,7 +74,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
     return (
       <>
         <ForecastCard forecast={reply.forecast} to={pageOf} />
-        <NotRight reply={reply} lang={lang} />
+        <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />
       </>
     );
   }
@@ -111,7 +112,7 @@ export function ReplyCard({ question, reply, lang, tell, ask }: { question: stri
           <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} />
         </Card>
       ) : null}
-      {reply.from === 'app' ? null : <NotRight reply={reply} lang={lang} />}
+      {reply.from === 'app' ? null : <NotRight question={question} reply={reply} lang={lang} kept={<Kept lang={lang} again={() => ask(question)} />} />}
       {reply.rest.length || reply.full ? <Everything entries={reply.rest} full={reply.full} lang={lang} title={say.everything} /> : null}
     </>
   );
@@ -221,6 +222,8 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
 function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: Lang }) {
   const say = replyWords(lang);
   const [open, setOpen] = useState(Boolean(reply.open));
+  // two buttons alone are a cold answer to "will I ever be happy": a few words go first when nothing of mine does
+  const bare = !reply.past && !reply.say && !reply.quote && !reply.note && !reply.person && !reply.who && !reply.write && !reply.open && !reply.silent;
   return (
     <>
       {reply.past ? (
@@ -231,6 +234,11 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
       {reply.say ? (
         <Card>
           <T kind="heading">{reply.say}</T>
+        </Card>
+      ) : null}
+      {bare ? (
+        <Card>
+          <T kind="subheading">{reply.urgent ? helpWords(lang === 'ru').alone : say.heavy}</T>
         </Card>
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}

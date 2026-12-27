@@ -223,6 +223,7 @@ export function replyWords(lang: Lang) {
       nextTime: 'В следующий раз, когда я спрошу, это и будет ответом.',
       kept: 'Сохранено моими словами.',
       myNote: 'Моя записка себе на такой день',
+      heavy: 'Похоже, сейчас непросто. Может помочь что-то хорошее.',
       good: 'Покажи мне что-то хорошее',
       writeTo: 'Кому я могу написать',
       opens: (name: string) => `Открыть страницу: ${name}`,
@@ -254,6 +255,7 @@ export function replyWords(lang: Lang) {
     nextTime: 'Next time I ask, this is the answer.',
     kept: 'Kept, in my own words.',
     myNote: 'A note I wrote for a day like this',
+    heavy: 'This sounds heavy. Something good might help a little.',
     good: 'Show me something good',
     writeTo: 'Who I could write to',
     opens: (name: string) => `Opens ${name}'s page`,
@@ -295,4 +297,4 @@ const KIND_NAMES: Record<Lang, Record<string, string>> = {
     watched: 'просмотренное', sleep: 'сон', steps: 'шаги',
   },
 };
-export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? kind;
+export const kindName = (lang: Lang, kind: string) => KIND_NAMES[lang][kind] ?? (lang === 'ru' && kind.startsWith('from ') ? `из ${kind.slice(5)}` : kind);

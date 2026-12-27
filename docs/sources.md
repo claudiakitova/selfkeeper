@@ -4,6 +4,8 @@ Every source I know of, how to get it, and what it gives you, grouped by what it
 
 "✓ new" means that I wrote the reader from descriptions of the file and tested it on made-up ones, and haven't tried a real export yet. If yours isn't read, please open an issue and say which service it was. Don't attach the file: it's private.
 
+The phone app also takes files from services marked "not yet" or not listed here, when they have dates and words in them: it shows a few lines, asks whether they're mine and what to call them, and puts them on their days.
+
 ## Where you were
 
 | Source | How to get it | What it gives | Read |

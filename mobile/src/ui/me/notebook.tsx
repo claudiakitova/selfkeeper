@@ -121,7 +121,7 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
           </>
         ) : null}
       </Page>}
-      <Today today={today} width={only ? across : page} away={away} onWriting={setWriting} />
+      <Today today={today} sample={sample} width={only ? across : page} away={away} onWriting={setWriting} />
       </View>
       {away ? <Link title="Someone to talk to" hint="My people and the numbers to call" onPress={() => goTo('/help')} /> : <HelpAfter words={line} />}
     </View>
@@ -129,7 +129,7 @@ export function Notebook({ cards, quiet, today, sample, placeOf, alone, notThis,
 }
 
 /** `away`: there is a line and it isn't told here. `onWriting`: true once I write, false when the phone was put down since. */
-function Today({ today, width, away, onWriting }: { today: string; width: number; away: boolean; onWriting: (here: boolean) => void }) {
+function Today({ today, sample, width, away, onWriting }: { today: string; sample: boolean; width: number; away: boolean; onWriting: (here: boolean) => void }) {
   const c = useColors();
   const { text, writing, focused, change, keep, focus, blur } = useDayLine(today);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
@@ -190,7 +190,7 @@ function Today({ today, width, away, onWriting }: { today: string; width: number
         <Link title="Done" onPress={done} />
       ) : (
         <T kind="tiny" soft>
-          {has ? keptLine(today, text) : 'It stays in My story, and comes back next year.'}
+          {has ? keptLine(today, text, sample) : 'It stays in My story, and comes back next year.'}
         </T>
       )}
       {has && !focused ? <Link title="See it there" hint="Opens today's page in My story, with this line" onPress={() => goTo({ pathname: '/day/[day]', params: { day: today } })} /> : null}

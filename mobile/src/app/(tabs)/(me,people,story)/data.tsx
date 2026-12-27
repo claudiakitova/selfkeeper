@@ -19,7 +19,7 @@ export default function MyData() {
   const { now, copy, old, ends } = useNewer();
   if (!life || !now) return <Loading />;
   const sample = source === 'sample';
-  const others = alsoIn(life.read);
+  const others = alsoIn(life.read, !now?.parts.some((part) => part.state === 'in'));
   const step = !sample && !!now.next; // the card with the next step has the one filled button of the page
   return (
     <Screen padTop={false}>

@@ -71,6 +71,8 @@ export type Phone = {
   next: RawEvent[];
   /** what my calendar has after today, to the end of next year */
   ahead: Ahead[];
+  /** whether the calendar has been asked for it since the app opened: an empty list then means that there is nothing */
+  aheadRead: boolean;
   /** the reminders that wait without a day; read each time, kept nowhere */
   waiting: WaitingReminder[];
   /** asks the phone and reads everything; what went wrong, in a sentence, or null */
@@ -115,6 +117,7 @@ export function usePhone() {
   const [shortcuts, setShortcuts] = useState<FromShortcuts>(NOTHING_HANDED);
   const [next, setNext] = useState<RawEvent[]>([]);
   const [later, setLater] = useState<ReturnType<typeof eventsAhead>>([]);
+  const [aheadRead, setAheadRead] = useState(false);
   const [due, setDue] = useState<RawEvent[]>([]);
   const [waiting, setWaiting] = useState<WaitingReminder[]>([]);
   const [busy, setBusy] = useState<What | null>(null);
@@ -193,6 +196,7 @@ export function usePhone() {
       const gone = () => forgotten() !== deleted || !now.current.choices.calendar;
       if (phoneRecords.calendarAccess() !== 'all') {
         setNext([]);
+        setAheadRead(true); // nothing comes from it anymore, so what it had is gone
         return setLater([]);
       }
       const start = dayStart(today);
@@ -205,6 +209,7 @@ export function usePhone() {
       const ahead = await phoneRecords.events(dayStart(addDays(today, 1)), dayStart(`${Number(today.slice(0, 4)) + 2}-01-01`), false).catch(() => []); // what was is not lost with it
       if (gone()) return;
       setLater(eventsAhead(ahead, today));
+      setAheadRead(true);
       past.current = today;
       choose({ calendars });
       putEvents(calendarTogether(now.current.events, calendarDays(all, today)));
@@ -552,12 +557,13 @@ export function usePhone() {
       next: [...next.filter((one) => calendarOn(one.calendar, calendars, chosen)), ...due],
       waiting,
       ahead: later.filter(([, , id]) => calendarOn(id, calendars, chosen)).map(([day, title]) => [day, title]),
+      aheadRead,
       turnOn,
       turnOff,
       showNight: (on) => choose({ night: on }),
       showCalendar: (id, on) => choose({ chosen: { ...now.current.choices.chosen, [id]: on } }),
     }),
-    [bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, later, next, shortcuts, show, shown, stopBringing, turnOff, turnOn, waiting],
+    [aheadRead, bring, busy, calendars, choices, choose, chosen, coming, contacts, done, dropShortcuts, due, from, health, later, next, shortcuts, show, shown, stopBringing, turnOff, turnOn, waiting],
   );
   return { phone, from, shortcuts, start, refresh, forget };
 }

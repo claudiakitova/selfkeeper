@@ -7,7 +7,7 @@ import { count, joined, when } from './dates.ts';
 import { asISay, fixesOf, fixSaid } from './fixes.ts';
 import { noteKey, shownNotes, type Home, type Note } from './life.ts';
 import { withoutCopies } from './markof.ts';
-import { said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
+import { KINDS_OF_MINE, said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { OWN_KINDS, marksOf } from './mywords.ts';
 
 /** `name`: my own name, when I typed it (Settings). */
@@ -166,6 +166,13 @@ export function typedFrom(text: string): Typed | null {
   return { mine: withoutCopies(mine), notes, homes, name: words(data.name).trim() };
 }
 
+/** "wish:k3x" of "wish:k3x:gone", or null for words that stand by themselves. */
+const thingOf = (key: string): string | null => {
+  const kind = KINDS_OF_MINE.find((one) => key.startsWith(`${one}:`));
+  const at = key.lastIndexOf(':');
+  return kind && at > kind.length ? key.slice(0, at) : null;
+};
+
 /**
  * Both together: what I have here stays as it is, and what isn't here yet comes in. `line` says what came, and how much
  * of the file is different here, so nothing is left out in silence.
@@ -174,11 +181,19 @@ export function withTyped(here: Typed, came: Typed): { typed: Typed; line: strin
   const mine: Mine = { ...here.mine };
   const fresh: Mine = {};
   let other = 0;
+  // a wish, a chore or a worry has parts of its own ("wish:k3x:gone"). When it is here, all of it stays as it is here: a part that only the
+  // file has may be one I took back since, as when I let a wish go and picked it up again
+  const known = new Set(Object.keys(here.mine).flatMap((key) => (said(here.mine, key) ? (thingOf(key) ?? []) : [])));
+  const differs = new Set<string>();
   for (const [key, value] of Object.entries(came.mine)) {
     const mineNow = said(here.mine, key);
-    if (!mineNow) mine[key] = fresh[key] = value;
+    const thing = thingOf(key);
+    if (thing && known.has(thing)) {
+      if (mineNow !== value.trim()) differs.add(thing);
+    } else if (!mineNow) mine[key] = fresh[key] = value;
     else if (mineNow !== value.trim()) other += 1;
   }
+  other += differs.size;
   const ids = new Map(here.notes.map((note) => [note.id, noteKey(note)]));
   const same = new Set(here.notes.map(noteKey));
   const notes = came.notes.filter((note) => {

@@ -275,6 +275,10 @@ export function TapCard({
   );
 }
 
+/** A tap that comes sooner than this after a button appeared was meant for what stood there before: the second one of a
+ * double tap on "Keep it" landed on "It happened". */
+const JUST_HERE = 350;
+
 export function Button({
   title,
   label,
@@ -297,6 +301,10 @@ export function Button({
   const quiet = kind === 'quiet';
   // a button that can't be pressed is plain with gray words: still readable, never mistaken for the main one
   const color = disabled ? c.soft : primary ? c.onAccent : quiet ? c.accent : c.ink;
+  const since = useRef(0);
+  useEffect(() => {
+    since.current = Date.now();
+  }, []);
   const word = !/\s/u.test(title.trim()); // one word gets smaller when it doesn't fit, instead of breaking: "Ne-xt"
   return (
     <Pressable
@@ -304,7 +312,9 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        if (Date.now() - since.current >= JUST_HERE) onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         quiet

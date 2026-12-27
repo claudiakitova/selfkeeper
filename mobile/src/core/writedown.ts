@@ -55,6 +55,14 @@ export function noteFor(question: string, reply: Reply): string | null {
   return /\p{L}{2}/u.test(title) ? title.charAt(0).toUpperCase() + title.slice(1) : null;
 }
 
+/** The note "This isn't right" opens under an answer: called by the very question, so what I write comes first when it is asked again
+ * (writtenDown). Without a name when the question is no thing to keep. */
+export function noteInstead(question: string): { title: string; asked: '1'; when?: '1' } | null {
+  const title = question.trim().replace(/[\s?!.…]+$/u, '');
+  if (danger(question) || tells(question) || plain(title).split(' ').length < 3) return null;
+  return { title: title.charAt(0).toUpperCase() + title.slice(1), asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) };
+}
+
 /** Whether the date is the answer: "When did I learn to swim?". Its note starts with no date, so a quick Save never says it
  * was today. */
 export const asksWhen = (question: string): boolean => /^\s*(?:(?:and|so|but)\s+)?(?:when\b|(?:in |on )?(?:what|which) (?:year|month|day|date)\b)|^\s*(?:а\s+)?(?:когда|в каком (?:году|месяце)|какого числа)(?![а-яё])/iu.test(question);

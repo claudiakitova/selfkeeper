@@ -32,7 +32,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > The made-up life has no such rows. To see them: Settings → "Delete everything and start over", "Skip", then "More from this phone".
 >
-> Files: the app opens zip, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading.
+> Files: the app opens zip, PDF, text, JSON, CSV, XML and calendar files that the person picks or shares to it, such as a WhatsApp chat, and asks before reading.
 >
 > Microphone: speech is recognized on the device only, fills the question field, and is neither stored nor sent. Face ID, Touch ID or the passcode is asked for only if the person turns on the lock.
 

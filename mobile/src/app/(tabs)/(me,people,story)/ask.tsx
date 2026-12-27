@@ -28,6 +28,7 @@ import { myName } from '../../../core/me.ts';
 import { marksOf } from '../../../core/mywords.ts';
 import { danger, helpWords, tells } from '../../../core/danger.ts';
 import type { LeadLife, Reply } from '../../../core/lead.ts';
+import { toAnswerSomeone } from '../../../core/noanswer.ts';
 import { SAMPLE_PERSON, sampleWaiting } from '../../../core/sample.ts';
 import { toTryInRussian } from '../../../core/theapp.ts';
 import { askKey, askLife, landing, questionById, yearProblem } from '../../../core/questions.ts';
@@ -304,8 +305,16 @@ function AskPage() {
     }
   };
 
-  const send = (given: string) => (drafting ? reply(given, person) : ask(given));
-  const { listening, unheard, speak, mic } = useMic(setText, ask);
+  // "Help me answer a message", typed or said: what the button with these words does
+  const askOrAnswer = (given: string) => {
+    const answering = replies.length ? toAnswerSomeone(given, people) : null;
+    if (!answering) return ask(given);
+    setText('');
+    setPerson(answering.person);
+    setDrafting(true);
+  };
+  const send = (given: string) => (drafting ? reply(given, person) : askOrAnswer(given));
+  const { listening, unheard, speak, mic } = useMic(setText, askOrAnswer);
 
   // what comes with the link happens at once
   useEffect(() => {

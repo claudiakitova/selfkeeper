@@ -28,12 +28,14 @@ test('how it went before, and the page that says more', async () => {
     ['Will an old friend write back?', back],
     ['Will people answer if I write first?', back],
     ['Will I move?', 'Nobody can know that yet. I say what I expect first. Then I see how many of the people who said the same moved. The last time I said no, and I stayed.'],
-    ['Where will I go next?', /^No trip is written down yet\. .* Lisbon keeps coming up in what I look up and write: in November, December and January\.$/u],
+    ['Where will I go next?', /^I'll probably go to Lisbon\. It came up in November, December and January\. Places like that became a trip within half a year, about 4 of 5 times\. No trip is written down yet\.$/u],
+    ['When is my next trip?', /^No trip is written down yet\. .* Lisbon keeps coming up in what I look up and write: in November, December and January\.$/u],
     ['Сбудутся ли мои желания?', 'Какие из них, знать нельзя. Из 17, записанных хотя бы два года назад, за два года сбылось 10.'],
     ['Будет ли это так плохо, как я думаю?', 'Из 9 записанных страхов 6 прошли лучше, чем мне казалось.'],
     ['Ответит ли мне старый друг?', 'Первых сообщений после долгого молчания у меня 14. В тот же день ответили на 8.'],
     ['Я перееду в этом году?', /^Этого пока нельзя знать\. Сначала отвечаю я/u],
-    ['Куда я поеду дальше?', /повторяется Лиссабон: в ноябре, декабре и январе\.$/u],
+    ['Куда я поеду дальше?', /^Скорее всего, впереди поездка: Лиссабон\. .* в ноябре, декабре и январе\. .* Поездка пока не записана\.$/u],
+    ['Когда моя следующая поездка?', /^Поездка пока не записана\. .*повторяется Лиссабон: в ноябре, декабре и январе\.$/u],
   ]);
   await opens(ask, [['Will my wishes come true?', 'wishes'], ['Will it be as bad as I think?', 'dread'], ['Will an old friend write back?', 'silence'], ['Will I move?', 'move'], ['Where will I go next?', 'wanted'], ['Where will I go in 2028?', undefined]]);
 });

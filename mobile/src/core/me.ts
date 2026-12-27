@@ -12,7 +12,7 @@ import type { SoFar } from './moments.ts';
 import { isGone } from './people.ts';
 import { firstOf, nameless } from './names.ts';
 import { inWords, type Building, type Next, type Part } from './progress.ts';
-import { SECOND_FILE, type Counter } from './readers.ts';
+import { LINES_FROM, SECOND_FILE, type Counter } from './readers.ts';
 import { SOURCES, type Source } from './sources.ts';
 import { nameHasTyped, typedName } from './words.ts';
 
@@ -261,6 +261,7 @@ const RUNNING = ['nights of sleep', 'days of steps', 'mood diary days', 'time tr
 
 /** "412 songs played", "1 book read": so many of a kind, in its own words. Of a chat app it is messages, not chats. */
 export function kindWords(what: string, n: number): string {
+  if (what.startsWith(LINES_FROM)) return kindOf(what, n);
   if (what.endsWith(' chats') && what !== 'AI chats') return count(n, 'message');
   if (what.endsWith(' comments')) return count(n, what.slice(0, -1));
   const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
@@ -269,6 +270,7 @@ export function kindWords(what: string, n: number): string {
 
 /** The same, with a chat as a chat: "4 Telegram chats". */
 export function kindOf(what: string, n: number): string {
+  if (what.startsWith(LINES_FROM)) return `${count(n, 'line')} from ${what.slice(LINES_FROM.length)}`;
   const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
   return `${thousands(n)} ${kind ? (n === 1 ? kind.one : kind.many) : what}`;
 }

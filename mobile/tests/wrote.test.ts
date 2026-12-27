@@ -15,7 +15,7 @@ const files = new FileLife();
 files.undatedBooks.push(['The Hobbit', 'J. R. R. Tolkien']);
 const MINE: Mine = {
   [mineKey.day('2026-12-20')]: 'Snow, and soup on the stove.',
-  [mineKey.answer('born')]: 'Novosibirsk',
+  [mineKey.answer('born')]: 'Bristol',
   [askKey.home('born')]: 'h1',
   [mineKey.self('a')]: 'Call Anna first.',
   [mineKey.personIs('Leo Hart')]: 'my boyfriend',
@@ -49,7 +49,7 @@ const notes = [
   { id: 'n2', date: '2021-06', title: 'The funeral', note: '' },
   { id: 'n3', date: '2020-01-01', title: 'Taken out', note: '', removed: true },
 ];
-const homes = [{ id: 'h1', place: 'Novosibirsk', from: '1990', until: '2007' }, { id: 'h2', place: 'Berlin', from: '2019-01', until: '' }];
+const homes = [{ id: 'h1', place: 'Bristol', from: '1990', until: '2007' }, { id: 'h2', place: 'Berlin', from: '2019-01', until: '' }];
 const wrote = (mine = MINE) => wroteHere({ mine, notes, homes, files, asks: askLife(null, notes), today: TODAY });
 const words = (all: Own[]) => all.map((own) => `${own.part}: ${rowWords(own, MINE)} / ${own.under}`);
 
@@ -58,7 +58,7 @@ test('each thing once, part by part, with when it was', () => {
     'notes: Trip to Porto / May 4, 2026',
     'notes: From a time I handle with care / Jun 2021',
     'days: Snow, and soup on the stove. / Dec 20, 2026',
-    'answers: Novosibirsk / Where was I born?',
+    'answers: Bristol / Where was I born?',
     'self: Call Anna first. / ',
     'people: my boyfriend / Who Leo Hart is to me',
     'people: +1 555 0100 / Leo Hart, phone',
@@ -123,4 +123,16 @@ test('the made-up Irene has some of most parts', () => {
   const parts = new Set(wroteHere({ mine, notes: [], homes: [], files, asks: askLife(null, []), today: TODAY }).map(({ part }) => part));
   assert.ok(['dread', 'wish', 'chore', 'story', 'move'].every((part) => parts.has(part as Own['part'])));
   assert.ok([...parts].every((part) => PARTS.includes(part)));
+});
+
+test('a line I corrected whose service I took out is not said again: its day stays, and I can take my word away', () => {
+  const key = mineKey.fix('Keep note', '2026-03-02', 'Paint for the kitchen: green');
+  const mine: Mine = { [key]: '|Paint for the kitchen: blue' };
+  const without = new FileLife();
+  without.lostFixes.add(key);
+  const row = (of: FileLife) => wroteHere({ mine, notes: [], homes: [], files: of, asks: askLife(null, []), today: TODAY }).find(({ part }) => part === 'fix') as Own;
+  assert.equal(rowWords(row(new FileLife()), mine), 'Paint for the kitchen: blue');
+  const gone = row(without);
+  assert.deepEqual([rowWords(gone, mine), gone.under, gone.page, gone.back ?? null, gone.gone], ['A line I corrected', 'Mar 2, 2026. No file has it anymore', null, null, [[key, null]]]);
+  assert.deepEqual(findWrote([gone], 'kitchen'), []);
 });

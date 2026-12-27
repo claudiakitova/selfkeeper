@@ -237,6 +237,13 @@ export function yearLine(year: YearView, runs: Run[] = [], hidden: (month: strin
   return fit(yearParts(year, runs, hidden, often), LINE, (part) => !isDark(part));
 }
 
+/** "49 lines from Reddit": what a year holds of apps no reader knows. */
+function fromOthers({ months }: Pick<YearView, 'months'>): string[] {
+  const times = new Map<string, number>();
+  for (const month of months) for (const [, from] of month.other ?? []) times.set(from, (times.get(from) ?? 0) + 1);
+  return [...times].map(([from, n]) => `${count(n, 'line')} from ${from}`);
+}
+
 const NONE: ReadonlySet<string> = new Set();
 const titled = (title: string) => title.trim().toLowerCase();
 /** Titles I gave three notes or more ("Rent and bills", «Сон»): they say what I note down, and nothing of one year. */
@@ -265,6 +272,8 @@ function yearParts(year: YearView, runs: Run[], hidden: (month: string) => boole
   if (!parts.length) for (const own of [...year.months.flatMap((month) => month.own ?? []), ...(year.own ?? [])].slice(0, 5)) parts.push(ownSaid(own));
   parts.push(...new Set(last));
   if (!parts.length && year.line) parts.push(firstSentence(year.line));
+  // a year I have only lines of another app from, and the way to them starts here
+  if (!parts.length) parts.push(...fromOthers(year));
   return parts;
 }
 
@@ -360,6 +369,8 @@ export function monthLine(
   if (top && context.top !== undefined && top !== context.top && !met.includes(top)) parts.push(`Talked most with ${top}`);
   for (const [, title] of month.books) parts.push(`Read ${title}`);
   for (const own of month.own ?? []) if (own.kind !== 'line') parts.push(ownSaid(own));
+  // lines from a file of another app, when the month has nothing else to say
+  if (!parts.length && month.other?.length) parts.push(`From ${joined([...new Set(month.other.map(([, from]) => from))].slice(0, 2))}`);
   return fit(parts, 72);
 }
 

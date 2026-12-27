@@ -50,6 +50,8 @@ const NEEDED = ['birthday', 'bday', 'b-day', 'hbd', 'turned', 'was born', 'ро�
 
 /** "Anna's birthday", "Anna Berg's birthday party", "Simon B.'s birthday", "Mary Ann O'Neil's bday", at the start of a line. */
 const NAMED = /^\s*((?:[od]['’])?[\p{L}][\p{L}-]*\.?(?:\s+(?:[od]['’])?[\p{L}][\p{L}-]*\.?){0,2})['’]s\s+(?:birthday|bday)(?![\p{L}\p{N}_])/iu;
+/** Any name at all, where a title says only whose birthday it is. */
+const ANY_NAME = /^\s*(\S(?:.{0,38}\S)?)['’]s\s+birthday\s*$/iu;
 /** «День рождения Маши», «др мамы», anywhere in a line. */
 const NAMED_RU = /(?<![\p{L}\p{N}_])(?:[Дд](?:ень|ня|нём|нем)\s+[Рр]ождения|[Дд][Рр])\s+(?:у\s+)?(\p{L}[\p{L}-]*)(?:\s+(\p{Lu}[\p{L}-]*))?/u;
 /** As a calendar titles it, with the name beside it: "Birthday: Leo Hart", «День рождения — Саша», "Leo Hart (birthday)", «Саша: др». */
@@ -236,6 +238,12 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
     const relation = family(name);
     if (relation) return { who: relation, how: 'named' };
     if (capitalized(name)) return { who: name, how: 'named' };
+  }
+  // a name in letters without capitals (שרה, 李娜), or with a heart beside it, in a title that is nothing else
+  const any = titled ? ANY_NAME.exec(text)?.[1] : undefined;
+  if (any && !/[,;:!?]/u.test(any)) {
+    const name = any.replace(/[^\p{L}\p{M}\p{N}\s.'’()-]+/gu, ' ').trim().replace(/\s+/gu, ' ') || any;
+    if (!/(?<![\p{L}\p{M}'’-])\p{Ll}/u.test(name)) return { who: family(name) ?? name, how: 'named' };
   }
   for (const pattern of titled ? TITLED : []) {
     const name = pattern.exec(text)?.[1].split(/\s+/).join(' ');
