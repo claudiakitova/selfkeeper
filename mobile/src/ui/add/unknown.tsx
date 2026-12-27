@@ -63,7 +63,7 @@ function Unknown({ looked }: { looked: Looked }) {
           Is this mine? What is it?
         </T>
       </View>
-      <T kind="small">{`Selfkeeper doesn't know the app ${looked.file} is from, but it found days and words in it. Here are some of them.`}</T>
+      <T kind="small">{`Selfkeeper doesn't know which app ${looked.file} comes from, but it found days and words in it. Here are some of them.`}</T>
       {lines ? (
         <View style={{ gap: 10 }}>
           {someOf(on).map(([day, text], i) => (

@@ -35,12 +35,12 @@ export const canLook = (name: string): boolean => {
 };
 const hiddenAway = (name: string): boolean => /(?:^|\/)(?:__MACOSX|\.[^/]+|node_modules|assets|fonts|css|js)\//i.test(`/${name}`) || /(?:^|\/)(?:\.[^/]+|readme[^/]*|licen[sc]e[^/]*|manifest\.json|package\.json)$/i.test(name);
 
-type Bag = { tables: Table[]; pages: Lined & { count: number }; locked: boolean; pictures: boolean };
+type Bag = { tables: Table[]; pages: Lined & { count: number }; locked: boolean; pictures: boolean; /** the sites its links go to, each with how many */ sites: Map<string, number> };
 
 /** What a file nobody knows says. `entries` are the files inside it, or itself alone. `today` is the last day there can be. */
 export async function lookInto(file: string, entries: readonly AnyEntry[], today: string, monthFirst: boolean): Promise<Looked> {
   const last = Number(today.slice(0, 4));
-  const bag: Bag = { tables: [], pages: { lines: [], undated: 0, either: false, count: 0 }, locked: false, pictures: false };
+  const bag: Bag = { tables: [], pages: { lines: [], undated: 0, either: false, count: 0 }, locked: false, pictures: false, sites: new Map() };
   let used = 0;
   const open = async (list: readonly AnyEntry[], deep: number): Promise<void> => {
     for (const entry of list) {
@@ -60,7 +60,7 @@ export async function lookInto(file: string, entries: readonly AnyEntry[], today
   const parts = partsOf(bag, today, monthFirst, last);
   const undated = parts.some((part) => part.undated) || bag.pages.undated > 0;
   const some = parts.filter(({ lines }) => lines.length);
-  return { file, guess: guessName(file), parts: some, why: some.length ? null : bag.locked ? 'locked' : bag.pictures ? 'pictures' : undated ? 'no days' : 'nothing' };
+  return { file, guess: guessName(file, siteOf(bag.sites)), parts: some, why: some.length ? null : bag.locked ? 'locked' : bag.pictures ? 'pictures' : undated ? 'no days' : 'nothing' };
 }
 
 /** The files inside a zip that is held whole. */
@@ -87,6 +87,7 @@ async function take(bag: Bag, name: string, bytes: Uint8Array, monthFirst: boole
     else if (pages) bag.pictures = true;
   } else {
     const text = textFrom(bytes);
+    linksIn(text, bag.sites);
     if (TABLES.has(ending)) bag.tables.push(tableOf(name, text));
     else if (ending === '.html' || ending === '.htm' || ending === '.xhtml') {
       const tables = tablesIn(name, text);
@@ -509,9 +510,24 @@ const WELL_KNOWN: [RegExp, string][] = [
   [/amazon/i, 'Amazon'], [/apple[-_ ]?music/i, 'Apple Music'], [/last\.?fm/i, 'Last.fm'], [/trakt/i, 'Trakt'], [/foursquare|swarm/i, 'Swarm'], [/paypal/i, 'PayPal'], [/revolut/i, 'Revolut'], [/sleep[-_ ]?cycle/i, 'Sleep Cycle'], [/oura/i, 'Oura'], [/whoop/i, 'WHOOP'], [/tinder/i, 'Tinder'], [/hinge/i, 'Hinge'], [/bumble/i, 'Bumble'],
 ];
 const SAYS_NOTHING = /^(?:my|the|export|exports|exported|data|download|downloads|archive|backup|takeout|file|files|copy|new|all|history|report|user|account|personal|information|info|request|gdpr|csv|json|xml|zip|pdf|part|of|full|list|document|untitled|scan|img|\d.*)$/i;
-/** Where a file is from, as far as its name tells: I can write something else. */
-export function guessName(file: string): string {
-  const known = WELL_KNOWN.find(([name]) => name.test(file));
+/** Counts where the first links of a file go: comments from Reddit all link to reddit.com. */
+function linksIn(text: string, sites: Map<string, number>): void {
+  let n = 0;
+  for (const [, host] of text.slice(0, 200_000).matchAll(/https?:\/\/([a-z0-9.-]{4,80})/gi)) {
+    const site = host.toLowerCase().split('.').slice(-2).join('.');
+    sites.set(site, (sites.get(site) ?? 0) + 1);
+    if ((n += 1) >= 300) return;
+  }
+}
+/** The site most of the links go to, when there are enough of them to tell. */
+function siteOf(sites: Map<string, number>): string {
+  const all = [...sites.values()].reduce((a, b) => a + b, 0);
+  const [site, n] = [...sites].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return n >= 5 && n >= all * 0.6 ? site : '';
+}
+/** Where a file is from, as far as its name tells, or `site`, where its links go: I can write something else. */
+export function guessName(file: string, site = ''): string {
+  const known = WELL_KNOWN.find(([name]) => name.test(file)) ?? WELL_KNOWN.find(([name]) => name.test(site));
   if (known) return known[1];
   const words = named(baseName(file).replace(/\.[a-z0-9]{1,8}$/i, '').replace(/\s*\(\d+\)$/, '')).split(' ').filter((word) => word && !SAYS_NOTHING.test(word) && !/^[0-9a-f]{6,}$/.test(word)).slice(0, 3);
   const name = words.join(' ');

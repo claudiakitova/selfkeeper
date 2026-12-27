@@ -154,7 +154,7 @@ test('nothing to read is said in words, and why', async () => {
 });
 
 test('where a file is from, as far as its name tells', () => {
-  assert.deepEqual(['export_reddit_u.zip', 'strava.zip', 'export_123456.zip', 'my-garden log (2).csv', 'data.json', '[LINE] Chat with Leo.txt'].map(guessName), ['Reddit', 'Strava', '', 'Garden log', '', 'LINE']);
+  assert.deepEqual(['export_reddit_u.zip', 'strava.zip', 'export_123456.zip', 'my-garden log (2).csv', 'data.json', '[LINE] Chat with Leo.txt'].map((name) => guessName(name)), ['Reddit', 'Strava', '', 'Garden log', '', 'LINE']);
   assert.equal(cleanName('  My: old/diary, one '), 'My old diary one');
 });
 
@@ -200,4 +200,11 @@ test('a file no reader knows is told from the ones it knows', async () => {
   assert.equal(await taken('daylio.csv', 'full_date,mood,note\n2024-05-03,good,Beans\n'), true);
   assert.equal(await taken('result.json', '{"chats":{"list":[]}}'), true);
   for (const [name, text] of [['activities.csv', 'Activity Date,Activity Name\n'], ['notes.txt', 'Beans'], ['x.json', '{"a":1}'], ['y.xml', '<a/>'], ['z.js', 'var a = 1'], ['damaged.json', '{']]) assert.equal(await taken(name, text), false, name);
+});
+
+test('the app is guessed from where the links go, when the name of the file says nothing', async () => {
+  const table = (site: string) => ['date,permalink,body', ...Array.from({ length: 8 }, (_, i) => `2026-03-0${i + 1},https://www.${site}/r/x/${i},Line number ${i}`)].join('\n');
+  const of = async (text: string) => (await lookInto('export_20261220.zip', [{ name: 'comments.csv', size: text.length, read: () => new TextEncoder().encode(text) }], '2026-12-26', true)).guess;
+  assert.equal(await of(table('reddit.com')), 'Reddit');
+  assert.equal(await of(table('example.org')), '');
 });
