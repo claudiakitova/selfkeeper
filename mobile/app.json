@@ -100,6 +100,7 @@
       ],
       "./plugins/with-android-signing.js",
       "./plugins/with-home-network.js",
+      "./plugins/with-whole-words.js",
       "./plugins/with-on-device-model.js",
       "./plugins/with-shortcuts.js",
       "expo-font",

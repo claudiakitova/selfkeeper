@@ -71,7 +71,7 @@ import { birthdayNote } from '../../../../core/writedown.ts';
 import { DoneLine } from '../../../../ui/ahead/parts';
 import { Lines } from '../../../../ui/ask/lines';
 import { goTo } from '../../../../ui/go';
-import { Avatar, Button, Card, Screen, T, whole } from '../../../../ui/kit';
+import { Avatar, Button, Card, Screen, T } from '../../../../ui/kit';
 import { useLife } from '../../../../ui/LifeContext';
 import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
@@ -227,7 +227,7 @@ export default function PersonPage() {
         <Avatar name={title} size={stacked ? 56 : 72} />
         <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={mostTimes('display')} style={[type.display, { color: c.ink }]}>
-            {whole(title)}
+            {title}
           </Text>
           {person.group ? (
             <T kind="small" soft>
