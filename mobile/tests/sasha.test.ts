@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { inRussian } from '../src/core/ask.ts';
-import { everydayTold } from '../src/core/noanswer.ts';
+import { everydayTold, toAnswerSomeone } from '../src/core/noanswer.ts';
 import { lostBy, withDied } from '../src/core/over.ts';
 import { lifeWithByHand } from '../src/core/byhand.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -65,6 +65,15 @@ test('a harmless sentence gets no way to help under it, and a hard one keeps it'
   // a letter to somebody who died is no everyday thing
   const ask = small({ notes: [['2019-03-04', 'Mom died']], mine: { ...byHand('Mom'), 'person:Mom:gone': '2019' } });
   assert.notEqual((await ask('help me write a letter to mom')).kind, 'unknown');
+});
+
+test('"help me answer a message", typed, does what the button with these words does', () => {
+  const people = ['Anna Berg', 'Leo Hart', 'Аня', 'Мама'];
+  for (const one of ['help me answer a message', 'Help me answer', 'can you help me reply to this message', 'help me reply to him', 'draft my reply', 'помоги ответить на сообщение', 'помоги мне ответить']) assert.deepEqual(toAnswerSomeone(one, people), { person: null }, one);
+  assert.deepEqual(toAnswerSomeone('Help me reply to Leo', people), { person: 'Leo Hart' });
+  assert.deepEqual(toAnswerSomeone('помоги ответить ане', people), { person: 'Аня' });
+  assert.deepEqual(toAnswerSomeone('помоги ответить маме', people), { person: 'Мама' });
+  for (const one of ['help me', 'help me write a letter to mom', 'help me answer why he left', 'what did I answer Leo?', 'помоги', 'кто мне ответил']) assert.equal(toAnswerSomeone(one, people), null, one);
 });
 
 test('a Russian question with an English name stays Russian, and so do the app’s own words in the answer', async () => {

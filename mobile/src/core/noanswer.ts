@@ -152,6 +152,21 @@ const PLAIN_RU = any([
   '^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:ответить|написать|позвонить|поздравить) (?:мо\\p{L}+ )?\\p{L}+$',
   '^(?:привет )?(?:меня зовут|мое имя|зови меня) \\p{L}+(?: \\p{L}+)?$', `^у меня(?: есть)? ${MANY_RU}(?:${RELATIVES_RU})(?: и ${MANY_RU}(?:${RELATIVES_RU}))?$`,
 ]);
+const TO_ANSWER = /^(?:(?:please|can you|could you|ok|hey|so) )*(?:help me (?:to )?(?:answer|reply|respond|draft (?:a |my )?reply|write (?:a |my )?(?:reply|answer))|draft (?:a |my )?reply)(?: to)?(?: (?:a|an|the|this|that|my|his|her|their))?(?: (message|text|email|it|\p{L}+))?$/u;
+const TO_ANSWER_RU = /^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:ответить|написать ответ)(?: на)?(?: (?:это|одно|его|ее|мо[её]))?(?: (сообщение|письмо|смс|\p{L}+))?$/u;
+/** "Help me answer a message", «помоги ответить Ане»: what the button of that name on Ask does, and whom it is for when the words name one of
+ * `people`. Null for anything else. */
+export function toAnswerSomeone(question: string, people: string[]): { person: string | null } | null {
+  const said = plain(question);
+  const russian = ru.isCyrillic(question);
+  const found = (russian ? TO_ANSWER_RU : TO_ANSWER).exec(said);
+  if (!found || MAY_BE_HARD.test(said)) return null;
+  const word = found[1];
+  if (!word || /^(?:message|text|email|it|сообщение|письмо|смс)$/u.test(word)) return { person: null };
+  const them = people.filter((name) => { const first = plain(name).split(' ')[0]; return first === word || (russian && ru.isCyrillic(name) && ru.stemRu(first) === ru.stemRu(word)); });
+  return { person: them.length === 1 ? them[0] : null };
+}
+
 /** Told, and plainly an everyday thing; `place`: whether some words are only a town or a country. */
 export function everydayTold(question: string, place: (words: string) => boolean): boolean {
   const said = plain(question);
