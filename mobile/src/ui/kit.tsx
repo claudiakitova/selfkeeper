@@ -1,7 +1,6 @@
 // The few building blocks every screen uses: text, cards, buttons, rows, icons, chips and photo thumbnails.
 
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { Children, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
@@ -21,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { photoUri } from '../data/photos';
+import { SymbolView } from './symbol';
 import { InTab } from './tabs';
 import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
