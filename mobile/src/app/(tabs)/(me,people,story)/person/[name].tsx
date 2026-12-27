@@ -18,7 +18,7 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { records, type Entry } from '../../../../core/ask.ts';
 import { isByHand, wordsAbout } from '../../../../core/byhand.ts';
@@ -77,6 +77,7 @@ import { Fold } from '../../../../ui/me/parts';
 import { MonthRows, Replies, SectionHeading, YearBars } from '../../../../ui/person';
 import { AskGone, BeforeCallCard, Died, Marks, OtherNames, PhoneLine, QuietLink, TheirWords, WhoLine } from '../../../../ui/people/parts';
 import { ChangeName, Combine, Combined } from '../../../../ui/people/same';
+import { Text } from '../../../../ui/text';
 import { mostTimes, type, useColors } from '../../../../ui/theme';
 
 const FIRST = 5; // notes and posts shown before "Show more"

@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type HostInstance,
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { photoUri } from '../data/photos';
 import { SymbolView } from './symbol';
 import { InTab } from './tabs';
+import { Text } from './text';
 import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, useColors, type Hue } from './theme';
 
 type Kind = keyof typeof type;

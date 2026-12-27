@@ -2,12 +2,13 @@
 // words is too much. It stands with the ways to reach a person (Help.tsx) and on the page for a hard day.
 
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { reachOut, writesRussian } from '../../core/reachout.ts';
 import { openMessages } from '../ahead/waiting';
 import { Button, T } from '../kit';
 import { useLife } from '../LifeContext';
+import { Text } from '../text';
 import { type, useColors } from '../theme';
 import type { Lang } from './say.ts';
 

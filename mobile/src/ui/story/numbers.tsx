@@ -182,7 +182,7 @@ function SayWhere({ only }: { only: boolean }) {
 
 const styles = StyleSheet.create({
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9, borderBottomWidth: 1 },
-  under: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
+  under: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, paddingVertical: 16 },
   words: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   place: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 6 },
 });
