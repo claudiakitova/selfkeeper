@@ -36,7 +36,7 @@ test("the introduction, the first pages and What's kept all use that one sentenc
 
 test("What's kept says who can read it, points to the lock, and says other people's words are here", () => {
   assert.match(kept, /Anyone who can open my phone can read this/);
-  assert.match(kept, /lock in Settings/);
+  assert.match(kept, /has a lock, in its own Settings/);
   assert.match(kept, /Other people's words are here too/);
 });
 
