@@ -81,7 +81,6 @@ img { display: block; max-width: 100%; height: auto; }
 .app .t { font-size: calc(14 * var(--u)); color: var(--soft); }
 .app .red { color: var(--accent); font-weight: 600; }
 .app .card { background: var(--card); border-radius: calc(22 * var(--u)); box-shadow: var(--shadow); padding: calc(18 * var(--u)); margin-top: calc(14 * var(--u)); }
-.app .note { background: var(--note); box-shadow: none; }
 .app .chip { display: table; background: var(--field); border-radius: 99em; font-size: calc(15 * var(--u)); font-weight: 600; padding: calc(9 * var(--u)) calc(15 * var(--u)); margin-top: calc(8 * var(--u)); }
 .app .row { display: flex; align-items: center; gap: calc(14 * var(--u)); }
 .app .row > :nth-child(2) { flex: 1; }
@@ -117,15 +116,8 @@ img { display: block; max-width: 100%; height: auto; }
 .askme span { display: grid; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; background: var(--card); color: var(--accent); }
 .me .chip { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); margin-top: calc(13 * var(--u)); font-size: calc(16 * var(--u)); }
 .me .chip svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
-.book { display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--u)); }
-.book .card { padding: calc(13 * var(--u)); font-size: calc(16 * var(--u)); }
-.book p + p { margin-top: calc(5 * var(--u)); }
-.book .red { font-size: calc(15 * var(--u)); }
-.book .begun { display: flex; justify-content: space-between; padding-bottom: calc(22 * var(--u)); border-bottom: calc(1.5 * var(--u)) solid var(--accent); color: var(--soft); }
-.book .begun svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); color: var(--accent); }
-.book .begun + p { margin-top: calc(22 * var(--u)); font-size: calc(13.5 * var(--u)); }
-.sign { display: grid; place-items: center; flex: none; width: calc(32 * var(--u)); height: calc(32 * var(--u)); border-radius: calc(9 * var(--u)); background: var(--accent); color: var(--on); }
-.sign svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+.again p + p { margin-top: calc(7 * var(--u)); }
+.again .really { padding: calc(12 * var(--u)); border-radius: 99em; background: var(--field); font-weight: 600; text-align: center; }
 .yesno { display: flex; gap: calc(9 * var(--u)); margin-top: calc(10 * var(--u)); font-weight: 600; }
 .yesno span { padding: calc(10 * var(--u)) calc(21 * var(--u)); border: calc(1.5 * var(--u)) solid var(--soft); border-radius: 99em; }
 .tabs { position: absolute; right: calc(58 * var(--u)); bottom: calc(18 * var(--u)); left: calc(58 * var(--u)); display: grid; grid-template-columns: repeat(3, 1fr); padding: calc(4 * var(--u)); border-radius: 99em; background: var(--card); box-shadow: var(--shadow); }
