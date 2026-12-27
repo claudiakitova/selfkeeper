@@ -2,9 +2,9 @@
 
 Every source I know of, how to get it, and what it gives you, grouped by what it tells you about your life. The last column shows whether [Selfkeeper](../toolkit/selfkeeper/) reads it today.
 
-"✓ new" means that I wrote the reader from descriptions of the file and tested it on made-up ones, and haven't tried a real export yet. If yours isn't read, please open an issue and say which service it was. Don't attach the file: it's private.
+"✓ new" means that I wrote the reader from descriptions of the file and tested it on made-up ones, and haven't tried a real export yet. These are also newer than version 0.2.2 of the computer app, so for now they need [the code from this repository](../README.md#what-it-reads) or version 0.2.1 of the phone app. If yours isn't read, please open an issue and say which service it was. Don't attach the file: it's private.
 
-The phone app also takes files from services marked "not yet" or not listed here, when they have dates and words in them: it shows a few lines, asks whether they're mine and what to call them, and puts them on their days.
+The phone app also takes files from services marked "not yet" or not listed here, when they have dates and words in them: it shows a few lines, asks whether they're yours and what to call them, and puts them on their days.
 
 ## Where you were
 

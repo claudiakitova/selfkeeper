@@ -46,7 +46,7 @@ Selfkeeper reads `sms.db`, `chat.db`, `ChatStorage.sqlite` and `CallHistory.stor
 
 ## What it reads
 
-Put your exports in one folder, as they came. Zips can stay zipped. For step-by-step instructions see [Download your data](../../docs/download-your-data/), and for the full list of sources see [Sources](../../docs/sources.md).
+Put your exports in one folder, as they came. Zips can stay zipped. Signal, Snapchat, TikTok, Claude, Gemini, the three diary apps, Letterboxd and StoryGraph are newer than version 0.2.2, so for now they need [the code from this repository](../../README.md#what-it-reads). For step-by-step instructions see [Download your data](../../docs/download-your-data/), and for the full list of sources see [Sources](../../docs/sources.md).
 
 | Export | What it gives |
 |---|---|
@@ -254,7 +254,7 @@ It doesn't read the text of your messages, documents or scans, so it can't answe
 
 ## How I think
 
-My big choices and what matters to me, in my own words. A choice is a step in my notes ("Started", "Moved", "Left", "Quit"), a job LinkedIn says I left, or a sentence where I say I decided. Under each are my own sentences from the month before to the month after that say what I wanted or give a reason. Then come the sentences where I say what I want, need, love or believe. Only quotes from my notes, diary, posts, comments and Keep notes, each with its date: nothing is summed up, scored or guessed, and words I quote from someone else are left out. The page has it as its own section, and the script prints it:
+This section of the page shows your big choices and what matters to you, in your own words. A choice is a step in your notes ("Started", "Moved", "Left", "Quit"), a job LinkedIn says you left, or a sentence where you say you decided. Under each are your own sentences from the month before to the month after that say what you wanted or give a reason. Then come the sentences where you say what you want, need, love or believe. It only quotes your notes, diary, posts, comments and Keep notes, each with its date: nothing is summed up, scored or guessed, and words you quote from someone else are left out. The script prints the same:
 
 ```
 python think.py path/to/your/exports
@@ -262,7 +262,7 @@ python think.py path/to/your/exports
 
 ## My twin
 
-A reply to a message, written the way I write, from the replies I wrote before.
+Your twin drafts a reply to a message the way you would write it, from the replies you wrote before.
 
 ```
 python twin.py path/to/your/exports "See you at 7?"
@@ -270,11 +270,11 @@ python twin.py path/to/your/exports "See you at 7?" --from "Leo Hart"
 python twin.py path/to/your/exports "See you at 7?" --ollama gemma3
 ```
 
-From my chats with one person at a time (Telegram, WhatsApp, Messenger, Instagram, text messages, iPhone messages), Selfkeeper keeps each reply I wrote with the message before it. What one of us writes in a row on the same day is one message, and a reply counts when it comes the same day or the next. Group chats, people without a name, forwarded messages, pictures and stickers are left out. A message is cut at 400 characters.
+From your chats with one person at a time (Telegram, WhatsApp, Messenger, Instagram, text messages, iPhone messages), Selfkeeper keeps each reply you wrote with the message before it. What one of you writes in a row on the same day is one message, and a reply counts when it comes the same day or the next. Group chats, people without a name, forwarded messages, pictures and stickers are left out. A message is cut at 400 characters.
 
-- With no model, it finds the messages most like the new one and shows what I answered, the closest first and the latest first among equals. A message is like the new one when it shares enough of its words, and a rare word counts more than a common one.
-- `--from "Leo Hart"` puts my replies to Leo first, since I don't write to everyone the same way.
-- `--ollama gemma3` drafts a new reply with a model on this computer. The model gets my replies to messages like this one, a few counted notes on how I write (the usual length, capitals, periods, exclamation marks, emoji, several short messages in a row), and the records of my life that match, found the way Ask finds them. A sentence with a date or a number that the model wasn't given is left out, and if nothing is left, only my past replies are shown.
+- With no model, it finds the messages most like the new one and shows what you answered, the closest first and the latest first among equals. A message is like the new one when it shares enough of its words, and a rare word counts more than a common one.
+- `--from "Leo Hart"` puts your replies to Leo first, since you don't write to everyone the same way.
+- `--ollama gemma3` drafts a new reply with a model on your computer. The model gets your replies to messages like this one, a few counted notes on how you write (the usual length, capitals, periods, exclamation marks, emoji, several short messages in a row), and the records of your life that match, found the way Ask finds them. A sentence with a date or a number that the model wasn't given is left out, and if nothing is left, only your past replies are shown.
 - Leave the message out to keep talking, one message per line.
 
 Nothing is trained, and there is no Gemini option here: other people's messages are in what the model reads, so the twin never leaves the computer.
@@ -283,15 +283,15 @@ The file for the phone (`--snapshot`, Send to my phone) carries the latest 20,00
 
 ## What made me well
 
-My good and hard months, from my mood diary, set beside the rest of my life.
+This section of the page sets your good and hard months, from your mood diary, beside the rest of your life. The script prints the same:
 
 ```
 python well.py path/to/your/exports
 ```
 
-A month counts when the diary has 5 or more days with a mood. A good month is one in the top third of my own months, and a hard month one in the bottom third: my own range, not a scale. Moods kept as numbers count as they are; Daylio's words count as rad 5, good 4, meh 3, bad 2, awful 1. The months are then set side by side: with a trip and without, when I slept or walked more and less than I usually do, who I wrote with most, where I worked (LinkedIn) and where I lived. Two things are compared only when each has 2 months or more.
+A month counts when the diary has 5 or more days with a mood. A good month is one in the top third of your own months, and a hard month one in the bottom third: your own range, not a scale. Moods kept as numbers count as they are; Daylio's words count as rad 5, good 4, meh 3, bad 2, awful 1. The months are then set side by side: with a trip and without, when you slept or walked more and less than you usually do, who you wrote with most, where you worked (LinkedIn) and where you lived. Two things are compared only when each has 2 months or more.
 
-Every line only counts, for example "Months with a trip: 2 of 2 were good, 0 hard". It shows what went together, not what caused what, and it doesn't diagnose or predict anything. With fewer than 6 months of moods it says nothing. The page has it as its own section.
+Every line only counts, for example "Months with a trip: 2 of 2 were good, 0 hard". It shows what went together, not what caused what, and it doesn't diagnose or predict anything. With fewer than 6 months of moods it says nothing.
 
 ## What it doesn't do
 
