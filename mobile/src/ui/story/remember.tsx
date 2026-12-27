@@ -137,7 +137,7 @@ function RememberCard({ year, saved, onKept, onPass }: { year: string; saved: st
 }
 
 /** A quiet link to the question page, where what the app can't know is told in my own words: under a chapter with no
- * home known, and under a year with nothing in my words. */
+ * home known. */
 export function TellIt() {
   const c = useColors();
   return (

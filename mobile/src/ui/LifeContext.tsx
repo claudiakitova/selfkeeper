@@ -15,7 +15,7 @@ import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
 import type { Towns } from '../core/places.ts';
 import { lived } from '../core/planned.ts';
-import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles } from '../core/readers.ts';
+import { bump, FileLife, lifeFromJson, lifeToJson, READERS, readFiles, saysNothing } from '../core/readers.ts';
 import { SAMPLE_MARKS, SAMPLE_SAVED, sampleFromJson, sampleMine } from '../core/sample.ts';
 import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
@@ -585,18 +585,23 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         const strange: Looked[] = [];
         const came: { file: File; d: Download }[] = [];
         // a file no reader knows: what is in it is shown, and nothing of it is kept before I say so
-        const lookAt = async (file: File, d: Download) => {
+        const lookAt = async (file: File, d: Download, onlyIf = false): Promise<boolean> => {
           setImporting({ label: file.name, done: 0, total: 0 });
           try {
             await keepStops({ ...stopsNow.current, at: { id: d.id, label: file.name }, begun: [], lost: null });
             const { entries, close } = await insideOf(file, d);
             const looked = await lookInto(file.name, entries, localDay(Date.now()), monthComesFirst()).finally(close);
             if (looked.parts.length) strange.push(looked);
-            else problems.push(cantRead(looked));
+            else if (!onlyIf) problems.push(cantRead(looked));
+            return looked.parts.length > 0;
           } catch (error) {
-            problems.push(`${file.name} couldn't be read.${why(error)}`);
+            if (!onlyIf) problems.push(`${file.name} couldn't be read.${why(error)}`);
+            return false;
           }
         };
+        // one table or list that a reader took for its own, and found nothing in: read alone, with nothing left out
+        const swallowed = async (d: Download, life: FileLife): Promise<boolean> =>
+          d.files.length === 1 && /\.(?:csv|json|txt)$/i.test(d.label) && !isLifeFile(d.label) && life.taken.has(d.label) && !life.gave.get(d.label)?.size && saysNothing(await readFiles(downloadFiles([d]), settings.me, await loadTowns()));
         let added = 0;
         let already = false;
         let replaced = false;
@@ -651,11 +656,13 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           setImporting({ label: 'everything together', done: 0, total: 0 });
           const before = filesNow.current;
           const life = await readDownloads(settings.me, deleted);
-          const unknown = came.filter(({ d }) => life && !life.taken.has(d.label) && maybeUnknown(d.left));
+          // the computer's own file is never a stranger, also when a newer one stands in its place or a newer Selfkeeper made it
+          const unknown = came.filter(({ d }) => life && !life.taken.has(d.label) && !isLifeFile(d.label) && maybeUnknown(d.left));
+          for (const one of came) if (life && !unknown.includes(one) && (await swallowed(one.d, life)) && (await lookAt(one.file, one.d, true))) unknown.push(one);
           if (unknown.length && !deleted()) {
             await keepDownloads(downloadsNow.current.filter((d) => !unknown.some((one) => one.d.id === d.id)));
             for (const { file, d } of unknown) {
-              await lookAt(file, d);
+              if (!strange.some((one) => one.file === file.name)) await lookAt(file, d);
               forgetDownload(d);
             }
             if (deleted()) return nothing;

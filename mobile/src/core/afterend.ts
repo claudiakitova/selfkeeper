@@ -4,6 +4,7 @@
 
 import { inRussian, timesIn, type Entry } from './ask.ts';
 import { monthTitle, when } from './dates.ts';
+import { FUTURE } from './future.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import * as ru from './words.ts';
 
@@ -40,7 +41,7 @@ function endOf(found: readonly Entry[], is: Part['is']): string | null {
 export function afterTheEnd(question: string, reply: Reply, at: Pick<LeadLife, 'found' | 'today'>): Reply | null {
   if (reply.kind !== 'answer' && reply.kind !== 'unknown') return null;
   const { times, vague } = timesIn(question, at.today);
-  if (vague || times.length !== 1 || LATELY.test(question)) return null;
+  if (vague || times.length !== 1 || LATELY.test(question) || FUTURE.test(question.toLowerCase())) return null; // "Will I travel this year?" asks for what is still to come
   const [[label, first]] = times;
   const number = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
   if (first > number(at.today)) return null;

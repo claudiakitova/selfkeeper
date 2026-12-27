@@ -49,7 +49,7 @@ test('nothing is counted, or taken from another line, in a month my data does no
   // what my data has is counted as before, and what is still to come isn't said to be missing
   assert.match(say(await ask('how many messages did I write in November 2026')), /\d+ messages/);
   assert.match(say(await ask('how many photos did I take in 2026')), /^I took \d+ photos in 2026/);
-  assert.doesNotMatch(say(await ask('how many photos will I take in March 2027')), /newest photo/);
+  for (const question of ['how many photos will I take in March 2027', 'Will I travel this year?', 'Where will I go in 2027?', 'How many messages will I write this year?', 'Поеду ли я куда-нибудь в этом году?']) assert.doesNotMatch(say(await ask(question)), /can't say for|Позже здесь ничего нет/, question);
 });
 
 test('a town the trip only passed through has its own days, and the one I stayed in the whole trip', async () => {

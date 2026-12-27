@@ -5,10 +5,9 @@
 // Phone-only.
 
 import { dayAtStart, orderOf, type DayFound } from './anydate.ts';
-import { LONGEST, type Lined } from './anytable.ts';
+import { keepLine, LONGEST, turned, type Lined } from './anytable.ts';
 import { baseName, squash } from './text.ts';
 
-const cut = (text: string): string => (text.length > LONGEST ? `${text.slice(0, LONGEST).replace(/\s+\S*$/u, '')}…` : text);
 /** What stands before the words or the day of a line: bullets, headings, brackets. */
 const MARKS = /^[\s#>*•\-–\u2014|"'“«[(]+/u;
 const AFTER = /^[\s\])|,;:.\-–\u2014>*"'”»]+/u;
@@ -43,7 +42,8 @@ function joined(lines: readonly string[]): string {
     const bullet = /^\s*[*•\-–\u2014] /u.test(line);
     const words = squash(line.replace(MARKS, ''));
     if (!words) continue;
-    out = out ? `${out}${/[\p{L}\d)]$/u.test(out) ? (bullet ? ',' : apart ? '.' : '') : ''} ${words}` : words;
+    if (out.length > LONGEST) break; // it is cut there, and what comes after isn't looked at
+    out = out ? `${out}${/[\p{L}\d)]$/u.test(out.slice(-2)) ? (bullet ? ',' : apart ? '.' : '') : ''} ${words}` : words;
     apart = false;
   }
   return out;
@@ -53,6 +53,9 @@ function joined(lines: readonly string[]): string {
 export function titleOf(name: string): string {
   return squash(baseName(name).replace(/\.[a-z0-9]{1,8}$/i, '').replace(/[ _-]+[0-9a-f]{12,}$/i, '').replace(/[_]+/g, ' '));
 }
+
+/** "Anna\tHello" and "Anna : Hello", as chats write whose words they are after the hour. */
+const whose = (rest: string): string => rest.replace(/^([^\t:]{1,40})(?:\t+| : )(?=\S)/u, '$1: ');
 
 export function linesOfText(name: string, text: string, monthFirst: boolean, last: number): Lined {
   const raw = text.split(/\r\n|[\n\r\u2028\u2029]/).map((line) => line.trim());
@@ -64,16 +67,16 @@ export function linesOfText(name: string, text: string, monthFirst: boolean, las
   const begun = raw.map((line) => start(line, monthFirst)?.found ?? null).filter((one): one is DayFound => !!one);
   const order = orderOf(begun);
   const first = order ? order === 'month' : monthFirst;
-  const either = !order && begun.some(({ two }) => !!two && two[0] !== two[1]);
-  const out: Lined = { lines: [], undated: 0, either };
-  if (begun.length < 2) return onePage(name, raw, first, last, either);
+  const out: Lined = { lines: [], undated: 0, cut: 0 };
+  if (begun.length < 2) return onePage(name, raw, first, last, !order);
 
   let day: string | null = null;
+  let other: string | undefined;
   let entry: string[] = [];
   let timed = false; // the lines under this day each have an hour of their own: a chat, so each is a line
   const close = () => {
     const words = joined(entry);
-    if (day && /[\p{L}\d]/u.test(words)) out.lines.push([day, cut(words)]);
+    if (day && /[\p{L}\d]/u.test(words)) keepLine(out, day, words, other);
     entry = [];
   };
   for (const line of raw) {
@@ -83,10 +86,11 @@ export function linesOfText(name: string, text: string, monthFirst: boolean, las
     if (here) {
       close();
       day = here.found.day;
+      other = order ? undefined : turned(here.found);
       timed = false;
       const clock = CLOCK.exec(here.rest);
       const rest = clock ? here.rest.slice(clock[0].length).replace(AFTER, '') : here.rest;
-      if (rest) entry.push(rest);
+      if (rest) entry.push(clock ? whose(rest) : rest);
       continue;
     }
     if (!day) continue; // what stands before the first day: a heading, an address
@@ -94,7 +98,7 @@ export function linesOfText(name: string, text: string, monthFirst: boolean, las
     if (clock) {
       if (entry.some(Boolean) || timed) close();
       timed = true;
-      entry.push(line.slice(clock[0].length).replace(AFTER, ''));
+      entry.push(whose(line.slice(clock[0].length).replace(AFTER, '')));
     } else entry.push(line);
   }
   close();
@@ -102,15 +106,18 @@ export function linesOfText(name: string, text: string, monthFirst: boolean, las
 }
 
 /** A page of one day: its title and its words. */
-function onePage(name: string, raw: string[], monthFirst: boolean, last: number, either: boolean): Lined {
+function onePage(name: string, raw: string[], monthFirst: boolean, last: number, open: boolean): Lined {
   const top = raw.filter(Boolean).slice(0, TOP);
-  let day: string | null = null;
+  let on: { day: string; other?: string } | null = null;
   for (const line of top) {
     const bare = line.replace(MARKS, '').replace(SAYS, '');
     const found = dayAtStart(bare, monthFirst, last) ?? inWords(line, monthFirst, last);
-    if (found && (day = found.day)) break;
+    if (!found) continue;
+    on = { day: found.day, other: open ? turned(found) : undefined };
+    break;
   }
   const own = dayInName(name, monthFirst, last);
+  if (own) on = { day: own };
   const onlyDay = (line: string): boolean => {
     const bare = line.replace(MARKS, '');
     const found = dayAtStart(bare, monthFirst, last);
@@ -121,10 +128,12 @@ function onePage(name: string, raw: string[], monthFirst: boolean, last: number,
   const first = words.findIndex(Boolean);
   if (first >= 0 && squash(words[first].replace(MARKS, '')).toLowerCase() === title.toLowerCase()) words.splice(first, 1); // its title again
   const body = joined(words);
-  if (!/\p{L}{2}/u.test(body)) return { lines: [], undated: 0, either: false };
+  const out: Lined = { lines: [], undated: 0, cut: 0 };
+  if (!/\p{L}{2}/u.test(body)) return out;
   const said = !title || (own && !/\p{L}{3}/u.test(titleOf(name).replace(/\b\p{L}{3,9}\b(?=[ .,-]*\d)|(?<=\d[ .-]*)\b\p{L}{3,9}\b/gu, ''))) || body.toLowerCase().startsWith(title.toLowerCase()) ? body : `${title}: ${body}`;
-  const on = own ?? day;
-  return on ? { lines: [[on, cut(said)]], undated: 0, either: !own && either } : { lines: [], undated: 1, either: false };
+  if (on) keepLine(out, on.day, said, on.other);
+  else out.undated = 1;
+  return out;
 }
 
 /** A whole day inside a line, with its month in words or the year first: "Berlin, May 3, 2024". Numbers alone could be anything there. */

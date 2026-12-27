@@ -102,5 +102,11 @@ export function forecast(life: LeadLife, year: number, russian: boolean): Foreca
   return { first, rows: [...all.filter((one) => one !== first), ...(sure ? [sure] : [])] };
 }
 
+const said = ({ title, detail, often }: Foreseen): string => `${title}. ${detail.replace(/[.!?…]$/u, '')}${often ? `, ${often}` : ''}.`;
 /** The first of it as a sentence, for who hears the answer. */
-export const forecastSaid = ({ first: { title, detail, often } }: Forecast): string => `${title}. ${detail.replace(/[.!?…]$/u, '')}${often ? `, ${often}` : ''}.`;
+export const forecastSaid = ({ first }: Forecast): string => said(first);
+/** "I'll probably go to Lisbon. It came up in ...": the same words for "Where will I go next?", or null when it is no prediction. */
+export function placeSaid(life: LeadLife, russian: boolean): string | null {
+  const one = place(life, russian);
+  return one?.count && one.count.yes * 2 >= one.count.all ? said(one) : null;
+}

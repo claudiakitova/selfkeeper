@@ -21,16 +21,21 @@ function monthOf(word: string): number {
 }
 
 const FIRST_YEAR = 1900;
+/** What a program writes when it has no day: where its clock starts. */
+const NO_DAY = new Set(['1970-01-01', '1969-12-31', '1900-01-01', '1904-01-01', '1980-01-01']);
+/** "01/15/27" in 2026 is a day soon to come, such as the end of a card, and none of 1927. */
+const SOON = 20;
 function real(year: number, month: number, day: number, last: number): string | null {
   if (year < FIRST_YEAR || year > last || month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return null;
-  return `${year}-${pad(month)}-${pad(day)}`;
+  const found = `${year}-${pad(month)}-${pad(day)}`;
+  return NO_DAY.has(found) ? null : found;
 }
 
 /** A day found at the start of some words, where it ends in them, and, when it is written in numbers only, the two that can be day or month. */
 export type DayFound = { day: string; end: number; two: [number, number] | null };
 
 const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun|mo|di|mi|do|fr|sa|so|lun|mar|mié|jue|vie|sáb|dom|пн|вт|ср|чт|пт|сб|вс|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[\p{L}]{0,7}\.?,? +(?=[\p{L}\d])/iu;
-const YMD = /^(\d{4})([-./]|年 ?)(\d{1,2})(?:[-./]|月 ?)(\d{1,2})日?(?!\d)/u;
+const YMD = /^(\d{4})([-./]|[年년] ?)(\d{1,2})(?:[-./]|[月월] ?)(\d{1,2})[日일]?(?!\d)/u;
 const PLAIN = /^((?:19|20)\d\d)([01]\d)([0-3]\d)(?=$|[T_ -]\d{4}|[T_ ]|\.[a-z])/u;
 const NUMBERS = /^(\d{1,2})([-./])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/u;
 const NAMED = /^(\p{L}{3,11})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})(?!\d)/u;
@@ -55,7 +60,7 @@ function dayFrom(words: string, from: number, monthFirst: boolean, last: number)
   hit = NUMBERS.exec(rest);
   if (hit) {
     const [a, b, y] = [Number(hit[1]), Number(hit[3]), Number(hit[4])];
-    const year = hit[4].length === 4 ? y : y + (2000 + y > last ? 1900 : 2000);
+    const year = hit[4].length === 4 ? y : y + (2000 + y > last + SOON ? 1900 : 2000);
     const first = a > 12 ? false : b > 12 ? true : hit[2] === '.' ? false : monthFirst;
     return found(hit, first ? real(year, a, b, last) : real(year, b, a, last), hit[2] === '.' ? null : [a, b]);
   }

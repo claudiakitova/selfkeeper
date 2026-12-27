@@ -52,9 +52,8 @@ export default function More() {
   const told = toldLine(mine, notes.length, homes.length);
   const onTimeline = (s: Source) => s.reads.some((key) => (life?.read.get(key) ?? 0) > 0);
   const add = async () => {
-    setResult(({ n }) => ({ n, adding: null }));
     const adding = await addDownloads();
-    if (!adding) return;
+    if (!adding) return; // I picked nothing: what stands here, also a question about a file, stays
     // a new number starts the screen again from its top, where what came in is said: the button may be far below it
     setResult(({ n }) => ({ n: n + 1, adding }));
     setDoing(null);

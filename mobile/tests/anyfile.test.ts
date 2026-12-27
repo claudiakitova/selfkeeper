@@ -8,7 +8,7 @@ import { deflateSync, strToU8, zipSync, zlibSync } from 'fflate';
 import { dayAtStart, dayOfClock, orderOf, swapped } from '../src/core/anydate.ts';
 import type { MonthView } from '../src/core/life.ts';
 import { monthLine } from '../src/core/story.ts';
-import { cantRead, cellsOf, cleanName, guessName, insideOf, keptLines, lookInto, otherWay, type AnyPart, type Looked } from '../src/core/anyfile.ts';
+import { cantRead, cellsOf, cleanName, either, guessName, insideOf, keptLines, lookInto, otherWay, type AnyPart, type Looked } from '../src/core/anyfile.ts';
 import { records } from '../src/core/ask.ts';
 import { whatCame } from '../src/core/came.ts';
 import { dayView, daysWithSomething } from '../src/core/day.ts';
@@ -68,11 +68,11 @@ test('a table: the day, what it says, and nothing of what only the service needs
 test('days that can be read two ways are turned around', async () => {
   const text = 'Date,Note\n03/04/2024,Beans\n05/06/2024,Soup\n';
   const [us] = (await look('notes.csv', text, true)).parts;
-  assert.equal(us.either, true);
+  assert.equal(either(us), true);
   assert.deepEqual(us.lines.map(([day]) => day), ['2024-03-04', '2024-05-06']);
   assert.deepEqual(otherWay(us, TODAY).lines.map(([day]) => day), ['2024-04-03', '2024-06-05']);
   assert.deepEqual((await look('notes.csv', text, false)).parts[0].lines.map(([day]) => day), ['2024-04-03', '2024-06-05']);
-  assert.equal((await look('notes.csv', `${text}25/06/2024,Rain\n`)).parts[0].either, false); // one day settles all
+  assert.equal(either((await look('notes.csv', `${text}25/06/2024,Rain\n`)).parts[0]), false); // one day settles all
 });
 
 test('data: lists inside a file, its own things left out', async () => {
@@ -94,7 +94,7 @@ test('XML: notes and a route', async () => {
 
 test('words: a diary, a chat, a page, a letter', async () => {
   assert.deepEqual(await lines('дневник.txt', 'Мой дневник\n\n3 мая 2024 г.\nГуляли у реки.\nЧитала.\n\n4 мая 2024, суббота\nДождь.\n'), [['2024-05-03', 'Гуляли у реки. Читала.'], ['2024-05-04', 'Дождь.']]);
-  assert.deepEqual(await lines('[LINE] Chat with Leo.txt', '2024/05/03(Fri)\n10:00\tLeo\tAre you home?\n10:02\tIrene\tYes\n\n2024/05/04(Sat)\n09:00\tLeo\tThanks\n'), [['2024-05-03', 'Leo Are you home?'], ['2024-05-03', 'Irene Yes'], ['2024-05-04', 'Leo Thanks']]);
+  assert.deepEqual(await lines('[LINE] Chat with Leo.txt', '2024/05/03(Fri)\n10:00\tLeo\tAre you home?\n10:02\tIrene\tYes\n\n2024/05/04(Sat)\n09:00\tLeo\tThanks\n'), [['2024-05-03', 'Leo: Are you home?'], ['2024-05-03', 'Irene: Yes'], ['2024-05-04', 'Leo: Thanks']]);
   assert.deepEqual(await lines('journal.md', '# 2024\n\n## Friday, May 3, 2024\n\nWalked\n\n- beans\n- soup\n\n## May 4, 2024\nRain.\n'), [['2024-05-03', 'Walked, beans, soup'], ['2024-05-04', 'Rain.']]);
   // Notion: its own number after the name, the day in a line of its own
   assert.deepEqual(await lines('Notion.zip', zip({ 'Trip ideas 3f2a9c1e5b7d4f60a1b2c3d4e5f60718.md': '# Trip ideas\n\nCreated: May 3, 2024 10:00 AM\nTags: travel\n\nLisbon in the fall.\n' })), [['2024-05-03', 'Trip ideas: Lisbon in the fall.']]);
@@ -160,8 +160,8 @@ test('where a file is from, as far as its name tells', () => {
   assert.equal(cleanName('  My: old/diary, one '), 'My old diary one');
 });
 
-const said: AnyPart = { name: 'comments', lines: [['2024-05-03', 'Planted beans with Leo'], ['2024-05-03', 'Then it rained'], ['2024-06-01', 'First beans']], undated: 1, either: false, on: true };
-const off: AnyPart = { name: 'logins', lines: [['2024-05-03', 'Berlin']], undated: 0, either: false, on: false };
+const said: AnyPart = { name: 'comments', lines: [['2024-05-03', 'Planted beans with Leo'], ['2024-05-03', 'Then it rained'], ['2024-06-01', 'First beans']], later: [], undated: 1, cut: 0, on: true };
+const off: AnyPart = { name: 'logins', lines: [['2024-05-03', 'Berlin']], later: [], undated: 0, cut: 0, on: false };
 const file = (name: string, from = 'Reddit', parts = [said, off]) => ({ name, read: () => bytes(JSON.stringify(keptLines(from, 'reddit.zip', parts))) });
 
 test('what I say yes to is read like every other file', async () => {

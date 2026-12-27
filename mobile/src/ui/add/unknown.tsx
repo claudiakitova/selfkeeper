@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 
-import { cleanName, otherWay, type AnyPart, type Looked } from '../../core/anyfile.ts';
+import { cleanName, either as canTurn, otherWay, staysOut, type AnyPart, type Looked } from '../../core/anyfile.ts';
+import type { AnyLine } from '../../core/anytable.ts';
 import { count, when } from '../../core/dates.ts';
 import { Button, Card, Chip, IconTile, T } from '../kit';
 import { useLife, type Adding } from '../LifeContext';
@@ -19,7 +20,7 @@ export function StrangeFiles({ adding }: { adding: Adding }) {
 }
 
 /** Three lines to know a file by: one from each of its times, so that three of one day don't stand for all of it. */
-function someOf(parts: readonly AnyPart[]): [day: string, text: string][] {
+function someOf(parts: readonly AnyPart[]): AnyLine[] {
   const lines = parts.flatMap((part) => part.lines).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (lines.length <= SHOWN) return lines;
   return Array.from({ length: SHOWN }, (_, i) => lines[Math.round((i * (lines.length - 1)) / (SHOWN - 1))]);
@@ -43,9 +44,8 @@ function Unknown({ looked }: { looked: Looked }) {
 
   const on = parts.filter((part) => part.on);
   const lines = on.reduce((n, part) => n + part.lines.length, 0);
-  const undated = on.reduce((n, part) => n + part.undated, 0);
   const from = cleanName(name);
-  const either = on.some((part) => part.either);
+  const either = on.some(canTurn);
   const days = on.flatMap((part) => (part.lines.length ? [part.lines[0][0], part.lines[part.lines.length - 1][0]] : [])).sort();
   const add = async () => {
     setAnswer('adding');
@@ -81,11 +81,15 @@ function Unknown({ looked }: { looked: Looked }) {
           </T>
         </View>
       ) : null}
-      {undated ? <T kind="small" soft>{`${count(undated, 'more has', 'more have')} no date and ${undated === 1 ? 'stays' : 'stay'} out.`}</T> : null}
+      {staysOut(parts).map((line) => (
+        <T key={line} kind="small" soft>
+          {line}
+        </T>
+      ))}
       {either ? (
         <View style={{ gap: 8 }}>
           <T kind="small">These days can be read two ways: the month first, or the day first. When they look wrong, I turn them around.</T>
-          <Button title="Turn day and month around" icon="refresh" kind="plain" onPress={() => setParts(parts.map((part) => (part.on && part.either ? otherWay(part, today) : part)))} />
+          <Button title="Turn day and month around" icon="refresh" kind="plain" onPress={() => setParts(parts.map((part) => (part.on ? otherWay(part, today) : part)))} />
         </View>
       ) : null}
       {parts.length > 1 ? (

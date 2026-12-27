@@ -5,23 +5,24 @@
 //
 // Photos, videos, sound and databases are left alone. Phone-only.
 
-import { swapped } from './anydate.ts';
-import { linesOfTable, named, plainWords, unmarked, type Lined, type Table } from './anytable.ts';
+import { hasPasswords, linesOfTable, LONGEST, named, plainWords, unmarked, type AnyLine, type Lined, type Table } from './anytable.ts';
 import { linesOfText } from './anytext.ts';
+import { count, thousands } from './dates.ts';
 import { readableText } from './pdf.ts';
 import { baseName, decode, squash } from './text.ts';
 import { listZip, readZipEntry } from './zip.ts';
 
 export type AnyEntry = { name: string; size: number; read: () => Promise<Uint8Array> | Uint8Array };
-/** One kind of thing in the file: "comments", "activities". `on`: it goes in unless I say no. `either`: its days could be read the other way. */
-export type AnyPart = { name: string; lines: [day: string, text: string][]; undated: number; either: boolean; on: boolean };
-/** Why nothing came of a file: its pages are pictures, it has a password, it has words and no days, or nothing at all. */
-export type Why = 'pictures' | 'locked' | 'no days' | 'nothing';
+/** One kind of thing in the file: "comments", "activities". `on`: it goes in unless I say no. `later`: lines of days still to come, which
+ * stay out as the days are read now. `cut`: lines too long to be kept whole. */
+export type AnyPart = { name: string; lines: AnyLine[]; later: AnyLine[]; undated: number; cut: number; on: boolean };
+/** Why nothing came of a file: its pages are pictures, it has a password, it is a list of passwords, it has words and no days, or nothing at all. */
+export type Why = 'pictures' | 'locked' | 'secret' | 'no days' | 'nothing';
 export type Looked = { file: string; guess: string; parts: AnyPart[]; why: Why | null };
 
 const MB = 1024 * 1024;
 const [ONE, ALL] = [30 * MB, 90 * MB]; // of a file's insides, unpacked
-const MOST = 20_000; // lines of one service, the newest
+export const MOST = 20_000; // lines of one service, the newest
 const PARTS = 12;
 
 const TABLES = new Set(['.csv', '.tsv', '.tab']);
@@ -35,12 +36,12 @@ export const canLook = (name: string): boolean => {
 };
 const hiddenAway = (name: string): boolean => /(?:^|\/)(?:__MACOSX|\.[^/]+|node_modules|assets|fonts|css|js)\//i.test(`/${name}`) || /(?:^|\/)(?:\.[^/]+|readme[^/]*|licen[sc]e[^/]*|manifest\.json|package\.json)$/i.test(name);
 
-type Bag = { tables: Table[]; pages: Lined & { count: number }; locked: boolean; pictures: boolean; /** the sites its links go to, each with how many */ sites: Map<string, number> };
+type Bag = { tables: Table[]; pages: Lined & { count: number }; locked: boolean; pictures: boolean; /** a list of passwords, which stays out */ secret: boolean; /** the sites its links go to, each with how many */ sites: Map<string, number> };
 
 /** What a file nobody knows says. `entries` are the files inside it, or itself alone. `today` is the last day there can be. */
 export async function lookInto(file: string, entries: readonly AnyEntry[], today: string, monthFirst: boolean): Promise<Looked> {
-  const last = Number(today.slice(0, 4));
-  const bag: Bag = { tables: [], pages: { lines: [], undated: 0, either: false, count: 0 }, locked: false, pictures: false, sites: new Map() };
+  const last = Number(today.slice(0, 4)) + 1; // plans for next year have days too: they are counted, and stay out
+  const bag: Bag = { tables: [], pages: { lines: [], undated: 0, cut: 0, count: 0 }, locked: false, pictures: false, secret: false, sites: new Map() };
   let used = 0;
   const open = async (list: readonly AnyEntry[], deep: number): Promise<void> => {
     for (const entry of list) {
@@ -60,7 +61,7 @@ export async function lookInto(file: string, entries: readonly AnyEntry[], today
   const parts = partsOf(bag, today, monthFirst, last);
   const undated = parts.some((part) => part.undated) || bag.pages.undated > 0;
   const some = parts.filter(({ lines }) => lines.length);
-  return { file, guess: guessName(file, siteOf(bag.sites)), parts: some, why: some.length ? null : bag.locked ? 'locked' : bag.pictures ? 'pictures' : undated ? 'no days' : 'nothing' };
+  return { file, guess: guessName(file, siteOf(bag.sites)), parts: some, why: some.length ? null : bag.locked ? 'locked' : bag.secret ? 'secret' : bag.pictures ? 'pictures' : undated ? 'no days' : 'nothing' };
 }
 
 /** The files inside a zip that is held whole. */
@@ -72,10 +73,10 @@ export async function insideOf(bytes: Uint8Array, name = ''): Promise<AnyEntry[]
 async function take(bag: Bag, name: string, bytes: Uint8Array, monthFirst: boolean, last: number): Promise<void> {
   const ending = endingOf(name);
   const page = (words: string) => {
-    const { lines, undated, either } = linesOfText(name, words, monthFirst, last);
+    const { lines, undated, cut } = linesOfText(name, words, monthFirst, last);
     for (const line of lines) bag.pages.lines.push(line);
     bag.pages.undated += undated;
-    bag.pages.either ||= either;
+    bag.pages.cut += cut;
     bag.pages.count += 1;
   };
   if (ending === '.xlsx') bag.tables.push(...(await sheetsOf(bytes)));
@@ -90,7 +91,8 @@ async function take(bag: Bag, name: string, bytes: Uint8Array, monthFirst: boole
     linksIn(text, bag.sites);
     if (TABLES.has(ending)) bag.tables.push(tableOf(name, text));
     else if (ending === '.html' || ending === '.htm' || ending === '.xhtml') {
-      const tables = tablesIn(name, text);
+      // a menu or a frame is a table too: only one with days in it is what the page has to say
+      const tables = tablesIn(name, text).filter((table) => hasPasswords(table) || linesOfTable(table, monthFirst, last)?.lines.length);
       if (tables.length) bag.tables.push(...tables);
       else page(unmarked(text));
     } else if (ending === '.eml') bag.tables.push(mailOf(text));
@@ -98,16 +100,35 @@ async function take(bag: Bag, name: string, bytes: Uint8Array, monthFirst: boole
     else if (ending === '.gpx' || ending === '.tcx') bag.tables.push(...routesOf(name, text));
     else if (/^\s*</.test(text) && DATA.has(ending)) gather(bag, partName(name), treeOf(text), last);
     else if (DATA.has(ending)) for (const data of dataOf(text)) gather(bag, partName(name), data, last);
-    else if (looksLikeTable(text)) bag.tables.push(tableOf(name, text));
-    else page(text);
+    else if (looksLikeTable(text)) {
+      // a chat with tabs and a diary with commas look like a table as well, but have no column of days
+      const table = tableOf(name, text);
+      const lined = hasPasswords(table) ? null : linesOfTable(table, monthFirst, last);
+      if (hasPasswords(table) || (lined && lined.lines.length > lined.undated)) bag.tables.push(table);
+      else page(text);
+    } else page(text);
   }
 }
 
-/** Text in the way it was saved: UTF-16 has its mark, and what isn't UTF-8 is read as the old Windows way. */
+/** Text in the way it was saved: UTF-16 has its mark, and what isn't UTF-8 is read the old Windows way (oneByte). */
 function textFrom(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return wide(bytes, 0);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return wide(bytes, 1);
-  return decode(bytes).replace(/^\ufeff/, '');
+  const text = decode(bytes);
+  // a letter of an old program is one byte, which means nothing in UTF-8
+  return (text.includes('\ufffd') && !decode(bytes.subarray(0, 4)).includes('\0') ? oneByte(bytes) : text).replace(/^\ufeff/, '');
+}
+/** What Windows wrote before UTF-8: for the west of Europe (1252), or in Cyrillic (1251) when most of the letters are of the upper half. */
+const WEST = '€\ufffd‚ƒ„…†‡ˆ‰Š‹Œ\ufffdŽ\ufffd\ufffd‘’“”•\u2013\u2014˜™š›œ\ufffdžŸ';
+const EAST = 'ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•\u2013\u2014\ufffd™љ›њќћџ\u00a0ЎўЈ¤Ґ¦§Ё©Є«¬\u00ad®Ї°±Ііґµ¶·ё№є»јЅѕї';
+export function oneByte(bytes: Uint8Array, cyrillic?: boolean): string {
+  let [plain, upper] = [0, 0];
+  if (cyrillic === undefined) for (const b of bytes) if (b >= 0xc0) upper += 1; else if ((b | 32) >= 97 && (b | 32) <= 122) plain += 1;
+  const east = cyrillic ?? upper > plain;
+  const one = (b: number) => (b < 0x80 ? b : east ? (b >= 0xc0 ? 0x410 + b - 0xc0 : EAST.charCodeAt(b - 0x80)) : b < 0xa0 ? WEST.charCodeAt(b - 0x80) : b);
+  const out: string[] = [];
+  for (let i = 0; i < bytes.length; i += 8192) out.push(String.fromCharCode(...Array.from(bytes.subarray(i, i + 8192), one)));
+  return out.join('');
 }
 function wide(bytes: Uint8Array, big: 0 | 1): string {
   const out: string[] = [];
@@ -399,10 +420,11 @@ async function officeText(bytes: Uint8Array, ending: string): Promise<string> {
 
 /** Rich text without what tells how it looks. */
 function rtfText(rtf: string): string {
+  const cyrillic = /\\ansicpg1251\b/.test(rtf);
   return rtf
     .replace(/\{\\(?:fonttbl|colortbl|stylesheet|info|pict|\*)[^{}]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^{}]*)*\}/g, '')
     .replace(/\\u(-?\d+)\s?(?:\\'[0-9a-f]{2}|\?)?/gi, (_, n: string) => String.fromCharCode((Number(n) + 65536) % 65536))
-    .replace(/\\'([0-9a-f]{2})/gi, (_, n: string) => decode(new Uint8Array([parseInt(n, 16)])))
+    .replace(/\\'([0-9a-f]{2})/gi, (_, n: string) => oneByte(new Uint8Array([parseInt(n, 16)]), cyrillic))
     .replace(/\\(?:par|line|row)\b ?/g, '\n')
     .replace(/\\tab\b ?/g, ' ')
     .replace(/\\([\\{}])/g, '$1')
@@ -421,9 +443,9 @@ function mailOf(text: string): Table {
   const at = plain.search(/\r?\n\r?\n/);
   const words = at < 0 ? '' : plain.slice(at).trim();
   const how = /content-transfer-encoding:\s*(\S+)/i.exec(plain.slice(0, Math.max(0, at)))?.[1].toLowerCase();
-  return { name: 'emails', header: ['date', 'title', 'body'], rows: [[of('Date'), [of('From').replace(/\s*<[^>]*>/g, '').replace(/"/g, ''), of('Subject')].filter(Boolean).join(', '), how === 'base64' ? decode(fromBase64(words)) : how === 'quoted-printable' ? quoted(words) : words]] };
+  return { name: 'emails', header: ['date', 'title', 'body'], rows: [[of('Date'), [of('From').replace(/\s*<[^>]*>/g, '').replace(/"/g, ''), of('Subject')].filter(Boolean).join(', '), how === 'base64' ? textFrom(fromBase64(words)) : how === 'quoted-printable' ? quoted(words) : words]] };
 }
-const unwrapped = (text: string): string => text.replace(/=\?[^?]+\?([bq])\?([^?]*)\?=\s*/gi, (_, how: string, words: string) => (/b/i.test(how) ? decode(fromBase64(words)) : quoted(words.replace(/_/g, ' '))));
+const unwrapped = (text: string): string => text.replace(/=\?[^?]+\?([bq])\?([^?]*)\?=\s*/gi, (_, how: string, words: string) => (/b/i.test(how) ? textFrom(fromBase64(words)) : quoted(words.replace(/_/g, ' '))));
 function quoted(text: string): string {
   const bytes: number[] = [];
   const plain = text.replace(/=\r?\n/g, '');
@@ -432,7 +454,7 @@ function quoted(text: string): string {
     if (hex) [i] = [(bytes.push(parseInt(hex, 16)), i + 2)];
     else bytes.push(...utf8(plain[i]));
   }
-  return decode(new Uint8Array(bytes));
+  return textFrom(new Uint8Array(bytes));
 }
 const utf8 = (ch: string): number[] => (ch.charCodeAt(0) < 128 ? [ch.charCodeAt(0)] : [63]);
 const LETTERS64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -477,31 +499,57 @@ function partsOf(bag: Bag, today: string, monthFirst: boolean, last: number): An
     else tables.set(key, { ...table, rows: [...table.rows] });
   }
   const parts = new Map<string, AnyPart>();
-  const put = (name: string, { lines, undated, either }: Lined) => {
+  const put = (name: string, { lines, undated, cut }: Lined) => {
     const had = parts.get(name);
-    if (!had) parts.set(name, { name, lines: [...lines], undated, either, on: true });
-    else {
-      for (const line of lines) had.lines.push(line);
-      had.undated += undated;
-      had.either ||= either;
-    }
+    if (!had) parts.set(name, { name, lines: [...lines], later: [], undated, cut, on: true });
+    else join(had, { lines, later: [], undated, cut });
   };
   for (const table of tables.values()) {
+    if (hasPasswords(table)) {
+      bag.secret = true;
+      continue;
+    }
     const lined = linesOfTable(table, monthFirst, last);
     if (lined) put(table.name, lined);
+    else if (table.rows.length > 1) bag.pages.undated += bag.pages.count ? 0 : table.rows.length; // for the reason, when nothing else is found
   }
   if (bag.pages.count) put(bag.pages.count > 1 ? 'pages' : '', bag.pages);
   for (const part of parts.values()) {
     const seen = new Set<string>();
-    part.lines = part.lines
-      .filter(([day, text]) => day <= today && !seen.has(`${day}\n${text}`) && !!seen.add(`${day}\n${text}`))
-      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .slice(-MOST);
+    const once = part.lines.map(([day, text, other]): AnyLine => (other ? [day, withoutCards(text), other] : [day, withoutCards(text)])).filter(([day, text]) => !seen.has(`${day}\n${text}`) && !!seen.add(`${day}\n${text}`));
+    Object.assign(part, sorted(once, today));
     part.on = !ITS_OWN.test(part.name);
   }
-  const all = [...parts.values()].filter((part) => part.lines.length || part.undated).sort((a, b) => Number(b.on) - Number(a.on) || b.lines.length - a.lines.length).slice(0, PARTS);
+  const all = [...parts.values()].filter((part) => part.lines.length || part.undated).sort((a, b) => Number(b.on) - Number(a.on) || b.lines.length - a.lines.length);
   if (!all.some((part) => part.on && part.lines.length)) for (const part of all.slice(0, 1)) part.on = true;
-  return all;
+  // more parts than anybody chooses from: the small ones stand together, those that come in and those that don't apart
+  const out = all.slice(0, PARTS);
+  for (const on of [true, false]) {
+    const rest = all.slice(PARTS).filter((part) => part.on === on);
+    if (!rest.length) continue;
+    const one: AnyPart = { name: `${rest.length} more`, lines: [], later: [], undated: 0, cut: 0, on };
+    for (const part of rest) join(one, part);
+    out.push({ ...one, ...sorted([...one.lines, ...one.later], today) });
+  }
+  return out;
+}
+function join(into: AnyPart, { lines, later, undated, cut }: Omit<AnyPart, 'name' | 'on'>): void {
+  for (const line of lines) into.lines.push(line);
+  for (const line of later) into.later.push(line);
+  into.undated += undated;
+  into.cut += cut;
+}
+/** The lines in the order of their days, and apart from them those of days still to come. */
+function sorted(lines: readonly AnyLine[], today: string): Pick<AnyPart, 'lines' | 'later'> {
+  const all = [...lines].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return { lines: all.filter(([day]) => day <= today), later: all.filter(([day]) => day > today) };
+}
+
+/** The number of a bank card is nobody's memory: only its end stays. */
+const withoutCards = (text: string): string => text.replace(/(?<![\d\p{L}.,])[3-6]\d{3}([ -]?)\d{4}\1\d{4}\1\d{3,4}(?![\d\p{L}])/gu, (number) => (isCard(number) ? `…${number.slice(-4)}` : number));
+function isCard(number: string): boolean {
+  const digits = [...number.replace(/\D/g, '')].reverse().map(Number);
+  return digits.reduce((sum, n, i) => sum + (i % 2 ? (n > 4 ? n * 2 - 9 : n * 2) : n), 0) % 10 === 0;
 }
 
 const WELL_KNOWN: [RegExp, string][] = [
@@ -534,8 +582,10 @@ export function guessName(file: string, site = ''): string {
   return name ? name[0].toUpperCase() + name.slice(1) : '';
 }
 
-/** The same part with its days and months changed over. */
-export const otherWay = (part: AnyPart, today: string): AnyPart => ({ ...part, lines: part.lines.map(([day, text]): [string, string] => [swapped(day), text]).filter(([day]) => day <= today).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) });
+/** Whether some of its days could be read the other way. */
+export const either = (part: AnyPart): boolean => part.lines.some((line) => line[2]) || part.later.some((line) => line[2]);
+/** The same part with day and month changed over in the days that can be either; doing it again brings back what was there. */
+export const otherWay = (part: AnyPart, today: string): AnyPart => ({ ...part, ...sorted([...part.lines, ...part.later].map(([day, text, other]): AnyLine => (other ? [other, text, day] : [day, text])), today) });
 
 // ---------- what is kept ----------
 
@@ -543,11 +593,25 @@ export const otherWay = (part: AnyPart, today: string): AnyPart => ({ ...part, l
 export type LinesFile = { selfkeeper: 'lines'; version: 1; from: string; file: string; lines: [day: string, text: string][] };
 export const isLinesFile = (data: unknown): data is LinesFile => isDict(data) && data.selfkeeper === 'lines' && typeof data.from === 'string' && Array.isArray(data.lines);
 
+/** What of a file doesn't come in, and why, for the question about it: "30 more have no date and stay out." Nothing is left out in silence. */
+export function staysOut(parts: readonly AnyPart[]): string[] {
+  const on = parts.filter((part) => part.on);
+  const sum = (of: (part: AnyPart) => number) => on.reduce((n, part) => n + of(part), 0);
+  const [undated, later, long, older] = [sum((part) => part.undated), sum((part) => part.later.length), sum((part) => part.cut), sum((part) => part.lines.length) - MOST];
+  return [
+    undated ? `${count(undated, 'more has', 'more have')} no date and ${undated === 1 ? 'stays' : 'stay'} out.` : '',
+    later ? `${count(later, 'line is', 'lines are')} of a day still to come and ${later === 1 ? 'stays' : 'stay'} out.` : '',
+    older > 0 ? `The newest ${thousands(MOST)} come in. The ${thousands(older)} before them stay out.` : '',
+    long ? `${count(long, 'line is', 'lines are')} longer than ${thousands(LONGEST)} letters, and only the beginning comes in.` : '',
+  ].filter(Boolean);
+}
+
 /** What I am told when nothing came of a file. */
 export function cantRead({ file, why }: Pick<Looked, 'file' | 'why'>): string {
   const reason = {
     pictures: `The pages of ${file} are pictures of words, and Selfkeeper can't read those yet.`,
     locked: `${file} is locked with a password, so Selfkeeper can't read it.`,
+    secret: `${file} is a list of passwords, and those stay out of Selfkeeper.`,
     'no days': `Selfkeeper found no dates in ${file}, so it can't tell where in my life it goes.`,
     nothing: `Selfkeeper can't read ${file} yet.`,
   }[why ?? 'nothing'];
@@ -556,8 +620,10 @@ export function cantRead({ file, why }: Pick<Looked, 'file' | 'why'>): string {
 
 const NAME = 40;
 /** A name as I typed it, fit to stand in a line: "Reddit". */
-export const cleanName = (typed: string): string => squash(typed.replace(/[\p{Cc},:/\\]+/gu, ' ')).slice(0, NAME).trim();
+export const cleanName = (typed: string): string => squash(typed.replace(/[\p{Cc},:/\\]+/gu, ' ')).slice(0, NAME).trim().replace(/\.selfkeeper$/i, ' selfkeeper'); // that ending is the computer's own file
+/** The lines of what I said yes to, the newest when there are more than a phone keeps. */
+const chosen = (parts: readonly AnyPart[]): AnyLine[] => parts.filter((part) => part.on).flatMap((part) => part.lines).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(-MOST);
+
 export function keptLines(from: string, file: string, parts: readonly AnyPart[]): LinesFile {
-  const lines = parts.filter((part) => part.on).flatMap((part) => part.lines).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return { selfkeeper: 'lines', version: 1, from: cleanName(from), file, lines: lines.slice(-MOST) };
+  return { selfkeeper: 'lines', version: 1, from: cleanName(from), file, lines: chosen(parts).map(([day, text]) => [day, text]) };
 }

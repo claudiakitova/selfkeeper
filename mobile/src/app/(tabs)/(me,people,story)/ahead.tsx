@@ -35,12 +35,12 @@ function find(known: KnownThen, born: string | null): Found {
   return { years, hidden: hiddenDates(known, born) };
 }
 
-/** One year of it, with its lines: the first of the `wanted` that has any dates. A year with nothing left in it isn't offered:
- * in December that is this one, most of the time. */
+/** One year of it, with its lines: the first of the `wanted` that has any dates, else the one the row in My story names, also when it
+ * has none yet. Another year with nothing left in it isn't offered: in December that is this one, most of the time. */
 function pageOf(known: KnownThen, { years: all }: Found, wanted: (string | null | undefined)[], isOff: (date: Sure) => boolean) {
-  const years = all.filter(([, dates]) => dates.length).map(([year]) => year);
   const coming = yearComing(known.today);
-  const year = [...wanted, coming].find((each) => !!each && years.includes(each)) ?? years[0] ?? coming;
+  const years = all.filter(([year, dates]) => dates.length || year === coming).map(([year]) => year);
+  const year = wanted.find((each) => !!each && years.includes(each)) ?? coming;
   const dates = all.find(([each]) => each === year)?.[1] ?? [];
   const months = allMonths(dates, year, known.today);
   // the nearest date of the year on the page: over 2028 it can't be a day of 2027

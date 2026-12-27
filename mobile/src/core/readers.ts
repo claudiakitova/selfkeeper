@@ -1878,6 +1878,13 @@ function truthy(value: unknown): boolean {
 // ---------- keeping it ----------
 
 /** FileLife as plain JSON, keeping every order (Maps become lists of pairs). */
+/** Whether a reader took a file by its name or its columns and found nothing at all in it: a broker's "positions.csv" is no LinkedIn, and a
+ * mood diary with "5/3/2024" isn't Daylio's. Such a file is asked about like any other nobody knows (anyfile.ts). `life`: that file alone. */
+export function saysNothing(life: FileLife): boolean {
+  const all = (one: FileLife) => JSON.stringify({ ...(lifeToJson(one) as object), me: null, skipped: null, read: null }); // it may count a chat it found no message in
+  return all(life) === all(new FileLife());
+}
+
 export function lifeToJson(life: FileLife): unknown {
   const pairs = <T,>(map: Map<string, T>, each: (value: T) => unknown = (v) => v) => [...map].map(([k, v]) => [k, each(v)]);
   const nested = (map: Map<string, Counter>) => pairs(map, (c) => pairs(c));
