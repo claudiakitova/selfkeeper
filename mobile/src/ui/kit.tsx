@@ -2,7 +2,7 @@
 
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Children, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   Platform,
@@ -27,11 +27,19 @@ import { hue as hues, jitter, mostTimes, personColor, postcard, space, type, use
 type Kind = keyof typeof type;
 
 /**
- * Android 15 and later counts how far a last "f" sticks out when it breaks lines, but the width given to the words
- * doesn't, so "Add to my digital self" lost "self". A space that can't break, after the f, makes the room.
+ * Android 15 and later counts how far a last letter sticks out when it breaks lines, but the width given to the words
+ * doesn't, so "Add to my digital self" lost "self" and "Start the clock" lost "clock". A space that can't break, after
+ * the letter, makes the room. In Android's font these are f, k and letters with an accent, and in italics nearly all.
  */
-export const whole = (words: ReactNode) =>
-  Platform.OS === 'android' && typeof words === 'string' && /f$/i.test(words) ? `${words}\u00A0` : words;
+const sticksOut = (words: string, italic: boolean) => /(?:[fkк]|\p{M})$/iu.test(words.normalize('NFD')) || (italic && /[\p{L}\p{N}”’"?!)]$/u.test(words));
+export function whole(words: ReactNode, italic = false): ReactNode {
+  if (Platform.OS !== 'android') return words;
+  if (typeof words === 'string') return sticksOut(words, italic) ? `${words}\u00A0` : words;
+  if (!Array.isArray(words)) return words;
+  const all = Children.toArray(words);
+  const last = all.at(-1);
+  return typeof last === 'string' && sticksOut(last, italic) ? [...all.slice(0, -1), `${last}\u00A0`] : words;
+}
 
 export function T({
   kind = 'body',
@@ -60,7 +68,7 @@ export function T({
       maxFontSizeMultiplier={Math.min(most, mostTimes(kind, StyleSheet.flatten(style)?.fontSize))}
       style={[type[kind], { color: soft ? c.soft : c.ink }, style]}
     >
-      {whole(children)}
+      {whole(children, StyleSheet.flatten(style)?.fontStyle === 'italic')}
     </Text>
   );
 }
@@ -144,6 +152,8 @@ export function Screen({ children, padTop = true, tab = false, scroller }: { chi
   return (
     <View ref={area} collapsable={false} onLayout={measure} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: cover }}>
       {scroll}
+      {/* A page without a header scrolls under the clock, which Android draws straight over the words. */}
+      {tab || padTop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} /> : null}
     </View>
   );
 }
