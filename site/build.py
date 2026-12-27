@@ -116,7 +116,7 @@ def build(out):
         COMPUTER_POLICY.read_text(encoding="utf-8"), "/privacy/computer/",
         "Selfkeeper for Windows and Mac works on your computer. It sends something only when you choose Google Gemini or Send to my phone.").encode("utf-8"))
     stamp(out)
-    pages = ["/", "/privacy/", "/privacy/computer/"]
+    pages = ["/", "/privacy/"]  # the computer app's policy stays at its address for the people who have it, and nothing leads there
     (out / "sitemap.xml").write_bytes(('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                        + "".join(f"  <url><loc>{ADDRESS}{page}</loc></url>\n" for page in pages) + "</urlset>\n").encode("utf-8"))
     return out

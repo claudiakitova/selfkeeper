@@ -139,8 +139,6 @@ img { display: block; max-width: 100%; height: auto; }
 .hero h1 span { display: block; }
 .hero .lead { text-wrap: pretty; max-width: 29em; margin: 1.5em 0 1.4em; }
 .ways { display: flex; flex-wrap: wrap; gap: 14px 12px; }
-.button.for-phone { background: var(--card); border-color: var(--rule); color: inherit; }
-.button.for-phone:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); filter: none; }
 .free { text-wrap: balance; margin-top: 1.3em; font-size: 1rem; color: var(--soft); }
 /* the sizes of the two are those of one drawing: the cat is .64 of Irene's height, and her tail lies a little lower than Irene's feet */
 .stage { position: relative; z-index: 2; align-self: end; display: flex; align-items: flex-end; margin-bottom: calc(var(--m) * -.16); }
@@ -293,7 +291,6 @@ img { display: block; max-width: 100%; height: auto; }
 .start .wrap > * { grid-column: 1; }
 .start .lead { margin: .9rem 0 1.6rem; text-wrap: pretty; }
 .onphone { background: var(--accent-soft); }
-.computer { background: var(--note); }
 .start .phone { --w: clamp(230px, 23vw, 300px); grid-column: 2; grid-row: 1 / 5; justify-self: center; align-self: start; margin-bottom: -40rem; }
 .shot { display: none; }
 .try { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8.6fr); gap: 1.8rem clamp(16px, 1.8vw, 28px); }
@@ -301,30 +298,16 @@ img { display: block; max-width: 100%; height: auto; }
 .try li { display: flex; flex-direction: column; gap: .5rem; padding-top: 1rem; border-top: 2px solid var(--rule); }
 .try b { font-size: 1.35rem; letter-spacing: -.02em; }
 .try .button { align-self: start; margin-top: .4rem; } .try div { display: flex; flex-wrap: wrap; gap: .2rem 10px; }
-.window { grid-column: 2 !important; grid-row: 1 / 7; align-self: end; margin-bottom: calc(var(--y) * -1); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); overflow: hidden; background: var(--card); font-size: 1rem; }
-/* the page opens in a browser, so it stands in one: a tab, and the address under it */
-.window .title { padding: .6rem 1rem 0; background: color-mix(in srgb, var(--rule) 45%, var(--bg)); font-weight: 650; }
-.window .title span { display: inline-block; padding: .5rem 1.1rem; border-radius: 12px 12px 0 0; background: var(--card); }
-.window .place { padding: .6rem 1rem; border-bottom: 1px solid var(--line); } .place small { display: block; padding: .25rem 1rem; border-radius: 99px; background: var(--bg); color: var(--soft); }
-.paper dd b { color: var(--accent); } .paper dd:has(i) { padding-left: 4.6rem; } .paper dt + dd:has(i) { padding-left: 6rem; }
-.paper dd i { float: left; margin-left: -4.6rem; font-style: normal; font-size: .9em; color: var(--soft); } .paper dd small { color: var(--soft); font-size: .95em; }
-.paper { padding: .2rem 1.3rem 1.8rem; }
-.paper dl { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.4rem; margin-top: .9rem; }
-.paper dt { grid-column: 1; font-weight: 650; border-top: 1px solid var(--line); padding-top: .6rem; }
-.paper dd { grid-column: 2; }
-.paper dt + dd { border-top: 1px solid var(--line); padding-top: .6rem; margin-left: -1.4rem; padding-left: 1.4rem; }
-.paper dd + dt { margin-top: .7rem; } .paper dt:not(:first-child) + dd { margin-top: .7rem; }
-.computer ol { counter-reset: n; }
-.computer ol li { counter-increment: n; display: flex; gap: 1rem; padding: .7rem 0; border-top: 2px solid var(--rule); }
-.computer ol li::before { content: counter(n); font-weight: 800; min-width: 1.2em; }
-.get { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.1rem 0 1rem; }
-.computer .small a { display: inline-block; white-space: nowrap; padding-block: .65rem; margin-block: -.65rem; }
 
-/* ---------- 13. help and footer ---------- */
-.help { background: var(--bg); padding: var(--part) 0 2rem; }
-.help .wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 2.4rem; }
-.help a { display: inline-block; padding: .5em 0; margin-right: 1.6rem; font-size: 1.25rem; font-weight: 650; }
-.help .small { flex: 1 1 100%; text-wrap: pretty; }
+/* ---------- 13. help and footer: help is a card under the app's, on the floor's mint ---------- */
+.start .help { background: var(--mint); padding: 0; }
+.help .wrap { min-height: 21rem; align-content: center; }
+.help .lead { max-width: 24em; }
+.help .small { margin-top: 1.5rem; max-width: 34em; color: #5a5148; text-wrap: pretty; }
+.help .small a { color: var(--ink); font-weight: 600; }
+/* the picture is cut on its right side, so it always stands in the card's corner */
+.start .help img { grid-column: 2; grid-row: 1 / 6; place-self: end; width: min(112%, 480px); max-width: none; margin: 0 calc(clamp(24px, 4vw, 56px) * -1) calc(var(--y) * -1) 0; }
+.start { padding-bottom: 2.4rem; }
 footer { padding: 0 0 1.6rem; font-size: 1rem; }
 footer.cut::before { display: none; } /* the same ground: no edge */
 footer .wrap { display: flex; flex-wrap: wrap; gap: 0 1.8rem; }
@@ -346,12 +329,6 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
 .lost h1 { font-size: 3rem; font-size: clamp(2.6rem, 8vw, 6.6rem); max-width: 8em; }
 .lost .night { position: absolute; }
 
-/* on a phone or a tablet, the phone app comes first */
-@media (max-width: 900px), (hover: none) and (pointer: coarse) {
-  .for-phone { order: -1; }
-  .button.for-phone, .button.for-phone:hover { background: var(--accent); border-color: var(--accent); color: var(--on); }
-  .button.for-computer { background: var(--card); border-color: var(--rule); color: inherit; }
-}
 @media (min-width: 901px) { .ways .button { padding-inline: 1.05rem; font-size: 1.05rem; } }
 @media (max-width: 1360px) and (min-width: 901px) {
   .hero .lead { font-size: 1.2rem; }
@@ -362,7 +339,7 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .onphone h2, .onphone .lead { grid-column: 1 / -1 !important; }
   .start .phone { grid-row: 3; }
 }
-/* a narrow window: the pictures give the words room, so the two buttons stand side by side and the phone starts beside the headline */
+/* a narrow window: the pictures give the words room, and the phone starts beside the headline */
 @media (max-width: 1180px) and (min-width: 901px) {
   .hero { --m: min(29vh, 14.4vw); }
   .hero .lead { font-size: 1.125rem; margin: 1.2em 0; }
@@ -452,14 +429,10 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .start > section { border-radius: 30px; }
   .start .wrap { --y: 30px; padding-inline: 20px; }
   .start .lead { margin-top: .6rem; }
-  .computer .wrap { grid-template-columns: minmax(0, 1fr); }
-  .computer .window { grid-area: auto; grid-column: 1 !important; margin-bottom: 1.4rem; border-radius: 22px; }
-  .paper dd:last-child { display: none; }
-  .paper dl { display: block; } .paper dt + dd, .paper dt:not(:first-child) + dd { margin: 0; padding: .2rem 0 0; border: 0; } .paper dt + dd:has(i), .paper dt:not(:first-child) + dd:has(i) { padding-left: 4.6rem; }
+  .start .help .wrap { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .start .help img { grid-column: 1; grid-row: auto; width: min(84%, 340px); margin: 1.6rem -20px calc(var(--y) * -1) 0; }
   .start .phone { --w: min(var(--col) * .34, 270px); }
 
-  .help { padding-bottom: 1.4rem; }
-  .help a { margin-right: 1rem; }
   footer .by { margin-left: 0; }
 }
 /* a phone: Irene and her cat have the first screen to themselves, and a button is as wide as the text, as in the app */
@@ -495,11 +468,8 @@ main.text .date { opacity: .8; margin: 1.2em 0 2em; }
   .rule { grid-template-columns: repeat(auto-fit, minmax(3.4em, 1fr)); }
   .js .rule i { display: none; }
   .rule a[aria-current] { background: var(--accent-soft); box-shadow: var(--chosen); }
-  .hero h1 { font-size: 15.2vw; } h2 { font-size: min(2.1rem, 13vw); } .paper .yr { font-size: 2rem; }
+  .hero h1 { font-size: 15.2vw; } h2 { font-size: min(2.1rem, 13vw); }
   .lands img { display: none; } .wide { height: auto; }
-  .paper dl { grid-template-columns: minmax(0, 1fr); }
-  .paper dd, .paper dt { grid-column: 1; margin: 0 !important; padding-left: 0 !important; }
-  .paper dt + dd { border: 0; padding-top: 0; }
 }
 
 /* ---------- 15. movement: only for people who haven't asked for less of it ---------- */
