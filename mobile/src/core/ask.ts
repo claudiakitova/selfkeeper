@@ -998,8 +998,11 @@ export function timesIn(question: string, today?: string): { times: Time[]; vagu
   return { times, vague: months.size > 0 && !years.size };
 }
 
-/** Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones (ask.py: in_russian). */
+const ASKS_IN_RUSSIAN = /^[^\p{L}\p{N}_]*(?:(?:а|и|ну|о|об|с|в|у|от|к)\s+)?(?:кто|кого|кому|кем|ком|что|чего|чему|чем|чём|где|куда|откуда|когда|как|как(?:ой|ая|ое|ие|ого|ом|ую|их|ими?)|сколько|почему|зачем|чей|чья|чьё|чье|чьи)(?![\p{L}\p{N}_])/iu;
+
+/** Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones, or begins with a Russian question word («что за Lumen»; ask.py: in_russian). */
 export function inRussian(question: string): boolean {
+  if (ASKS_IN_RUSSIAN.test(question)) return true;
   let cyrillic = 0;
   let latin = 0;
   for (const letter of question) {

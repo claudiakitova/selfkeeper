@@ -902,8 +902,13 @@ def times_in(question, today=None):
     return times, bool(months) and not years
 
 
+ASKS_IN_RUSSIAN = re.compile(r"\W*(?:(?:а|и|ну|о|об|с|в|у|от|к)\s+)?(?:кто|кого|кому|кем|ком|что|чего|чему|чем|чём|где|куда|откуда|когда|как|как(?:ой|ая|ое|ие|ого|ом|ую|их|ими?)|сколько|почему|зачем|чей|чья|чьё|чье|чьи)(?!\w)", re.I)
+
+
 def in_russian(question):
-    """Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones."""
+    """Whether a question is asked in Russian: it has more Cyrillic letters than Latin ones, or begins with a Russian question word ("что за Lumen")."""
+    if ASKS_IN_RUSSIAN.match(question):
+        return True
     cyrillic = sum(1 for letter in question if ru.CYRILLIC.match(letter))
     return cyrillic > sum(1 for letter in question if letter.isascii() and letter.isalpha())
 

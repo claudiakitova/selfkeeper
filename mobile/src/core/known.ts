@@ -11,7 +11,7 @@ import { dayOff } from './comesup.ts';
 import { joined, MONTH_NAMES, when } from './dates.ts';
 import { hurts } from './gentle.ts';
 import type { LeadLife, Reply } from './lead.ts';
-import { kinOf } from './kin.ts';
+import { kinOf, kinWords, relationOf } from './kin.ts';
 import { homeRuns } from './life.ts';
 import { mineKey, said, saidUnder } from './mine.ts';
 import { firstOf, wordOf } from './names.ts';
@@ -306,6 +306,16 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     // "When did Grandma die?" and my note "Grandma Rosa died": nobody else in my chats is called that
     const alone = !evidence && !under && !name && !theirs && !names.length && who_ && kinOf(kin) ? tools.has(DEATH_WORDS).find((entry) => saysDied(withoutTheName(entry.text, who_), who_)) : undefined;
     if (alone) return answered(tools.phrase(alone, russian), 'mine', [], []);
+    // I said that Michael Hill is my dad, and my note says "Dad died": the line is about him, unless somebody else is called the same to me
+    const roleOf = (one: string) => relationOf(said(life.mine, mineKey.personIs(one)) ?? '')?.kin ?? null;
+    const role = name && !evidence ? roleOf(name) : null;
+    const theirRole = role ? them(kinWords(role)) : null;
+    const called = theirRole ? tools.has(DEATH_WORDS).find((entry) => saysDied(entry.text, theirRole)) : undefined;
+    if (called) {
+      const others = kinOf(kin) !== role && saidUnder(life.mine, 'person:').some(([rest]) => rest.endsWith(':is') && rest !== `${name}:is` && roleOf(rest.slice(0, -3)) === role);
+      const line = tools.phrase(called, russian).replace(/([^.!?])$/u, '$1.');
+      return answered(others ? `${line} ${russian ? 'О ком из них, там не сказано.' : 'It doesn’t say which one.'}` : tools.phrase(called, russian), 'mine', [], []);
+    }
     if (under) return answered(tools.phrase(under, russian), 'mine', [], []);
     if (evidence) return answered(tools.phrase(evidence, russian), evidence.kind === 'chat' ? 'chats' : 'mine', [], []);
     if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);

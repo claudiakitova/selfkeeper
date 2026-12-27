@@ -86,6 +86,7 @@ import { aboutWorkedMost } from './workmost.ts';
 import { well, withMarks, type Well } from './well.ts';
 import { comingWith, untilThat } from './withthem.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
+import { fullYears } from './shortyear.ts';
 import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import { stillPlanned } from './stayorgo.ts';
@@ -774,7 +775,8 @@ const namesOne = (question: string, at: LeadLife) => question.split(/[^\p{L}'’
 
 /** The answer to a question with no AI, and what is said first. `before` is the question asked just before it. `meant` is the question with the names as my chats have
  * them, for a model to be asked with. */
-export async function firstAnswer(question: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+export async function firstAnswer(asked_: string, at: LeadLife, before?: string): Promise<{ meant: string; matches: Answer; reply: Reply }> {
+  const question = fullYears(asked_, at.today);
   const first = await foundFirst(question, at, before);
   // a count that isn't so: of a time my copies don't reach, or of a town the trip only passed through
   const not = afterTheEnd(first.meant, first.reply, at) ?? inTown(first.meant, first.reply, at);
@@ -987,9 +989,13 @@ async function foundFirst(question: string, at: LeadLife, before?: string): Prom
   if (asked.reply.kind !== 'unknown' && !onlyAWord(question, asked.reply)) return asked;
   const written = typedOut(question, at.people);
   const why = CANT_ANSWER[ru.isCyrillic(question) ? 'ru' : 'en'];
-  if (everydayTold(written, (words) => placeAsked(words).known.length > 0)) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why, rest: 'rest' in asked.reply ? asked.reply.rest : [], everyday: true } };
+  // a letter to somebody who died is no everyday thing
+  const to = about(question, at).person;
+  const kin = [...written.matchAll(/\p{L}+/gu)].map(([word]) => kinOf(word)).filter((one) => one !== null);
+  const lost = (to !== null && (marksOf(at.mine).gone.has(to) || lostBy(at.mine, to) === 'died')) || (kin.length > 0 && at.found.some(({ kind, text }) => OWN.has(kind) && kin.some((one) => saysDied(text, them([one, ...kinWords(one)])))));
+  if (!lost && everydayTold(written, (words) => placeAsked(words).known.length > 0)) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why, rest: 'rest' in asked.reply ? asked.reply.rest : [], everyday: true } };
   if (!beyondData(written, asked.reply.kind === 'unknown' ? asked.reply.why : null)) return asked;
-  return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), about(question, at).person), note: null, say: why } };
+  return { meant: question, matches: { kind: 'nothing' }, reply: { ...heavyDay(question, at, marksOf(at.mine), to), note: null, say: why } };
 }
 /** "I don't know who I am without this job" and an old post with "without" in it; "I sleep on his side of the bed" and my hours of
  * sleep: something found that has one word of what I told, and answers nothing. */

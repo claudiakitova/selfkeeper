@@ -425,7 +425,7 @@ const itsPage = (entry: Entry): { day?: string; see?: string } => (!OWN.has(entr
 export function phrase(entry: Entry, russian = false): string {
   const day = dateOf(entry.day, russian);
   const on = entry.day.length === 10 ? 'On' : 'In';
-  if (entry.kind === 'my words') return entry.text;
+  if (entry.kind === 'my words') return russian ? lineRu(entry) : entry.text;
   if (entry.kind === 'my answer') return answerSaid(entry.text, russian);
   if (OWN.has(entry.kind)) return russian ? `${day}, мои слова: ${quoted(clip(entry.text), true)}` : `${on} ${day} I wrote: ${clip(entry.text)}`;
   if (entry.kind === 'chat') {
