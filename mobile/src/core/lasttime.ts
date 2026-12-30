@@ -523,7 +523,7 @@ export function memoryOf(known: KnownThen, date: Sure, used: string[] = []): Mem
 /** One line from the same month of an earlier year. `short` has no day in it: the page says `day` before it. */
 export type MonthLine = Memory & { photoId: string | null };
 
-const OF_ME = /(?<!\p{L})(?:i|i['’](?:m|ve|ll|d)|me|my|we|we['’](?:re|ve|ll|d)|us|our|я|мы|мне|меня|мной|нам|нас|нами|мо(?:й|я|ё|е|и|ей|его|ему|им|их|ю)|наш\p{L}*)(?!\p{L})/iu;
+const OF_ME = /(?<!\p{L})(?:i|i['’](?:m|ve|ll|d)|me|my|we|we['’](?:re|ve|ll|d)|us|our|я|мы|мне|меня|мной|нам|нас|нами|мо(?:й|я|ё|е|и|ей|его|ему|им|их|ю)|наш(?![её]?л)\p{L}*)(?!\p{L})/iu;
 /** A list, a reply to someone or somebody else's words with their name under them: none of it is a line of mine. */
 const NOT_A_LINE = /^(?:rt )?@|^(?:[-•*+]|\d+[.)])\s|\n[^\n]*\n|[©:]\s*$|©|(?:^|\s)[-–\u2014]\s*\p{Lu}\p{L}+(?:\s\p{Lu}[\p{L}.]*)*\s*$|^(?:buy|call|pay|send|check|book|remind|todo|to do|купить|позвонить|оплатить|отправить|записаться|забрать|проверить|сделать|написать)(?!\p{L})/iu;
 /** What is written every evening and every year, however warm it is. */

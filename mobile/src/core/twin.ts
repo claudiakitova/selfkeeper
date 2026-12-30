@@ -13,6 +13,7 @@ import { inRussian, line, numbers, search, sentences, stem, STOP, type Entry, ty
 import { danger } from './danger.ts';
 import type { Replied } from './moments.ts';
 import type { FileLife } from './readers.ts';
+import { asksSecret, tellsSecret } from './secret.ts';
 import { casefold, splitLines, squash } from './text.ts';
 import { isCyrillic, nameKeys } from './words.ts';
 
@@ -265,6 +266,19 @@ export function askedWords(found: Pair[], message: string): string[] {
   return out.length ? out : tokens(message);
 }
 
+/** How I write now is in my latest replies. The older ones are kept for Ask. */
+const RECENT = 20000;
+const recents = new WeakMap<Pair[], Pair[]>();
+function recent(all: Pair[]): Pair[] {
+  if (all.length <= RECENT) return all;
+  let its = recents.get(all);
+  if (!its) {
+    const from = all.map(({ day }) => day).sort()[all.length - RECENT];
+    recents.set(all, (its = all.filter(({ day }) => day >= from)));
+  }
+  return its;
+}
+
 /** What I answered first: the same answer is shown once. */
 const firstLine = (pair: Pair) => casefold(pair.reply.split('\n')[0]);
 
@@ -288,7 +302,8 @@ function oneOfEach(ranked: Pair[], limit: number): Pair[] {
  * language isn't held back by its small words. Among equally close ones the latest comes first; replies to `person`
  * count half again as much, and messages in this one's language half again as much too. The same answer is shown once.
  */
-export function similar(found: Pair[], message: string, person?: string | null, limit = EXAMPLES): Pair[] {
+export function similar(all: Pair[], message: string, person?: string | null, limit = EXAMPLES): Pair[] {
+  const found = recent(all);
   const asked = askedWords(found, message);
   const own = language(message);
   const { lengths, counts: allCounts, inHowMany, average, languages } = prepare(found);
@@ -560,20 +575,22 @@ export async function draft(
 ): Promise<Draft> {
   if (danger(message)) return { kind: 'danger' };
   if (!found.length) return { kind: 'nothing' };
-  let examples = similar(found, message, person);
+  // an old answer with a password in it is shown only to a message that asks for one
+  const open = (all: Pair[]) => (asksSecret(message) ? all : all.filter(({ said, reply }) => !tellsSecret(`${said}\n${reply}`)));
+  let examples = open(similar(found, message, person));
   let marked: Marked = {};
   if (!examples.length) {
-    examples = loose(found, message, person);
+    examples = open(loose(found, message, person));
     if (examples.length) marked = { loose: true };
   }
   marked = { ...marked, ...otherLanguage(examples, message) };
   if (!write) return { kind: 'found', examples, ...marked };
-  const more = latest(found).filter((pair) => !examples.includes(pair)); // at least 5, to hear my voice
+  const more = open(latest(found)).filter((pair) => !examples.includes(pair)); // at least 5, to hear my voice
   const notes = voice(found);
   const given = fitting(
     [...examples, ...more.slice(0, Math.max(0, 5 - examples.length))],
     notes,
-    records.length ? search(records, message, RECORDS) : [],
+    records.length ? search(records, message, RECORDS).filter(({ text }) => asksSecret(message) || !tellsSecret(text)) : [],
     message,
     person,
     talk.slice(-TURNS),

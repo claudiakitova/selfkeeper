@@ -115,7 +115,7 @@ test('whether it is somebody’s birthday today', async () => {
 test('until somebody turns 94, and since when I have the cello', async () => {
   await each(irene(), [
     ['How many weeks until Grandpa turns 94?', '23 weeks and 3 days until Friday, June 18, 2027.'], ['how many days until grandpa turns 94', '164 days until Friday, June 18, 2027.'],
-    ['How long until Grandpa is 95?', '530 days until Sunday, June 18, 2028.'], ['через сколько дней дедушке исполнится 94', 'Осталось: 164 дня, до 18 июня 2027 года.'],
+    ['How long until Grandpa is 95?', '530 days until Sunday, June 18, 2028.'], ['через сколько дней дедушке исполнится 94', 'До 18 июня 2027 года осталось 164 дня.'],
     ['How many days until Grandpa turns 90?', '? I have no date ahead for it here.'], ['How many days until Mom turns 70?', '? I have no date ahead for it here.'],
     ['how many months between pixel and the cello', '4 months, from March 9, 2024 to July 14, 2024.'], ['сколько месяцев между Pixel и cello', '4 месяца, с 9 марта 2024 по 14 июля 2024.'],
     ['How long since I got the cello?', /since July 14, 2024\.$/u], ['How long have I had the cello?', /since July 14, 2024\.$/u], // rented is not bought

@@ -539,7 +539,7 @@ def how_many(found, reading):
     counted = [record for record in within if record["kind"] in kinds and (not side or side[3](record["text"]))]
     if not counted:
         return f"My records have no {nouns}{label}.", []
-    names = [record["text"].split(": ")[0] if record["kind"] == "my note" else record["text"] for record in counted]
+    names = [record["text"].split(": ")[0] if record["kind"] in ("my note", "Keep note") else record["text"] for record in counted]
     said = f"{verb} {count(len(counted), noun)}{label}"
     if named and len(counted) <= 3:
         said += ": " + in_words(names)
@@ -987,7 +987,7 @@ def greetings(chats):
 
 
 # "I was born", "Today I turned 34", «Мне исполнилось 34»: my own day.
-MY_DAY = re.compile(r"\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?!\w)", re.I)
+MY_DAY = re.compile(r"\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|(?:was\s+born|родил(?:ась|ся))(?=\s*(?:$|[^\w\s]|\d|(?:today|tonight|here|on|at|in|this|exactly|сегодня|в|во|на|здесь|ровно)(?!\w))))|мне\s+исполнилось\s+\d+)(?!\w)", re.I)
 
 
 def maybe_birthday(text):
@@ -1186,7 +1186,8 @@ def wished_once(chats, name):
 
 def birthday_of(found, name, chats=()):
     """The birthdays told of a person, the calendar's first. ё and е are one letter here: «Лёва» and «Лева» are the same boy."""
-    words_ = {ru.fold(word) for word in WORD.findall(name)}
+    own = ru.without_whose(name)  # «Катя мама Лёвы» isn't my mom
+    words_ = {ru.fold(word) for word in WORD.findall(name if own is None else own)}
     words_.add(ru.fold(name))
     full = {ru.fold(one) for word in words_ for one in who_is(word)}  # «Мама» of my chats is the "Mom" my calendar's «День рождения мамы» is read as
     mine = [each for each in birthdays(found, chats)
@@ -1196,7 +1197,8 @@ def birthday_of(found, name, chats=()):
 
 def who_said(who):
     """A family word's name in an English sentence: "Sister" is "my sister"; any other name as it is."""
-    return f"my {who.lower()}" if who in ("Sister", "Brother") else who
+    return f"my {who.lower()}" if who in ("Sister", "Brother", "Daughter", "Son", "Wife", "Husband", "Granddaughter", "Grandson", "Niece", "Nephew",
+                                      "Cousin", "Partner", "Boyfriend", "Girlfriend") else who
 
 
 NOBODY = {"who", "whose", "what", "it", "that", "this", "today", "everyone", "everybody", "someone", "somebody", "one"}
@@ -1269,7 +1271,7 @@ def birthday(found, reading):
             if maybe:
                 record, person = maybe
                 month, day, year = int(record["day"][5:7]), int(record["day"][8:10]), record["day"][:4]
-                return (f"Может быть, {day_said(month, day, True)}: в этот день в {year} году в чате с {person} есть моё поздравление." if russian
+                return (f"Может быть, {day_said(month, day, True)}: в этот день в {year} году в чате «{person}» есть моё поздравление." if russian
                         else f"Maybe on {day_said(month, day)}: I wished {person} a happy birthday that day in {year}."), [record]
             return (((f"Дня рождения {ru.person_ru(name, 1)} нет в моих данных." if ru.declines(name) else f"{name}: дня рождения нет в моих данных.") if russian else f"{capital(who_said(name))}'s birthday isn't in my data."), [], True)
         first = told[0]
@@ -1490,7 +1492,7 @@ def how_is(found, reading):
     note = max(mine, key=lambda record: record["day"], default=None)
     records = chats + ([note] if note else []) + [person["record"]]
     if russian:
-        how = f"Как сейчас дела у {ru.person_ru(name, 1)}, мои данные не знают." if ru.declines(name) else f"{name}: как сейчас дела, мои данные не знают."
+        how = f"Как сейчас дела у {ru.person_ru(name, 1)}, отсюда не видно." if ru.declines(name) else f"{name}: как сейчас дела, отсюда не видно."
         said = f"{how} Самое новое: наше последнее сообщение {ru.date(last_message)}"
         if note:
             what = "моя последняя заметка" if note["kind"] in ("my note", "Keep note") else "мой последний пост" if note["kind"] in POSTS else "моя последняя запись"
@@ -2995,7 +2997,7 @@ def best_friend(found, reading):
     most = everyone[0]
     if russian:
         whom = f" с {ru.person_ru(most['name'], 2)}:" if ru.declines(most["name"]) else f": {most['name']},"
-        return (f"Лучший друг в моих словах пока не назван. Больше всего сообщений{whom} "
+        return (f"Здесь пока не сказано, кто мой лучший друг. Больше всего сообщений{whom} "
                 f"{ru.thousands_ru(most['messages'])}."), [most["record"]]
     return f"I haven't said who my best friend is. I wrote most with {most['name']}: {most['messages']:,} messages.", [most["record"]]
 
@@ -3677,7 +3679,7 @@ def how_many_ru(found, reading):
     counted = [record for record in within if record["kind"] in kinds]
     if not counted:
         return opening(time, f"в моих записях нет {forms[2]}."), []
-    names = [record["text"].split(": ")[0] if record["kind"] == "my note" else record["text"] for record in counted]
+    names = [record["text"].split(": ")[0] if record["kind"] in ("my note", "Keep note") else record["text"] for record in counted]
     said = opening(time, f"у меня {many(len(counted), *forms)}")
     if named and len(counted) <= 3:
         said += ": " + ru.in_words(names)

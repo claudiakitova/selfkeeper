@@ -7,10 +7,12 @@
 
 import { cleanName, isLinesFile, type LinesFile } from './anyfile.ts';
 import { Copies, findMe, findMeByTitle, ME, oneNote, realName, THEM, type Chat, type Chats, type Kind, type Line, type Thing } from './copies.ts';
-import { dayFromNumber, pad, SHORT } from './dates.ts';
+import { dayFromNumber, dayOfMoment, dayOfMomentAt, pad, phoneSaysDay, SHORT } from './dates.ts';
 import { isLifeFile } from './link.ts';
+import { asTimed, minuteOfMoment, timed, timesFromJson, timesToJson } from './minutes.ts';
 import { JOURNAL_PAGE, journalPage } from './pages.ts';
 import type { Towns } from './places.ts';
+import { repeatDays } from './repeats.ts';
 import type { SaidAbout } from './same.ts';
 import type { Said } from './said.ts';
 import { exchange } from './theirday.ts';
@@ -18,24 +20,42 @@ import { casefold, csvRecords, decode, readable, splitLines, squash, unescapeHtm
 import { without, type Leave } from './without.ts';
 
 export type Counter = Map<string, number>;
+/** An event: its day (the first one, when it repeats), its title, its hour ("19:30", or "" for the whole day) and the other days of a
+ * repeating one, one after another with spaces between. A file made before has the first two only. */
+export type CalendarRow = [day: string, title: string, time?: string, days?: string];
 type Card = { first: string; last: string; messages: number; mine: number };
 /** A reply I wrote, with the message before it: [day, person, what they wrote, what I answered], and the day they wrote
  * when it was another one than my answer's, or null when a file made before that doesn't tell (theirday.ts). */
 export type Reply = [day: string, person: string, said: string, reply: string, wrote?: string | null];
-/** One message of a chat, oldest first: [day, mine, text, its time in seconds or null when only the day is known]. */
-type Turn = [string, boolean, string, number | null];
+/** One message of a chat, oldest first: [day, mine, text, its time in seconds or null when only the day is known, the minute of that day]. */
+type Turn = [day: string, mine: boolean, text: string, at: number | null, minute?: number | null];
 
 /** Raised when the readers learn something new from the same files (2: my replies, for my twin; 3: sleep and steps; 4: a
  * pause of over 10 minutes splits a run of messages, so my reply goes with the last burst only; 5: read books without a day;
  * 6: what two copies of the same service share counts once; 7: the day they wrote, beside the day I answered; 8: messages
  * no reply goes with, for Ask; 9: WhatsApp chats from more regions, a second copy of one from an iPhone, and Facebook's
  * second file; 10: which of two towns of one name a visit was in; 11: chats with Gemini, in the copy from Google; 12: who I am
- * when only one chat is here), so the downloads the phone kept are read again once. */
-export const READERS = 12;
+ * when only one chat is here; 13: all of a note from Google Keep and not only its title; 16: the time of each message (minutes.ts), more of
+ * the older ones, polls, the words under a picture, WhatsApp from more regions, Telegram groups I left, reels, picture messages with words,
+ * what the videos I watched were called), so the downloads the phone kept are read again once. */
+export const READERS = 16;
 export const REPLY_CHARS = 400; // a longer message is cut here: enough to hear how I write
-export const REPLIES_KEPT = 20000; // how many replies the phone keeps: the latest ones
-export const SAID_KEPT = 20000; // and how many of the messages no reply goes with
+export const REPLIES_KEPT = 60000; // how many replies the phone keeps: the latest ones. Fifteen years of chats, as a rule
+export const SAID_KEPT = 60000; // and how many of the messages no reply goes with
+/** Whether a list of so many was cut, and there were older ones: it is full, or has exactly as many as an earlier Selfkeeper kept, when a file
+ * from a computer comes from one. */
+export const wasCut = (length: number, kept: number): boolean => length >= kept || length === 40000 || length === 20000;
+export const VIDEOS_KEPT = 20000; // titles of videos I watched on YouTube, the latest: a few letters each, about a megabyte
 export const BURST = 600; // seconds: messages from one side this close to the one before are one message
+
+// Why Ask doesn't have the words of a message (me.ts: leftOutLines puts the number before it).
+const WORDLESS = 'messages without words of their own: a picture, a voice message, a sticker, something passed on';
+const NOT_A_CHAT = 'messages of mine in channels, public groups, bots and Saved Messages: they count, and Ask doesn’t have their words';
+const STRANGERS = 'messages of other people in channels, public groups, bots and Saved Messages: Selfkeeper leaves them out';
+const NAMELESS = 'texts with numbers I have no name for: they count, and Ask doesn’t have their words';
+const CUT = 'long messages, or several in a row, that Ask has only the first 400 letters of';
+const DRAFTS = 'texts I began and never sent';
+const OLDER = 'older lines of my chats: the phone keeps the latest 60,000 answers of mine and as many other lines';
 
 /** The first `limit` letters: Python counts letters, not UTF-16 units. */
 function cut(text: string, limit = REPLY_CHARS): string {
@@ -46,6 +66,8 @@ function cut(text: string, limit = REPLY_CHARS): string {
 function chatText(text: string): string {
   return cut(squash(text));
 }
+/** The same as it is read: one letter more tells that there was more. */
+const asRead = (text: string): string => cut(squash(text), REPLY_CHARS + 1);
 
 function daysApart(first: string, second: string): number {
   if (first === second) return 0;
@@ -121,10 +143,11 @@ export class FileLife {
   work = new Map<string, [string, string][]>(); // month → (month, text) from LinkedIn
   music = new Map<string, Counter>(); // month → artist → minutes
   watched = new Map<string, Counter>(); // month → show or channel → times
+  videos = new Map<string, string[]>(); // month → what the videos I watched on YouTube were called, each once
   books = new Map<string, [string, string, string][]>(); // month → (day, title, author)
   undatedBooks: [string, string][] = []; // (title, author) of books I read, no one knows when
   undatedShows: Counter = new Map(); // show → episodes I watched, no one knows when (from a snapshot)
-  calendar = new Map<string, [string, string][]>(); // month → (day, event)
+  calendar = new Map<string, CalendarRow[]>(); // month → (day, event, its hour, the other days of a repeating one)
   kept = new Map<string, [string, string][]>(); // month → (day, note) from Google Keep
   searches = new Map<string, Counter>(); // month → what I searched for → times
   asked = new Map<string, [string, string][]>(); // month → (day, title) of a conversation with an AI
@@ -143,6 +166,7 @@ export class FileLife {
   phones = new Map<string, string[]>(); // person → their numbers in my contacts (phone.ts)
   read: Counter = new Map(); // what was read
   skipped: Counter = new Map(); // why something wasn't
+  unsaid: Counter = new Map(); // messages that count, and Ask doesn't have their words: why not, and how many
   located = new Map<string, Counter>(); // town → day → photos (0 for a day known from the location history)
   spots = new Map<string, Counter>(); // town → which of the towns of that name (Towns.spotOf) → days, for names several towns have
   toldHomes: [string, string, string][] = []; // (town, from, until) from my_homes.csv
@@ -163,15 +187,28 @@ export class FileLife {
   lostFixes = new Set<string>(); // my corrections of a line that no file has anymore
   taken = new Set<string>(); // the downloads some reader knew a file of, whatever was in it; not kept
   /** only while reading */
+  strangers = new Map<string, number>(); // a Telegram channel or public group → messages of others there, in the fullest copy
   about: SaidAbout | null = null;
   copies: Copies | null = null;
   overlap: Overlap | null = null;
   from = ''; // the download being read
   leave: Leave | null = null; // what I took out (without.ts): it goes nowhere
   private nowhere: FileLife | null = null;
+  private two = new Set<string>(); // a name two chats had, that are two people now
 
   constructor(me: string[] = []) {
     for (const name of me) if (name.trim()) this.me.add(casefold(name));
+  }
+
+  /** Another name a chat had. When two chats had it and are two people now, it leads to neither: what I wrote under it may be about either. */
+  calledToo(was: string, name: string): void {
+    if (this.two.has(was)) return;
+    const had = this.renamed.get(was);
+    if (had === undefined || had === name) this.renamed.set(was, name);
+    else {
+      this.two.add(was);
+      this.renamed.delete(was);
+    }
   }
 
   message(day: string, person: string | null, mine: boolean): void {
@@ -199,50 +236,60 @@ export class FileLife {
    */
   conversation(person: string | null, rows: Turn[]): void {
     if (!person || person.endsWith(' (group)') || person.startsWith('an unknown ')) return;
-    let before: [string, string] | null = null; // their latest burst: day, text
+    let before: [day: string, words: string, minute?: number | null] | null = null; // their latest burst
     let answer: Reply | null = null; // the reply I'm writing, already in this.replies
     let last: [string, number | null, boolean] | null = null; // the day and time of the message before this one
     let alone: Said | null = null; // the burst before this message, when it is the last one in this.said
-    const saidAlone = (day: string, by: string, words: string, together: boolean) => {
-      if (words && alone && together) alone[3] = cut(`${alone[3]}\n${words}`);
-      else if (words) this.said.push((alone = [day, person, by, words]));
+    const saidAlone = (day: string, by: string, words: string, together: boolean, minute?: number | null) => {
+      if (words && alone && together) alone[3] = this.fit(alone[3], words);
+      else if (words) this.said.push((alone = timed<Said>([day, person, by, words], minute)));
       else alone = null;
     };
-    for (const [day, mine, words, at] of rows) {
+    for (const [day, mine, words, at, minute] of rows) {
       const said = chatText(words);
+      if (words.length > REPLY_CHARS && said !== words) bump(this.unsaid, CUT);
       const together = !!last && last[2] === mine && (at !== null && last[1] !== null ? at - last[1] <= BURST : last[0] === day);
       if (mine) {
-        if (said && answer && together) answer[3] = cut(`${answer[3]}\n${said}`);
+        if (said && answer && together) answer[3] = this.fit(answer[3], said);
         else if (said && before && daysApart(before[0], day) <= 1) {
           answer = before[0] < day ? [day, person, before[1], said, before[0]] : [day, person, before[1], said]; // never later than my answer
-          this.replies.push(answer);
+          this.replies.push(timed(answer, before[2], minute));
           if (alone) this.said.pop(); // it has its answer now
           alone = null;
         } else {
           answer = null;
-          saidAlone(day, '', said, together);
+          saidAlone(day, '', said, together, minute);
         }
         before = null;
       } else {
         if (said && before && together) before[1] = cut(`${before[1]}\n${said}`);
-        else before = said ? [day, said] : null;
-        saidAlone(day, person, said, together);
+        else before = said ? [day, said, minute] : null;
+        saidAlone(day, person, said, together, minute);
         answer = null;
       }
       last = [day, at, mine];
     }
   }
 
+  /** What was said before and what goes on with it, as much as a line has room for. */
+  private fit(had: string, more: string): string {
+    const all = `${had}\n${more}`;
+    const line = cut(all);
+    if (line !== all && had.length < REPLY_CHARS) bump(this.unsaid, CUT);
+    return line;
+  }
+
   /** What was said in a group, a burst a line, for Ask: who wrote each ('' for me). My replies there are nobody's in
    * particular, so none of it is for my twin. */
-  inGroup(group: string, rows: [day: string, by: string, words: string, at: number | null][]): void {
+  inGroup(group: string, rows: [day: string, by: string, words: string, at: number | null, minute?: number | null][]): void {
     let last: [string, number | null, string] | null = null;
     let line: Said | null = null;
-    for (const [day, by, words, at] of rows) {
+    for (const [day, by, words, at, minute] of rows) {
       const said = chatText(words);
+      if (words.length > REPLY_CHARS && said !== words) bump(this.unsaid, CUT);
       const together = !!last && last[2] === by && (at !== null && last[1] !== null ? at - last[1] <= BURST : last[0] === day);
-      if (said && line && together) line[3] = cut(`${line[3]}\n${said}`);
-      else if (said) this.said.push((line = [day, group, by, said]));
+      if (said && line && together) line[3] = this.fit(line[3], said);
+      else if (said) this.said.push((line = timed<Said>([day, group, by, said], minute)));
       else line = null;
       last = [day, at, by];
     }
@@ -287,6 +334,7 @@ export class FileLife {
   /** Everything has been read: what was only for that goes. */
   whole(): void {
     this.copies = this.overlap = this.about = this.leave = this.nowhere = null;
+    this.strangers = new Map();
   }
 
   /** A day spent in a town: for visits and trips. Only real towns, not "near ..." or coordinates. */
@@ -379,11 +427,11 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
   if (chat.kind === 'group' && !told) person += ' (group)';
   else if (chat.kind === 'channel') person = null; // channels and public groups: only my own messages count
   const end = chat.kind === 'group' ? ' (group)' : '';
-  if (life.leave && (life.leave.kinds.has(what) || [person, ...chat.names.map(([, was]) => was && was + end)].some((one) => one && life.leave!.chats.has(one)))) return null; // I took it out
+  if (life.leave && (life.leave.kinds.has(what) || life.leave.numbers?.has(`${what} ${chatNumber(chat.key)}`) || [person, ...chat.names.map(([, was]) => was && was + end)].some((one) => one && life.leave!.chats.has(one)))) return null; // I took it out
   const [mine, order] = [chat.calledMe(life.me), chat.order()];
-  const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n]]);
+  const rows = chat.kind !== 'one' ? [] : order.map((n): Turn => [chat.day[n], mine.get(chat.who[n])!, chat.said[n], chat.at[n], chat.minute[n]]);
   if (told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && realName(was)) life.overlap!.alsoNamed(life, was + end, told);
-  if (name && !told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.renamed.set(was + end, name + end);
+  if (name && !told && chat.kind !== 'channel') for (const [, was] of chat.names) if (was && was !== name) life.calledToo(was + end, name + end);
   const people = person ? [person] : [];
   for (const n of order) {
     const into = life.at(what, chat.day[n], person);
@@ -392,33 +440,52 @@ function toldChat(life: FileLife, what: string, chat: Chat, each = false): strin
     if (each) bump(into.read, what);
   }
   if (!each) bump(life.read, what);
+  const worded = order.reduce((n, at) => n + (chat.said[at] ? 1 : 0), 0);
+  if (order.length > worded) bump(life.unsaid, WORDLESS, order.length - worded);
+  if (worded && !person) bump(life.unsaid, NOT_A_CHAT, worded);
+  else if (worded && person!.startsWith('an unknown ')) bump(life.unsaid, NAMELESS, worded);
   if (!person || chat.kind === 'channel') return person;
   const into = life.overlap ? new FileLife() : life;
   // a chat of two people that doesn't say which one is me: each line is its writer's, and none is a reply of mine
   const unknown = chat.kind === 'one' && mine.size > 1 && ![...mine.values()].some(Boolean);
   if (chat.kind === 'one' && !unknown) into.conversation(person, rows);
-  else into.inGroup(person, order.map((n) => [chat.day[n], mine.get(chat.who[n])! ? '' : writer(chat, n), chat.said[n], chat.at[n]]));
+  else into.inGroup(person, order.map((n) => [chat.day[n], mine.get(chat.who[n])! ? '' : writer(chat, n), chat.said[n], chat.at[n], chat.minute[n]]));
   if (into === life) return person;
   for (const reply of into.replies) life.at(what, reply[0], person).replies.push(reply);
   for (const line of into.said) life.at(what, line[0], person).said.push(line);
+  for (const [why, n] of into.unsaid) bump(life.unsaid, why, n);
   return person;
 }
 
 // ---------- dates ----------
 
-/** A date from a Unix timestamp (seconds or milliseconds) or an ISO string, as YYYY-MM-DD. */
+const IN_LONDON = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z| UTC)$/;
+/** A date from a Unix timestamp (seconds or milliseconds) or an ISO string, as YYYY-MM-DD. A time that says only when it was in London
+ * is on the day this phone's clock had then (dates.ts: daysByPhone); one with a zone of its own is on the day it is written with. */
 export function dayOf(value: unknown): string | null {
   if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) {
     const number = Number(value);
-    const ms = (number > 1e11 ? number / 1000 : number) * 1000;
-    const t = new Date(ms);
-    if (!Number.isFinite(ms) || Number.isNaN(t.getTime())) return null;
-    const year = t.getUTCFullYear();
-    if (year < 1 || year > 9999) return null;
-    return `${String(year).padStart(4, '0')}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+    return dayOfMoment((number > 1e11 ? number / 1000 : number) * 1000);
   }
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  if (typeof value === 'string' && phoneSaysDay() && IN_LONDON.test(value)) {
+    const at = clock(value);
+    return at === null ? null : dayOfMoment(at * 1000);
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return trueDay(value.slice(0, 10));
   return null;
+}
+
+/** The minute of its day a time was, on the clock dayOf reads the day by; null when there is only a day. */
+function minuteOf(value: unknown): number | null {
+  const at = clock(value);
+  if (at === null) return null;
+  const asWritten = typeof value === 'string' && !/^\d+$/.test(value) && !(phoneSaysDay() && IN_LONDON.test(value));
+  return asWritten ? Math.floor(at / 60) % 1440 : minuteOfMoment(at * 1000);
+}
+
+/** The day when the calendar has it: a damaged file may say "2024-02-30", or month 33. */
+function trueDay(day: string): string | null {
+  return realDate(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)));
 }
 
 /** A real calendar day, or null (datetime(year, month, day) in Python). */
@@ -447,7 +514,7 @@ export function stampDay(value: string | undefined): string | null {
 type Json = Record<string, unknown>;
 const isDict = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const text = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value));
+const text = (value: unknown): string => (typeof value === 'string' ? value : value == null || typeof value === 'object' ? '' : String(value)); // never "[object Object]"
 const dict = (value: unknown): Json => (isDict(value) ? value : {});
 
 /** Counter.most_common(1)[0][0], or undefined. A tie goes to the one seen first. */
@@ -462,8 +529,16 @@ function mostCommon(counter: Counter): string | undefined {
 function telegramText(message: Json): string {
   if (truthy(message.forwarded_from) || truthy(message.forwarded_from_id)) return '';
   const said = message.text;
-  if (Array.isArray(said)) return said.map((part) => (typeof part === 'string' ? part : isDict(part) ? text(part.text || '') : '')).join('');
-  return typeof said === 'string' ? said : '';
+  const words = Array.isArray(said) ? said.map((part) => (typeof part === 'string' ? part : isDict(part) ? text(part.text || '') : '')).join('') : typeof said === 'string' ? said : '';
+  if (words) return words;
+  const [poll, todo] = [dict(message.poll), dict(message.todo_list)];
+  return asked(text(poll.question || todo.title || ''), list(poll.answers || todo.answers).map((one) => text(dict(one).text || '')));
+}
+
+/** A poll or a list of things to do, in one line: "Where do we eat? Thai, Soup", "For the trip: tent, stove". */
+function asked(what: string, answers: string[]): string {
+  const all = answers.filter(Boolean).join(', ');
+  return what && all ? `${what}${/[?!.:…]$/.test(what.trim()) ? '' : ':'} ${all}` : what || all;
 }
 
 const TELEGRAM_KINDS = new Map<unknown, Kind>([['personal_chat', 'one'], ['private_group', 'group'], ['private_supergroup', 'group']]);
@@ -481,7 +556,7 @@ export function telegram(life: FileLife, data: Json): void {
   let owner: string | null = info.user_id ? `user${text(info.user_id)}` : null;
   if (info.first_name) life.me.add(casefold(`${text(info.first_name)} ${text(info.last_name ?? '')}`.trim()));
   if (isDict(data.chats) && !Array.isArray(data.chats.list)) throw new Error('not a Telegram export'); // Python: KeyError
-  const chats = isDict(data.chats) ? list(data.chats.list) : [data];
+  const chats = isDict(data.chats) ? [...list(data.chats.list), ...list(dict(data.left_chats).list)] : [data]; // the groups I left stand apart
   if (!owner && !life.me.size) {
     // the one who writes in every chat is the owner
     const senders: Counter = new Map();
@@ -504,19 +579,25 @@ export function telegram(life: FileLife, data: Json): void {
     const kind = TELEGRAM_KINDS.get(chat.type) ?? 'channel';
     const rows: Line[] = [];
     const called = new Map<string, string>();
+    let strangers = 0;
     for (const message of list(chat.messages).map(dict)) {
       const day = dayOf(message.date);
       if (message.type !== 'message' || !day) continue;
       const who = text(message.from_id || message.from || '');
-      if (kind === 'channel' && who !== owner && !life.me.has(casefold(text(message.from)))) continue;
+      if (kind === 'channel' && who !== owner && !life.me.has(casefold(text(message.from)))) {
+        strangers += 1;
+        continue;
+      }
       if (!called.has(who)) called.set(who, text(message.from));
       const at = clock(message.date_unixtime || message.date);
-      rows.push([at, day, who, chatText(telegramText(message)), (message.id as number | undefined) ?? null]);
+      rows.push([at, day, who, asRead(telegramText(message)), (message.id as number | undefined) ?? null, minuteOf(message.date)]);
       if (at !== null && at > made) made = at;
       life.gives(what, day);
     }
     found.push([kind, chat, rows, called]);
+    if (strangers) life.strangers.set(text(chat.id), Math.max(strangers, life.strangers.get(text(chat.id)) ?? 0));
   }
+  if (life.strangers.size) life.unsaid.set(STRANGERS, [...life.strangers.values()].reduce((sum, n) => sum + n, 0));
   for (const [kind, chat, rows, called] of found) {
     const name = text(chat.name);
     const number = text(chat.id || name || '');
@@ -539,72 +620,123 @@ function telegramChat(store: Chats, owner: string | null, number: string, called
 
 /** The start of a line that starts a message or a notice: its day, a word before the hour, the hour and the minute. Most
  * regions write "12/24/26, 9:14 PM", "[24.12.2026, 21:14:33]" or "2027/2/3 09:05". */
-const WHATSAPP_STAMP = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[./-]\d{1,2}[./-]\d),?\s+()(\d{1,2}):(\d{2})/;
-/** The others, tried only on a file with no message like the ones above: "24.12.2026 21.14" in Denmark and Indonesia,
+const WHATSAPP_STAMP = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{1,4}),?\s+()(\d{1,2}):(\d{2})/;
+/** The others, tried only on a file with no message like the ones above, or hardly any: "24.12.2026 21.14" in Denmark and Indonesia,
  * "24.12.2026 klo 21.14" in Finland, "2026. 12. 24. 21:14" in Hungary, "2026. 12. 24. 오후 9:14" in Korea, "2026/12/24
- * 晚上9:14" in Taiwan, and with Arabic digits, which are made plain before, and the marks of direction that go with them. */
+ * 晚上9:14" in Taiwan, "24.12.26 г., 21:14 ч." in Bulgaria, "2026-12-24 21 h 14" in Quebec, and with the digits of Arabic, Marathi or
+ * Bengali, which are made plain before, and the marks of direction that go with them. */
 const WHATSAPP_STAMP_THERE =
-  /^[\u200e\u200f]*\[?(\d{1,4}[\u200e\u200f]?[./-] ?\d{1,2}[\u200e\u200f]?[./-] ?\d{2,4}|\d{4}[./-] ?\d{1,2}[./-] ?\d)[.,\u060c]{0,2}\s+(?:([^\s\d:]{1,4})\s*)?(\d{1,2})[.:](\d{2})/;
-/** What follows: the seconds, the half of the day, and who wrote it. */
-const WHATSAPP_WHO = /^(?::\d{2})?\s*([AaPp]\.?\s?[Mm]\.?)?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s/;
-const WHATSAPP_WHO_THERE = /^(?:[.:]\d{2})?\s*([AaPp]\.?\s?[Mm]\.?|[\u0645\u0635](?=[\s\]]))?\]?\s*(?:[-\u2013]\s*)?([^:]{1,60}?):\s/;
-/** The later half of the day in Korean, Chinese, Japanese and Arabic, and the earlier one. */
-const LATER_HALF = /^(?:오후|下午|晚上|傍晚|中午|午後|\u0645|[Pp])/;
-const EARLIER_HALF = /^(?:오전|上午|早上|清晨|凌晨|午前|\u0635|[Aa])/;
-const plainDigits = (line: string) => line.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 15));
+  /^[\u200e\u200f]*\[?(\d{1,4}[\u200e\u200f]?[./-] ?\d{1,2}[\u200e\u200f]?[./-] ?\d{1,4})[.,\u060c]{0,2}\s+(?:([^\s\d:]{1,4})\s*)?(\d{1,2})(?:[.:]|\s?h\s?)(\d{2})/;
+/** "21:14, 24/12/2026", as Vietnam writes it: the hour comes first. */
+const HOUR_FIRST = /^([\u200e\u200f]*\[?)(\d{1,2}:\d{2}(?::\d{2})?(?:\s?(?:[AaPp]\.?\s?[Mm]\.?|SA|CH))?)(,?\s+)(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})(?=\]|\s[-\u2013]\s)/;
+/** What follows: the seconds, the half of the day in whatever language, and the sign before the name, "]" on an iPhone and " - " on
+ * Android. The iPhones of years ago had only a colon after the seconds. A line without such a sign, "12/24/26, 9:14 swimming", goes on
+ * with the message before it. */
+const WHATSAPP_SIGN =
+  /^(?::\d{2}\s*([AaPp][Mm])?:\s|(?:[.:]\d{2}|\s?min\s?\d{1,2}\s?s)?\s*([AaPp]\.?\s?[Mm]\.?|[^\s\d:[\]\u2013-][^\d:[\]]{0,13}?(?=\]|\s[-\u2013]\s))?\s*(?:\]|[-\u2013]\s)\s*)/;
+/** Who wrote it. A name can have a colon, as in "Zoe :)". */
+const WHATSAPP_WHO = /^((?:[^:]|:(?!\s|$)){1,100}?):(?:\s|$)/;
+/** "Omar changed the group name from “Hike” to “Hike: June”": the colon stands inside a name that began before it. */
+const HALF_A_QUOTE = /^(?:\S+\s+){3,}(?:"[^"]*|“[^”]*|«[^»]*|„[^“”]*)$/; // three words before it: `Hugo "Huge Lind` is a name
+/** The later half of the day in Korean, Chinese, Japanese, Arabic, Greek, Turkish, Vietnamese and Albanian, and the earlier one. */
+const LATER_HALF = /^(?:오후|下午|晚上|傍晚|中午|午後|\u0645|μ|ÖS|CH$|e pas|[Pp]\.?\s?[Mm])/;
+const EARLIER_HALF = /^(?:오전|上午|早上|清晨|凌晨|午前|\u0635|π|ÖÖ|SA$|e para|[Aa]\.?\s?[Mm])/;
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0x1040]; // the first digit of the alphabets phones write a date in
+const OTHER_DIGIT = new RegExp(`[${ZEROS.map((zero) => `${String.fromCharCode(zero)}-${String.fromCharCode(zero + 9)}`).join('')}]`, 'g');
+const plainDigits = (line: string) => line.replace(OTHER_DIGIT, (digit) => String(digit.charCodeAt(0) - ZEROS.findLast((zero) => zero <= digit.charCodeAt(0))!));
 
 /** What a line starts: null when it goes on with the message before it, 'a notice' when nobody wrote it, else its day in
- * three parts, the hour, the minute, "p", "a" or "" for the half of the day, who wrote it, and what. `there`: read the
- * way the other regions write it. */
+ * three parts, the hour, the minute, "p", "a" or "" for the half of the day, who wrote it, what, '[' on an iPhone, and all that stood before what was said.
+ * `there`: read the way the other regions write it. */
 function whatsappLine(line: string, there: boolean): string[] | 'a notice' | null {
-  const read = there ? plainDigits(line) : line;
+  const read = there ? plainDigits(line).replace(HOUR_FIRST, '$1$4$3$2') : line; // as long as it was, so what follows stands where it stood
   const stamp = (there ? WHATSAPP_STAMP_THERE : WHATSAPP_STAMP).exec(read);
-  if (!stamp) return null;
-  const who = (there ? WHATSAPP_WHO_THERE : WHATSAPP_WHO).exec(read.slice(stamp[0].length));
-  if (!who) return 'a notice';
-  const half = who[1] || stamp[2] || '';
-  return [...stamp[1].split(/[\u200e\u200f]?[./-] ?/), stamp[3], stamp[4], LATER_HALF.test(half) ? 'p' : EARLIER_HALF.test(half) ? 'a' : '', who[2], line.slice(stamp[0].length + who[0].length)];
+  const sign = stamp && WHATSAPP_SIGN.exec(read.slice(stamp[0].length));
+  if (!sign) return null;
+  const start = stamp[0].length + sign[0].length;
+  const who = WHATSAPP_WHO.exec(read.slice(start));
+  if (!who || HALF_A_QUOTE.test(who[1])) return 'a notice';
+  const half = sign[1] || sign[2] || stamp[2] || '';
+  const said = start + who[0].length;
+  return [...stamp[1].split(/[\u200e\u200f]?[./-] ?/), stamp[3], stamp[4], LATER_HALF.test(half) ? 'p' : EARLIER_HALF.test(half) ? 'a' : '', who[1], line.slice(said), stamp[0].includes('[') ? '[' : '', line.slice(0, said)];
 }
 
 /** A message without words: a picture left out of the export ("<Media omitted>", "image omitted", "<attached: …>"), a
  * deleted one, a call. On an iPhone all that WhatsApp says itself starts with an invisible sign, with another one in
  * Arabic, Hebrew and Urdu. */
 const WHATSAPP_NO_WORDS =
-  /^[\u202a-\u202e]*[\u200e\u200f]|^<[^<>]*>$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message|данное сообщение удалено|вы удалили данное сообщение)\.?$/i;
+  /^<[^<>]*>$|^null$|^(?:image|video|audio|sticker|gif|document|contact card) omitted$|^(?:this message was deleted|you deleted this message|данное сообщение удалено|вы удалили данное сообщение|(?:se eliminó|eliminaste) este mensaje|diese nachricht wurde gelöscht|du hast diese nachricht gelöscht|ce message a été supprimé|vous avez supprimé ce message|(?:esta )?mensagem (?:foi )?apagada|(?:você )?apagou esta mensagem|questo messaggio è stato eliminato|hai eliminato questo messaggio|dit bericht is verwijderd|je hebt dit bericht verwijderd|це повідомлення видалено|ви видалили це повідомлення)\.?$/i;
+const WHATSAPP_ITSELF = /^[\u202a-\u202e]*[\u200e\u200f]/;
 /** What it puts behind somebody's words: "<This message was edited>" in the phone's language, and the file that came with
- * them, "look <attached: 00000012-PHOTO-2026-03-04.jpg>", each after such a sign. */
-const WHATSAPP_BEHIND = /\s*(?:[\u200e\u200f]<[^<>\n]+>|<This message was edited>)\s*$/;
-/** On Android a file's name stands first, "IMG-20260304-WA0003.jpg (file attached)", and what was written to it below. */
-const WHATSAPP_FILE = /^[\u200e\u200f]?(?:IMG|VID|PTT|AUD|STK|DOC)-\d{8}-WA\d{4,}\.\w+ \([^()\n]+\)\s*/;
+ * them, "look <attached: 00000012-PHOTO-2026-03-04.jpg>", each after such a sign on an iPhone. */
+const WHATSAPP_BEHIND =
+  /\s*(?:[\u200e\u200f]<[^<>\n]+>|<(?:This message was edited|Se editó este mensaje\.?|Diese Nachricht wurde bearbeitet\.?|Ce message a été modifié\.?|Mensagem editada|Questo messaggio è stato modificato\.?|Dit bericht is bewerkt\.?|Сообщение изменено)>)\s*$/;
+/** On Android a file's name stands first, "IMG-20260304-WA0003.jpg (file attached)", or "<Media omitted>" for it, and what was written to
+ * it below. */
+const WHATSAPP_FILE = /^[\u200e\u200f]?(?:(?:IMG|VID|PTT|AUD|STK|DOC)-\d{8}-WA\d{4,}\.\w+ \([^()\n]+\)\s*|<[^<>\n]{0,40}(?:omit|omis|ausgeschlossen|omess|ocult|медиафайл|weggelaten|pomini|edilmedi|пропущ|udelad|utel[aä]m|לא נכלל|استبعاد)[^<>\n]{0,40}>[ \t]*\n\s*)/i;
+/** A poll, its words in the phone's language and in capitals: "POLL:", the question below it, and "OPTION: Soup (3 votes)" for each answer, two
+ * or more. "Eggs: large (6 pieces)" is a line of somebody's list. */
+const WHATSAPP_POLL = /^\u200e?[^\n:\p{Ll}\d]{2,24}:[ \t]*\n(\S[^\n]*)(\n\u200e?([^\n:\p{Ll}\d]{2,24}): [^\n]*\(\d+ [^()\n]+\)[ \t]*(?:\n\u200e?\3: [^\n]*\(\d+ [^()\n]+\)[ \t]*)+)\s*$/u;
 
 /** What somebody wrote, without what WhatsApp adds to it. */
-function whatsappWords(text: string): string {
-  if (WHATSAPP_NO_WORDS.test(text.trim())) return '';
-  return text.replace(WHATSAPP_FILE, '').replace(WHATSAPP_BEHIND, '');
+function whatsappWords(text: string, iphone: boolean): string {
+  const poll = WHATSAPP_POLL.exec(text);
+  if (poll) return asked(poll[1], poll[2].split('\n').map((one) => one.replace(/^[^:]*: /, '').trim()));
+  if (iphone && WHATSAPP_ITSELF.test(text.trim())) return '';
+  const said = text.replace(WHATSAPP_FILE, '').replace(/^[\u200e\u200f]+/, '');
+  return WHATSAPP_NO_WORDS.test(said.trim()) ? '' : said.replace(WHATSAPP_BEHIND, '');
 }
+
+const DAY_BACK = 2 * 86400; // seconds: a clock set anew, and a flight around the world, are less
+const COPIED = 20; // lines: more than that are no copy
 
 /** (day, sender, text, its time in seconds) for every message. The date order (day first or month first) is worked out
  * from the file itself. A message can run over several lines; a notice ("Pat changed the subject") belongs to no one. */
 export function whatsappMessages(content: string): [string, string, string, number][] {
   const rows: string[][] = [];
   const lines = splitLines(content);
-  const there = !lines.some((line) => Array.isArray(whatsappLine(line, false)));
-  for (const line of lines) {
-    const row = whatsappLine(line, there);
-    if (Array.isArray(row)) rows.push(row);
-    else if (rows.length && row === null) rows[rows.length - 1][7] += `\n${line}`;
+  const starts = (one: ReturnType<typeof whatsappLine>[]) => one.filter(Array.isArray).length;
+  let read = lines.map((line) => whatsappLine(line, false));
+  const usual = starts(read);
+  if (!usual || usual * 5 < lines.length) {
+    const there = lines.map((line) => whatsappLine(line, true));
+    if (usual * 5 < starts(there)) read = there; // a few lines can be copied from a chat of another phone
   }
+  // on an iPhone every line begins with a bracket, on Android none: the few that are otherwise were copied into a message
+  const brackets = read.filter((row) => Array.isArray(row) && row[8] === '[').length * 2 > starts(read) ? '[' : '';
+  read.forEach((row, n) => {
+    if (Array.isArray(row) && (row[8] === brackets || !rows.length)) rows.push(row);
+    else if (rows.length && row !== 'a notice') rows[rows.length - 1][7] += `\n${lines[n]}`;
+  });
   if (!rows.length) return [];
   let monthFirst = rows.some((row) => row[5]) && !rows.some((row) => Number(row[0]) > 12);
   if (rows.some((row) => Number(row[1]) > 12)) monthFirst = true;
   if (rows.some((row) => Number(row[0]) > 12 && row[0].length <= 2)) monthFirst = false;
+  // no number over 12, as in a short chat: a chat runs forward in time, and often only one way of reading it does
+  const short = rows.filter((row) => row[0].length <= 2);
+  if (!short.some((row) => Number(row[0]) > 12 || Number(row[1]) > 12)) {
+    const [month, day] = [0, 1].map((at) => {
+      const days = short.map((row) => (Number(row[2]) * 100 + Number(row[at])) * 100 + Number(row[1 - at]));
+      return days.filter((one, i) => i > 0 && one < days[i - 1]).length; // how often it goes back in time
+    });
+    if (month !== day) monthFirst = month < day;
+  }
+  // "26/2/3" is a year first, as the Basques write it: read any other way, the chat jumps back and forth in time
+  const jumps = (year: number, month: number, day: number) => {
+    const days = short.map((row) => (Number(row[year]) * 100 + Number(row[month])) * 100 + Number(row[day]));
+    return days.filter((one, i) => i > 0 && one < days[i - 1]).length;
+  };
+  const yearFirst = short.length > 1 && short.every((row) => row[2].length <= 2 && Number(row[0]) >= 9 && Number(row[1]) <= 12 && Number(row[2]) <= 31)
+    && (short.some((row) => row[2].length === 1) || jumps(0, 1, 2) < (monthFirst ? jumps(2, 0, 1) : jumps(2, 1, 0)));
   const out: [string, string, string, number][] = [];
+  const whole: string[] = []; // each as it stands in the file
   for (const row of rows) {
     const [a, b] = row;
     let year = row[2];
     let month: string;
     let day: string;
     if (a.length === 4) [year, month, day] = [a, b, year];
+    else if (yearFirst) [year, month, day] = [`20${a.padStart(2, '0')}`, b, year];
     else {
       [month, day] = monthFirst ? [a, b] : [b, a];
       if (year.length === 2) year = `20${year}`;
@@ -615,7 +747,29 @@ export function whatsappMessages(content: string): [string, string, string, numb
     const half = row[5];
     const hour = half ? (Number(row[3]) % 12) + (half === 'p' ? 12 : 0) : Number(row[3]); // 12 AM is 0, 12 PM is 12
     const at = Date.UTC(Number(year), Number(month) - 1, Number(day), hour, Number(row[4])) / 1000;
-    if (date) out.push([date, row[6].trim(), whatsappWords(row[7]), at]);
+    if (!date) continue;
+    out.push([date, row[6].trim(), whatsappWords(row[7], row[8] === '['), at]);
+    whole.push(row[9] + row[7]);
+  }
+  return withCopied(out, whole);
+}
+
+/** A file runs forward in time. A few lines from days before, with the time going on after them, were copied out of another chat into the
+ * message above: they are that person's words, and nobody else writes here. */
+function withCopied(rows: [string, string, string, number][], whole: string[]): [string, string, string, number][] {
+  const out: typeof rows = [];
+  let last = -Infinity;
+  for (let i = 0; i < rows.length; i += 1) {
+    const before = (row: (typeof rows)[number]) => row[3] < last - DAY_BACK;
+    let next = i;
+    while (next < rows.length && next - i <= COPIED && before(rows[next])) next += 1;
+    if (next > i && next < rows.length && next - i <= COPIED) {
+      const into = out[out.length - 1];
+      into[2] = [into[2], ...whole.slice(i, next)].filter(Boolean).join('\n');
+      i = next;
+    }
+    out.push(rows[i]);
+    last = Math.max(last, rows[i][3]);
   }
   return out;
 }
@@ -690,7 +844,7 @@ export function whatsapp(life: FileLife, files: [string, string][]): void {
       continue;
     }
     for (const [day] of rows) life.gives(what, day);
-    const chat = chats.add(null, nameInside(whatsappChatName(name), rows), rows.map(([day, sender, said, at]): Line => [at, day, sender, chatText(said), null]));
+    const chat = chats.add(null, nameInside(whatsappChatName(name), rows), rows.map(([day, sender, said, at]): Line => [at, day, sender, asRead(said), null, Math.floor(at / 60) % 1440]));
     chat.unnamed ||= stemOf(name);
     chat.files.add(life.from);
   }
@@ -722,6 +876,12 @@ function visitTo(life: FileLife, day: string, name: string, town: string | null,
   return 1;
 }
 
+/** The day of a visit at that longitude (dates.ts: dayOfMomentAt). A time with a zone of its own keeps its day. */
+function dayThatWas(start: unknown, lon: number | null): string | null {
+  const at = instant(start);
+  return at === null || (typeof start === 'string' && !/^\d+$/.test(start) && !IN_LONDON.test(start)) ? dayOf(start) : dayOfMomentAt(at * 1000, lon);
+}
+
 export function locationHistory(life: FileLife, data: Json, towns: Towns): number {
   let found = 0;
   for (const item of list(data.timelineObjects).map(dict)) {
@@ -730,11 +890,12 @@ export function locationHistory(life: FileLife, data: Json, towns: Towns): numbe
     if (!visit) continue;
     const place = dict(dict(visit).location);
     const duration = dict(dict(visit).duration);
-    const day = dayOf(duration.startTimestamp || duration.startTimestampMs);
+    const start = duration.startTimestamp || duration.startTimestampMs;
     const [lat, lon] = [(Number(place.latitudeE7) || 0) / 1e7, (Number(place.longitudeE7) || 0) / 1e7];
+    const day = dayOf(start) && dayThatWas(start, lat || lon ? lon : null); // Google says when it was in London, and where I was
     const town = towns.placeName(lat, lon);
     const name = text(place.name) || town;
-    if (day && name) found += visitTo(life, day, name, town, towns.spotOf(town, lat, lon), duration.startTimestamp || duration.startTimestampMs);
+    if (day && name) found += visitTo(life, day, name, town, towns.spotOf(town, lat, lon), start);
   }
   for (const segment of list(data.semanticSegments).map(dict)) {
     // the newer Timeline export from the phone
@@ -765,6 +926,12 @@ function latest(stamps: unknown[]): number {
   return last;
 }
 
+/** What I wrote under the pictures of a Facebook post, each text once. */
+function underPictures(post: Json): string[] {
+  const words = list(post.attachments).flatMap((one) => list(dict(one).data)).map((part) => readable(text(dict(dict(part).media).description || '')).trim());
+  return [...new Set(words.filter(Boolean))];
+}
+
 export function facebookPosts(life: FileLife, items: unknown[]): void {
   const rows: Thing[] = [];
   const made = latest(items.map((item) => dict(item).timestamp));
@@ -773,6 +940,7 @@ export function facebookPosts(life: FileLife, items: unknown[]): void {
     const texts = list(item.data)
       .filter((part) => isDict(part) && part.post)
       .map((part) => readable(text((part as Json).post)));
+    if (!texts.length) texts.push(...underPictures(item)); // the words under a picture I put up without a post
     if (day && texts.length) rows.push([`Facebook ${text(item.timestamp)}`, [day, 'Facebook', texts.join(' ')], texts.join(' '), made]);
   }
   posted(life, rows);
@@ -793,7 +961,12 @@ export function instagramPosts(life: FileLife, items: unknown[]): void {
 }
 
 /** What Meta writes in place of a picture or a reaction: not anyone's words. */
-const META_NO_WORDS = /^(?:.{0,80} sent an attachment\.|Reacted .{0,16} to your message ?|Liked a message)$/;
+const META_NO_WORDS = /^(?:.{0,80} (?:sent an attachment|отправил(?:а|\(-?а\))? вложение|hat einen Anhang gesendet|envió un archivo adjunto|a envoyé une pièce jointe|ha inviato un allegato|enviou um anexo|heeft een bijlage (?:gestuurd|verzonden)|wysłał(?:a|\(a\))? załącznik)\.?|(?:Reacted|(?=.*\p{Extended_Pictographic})\S+) .{0,32} (?:to your message|на ваше сообщение|a tu mensaje|à votre message|al tuo messaggio|à sua mensagem|auf deine Nachricht) ?|(?:Liked a message|Понравилось сообщение|Нравится сообщение|Le gustó un mensaje|A aimé un message|Curtiu uma mensagem|Gefällt eine Nachricht))$/u;
+/** "Ann Lee sent an attachment." in whatever language, beside what was sent: a short sentence that begins with the name of who sent it. */
+const sentThis = (message: Json, said: string): boolean => {
+  const by = readable(text(message.sender_name));
+  return by !== '' && said.startsWith(`${by} `) && said.length <= by.length + 50 && message.sent === true;
+};
 
 /** Messenger and Instagram chats (message_1.json in each chat's folder; a long chat goes on in message_2.json). Whoever is
  * in every chat is me. A chat's folder ends in its number, which stays the same in every copy. An encrypted chat, from
@@ -811,7 +984,7 @@ export function metaThreads(life: FileLife, threads: [string, Json][]): void {
       const day = dayOf(message.timestamp_ms);
       if (!day) continue;
       const said = typeof message.content === 'string' ? readable(message.content) : '';
-      rows.push([clock(message.timestamp_ms), day, readable(text(message.sender_name)), META_NO_WORDS.test(said) ? '' : chatText(said), null]);
+      rows.push([clock(message.timestamp_ms), day, readable(text(message.sender_name)), META_NO_WORDS.test(said) || sentThis(message, said) ? '' : asRead(said), null, minuteOf(message.timestamp_ms)]);
       life.gives(where, day);
     }
     rows.sort((a, b) => (a[0] as number) - (b[0] as number)); // Meta lists the newest message first
@@ -845,7 +1018,8 @@ export function twitter(life: FileLife, content: string): void {
     const words = text(tweet.full_text || tweet.text || '');
     const when = TWEET_DATE.exec(text(tweet.created_at));
     const month = when ? SHORT.indexOf(when[2][0].toUpperCase() + when[2].slice(1).toLowerCase()) + 1 : 0;
-    const day = when && month ? realDate(Number(when[8]), month, Number(when[3])) : null;
+    const written_ = when && month ? realDate(Number(when[8]), month, Number(when[3])) : null;
+    const day = written_ && when![7] === '+0000' ? dayOf(`${written_}T${when![4].padStart(2, '0')}:${when![5].padStart(2, '0')}:${when![6].padStart(2, '0')}Z`) : written_;
     if (!day) continue;
     const number = `X ${text(tweet.id_str || tweet.id || tweet.created_at)}`;
     if (words.startsWith('RT @')) {
@@ -857,24 +1031,65 @@ export function twitter(life: FileLife, content: string): void {
   posted(life, rows);
 }
 
+/** A time of a calendar file, "20240503T193000Z", as the day and the hour where the event is: a time of London ("Z") in `zone`,
+ * any other as it is written. The hour is "" for a whole day; null when the calendar has no such day. */
+function calendarTime(value: string, zone: string): [day: string, time: string] | null {
+  const at = /^(\d{4})(\d{2})(\d{2})(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?/.exec(value.trim());
+  const day = at && trueDay(`${at[1]}-${at[2]}-${at[3]}`);
+  if (!day) return null;
+  if (!at[4] || Number(at[4]) > 23 || Number(at[5]) > 59) return [day, ''];
+  return (at[7] && (zone || phoneSaysDay()) ? clockThere(`${day}T${at[4]}:${at[5]}:${at[6] ?? '00'}Z`, zone) : null) ?? [day, `${at[4]}:${at[5]}`];
+}
+
+/** A calendar file. An event has its hour, and one that repeats all its days, up to the day this copy was made: a class I go to every
+ * week may have ended the week after. */
 export function calendarEvents(life: FileLife, content: string): void {
   const unfolded = content.replace(/\r+\n/g, '\n').replace(/\n[ \t]/g, ''); // long lines are folded in .ics files
+  const zone = /^X-WR-TIMEZONE[^:\n]*:([^\n]*)$/m.exec(unfolded)?.[1].trim() ?? ''; // Google writes a party at 8 PM in Chicago as 2 AM of the next day in London
   const rows: Thing[] = [];
-  for (const block of unfolded.matchAll(/BEGIN:VEVENT([\s\S]*?)END:VEVENT/g)) {
-    const start = /^DTSTART[^:\n]*:((\d{4})(\d{2})(\d{2})[^\n]*)/m.exec(block[1]);
-    const summary = /^SUMMARY[^:\n]*:([^\n]*)$/m.exec(block[1]);
-    if (!start) continue;
-    const day = `${start[2]}-${start[3]}-${start[4]}`;
+  const blocks = [...unfolded.matchAll(/BEGIN:VEVENT([\s\S]*?)END:VEVENT/g)].map(([, block]) => block);
+  const own = (block: string, key: string) => /^[^:\n]*;TZID="?([^":;\n]+)/.exec(block.slice(Math.max(0, block.search(new RegExp(`^${key}[;:]`, 'm')))))?.[1] ?? zone; // the zone of the event itself
+  const uid = (block: string) => /^UID[^:\n]*:([^\n]*)$/m.exec(block)?.[1].trim();
+  const all = (block: string, key: string) => [...block.matchAll(new RegExp(`^${key}[^:\\n]*:([^\\n]*)$`, 'gm'))].flatMap(([, value]) => value.split(','));
+  let made = ''; // the last time anything in the file was written down: when the copy was made, in Google's
+  const changed = new Map<string, string[]>(); // the number of a repeating event → the times of it that were moved or called off
+  for (const block of blocks) {
+    for (const when of all(block, '(?:LAST-MODIFIED|DTSTAMP|CREATED)')) if (when.trim() > made) made = when.trim();
+    const [once] = all(block, 'RECURRENCE-ID');
+    const number = uid(block);
+    if (once && number) changed.set(number, [...(changed.get(number) ?? []), once]);
+  }
+  const until = calendarTime(made, zone)?.[0];
+  for (const block of blocks) {
+    const start = /^DTSTART[^:\n]*:(\d{8}[^\n]*)/m.exec(block);
+    const there = start && calendarTime(start[1], zone);
+    if (!there || /^STATUS[^:\n]*:CANCELLED\s*$/m.test(block)) continue;
+    const [day, time] = there;
+    const summary = /^SUMMARY[^:\n]*:([^\n]*)$/m.exec(block);
     const title = summary ? summary[1].trim().replace(/\\([,;\\])/g, '$1').replace(/\\n/g, ' ') : '(no title)';
-    const number = /^UID[^:\n]*:([^\n]*)$/m.exec(block[1]);
-    const once = /^RECURRENCE-ID[^:\n]*:([^\n]*)$/m.exec(block[1]); // one date of a repeating event that was changed
+    const number = uid(block);
+    const once = /^RECURRENCE-ID[^:\n]*:([^\n]*)$/m.exec(block); // one date of a repeating event that was changed
     let edited = '';
-    for (const [, when] of block[1].matchAll(/^(?:LAST-MODIFIED|DTSTAMP)[^:\n]*:([^\n]*)$/gm)) if (when.trim() > edited) edited = when.trim();
-    rows.push([number ? `${number[1].trim()} ${once ? once[1].trim() : ''}` : `${start[1].trim()} ${title}`, [day, title], title, edited]);
-    life.gives('calendar events', day);
+    for (const [, when] of block.matchAll(/^(?:LAST-MODIFIED|DTSTAMP)[^:\n]*:([^\n]*)$/gm)) if (when.trim() > edited) edited = when.trim();
+    let days: string[] = [];
+    if (until && !once && /^R(?:RULE|DATE)/m.test(block)) {
+      const itsZone = own(block, 'DTSTART');
+      const on = (value: string) => calendarTime(value, itsZone);
+      const rules = [...block.matchAll(/^RRULE[^:\n]*:([^\n]*)$/gm)].map(([, rule]) => rule);
+      const left = new Set([...all(block, 'EXDATE'), ...((number && changed.get(number)) || [])].map((value) => on(value)?.[0]));
+      const named = rules.flatMap((rule) => repeatDays(rule, day, time, until, on(/UNTIL=([^;]+)/i.exec(rule)?.[1] ?? '')));
+      days = [...new Set([...named, ...all(block, 'RDATE').flatMap((value) => on(value)?.[0] ?? [])])].filter((one) => one > day && one <= until && !left.has(one)).sort();
+    }
+    rows.push([number !== undefined ? `${number} ${once ? once[1].trim() : ''}` : `${start[1].trim()} ${title}`, [day, title, ...(time || days.length ? [time] : []), ...(days.length ? [days.join(' ')] : [])], title, edited]);
+    for (const at of [day, ...days.slice(-1)]) life.gives('calendar events', at);
   }
   // an event that moved keeps its title, one that was renamed keeps its day: with neither, the number is no proof
-  copiesOf(life).things('calendar', rows, written(life, 'calendar', 'calendar events'), (was, now) => was[0] === now[0] || was[1] === now[1]);
+  const put = written(life, 'calendar', 'calendar events');
+  copiesOf(life).things('calendar', rows, (value) => {
+    put(value);
+    const [last, card] = [String(value[3] ?? '').slice(-10), life.at('calendar events', String(value[0])).held.get('calendar events')];
+    if (card && last > card.last) card.last = last; // a weekly class goes on after its first day
+  }, (was, now) => was[0] === now[0] || was[1] === now[1]);
 }
 
 /** Both of Spotify's files: the "extended" one, and "account data" with the last year only, which gives the time to the
@@ -884,7 +1099,7 @@ export function spotify(life: FileLife, items: unknown[]): void {
   for (const item of items.map(dict)) {
     const artist = text(item.master_metadata_album_artist_name || item.artistName);
     const ended = text(item.ts || item.endTime || '');
-    const day = dayOf(item.ts || ended.slice(0, 10));
+    const day = dayOf(item.ts || (/^[\d-]{10} \d{2}:\d{2}$/.test(ended) ? `${ended}Z` : ended.slice(0, 10))); // Spotify writes both in London's time
     const at = instant(ended);
     const played = Number(item.ms_played || item.msPlayed || 0) || 0;
     const minutes = played / 60000;
@@ -900,10 +1115,64 @@ export function spotify(life: FileLife, items: unknown[]): void {
 
 /** Google's "My Activity" files from Takeout: videos watched on YouTube, and what was searched for. One download can have
  * the same video twice, in YouTube's own history and in My Activity: it is known by the second and the video. */
+const SEARCH_LINK = /^https?:\/\/(?:www\.|m\.)?(?:google\.[a-z.]+\/search|youtube\.com\/results)\?(?:[^#]*&)?(?:q|search_query)=([^&#]+)/;
+/** What I searched for, out of the link: Google writes "Searched for" in the language of my account, the link has only my words. */
+function searchedIn(title: string, link: string): string | null {
+  const found = SEARCH_LINK.exec(link);
+  if (!found) return null;
+  let words: string;
+  try {
+    words = squash(decodeURIComponent(found[1].replace(/\+/g, ' ')));
+  } catch {
+    return null;
+  }
+  const said = casefold(squash(title));
+  return words && said !== casefold(words) && said.includes(casefold(words)) ? words : null;
+}
+/** The words most of these titles begin with, or end with: "Vous avez regardé" in "Vous avez regardé Alps by train". '' when
+ * there are none, as in a language without spaces. */
+function wordsAround(titles: string[], end: boolean): string {
+  const rows = titles.map((title) => { const words = squash(title).split(' '); return end ? words.reverse() : words; });
+  let kept = rows;
+  let n = 0;
+  for (; n < 3; n++) {
+    const counts = new Map<string, number>();
+    for (const row of kept) if (row.length > n + 1) counts.set(row[n], (counts.get(row[n]) ?? 0) + 1);
+    const [word, count] = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0]);
+    if (count < rows.length * (n ? 0.8 : 0.6)) break;
+    kept = kept.filter((row) => row[n] === word);
+  }
+  const words = kept[0].slice(0, n);
+  return (end ? words.reverse() : words).join(' ');
+}
+const WATCH_LINK = /youtube\.com\/watch\?/;
+/** What a video was called, out of a title of a file in another language that says it was watched: most of a history says so, in the same
+ * words. Null for any other title. */
+function watchedIn(items: Json[]): (title: string) => string | null {
+  const titles = items.filter((item) => !item.details && list(item.subtitles).length && WATCH_LINK.test(text(item.titleUrl))).map((item) => text(item.title ?? ''));
+  if (titles.length < 4) return (title) => title;
+  const [first, last] = [wordsAround(titles, false), wordsAround(titles, true)];
+  return (title) => {
+    const said = squash(title);
+    if (first) return said.startsWith(`${first} `) ? said.slice(first.length + 1) : null;
+    return !last ? said : said.endsWith(` ${last}`) ? said.slice(0, -last.length - 1) : null;
+  };
+}
+
 export function youtube(life: FileLife, items: unknown[]): void {
-  if (items.some((item) => dict(item).header === 'Gemini Apps')) return geminiChats(life, items);
-  for (const item of items.map(dict)) {
-    const title = text(item.title ?? '');
+  if (items.some((item) => /gemini/i.test(text(dict(item).header ?? '')))) return geminiChats(life, items);
+  // a file in English says "Searched for" and "Watched", and any other has the same links
+  const all = items.map(dict);
+  const english = all.some((item) => /^(?:Searched for|Watched|Visited|Viewed) /.test(text(item.title ?? '')));
+  const watched = english ? null : watchedIn(all);
+  for (const item of all) {
+    let title = text(item.title ?? '');
+    if (watched) {
+      const words = searchedIn(title, text(item.titleUrl));
+      if (words) title = `Searched for ${words}`;
+      const called = words || !WATCH_LINK.test(text(item.titleUrl)) ? null : watched(title);
+      if (called) title = `Watched ${called}`;
+    }
     const day = dayOf(item.time);
     const second = instant(item.time) ?? text(item.time);
     if (title.startsWith('Searched for ') && !item.details) {
@@ -928,11 +1197,29 @@ export function youtube(life: FileLife, items: unknown[]): void {
     bump(inner(into.watched, day.slice(0, 7)), 'name' in first ? text(first.name) : 'YouTube');
     bump(into.read, what);
     into.hold(what, day);
+    const called = squash(title.slice('Watched '.length));
+    if (called && !/^https?:/.test(called)) add(into.videos, day.slice(0, 7), called.slice(0, 120));
   }
 }
 
 /** Both of Netflix's files: the list on its website (a day for each title), and the copy I can ask for (the time, and whose
  * profile it was). What is in both counts once, a day apart at most. */
+const SLASHED = /^\d{1,2}\/\d{1,2}\/\d{2,4}$/;
+
+/** Whether a list of dates with slashes says the day first ("25/12/2023"), as in most of the world: a number over 12 tells,
+ * and when none does, the newest-first order of the list does. Month first when nothing tells (selfkeeper.py: day_first). */
+function dayFirst(dates: string[]): boolean {
+  const parts = dates.map((date) => date.split('/').map(Number));
+  const over = [0, 1].map((at) => parts.filter((one) => one[at] > 12).length);
+  if (over[0] !== over[1]) return over[0] > over[1];
+  const stepsBack = (month: number, date: number) => {
+    const days = parts.map((one) => (one[2] * 100 + one[month]) * 100 + one[date]);
+    const [up, down] = [1, -1].map((way) => days.filter((day, i) => i > 0 && (day - days[i - 1]) * way > 0).length);
+    return Math.min(up, down);
+  };
+  return stepsBack(1, 0) < stepsBack(0, 1);
+}
+
 export function netflix(life: FileLife, content: string): void {
   const what = 'Netflix titles watched';
   const put = (full: string, day: string) => {
@@ -942,21 +1229,27 @@ export function netflix(life: FileLife, content: string): void {
     into.hold(what, day);
   };
   const days = copiesOf(life).nearDays('netflix', put);
-  for (const row of csvRecords(content)) {
+  const table = csvRecords(content);
+  const first = dayFirst(table.map((row) => (row.Date || '').trim()).filter((date) => SLASHED.test(date)));
+  for (const row of table) {
     const full = (row.Title || '').trim().replace(/\s*\(Episode \d+\)$/, '');
     const started = (row['Start Time'] || '').trim();
     const stamp = started || (row.Date || '').trim();
     let day: string | null = null;
     let parts: string[];
     if (/^\d{4}-\d{2}-\d{2}/.test(stamp)) day = stamp.slice(0, 10);
-    else if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(stamp)) {
-      parts = stamp.split('/'); // the website's file: month/day/year
+    else if (/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(stamp)) {
+      parts = stamp.split('/'); // year/month/day, as in Japan
+      day = `${parts[0]}-${pad(Number(parts[1]))}-${pad(Number(parts[2]))}`;
+    } else if (SLASHED.test(stamp)) {
+      parts = stamp.split('/'); // the website's file: month/day/year in the US, day/month/year in most countries
+      if (first) parts = [parts[1], parts[0], parts[2]];
       day = `${parts[2].length === 2 ? `20${parts[2]}` : parts[2]}-${pad(Number(parts[0]))}-${pad(Number(parts[1]))}`;
-    } else if (/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(stamp)) {
-      parts = stamp.split('.'); // day.month.year in many countries
+    } else if (/^\d{1,2}([.-])\d{1,2}\1\d{2,4}$/.test(stamp)) {
+      parts = stamp.split(/[.-]/); // day.month.year or day-month-year in many countries
       day = `${parts[2].length === 2 ? `20${parts[2]}` : parts[2]}-${pad(Number(parts[1]))}-${pad(Number(parts[0]))}`;
     }
-    if (!full.split(':')[0].trim() || !day) continue;
+    if (!full.split(':')[0].trim() || !day || !trueDay(day)) continue;
     life.gives(what, day);
     if (!started) {
       if (copiesOf(life).fresh('netflix days', `${day} ${full}`)) days.rows.push([full, day]);
@@ -991,8 +1284,8 @@ export function goodreads(life: FileLife, content: string): void {
   if (life.leave?.kinds.has('books read')) return; // StoryGraph may have the same books: this one doesn't stand in its way
   for (const row of csvRecords(content)) {
     const stamp = (row['Date Read'] || '').trim().replace(/\//g, '-');
-    if (/^\d{4}-\d{2}-\d{2}/.test(stamp) && row.Title) {
-      const day = stamp.slice(0, 10);
+    const day = /^\d{4}-\d{2}-\d{2}/.test(stamp) ? trueDay(stamp.slice(0, 10)) : null;
+    if (day && row.Title) {
       life.gives('books read', day);
       const known = !copiesOf(life).fresh('books', `${day} ${casefold((row['Book Id'] || row.Title).trim())}`);
       if (!copiesOf(life).fresh('titles', `${day} ${casefold(row.Title.trim())}`) || known) continue; // StoryGraph may have it too
@@ -1084,18 +1377,19 @@ export function linkedinPositions(life: FileLife, content: string): void {
   });
 }
 
+/** How long a note is kept, in characters (selfkeeper.py: KEEP_LONG). */
+const KEEP_LONG = 2000;
+/** The lines of a note as one, a comma where a line ended without a mark (selfkeeper.py: in_one_line). */
+export const inOneLine = (lines: string[]): string => lines.map(squash).filter(Boolean).reduce((all, line) => (all ? `${all}${/[.,;:!?…]$/u.test(all) ? ' ' : ', '}${line}` : line), '');
 export function keepNote(life: FileLife, data: Json): void {
   if (data.isTrashed) return;
   const ms = Math.floor(Number(data.createdTimestampUsec ?? 0) / 1000);
   if (Number.isNaN(ms)) throw new Error('not a Keep note');
   const day = dayOf(ms || null);
-  let note = text(data.title || '').trim() || squash(text(data.textContent || '')).slice(0, 120);
-  if (!note && list(data.listContent).length) {
-    note = list(data.listContent)
-      .slice(0, 5)
-      .map((item) => text(dict(item).text ?? ''))
-      .join(', ');
-  }
+  // the whole note: the recipe, the size and the dose are in its body, and not in its title
+  const title = squash(text(data.title || ''));
+  const body = inOneLine(list(data.listContent).length ? list(data.listContent).map((item) => text(dict(item).text ?? '')) : text(data.textContent || '').split('\n'));
+  const note = [...(title && body ? `${title}${/[.!?:]$/u.test(title) ? '' : ':'} ${body}` : title || body)].slice(0, KEEP_LONG).join('').trim();
   if (!day || !note) return;
   life.gives('Keep notes', day);
   copiesOf(life).things('kept', [[text(data.createdTimestampUsec), [day, note], note, Number(data.userEditedTimestampUsec) || 0]], written(life, 'kept', 'Keep notes'));
@@ -1109,23 +1403,53 @@ export function handleKey(handle: string): string | null {
   return digits.length >= 7 ? digits.slice(-9) : null;
 }
 
-/** Android text messages saved by the "SMS Backup & Restore" app. Numbers never reach the page. */
+/** Android text messages saved by the "SMS Backup & Restore" app. Numbers never reach the page. A text with a picture, a long one and one to
+ * several people stand in it as "mms", their words in parts. */
 export function textMessages(life: FileLife, content: string): void {
   const what = 'text messages';
-  const chats = new Map<string, { name: string; rows: Line[] }>(); // the other side's number → their name and messages
+  type Texts = { name: string; rows: Line[]; called?: Map<string, string> };
+  const chats = new Map<string, Texts>(); // the other side's number → their name and messages
+  const nameOf = (name: string | undefined) => (name && name !== '(Unknown)' ? name : '');
+  const known = new Map<string, string>(); // a number → who it is, for texts among several
+  // 1 came to me and 2 went out; 4 to 6 are mine too, on their way or not gone through; 3 I never sent
+  const byMe = (kind: string | undefined) => Number(kind) >= 2;
+  const draft = (kind: string | undefined) => { if (kind === '3') bump(life.unsaid, DRAFTS); return kind === '3'; };
+  const chatOf = (address: string, name: string) => {
+    const number = handleKey(address) || address || name;
+    if (name) known.set(number, name);
+    const chat = within(chats, number, (): Texts => ({ name, rows: [] }));
+    chat.name ||= name;
+    return chat;
+  };
   for (const sms of xmlElements(content, 'sms')) {
     const day = dayOf(sms.date);
-    if (!day) continue;
-    const known = sms.contact_name && sms.contact_name !== '(Unknown)' ? sms.contact_name : '';
-    const chat = within(chats, handleKey(sms.address || '') || sms.address || known, () => ({ name: known, rows: [] }));
-    chat.name ||= known;
-    chat.rows.push([clock(sms.date), day, sms.type === '2' ? ME : THEM, chatText(sms.body || ''), null]);
+    if (!day || draft(sms.type)) continue;
+    chatOf(sms.address || '', nameOf(sms.contact_name)).rows.push([clock(sms.date), day, byMe(sms.type) ? ME : THEM, asRead(sms.body || ''), null, minuteOf(sms.date)]);
+    life.gives(what, day);
+  }
+  for (const [, head, inside] of content.matchAll(/<mms\s([^>]*[^/>])>([\s\S]*?)<\/mms>/g)) {
+    const [mms] = xmlElements(`<mms ${head}>`, 'mms');
+    const day = dayOf(mms.date);
+    if (!day || draft(mms.msg_box)) continue;
+    const words = [...xmlElements(inside, 'part')].filter((part) => part.ct === 'text/plain').map((part) => part.text ?? '').join(' ');
+    const all = (mms.address || '').split('~');
+    const mine = byMe(mms.msg_box);
+    let chat: Texts;
+    let by = mine ? ME : THEM;
+    if (all.length < 2) chat = chatOf(all[0], nameOf(mms.contact_name));
+    else {
+      const from = [...xmlElements(inside, 'addr')].find((addr) => addr.type === '137')?.address ?? '';
+      if (!mine) by = handleKey(from) || from;
+      // a "+" between the numbers: after a space the last one would pass for the chat's own (chatNumber), and that is somebody else's chat
+      chat = within(chats, `group ${all.map((one) => handleKey(one) || one).sort().join('+')}`, (): Texts => ({ name: nameOf(mms.contact_name), rows: [], called: known }));
+    }
+    chat.rows.push([clock(mms.date), day, by, asRead(words), null, minuteOf(mms.date)]);
     life.gives(what, day);
   }
   const store = copiesOf(life).chats(what, (chat) => toldChat(life, what, chat, true), 1);
-  for (const [key, { name, rows }] of chats) {
+  for (const [key, { name, rows, called }] of [...chats].sort((a, b) => Number(!!a[1].called) - Number(!!b[1].called))) {
     rows.sort((a, b) => (a[0] as number) - (b[0] as number));
-    store.add(key, name, rows, { kind: 'one', look: false }).unnamed = 'an unknown number';
+    store.add(key, name, rows, { kind: called ? 'group' : 'one', look: false, called }).unnamed = called ? 'people without a name' : 'an unknown number';
   }
 }
 
@@ -1228,12 +1552,15 @@ const PAUSE = 1800; // seconds without a question to Gemini: the next one begins
  * each other where the file names no chat, are one, called by its first question. */
 export function geminiChats(life: FileLife, items: unknown[]): void {
   const what = 'chats with Gemini';
+  // "Prompted" is said in the language of my account: the words most of the titles begin with
+  const titles = items.map(dict).filter((item) => /gemini/i.test(text(item.header ?? ''))).map((item) => text(item.title ?? ''));
+  const lead = titles.some((title) => title.startsWith('Prompted ')) || titles.length < 4 ? 'Prompted' : wordsAround(titles, false);
   const asked: [at: number, day: string, words: string, chat: string][] = [];
   for (const item of items.map(dict)) {
     const [day, at, title] = [dayOf(item.time), instant(item.time), text(item.title ?? '')];
-    if (!day || at === null || item.header !== 'Gemini Apps' || !title.startsWith('Prompted ')) continue;
+    if (!day || at === null || !/gemini/i.test(text(item.header ?? '')) || !lead || !squash(title).startsWith(`${lead} `)) continue;
     const links = [item.titleUrl, ...list(item.details).map((one) => dict(one).url)].map((url) => /gemini\.google\.com\/(?:u\/\d+\/)?app\/([\w-]+)/.exec(text(url))?.[1]);
-    asked.push([at, day, squash(title.slice('Prompted '.length)), links.find(Boolean) ?? '']);
+    asked.push([at, day, squash(title).slice(lead.length + 1), links.find(Boolean) ?? '']);
     life.gives(what, day);
   }
   asked.sort((a, b) => a[0] - b[0]);
@@ -1253,20 +1580,32 @@ export function geminiChats(life: FileLife, items: unknown[]): void {
 /** A day and its time zone, as an app writes them: "2024-06-15T03:20:00Z" and "America/Los_Angeles" are June 14. Without
  * the zone, or on a phone that doesn't know it, the phone's own clock says which day it was. */
 function dayThere(value: unknown, zone: string): string | null {
+  return instant(value) === null ? dayOf(value) : (clockThere(value, zone)?.[0] ?? null);
+}
+
+/** The same with the hour, "19:30". Null when the value has no time of its own. */
+function clockThere(value: unknown, zone: string): [day: string, time: string] | null {
   const at = instant(value);
-  if (at === null) return dayOf(value);
-  const date = new Date(at * 1000);
+  const date = new Date((at ?? NaN) * 1000);
   if (Number.isNaN(date.getTime())) return null;
-  for (const timeZone of zone ? [zone, undefined] : [undefined]) {
-    try {
-      const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
-      const part = (type: string) => parts.find((one) => one.type === type)!.value;
-      return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
-    } catch {
-      // not a zone this phone knows
-    }
+  const parts = zoneClock(zone).formatToParts(date);
+  const part = (type: string) => parts.find((one) => one.type === type)!.value;
+  return [`${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`, `${pad(Number(part('hour')) % 24)}:${part('minute')}`]; // some phones call midnight 24
+}
+
+const zoneClocks = new Map<string, Intl.DateTimeFormat>(); // a calendar asks for the same zone thousands of times
+/** The clock of a zone, or this phone's own for one it doesn't know. */
+function zoneClock(zone: string): Intl.DateTimeFormat {
+  let clock_ = zoneClocks.get(zone);
+  if (clock_) return clock_;
+  const make = (timeZone?: string) => new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+  try {
+    clock_ = make(zone || undefined);
+  } catch {
+    clock_ = make(); // not a zone this phone knows
   }
-  return dayOf(at);
+  zoneClocks.set(zone, clock_);
+  return clock_;
 }
 
 /** What I wrote, out of Markdown: without its marks, pictures and empty lines. */
@@ -1351,7 +1690,7 @@ export function snapchat(life: FileLife, histories: [string, Json][], friends: J
         if (!day || !other || kind.startsWith('STATUS')) continue;
         const mine = now ? message.IsSender === true : key.startsWith('Sent');
         const chat = within(chats, other, () => ({ title: squash(text(message['Conversation Title'] ?? '')), rows: [] }));
-        chat.rows.push([clock(stamp), day, mine ? ME : text(message.From || other), kind === 'TEXT' ? chatText(now ? text(message.Content ?? message.Text ?? '') : unescapeHtml(text(message.Text ?? message.Content ?? ''))) : '', null]);
+        chat.rows.push([clock(stamp), day, mine ? ME : text(message.From || other), kind === 'TEXT' ? asRead(now ? text(message.Content ?? message.Text ?? '') : unescapeHtml(text(message.Text ?? message.Content ?? ''))) : '', null, minuteOf(stamp)]);
         life.gives(what, day);
       }
     }
@@ -1407,7 +1746,7 @@ export function signal(life: FileLife, content: string): void {
       const [into, day, mine] = [chats.get(text(item.chatId)), dayOf(item.dateSent), 'outgoing' in item];
       if (!into || !day || (!mine && !('incoming' in item)) || !SIGNAL_SAID.some((kind) => kind in item)) continue;
       const said = dict(dict(item.standardMessage).text).body ?? dict(dict(dict(item.directStoryReplyMessage).textReply).text).body;
-      into.rows.push([clock(item.dateSent), day, mine ? ME : people.get(text(item.authorId))?.name || 'deleted account', chatText(text(said ?? '').replace(/\ufffc/g, '')), null]); // the sign stands for a name
+      into.rows.push([clock(item.dateSent), day, mine ? ME : people.get(text(item.authorId))?.name || 'deleted account', asRead(text(said ?? '').replace(/\ufffc/g, '')), null, minuteOf(item.dateSent)]); // the sign stands for a name
       life.gives(what, day);
     }
   }
@@ -1459,7 +1798,7 @@ export function tiktok(life: FileLife, data: Json): void {
       const day = dayOf(message.date);
       if (!day) continue;
       const mine = me ? casefold(message.from) === me : other !== null && casefold(message.from) !== casefold(other);
-      rows.push([clock(message.date), day, mine ? ME : (other ?? message.from), chatText((message.content ?? '').replace(TIKTOK_LINK, '')), null]);
+      rows.push([clock(message.date), day, mine ? ME : (other ?? message.from), asRead((message.content ?? '').replace(TIKTOK_LINK, '')), null, minuteOf(message.date)]);
       life.gives(chats, day);
     }
     rows.sort((a, b) => (a[0] as number) - (b[0] as number));
@@ -1733,7 +2072,7 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
     try {
       if (PHOTO_TYPES.has(suffix)) {
         bump(life.skipped, 'photos in downloads (Selfkeeper reads the photos on your phone)');
-      } else if (suffix === '.txt' && (lower.includes('whatsapp') || lower === '_chat.txt' || lower.endsWith('/_chat.txt'))) {
+      } else if (suffix === '.txt' && (lower.includes('whatsapp') || base === '_chat.txt')) {
         whatsappFiles.push([name, decode(await read(), true)]);
       } else if (base === 'my_events.csv') {
         myEvents(life, decode(await read()));
@@ -1807,8 +2146,17 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
   if (goesOn(life).size) life.skipped.set(SECOND_FILE, goesOn(life).size);
   datedAfterAll(life);
   if (life.replies.length) life.read.set('replies I wrote', life.replies.length);
+  const older = Math.max(0, life.replies.length - REPLIES_KEPT) + Math.max(0, life.said.length - SAID_KEPT);
+  if (older) life.unsaid.set(OLDER, older);
   life.replies = latestReplies(life.replies);
   life.said = latestReplies(life.said, SAID_KEPT);
+  let videos = 0;
+  for (const month of [...life.videos.keys()].sort().reverse()) {
+    const called = [...new Set(life.videos.get(month))];
+    videos += called.length;
+    if (videos > VIDEOS_KEPT) life.videos.delete(month);
+    else life.videos.set(month, called);
+  }
   return null;
 }
 
@@ -1816,12 +2164,13 @@ async function readAll(files: ExportFile[], life: FileLife, towns: Towns, fromCo
  * is let go at once instead of filling the phone's memory. Facebook has the encrypted Messenger chats in a second file,
  * messages.zip, with other names for the same things: the people by their names alone, and the chat's name with a number
  * after it that says nothing outside that file. */
+const SENT_KINDS = ['share', 'photos', 'videos', 'audio_files', 'files', 'gifs', 'sticker'];
 function slim(data: Json): Json {
   const encrypted = 'threadName' in data;
   const messages = list(data.messages)
     .filter(isDict)
     .filter((m) => !m.isUnsent)
-    .map((m) => ({ sender_name: m.sender_name ?? m.senderName, timestamp_ms: m.timestamp_ms ?? m.timestamp, content: m.content ?? m.text }));
+    .map((m) => ({ sender_name: m.sender_name ?? m.senderName, timestamp_ms: m.timestamp_ms ?? m.timestamp, content: m.content ?? m.text, ...(SENT_KINDS.some((kind) => kind in m) ? { sent: true } : {}) }));
   const participants = list(data.participants).map((one) => (typeof one === 'string' ? { name: one } : one));
   return { participants, title: encrypted ? text(data.threadName).replace(/_\d+$/, '') : data.title, encrypted, messages };
 }
@@ -1855,11 +2204,16 @@ export function messengerEnd({ held, encrypted }: Pick<FileLife, 'held' | 'encry
   return encrypted && daysApart(encrypted, end) <= STILL ? end : encrypted > last ? encrypted : last;
 }
 
+/** Instagram's lists of what else I put up: reels and long videos. The posts I took off my page stay out, as I wanted it. */
+const INSTAGRAM_POSTS = ['ig_reels_media', 'ig_igtv_media'];
+
 /** Hands what a .json holds to the reader that knows it. False when none does. */
 function readJson(life: FileLife, name: string, data: unknown, threads: [string, Json][], towns: Towns): boolean {
   const first = Array.isArray(data) && data.length && isDict(data[0]) ? (data[0] as Json) : {};
   if (isDict(data) && ('photoTakenTime' in data || 'geoData' in data)) return true; // a photo's own .json
+  const more = isDict(data) ? INSTAGRAM_POSTS.map((key) => data[key]).find(Array.isArray) : undefined;
   if (isDict(data) && Array.isArray(data.ig_stories)) instagramStories(life, data.ig_stories);
+  else if (more) instagramPosts(life, more);
   else if (isDict(data) && Array.isArray(data.comments_reels_comments)) instagramComments(life, data.comments_reels_comments);
   else if (isDict(data) && Array.isArray(data.comments_v2)) facebookComments(life, data.comments_v2);
   else if (isDict(data) && Array.isArray(dict(data.operationalData).cycles)) flo(life, data);
@@ -1894,7 +2248,7 @@ function truthy(value: unknown): boolean {
 /** Whether a reader took a file by its name or its columns and found nothing at all in it: a broker's "positions.csv" is no LinkedIn, and a
  * mood diary with "5/3/2024" isn't Daylio's. Such a file is asked about like any other nobody knows (anyfile.ts). `life`: that file alone. */
 export function saysNothing(life: FileLife): boolean {
-  const all = (one: FileLife) => JSON.stringify({ ...(lifeToJson(one) as object), me: null, skipped: null, read: null }); // it may count a chat it found no message in
+  const all = (one: FileLife) => JSON.stringify({ ...(lifeToJson(one) as object), me: null, skipped: null, unsaid: null, read: null }); // it may count a chat it found no message in
   return all(life) === all(new FileLife());
 }
 
@@ -1912,6 +2266,7 @@ export function lifeToJson(life: FileLife): unknown {
     work: pairs(life.work),
     music: nested(life.music),
     watched: nested(life.watched),
+    ...(life.videos.size ? { videos: pairs(life.videos) } : {}),
     books: pairs(life.books),
     undated_books: life.undatedBooks,
     undated_shows: pairs(life.undatedShows),
@@ -1932,8 +2287,10 @@ export function lifeToJson(life: FileLife): unknown {
     replies: life.replies,
     ...(life.said.length ? { said: life.said } : {}),
     their_days: true, // a reply names the day they wrote when it wasn't my answer's; files made before didn't
+    ...timesToJson(life),
     read: pairs(life.read),
     skipped: pairs(life.skipped),
+    ...(life.unsaid.size ? { unsaid: pairs(life.unsaid) } : {}),
     located: nested(life.located),
     ...(life.spots.size ? { spots: nested(life.spots) } : {}),
     told_homes: life.toldHomes,
@@ -1945,6 +2302,7 @@ export function lifeToJson(life: FileLife): unknown {
     computer: life.computer,
     singly: [...life.singly],
     ...(life.renamed.size ? { renamed: [...life.renamed] } : {}),
+    ...(life.numbers.size ? { chats: [...life.numbers].map(([key, person]) => [key.slice(0, key.lastIndexOf(' ')), key.slice(key.lastIndexOf(' ') + 1), person]) } : {}),
     ...(life.encrypted ? { encrypted: life.encrypted } : {}),
   };
 }
@@ -1965,6 +2323,7 @@ export function lifeFromJson(json: unknown): FileLife {
   life.work = maps('work');
   life.music = counters('music');
   life.watched = counters('watched');
+  life.videos = maps('videos');
   life.books = maps('books');
   life.undatedBooks = (data.undated_books ?? []) as [string, string][];
   life.undatedShows = maps('undated_shows');
@@ -1986,8 +2345,10 @@ export function lifeFromJson(json: unknown): FileLife {
   const told = (json as Json).their_days === true;
   life.replies = ((data.replies ?? []) as Reply[]).map((reply) => (told || reply.length > 4 ? [...reply] : [...reply, null]) as Reply);
   life.said = ((data.said ?? []) as Said[]).map((line) => [...line] as Said);
+  timesFromJson(json as Json, life);
   life.read = maps('read');
   life.skipped = maps('skipped');
+  life.unsaid = maps('unsaid');
   life.located = counters('located');
   life.spots = counters('spots');
   life.toldHomes = (data.told_homes ?? []) as [string, string, string][];
@@ -2083,7 +2444,7 @@ function largest(computer: FileLife, beside: FileLife): void {
       const key = exchange(reply);
       if (reply[4] !== null || !days.has(key)) return reply;
       const wrote = days.get(key);
-      return (wrote === undefined ? reply.slice(0, 4) : [...reply.slice(0, 4), wrote]) as Reply;
+      return asTimed(reply, (wrote === undefined ? reply.slice(0, 4) : [...reply.slice(0, 4), wrote]) as Reply);
     });
   }
   const answered = new Set(computer.replies.map(([day, person]) => `${day} ${person}`));
@@ -2104,8 +2465,14 @@ function largest(computer: FileLife, beside: FileLife): void {
       had.people.set(person, was ? [last > was[0] ? last : was[0], Math.max(n, was[1])] : [last, n]);
     }
   }
+  videosToo(computer, beside);
   for (const [title, author] of beside.undatedBooks) undatedBook(computer, title, author);
   for (const [number, person] of beside.numbers) if (!computer.numbers.has(number)) computer.numbers.set(number, person);
+}
+
+/** What the videos were called in both, each once a month. */
+function videosToo(life: FileLife, other: FileLife): void {
+  for (const [month, called] of other.videos) life.videos.set(month, [...new Set([...(life.videos.get(month) ?? []), ...called])]);
 }
 
 /** A snapshot is what Selfkeeper on a computer read (selfkeeper.py --snapshot, or Claudia), as one file. What the phone's
@@ -2114,6 +2481,10 @@ function largest(computer: FileLife, beside: FileLife): void {
  * without photos on this phone. My replies come with it, for my twin. */
 function addSnapshot(life: FileLife, other: FileLife): void {
   for (const name of other.me) life.me.add(name);
+  // who a chat is with by the service's own number, and the other names it had: what I wrote about somebody goes along when the next file
+  // calls them something else (same.ts: carryOver)
+  for (const [number, person] of other.numbers) if (!life.numbers.has(number)) life.numbers.set(number, person);
+  for (const [was, name] of other.renamed) if (!life.renamed.has(was)) life.renamed.set(was, name);
   if (other.encrypted > life.encrypted) life.encrypted = other.encrypted;
   for (const key of COUNTED) {
     for (const [outer, counter] of other[key]) {
@@ -2134,9 +2505,11 @@ function addSnapshot(life: FileLife, other: FileLife): void {
       for (const [day, n] of days) into.set(day, Math.max(n, into.get(day) ?? 0));
     }
   }
+  videosToo(life, other);
   for (const reply of other.replies) life.replies.push(reply);
   for (const line of other.said) life.said.push(line);
   for (const [why, n] of other.skipped) bump(life.skipped, why, n);
+  for (const [why, n] of other.unsaid) bump(life.unsaid, why, n);
   for (const key of LISTS) {
     for (const [month, items] of other[key] as Map<string, unknown[]>) for (const item of items) add(life[key] as Map<string, unknown[]>, month, item);
   }

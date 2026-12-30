@@ -10,8 +10,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { monthTitle, noteDate, SHORT } from '../core/dates.ts';
-import { findNote, noteKey } from '../core/life.ts';
+import { findNote, noteKey, type Person } from '../core/life.ts';
 import { birthdayProblem, birthdayYear, changedDate, dateProblem, draftKey, hasWords, NEEDS_ANSWER, noteWords, onlyAsks, savedWhere, startDate, withDraft, withoutDraft, type NoteDraft, type NoteDrafts } from '../core/note.ts';
+import { meantBy, wroteTheyDied } from '../core/over.ts';
+import { deathIn } from '../core/whose.ts';
+import { asksGone, isGone } from '../core/people.ts';
 import { savedByMe } from '../core/planned.ts';
 import { canBefore, dropReminder, remindId, reminderOf, setReminder } from '../core/remind.ts';
 import { SAMPLE_PERSON } from '../core/sample.ts';
@@ -24,6 +27,7 @@ import { Button, Icon, MadeUp, Screen, T } from '../ui/kit';
 import { newId, useLife } from '../ui/LifeContext';
 import { Choice, Choices } from '../ui/me/parts';
 import { hourNow, NOTHING_CHOSEN, RemindChoice, type Chosen } from '../ui/me/remind';
+import { AskGone } from '../ui/people/parts';
 import { Problem } from '../ui/story/when';
 import { useColors } from '../ui/theme';
 
@@ -142,13 +146,19 @@ export default function NoteEditor() {
   // a memory from years ago is a memory
   const says = `${title}\n${text}`;
   const heavy = useNeedsHelp(says) && (noteDate(year, month, day) ?? '') >= today.slice(0, (noteDate(year, month, day) ?? '').length <= 4 ? 4 : 7);
+  // "Dad died" names nobody, and one of my people is my dad: the screen stays and asks whether it was him, as his page does. In the
+  // first days the ways to reach a person stand here instead, and only his page asks
+  const written = noteDate(year, month, day);
+  const found = saved && !heavy && !had && written && deathIn(says) ? meantBy(life?.people ?? [], said, written) : null;
+  const [meant, setMeant] = useState<Person | null>(null);
+  if (found && !meant && asksGone(said, found.name, today)) setMeant(found);
   useEffect(() => {
     if (!saved) return;
-    if (heavy) return AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
     AccessibilityInfo.announceForAccessibility(`Saved. My note is in ${saved}.`);
+    if (heavy || meant) return;
     const later = setTimeout(close, SAVED_FOR);
     return () => clearTimeout(later);
-  }, [saved, heavy]);
+  }, [saved, heavy, meant]);
 
   const field = [styles.field, { backgroundColor: c.field, borderWidth: 1, borderColor: c.soft, color: c.ink }];
 
@@ -221,6 +231,7 @@ export default function NoteEditor() {
         <Done words="Saved" />
         <T soft>{say.saved(saved)}</T>
         {heavy ? <HelpAfter words={says} /> : null}
+        {meant ? isGone(said, meant.name) ? <T>{`${meant.name} is with the people I remember.`}</T> : <AskGone person={meant} wrote={wroteTheyDied(said, meant.name)} /> : null}
         <Button title="Done" kind="plain" onPress={close} />
       </Screen>
     );

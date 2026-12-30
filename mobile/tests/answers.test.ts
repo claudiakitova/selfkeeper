@@ -295,7 +295,7 @@ test('what seven testers asked on Dec 13, 2026 and got the wrong top result for,
     ['когда день рождения Лео', 'У Leo Hart день рождения 5 апреля, это из моих чатов.'],
   ] as const) assert.equal(summary(wished, question, TODAY)?.text, text, question);
   const once = [...mine, { day: '2025-04-05', kind: 'chat', text: 'Me to Leo Hart: “happy bday!! 🎂”' }];
-  assert.equal(summary(once, 'когда день рождения Лео', TODAY)?.text, 'Может быть, 5 апреля: в этот день в 2025 году в чате с Leo Hart есть моё поздравление.');
+  assert.equal(summary(once, 'когда день рождения Лео', TODAY)?.text, 'Может быть, 5 апреля: в этот день в 2025 году в чате «Leo Hart» есть моё поздравление.');
   assert.equal(said('what did i do for my bday'), null);
   // checker, round 4: someone with no birthday in my data gets a plain answer with nothing under it, never another's date
   for (const [question, text] of [["when is grandma's birthday", "Grandma's birthday isn't in my data."], ["when is dad's birthday", "Dad's birthday isn't in my data."],
@@ -429,7 +429,7 @@ const PAIRS: [string, string][] = [
   ['how many times did I go to lisbn', 'I went to Lisbon twice: Aug 2021 and Jul 2022.'],
   ['когда я была в лиссабне', 'Я была в Лиссабоне 2 раза: 13–21 августа 2021 и 2–7 июля 2022.'],
   ['skolko soobshenii ot dedushki', 'Мы с дедушкой написали друг другу 821 сообщение; по моим данным не видно, кто сколько написал.'],
-  ['как дела у дедушки', 'Как сейчас дела у дедушки, мои данные не знают. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
+  ['как дела у дедушки', 'Как сейчас дела у дедушки, отсюда не видно. Самое новое: наше последнее сообщение 28 августа 2025 и моя последняя заметка про дедушку от 18 июня 2023.'],
 ];
 
 test("the checker's round 4 follow-up, as on the computer", async () => {

@@ -33,7 +33,7 @@ export function reaching(given: string): Reaching | null {
   const said = plainAsked(given).replace(/['’]s (?=page|chat|profile|card)/u, "'s ");
   for (const one of ru.isCyrillic(said) ? ASKS_RU : ASKS) {
     const found = one.exec(said)?.groups;
-    if (found?.who && !(found.call === 'give' && !/ (?:a call|a ring)/u.test(said))) return { who: found.who.replace(/^(?:my|our|мо[еёйя]\p{L}*|наш\p{L}*) /u, ''), how: found.call ? 'call' : found.page ? 'page' : 'write' };
+    if (found?.who && !(found.call === 'give' && !/ (?:a call|a ring)/u.test(said))) return { who: found.who.replace(/^(?:my|our|мо[еёйя]\p{L}*|наш(?![её]?л)\p{L}*) /u, ''), how: found.call ? 'call' : found.page ? 'page' : 'write' };
   }
   return null;
 }

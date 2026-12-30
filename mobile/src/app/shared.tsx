@@ -9,7 +9,7 @@ import { itsIn } from '../core/renew.ts';
 import { isNote, noteIn, sharedFile, sharedWords } from '../core/shared.ts';
 import { clearShared, sharedText } from '../data/imports';
 import { ItsIn } from '../ui/add/again';
-import { CameIn } from '../ui/add/cards';
+import { CameIn, FunnyLine } from '../ui/add/cards';
 import { StrangeFiles } from '../ui/add/unknown';
 import { goTo } from '../ui/go';
 import { Avatar, Button, Card, IconTile, Screen, T } from '../ui/kit';
@@ -83,6 +83,7 @@ function Page({ shared }: { shared: ReturnType<typeof sharedFile> }) {
     return (
       <Screen key={adding.strange?.length ?? 0} padTop={false}>
         {said && adding.newer ? <ItsIn said={said} newer={adding.newer} problems={adding.problems} /> : <CameIn adding={adding} />}
+        <FunnyLine adding={adding} />
         <StrangeFiles adding={adding} onAnswered={setAdding} />
         <Button title={adding.came || adding.already || adding.strange?.length ? 'Go to my life' : 'Close'} kind="plain" onPress={leave} />
       </Screen>

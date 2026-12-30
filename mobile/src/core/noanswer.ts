@@ -7,7 +7,9 @@
 import { tells } from './danger.ts';
 import * as ru from './words.ts';
 
-export const CANT_ANSWER = { en: 'That isn’t something my data can answer.', ru: 'На это мои данные ответить не могут.' };
+/** For what I only told, and didn't ask. */
+export const TOLD_ME = { en: 'I can write this down.', ru: 'Это можно записать.' };
+export const CANT_ANSWER = { en: 'That isn’t something my data can answer.', ru: 'Здесь ответа на это нет.' };
 
 const plain = (text: string) => text.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 const any = (list: string[]) => new RegExp(list.join('|'), 'u');
@@ -15,7 +17,7 @@ const any = (list: string[]) => new RegExp(list.join('|'), 'u');
 /** What is looked for: photos, books, days. "The day I met Leo" is a search, "The day I lost her won't leave me" is not. */
 const THING = "(?:photos?|pictures?|pics?|videos?|messages?|texts?|chats?|conversations?|emails?|letters?|notes?|entries|books?|films?|movies?|shows?|series|songs?|music|albums?|podcasts?|trips?|travels?|flights?|hotels?|places?|cit(?:y|ies)|countr(?:y|ies)|towns?|restaurants?|cafes?|museums?|concerts?|games?|recipes?|people|person|friends?|doctors?|jobs?|addresses|address|tickets?|dates?|birthdays?|gifts?|names?|events?|part(?:y|ies)|classes|courses?|runs?|walks?|hikes?|posts?|calls?|plans?)";
 const WHEN_IT_WAS = '(?:days?|times?|years?|months?|weeks?|weekend|night|evening|morning|summer|winter|spring|fall|autumn|christmas)';
-const OF_IT = "(?:(?:the|my|our|all|any|every|some|a|an|that|those|these|last|first|best|worst|favou?rite|old|oldest|new|newest|latest|recent|other|only|same|[a-z]+'s|\\d+|ski|road|work|family) )*";
+const OF_IT = "(?:(?:the|my|our|all|any|every|some|a|an|that|those|these|last|first|best|worst|favou?rite|old|oldest|new|newest|latest|recent|other|only|same|most [a-z]+(?:ed|en|ght|n)|top|[a-z]+'s|\\d+|ski|road|work|family) )*";
 /** A word that makes a sentence of it: "Friends I had are gone". */
 const SAYS = /(?<!\p{L})(?:is|are|isn't|aren't|feels?|hurts?|makes?|made me|reminds?|gone|haunts?|kills?|breaks?|broke|won't|doesn't|don't|can't|never|without)(?!\p{L})|(?<=^(?:the |my )?doctors? )(?:said|says?|found|told)/u;
 const SEARCH = any([
@@ -29,7 +31,7 @@ const SEARCH = any([
 const NOUN_FIRST = any([`^${OF_IT}(?:\\S+ )?${THING}(?!\\p{L})`, `^${OF_IT}${WHEN_IT_WAS} (?:when |that )?(?:i|we) (?:first |last )?(?:met|moved|went|saw|visited|started|got|bought|flew|wrote|called|came|had|were|was|took|graduated|joined|spent)(?!\\p{L})`]);
 
 const THING_RU = '(?:фот\\p{L}+|снимк\\p{L}+|видео|сообщени\\p{L}+|переписк\\p{L}+|чат\\p{L}*|пис(?:ьм\\p{L}+|ем)|заметк\\p{L}+|запис\\p{L}+|поездк\\p{L}+|путешестви\\p{L}+|книг\\p{L}*|фильм\\p{L}*|сериал\\p{L}*|пес(?:ен|н\\p{L}+)|музык\\p{L}+|концерт\\p{L}*|мест(?:о|а|у)?|город\\p{L}*|стран\\p{L}*|люди|люде\\p{L}*|друзья|друзей|врач\\p{L}*|отел\\p{L}+|ресторан\\p{L}*|кафе|адрес\\p{L}*|билет\\p{L}*|план\\p{L}*|праздник\\p{L}*|рецепт\\p{L}*|встреч\\p{L}*|свадьб\\p{L}+|подар\\p{L}+|погод\\p{L}+|день рождения|дни рождения)';
-const OF_IT_RU = '(?:(?:мо\\p{L}+|наш\\p{L}*|все|вс[юе]|та|тот|те|ту|эт\\p{L}+|сам\\p{L}+|последн\\p{L}+|перв\\p{L}+|стар\\p{L}+|нов\\p{L}+|любим\\p{L}+|лучш\\p{L}+|худш\\p{L}+|прошл\\p{L}+) )*';
+const OF_IT_RU = '(?:(?:мо\\p{L}+|наш(?![её]?л)\\p{L}*|все|вс[юе]|та|тот|те|ту|эт\\p{L}+|сам\\p{L}+|последн\\p{L}+|перв\\p{L}+|стар\\p{L}+|нов\\p{L}+|любим\\p{L}+|лучш\\p{L}+|худш\\p{L}+|прошл\\p{L}+) )*';
 const SAYS_RU = /(?<!\p{L})(?:больно|тяжело|плачу|реву|не могу|невыносимо|страшно|пуст\p{L}*|убива\p{L}+|ранит|ранят|режет|разбил\p{L}*|напомина\p{L}+|перечитываю|пересматриваю|без него|без нее|без них|нет сил|никому|никто|не нужн\p{L}+)(?!\p{L})|^врачи? (?:сказал|наш|говор)/u;
 const SEARCH_RU = any([
   '^(?:(?:а|и|ну|пожалуйста|можешь) )*(?:покажи|найди|открой|прочитай|прочти|почитай|напомни|расскажи|скажи|поищи|посчитай|дай|перечисли|предскажи|угадай|опиши|сравни|объясни|напиши|выбери|удиви|переведи|назови)(?!\\p{L})',
@@ -60,6 +62,8 @@ const ASKED = '(?:year|month|day|week|date|time|age|city|town|country|place|job|
  * ("since when do I know Leo", «в каких городах я была», «работаю в Lumen с какого года»), a sentence left open for its answer ("we
  * moved in together when", "my cat is called"), or a month or a year, which only my data has. */
 const ASKS = any([
+  // "I was in Portugal twice, which year was the second one", "turning points in my life"
+  `(?<!\\p{L})(?:which|what) ${ASKED} (?:was|were|is|did|have)(?!\\p{L})`, '^(?!(?:i|we|he|she|it|they|there|this|that|everything|nothing)(?!\\p{L}))(?:\\p{L}+ )?\\p{L}+s (?:in|of) my life$',
   '^(?:in|on|at|since|from|until|till|by|for|to|with|about|of|during|after|before) (?:what|which|when|whom|who|where|how (?:many|much|long))(?!\\p{L})', `(?<!\\p{L})(?:in|on|at|since|from|until|till|by|during) (?:what|which) ${ASKED}(?!\\p{L})`,
   '(?<!\\p{L})(?:when|since|since when|called|named|which year|what year)$', "(?:name|birthday|favou?rite \\S+|number|address|job|age)(?:'s)? (?:is|was)(?: on| in| at)?$", '^(?:\\S+ and )?(?:i|we)(?: \\S+){1,3} (?:in|on|at|from)$',
   '^(?:the |my |all )*(?:stories|things|words|jokes|songs|recipes|names|people|friends) (?:that )?(?:i|we) (?:tell|told|learn(?:ed|t)|like|love|do|did|wrote|made|cook|sing|use|know|see|saw|met)(?: (?:most|often|the most|a lot))?$',
@@ -78,10 +82,14 @@ const OF_A_TIME = new RegExp(`(?<!\\p{L})(?:${TIME})`, 'u');
 const ASKS_NOTHING = /(?<!\p{L})(?:не знаю|не понимаю|все равно|неважно|don't know|dont know|no idea)(?!\p{L})/u;
 const asksForSomething = (said: string, russian: boolean): boolean => (russian ? ASKS_RU : ASKS).test(said) && !ASKS_NOTHING.test(said);
 
+/** A question about what was, somewhere in the sentence: "last year what did I do", "I miss Lisbon when was I last there", «кода я была в
+ * Кракове». "My mom died what do I do" and "I don't know what I did" ask for no such thing. */
+const ASKS_INSIDE = /(?<!\p{L})(?:(?:what|when|where|who|whom|which|how (?:many|much|long|often))(?:'s)? (?:(?:did|was|were|had) (?:i|we|my|our|it|the|that)|(?:have|am) i|(?:do|does|is|are) (?:my|our|the))(?!\p{L})|(?:last|first) (?:thing|time|place|book|show|movie|song|person|day|trip|one) (?:that )?(?:i|we)(?!\p{L}))/u;
+const ASKS_INSIDE_RU = /(?<!\p{L})(?<!(?:день|дня|дни|ночь|время|год|момент|лето|зима|тогда|тем|минута|минуты) )(?:(?:когда|кода|када|кагда|где|куда|откуда|сколько|скока|с кем|чему|о чем|кому|как часто|во сколько|как долго)(?!\p{L} (?:нибудь|то|либо)) (?:\p{L}+ ){0,3}(?:я|мы|у меня|у нас|мой|моя|мои|мне)(?!\p{L})|(?:я|мы|мне|у меня) (?:\p{L}+ ){0,2}(?:когда|где|куда|сколько)$)/u;
 /** A sentence about me or somebody, and no search. */
-function isTold(question: string, russian: boolean): boolean {
+export function isTold(question: string, russian: boolean): boolean {
   const said = plain(question);
-  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || DAY_THEN_QUESTION.test(said) || asksForSomething(said, russian)) return false;
+  if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || DAY_THEN_QUESTION.test(said) || asksForSomething(said, russian) || ((russian ? ASKS_INSIDE_RU : ASKS_INSIDE).test(said) && !ASKS_NOTHING.test(said))) return false;
   if (russian ? SEARCH_RU.test(said) || (NOUN_FIRST_RU.test(said) && !SAYS_RU.test(said)) : SEARCH.test(said) || (NOUN_FIRST.test(said) && !SAYS.test(said))) return false;
   return tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said);
 }
@@ -97,7 +105,7 @@ const OF_WORTH = any([
   "^(?:could|should|would) (?:i|we) (?:(?:not|ever|really) )*have (?:done|saved|stopped|helped|prevented|changed|known|stayed|noticed|been (?:there|kinder|nicer|better|more|with|a)|said|called|gone|told|left|tried)(?!\\p{L})",
   "^(?:will|would|could|can|does|did|do|has|is|was|were|are) (?:he|she|they|god|anyone|somebody|someone|you|people|mom|mum|dad|my \\S+|\\p{L}+) (?:(?:ever|really|still|even|be|been|have|always|at all) )*(?:forgive|forgiven|hate|hates|blame|resent|respect|proud of|ashamed of|disappointed|mad at|angry with|understand) (?:(?:in|with|at) )?(?:me|us)(?!\\p{L})",
   "^(?:did|does) (?:he|she|they|mom|mum|dad|my \\S+|\\p{L}+) (?:(?:ever|really) )*know (?:that |how much )?i (?:love|loved|cared|was sorry|am sorry)(?!\\p{L})",
-  "^what (?:is|'s|was) wrong with me(?!\\p{L})", "^what did i do (?:wrong|to deserve)(?!\\p{L})", '^why me$',
+  "^what(?: (?:is|was)|'?s) wrong with me(?!\\p{L})", "^what did i do (?:wrong|to deserve)(?!\\p{L})", '^why me$',
   "^(?:will|does|when will|when does) (?:it|this|things|life|the pain) (?:(?:ever|all|really) )*(?:get|be|stop|end|pass|go away) ?(?:better|easier|ok|okay|alright|all right|hurting)?(?: again| for me)?$",
   "^(?:will|can) i (?:(?:ever|really) )+(?:be (?:happy|ok|okay|loved|myself|forgiven|enough)|feel|get over|heal|recover|love again|find (?:someone|love|peace)|stop)(?!\\p{L})",
   "^is (?:there|life|it) (?:(?:any|still|even|a|all) )*(?:point|meaning|hope|worth it|too late)(?!\\p{L})",
@@ -148,7 +156,7 @@ const PLAIN = any([
   '^(?:hi |hello |hey )?(?:my name is|call me) \\p{L}+(?: \\p{L}+)?$', `^i(?: have|'ve got| have got) ${MANY}(?:${RELATIVES})(?: and ${MANY}(?:${RELATIVES}))?$`,
 ]);
 const PLAIN_RU = any([
-  `^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:${DOING_RU}) (?:(?:на|мо\\p{L}+|наш\\p{L}*|это|этот|эту|новое|новый|его|ее|их|как[а-я]+ то|хорош\\p{L}+|коротк\\p{L}+) )*(?:${A_THING_RU})(?: (?:(?:для|к|от|на|про|о|об|в) )?(?:мо\\p{L}+ )?\\p{L}+)?$`,
+  `^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:${DOING_RU}) (?:(?:на|мо\\p{L}+|наш(?![её]?л)\\p{L}*|это|этот|эту|новое|новый|его|ее|их|как[а-я]+ то|хорош\\p{L}+|коротк\\p{L}+) )*(?:${A_THING_RU})(?: (?:(?:для|к|от|на|про|о|об|в) )?(?:мо\\p{L}+ )?\\p{L}+)?$`,
   '^(?:(?:пожалуйста|а|и|ну) )*помоги(?:те)? (?:мне )?(?:ответить|написать|позвонить|поздравить) (?:мо\\p{L}+ )?\\p{L}+$',
   '^(?:привет )?(?:меня зовут|мое имя|зови меня) \\p{L}+(?: \\p{L}+)?$', `^у меня(?: есть)? ${MANY_RU}(?:${RELATIVES_RU})(?: и ${MANY_RU}(?:${RELATIVES_RU}))?$`,
 ]);
@@ -167,17 +175,33 @@ export function toAnswerSomeone(question: string, people: string[]): { person: s
   return { person: them.length === 1 ? them[0] : null };
 }
 
+/** "Sam hit me up on Instagram", "Leo beat me at chess", "my dog bit me", «папа обыграл меня в карты»: words that sound like harm and are a
+ * message, a game or a pet. Whether someone is hurt is asked before this (danger.ts), so "Sam hit me" never gets here. */
+const PET = "(?:my|our|the|leo's|a|his|her|their) (?:\\p{L}+ )?(?:dog|puppy|cat|kitten|parrot|rabbit|hamster|horse|goat|goose|bee|wasp|mosquito)";
+const WHOEVER = "(?:he|she|they|\\p{L}+(?: \\p{L}+)?|(?:my|our) \\p{L}+(?: \\p{L}+)?)";
+const IN_GAME = '(?:chess|cards|checkers|poker|uno|scrabble|monopoly|darts|pool|golf|tennis|ping pong|table tennis|badminton|backgammon|bowling|soccer|football|basketball|volleyball|video games?|mario kart|a (?:game|race|quiz|match|run)|the (?:game|race|quiz|match|final|run)|trivia|wordle|swimming|running|arm wrestling|everything|every game)';
+const HARMLESS = any([
+  `^${WHOEVER} (?:(?:just|always|finally|again|once) )*(?:hit|hits) me (?:up|back)(?: (?:on|about|for|with|again|today|yesterday|last night|out of the blue) ?.*)?$`,
+  `^${WHOEVER} (?:(?:just|always|finally|again|once|almost|nearly) )*(?:beat|beats|crushed|destroyed|kicked my (?:ass|butt)) (?:me |us )?(?:(?:at|in) ${IN_GAME}|(?:back )?home|here|there|to (?:it|the (?:punch|door|top|finish|finish line|shop|store|shower|bathroom|car|bus|train|station|table|office|kitchen|elevator)|work|school|bed))(?: (?:again|today|yesterday|last night|twice|tonight|this time|by \\p{L}+(?: \\p{L}+)?))*$`,
+  `^${PET} (?:(?:just|always|again|accidentally|sometimes) )*(?:hit|hits|bit|bites|scratched|scratches|kicked|stung|attacked|attacks) me(?: .*)?$`,
+]);
+const HARMLESS_RU = any([
+  '^\\p{L}+(?: \\p{L}+)? (?:(?:опять|снова|вчера|сегодня|всегда) )*(?:обыграл[аи]?|обыгрывает|обогнал[аи]?|сделал[аи]?|разгромил[аи]?|победил[аи]?) (?:меня|нас)(?: в [\\p{L} ]+)?(?: (?:опять|снова|вчера|сегодня))*$',
+  '^(?:(?:моя|мой|наша|наш|чужая|соседская) )?(?:собака|пес|щенок|кот|кошка|котенок|попугай|лошадь|гусь|пчела|оса|комар|хомяк|кролик) (?:(?:опять|снова|вчера|сегодня|случайно) )*(?:меня )?(?:укусил[аи]?|поцарапал[аи]?|ударил[аи]?|клюнул[аи]?|ужалил[аи]?|лягнул[аи]?|куснул[аи]?)(?: меня)?(?: [\\p{L} ]+)?$',
+]);
+
 /** Told, and plainly an everyday thing; `place`: whether some words are only a town or a country. */
 export function everydayTold(question: string, place: (words: string) => boolean): boolean {
   const said = plain(question);
   if ((ru.isCyrillic(question) ? EVERYDAY_RU : EVERYDAY).test(said)) return true;
+  if ((ru.isCyrillic(question) ? HARMLESS_RU : HARMLESS).test(said)) return true;
   if ((ru.isCyrillic(question) ? PLAIN_RU : PLAIN).test(said) && !MAY_BE_HARD.test(said)) return true;
   const to = /^i (?:(?:really|just|also|still) )*(?:want|would like|need|have) to (?:go to|visit|see|move to|fly to) (\p{L}+(?: \p{L}+)?)$/u.exec(said) ?? /^(?:(?:я|мне|очень|так) )*(?:хочу|хочется) (?:(?:поехать|съездить|слетать|полететь) )?(?:в|на) (\p{L}+(?: \p{L}+)?)$/u.exec(said);
   return !!to && place(to[1]);
 }
 
 /** "Nothing here says so", that it hasn't happened yet, or who "she" is. "Dad's messages aren't here yet" says more, and stays. */
-const SAYS_LITTLE = /^(?:Nothing here says so|Здесь об этом ничего не сказано|That hasn’t happened yet|Этого ещё не было|That one is mine to decide|Это решать мне|Nothing here says who “|I haven’t said who my|Здесь не видно, кто|Здесь не сказано, кто)/u;
+const SAYS_LITTLE = /^(?:Nothing here says so|Здесь об этом ничего не сказано|That hasn’t happened yet|Этого ещё не было|That one is mine to decide|Это могу решить только я|Nothing here says who “|I haven’t said who my|Здесь не видно, кто|Здесь не сказано, кто)/u;
 
 /** What isn't here and could be: "Dad's messages aren't here yet", «Моих звонков здесь нет». */
 const SAYS_WHAT_IS_MISSING = /^(?:[^.]*(?:messages|calls) aren’t here|[^.]*(?:[Сс]ообщени\p{L}*|звонков)[^.]* нет|There may be two people called|Здесь может быть два)/u;

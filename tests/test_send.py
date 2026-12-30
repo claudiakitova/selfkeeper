@@ -3,6 +3,7 @@
     python -m unittest tests.test_send
 """
 import hashlib
+import socket
 import sys
 import tempfile
 import time
@@ -65,6 +66,22 @@ class Link(unittest.TestCase):
     def get(self, url):
         with urllib.request.urlopen(url, timeout=5) as answer:
             return answer.read()
+
+    def test_sent_means_the_phone_has_all_of_it(self):
+        # a slow phone still has bytes on the way when the computer has handed over the last one: ending then lost them
+        self.file.write_bytes(b"x" * 300_000)
+        offer = send.Offer(self.file, app="selfkeeper://")
+        where = urllib.parse.urlsplit(offer.file_link)
+        with socket.create_connection((where.hostname, where.port), timeout=5) as phone:
+            phone.sendall(f"GET {where.path} HTTP/1.0\r\n\r\n".encode())
+            time.sleep(0.5)
+            self.assertEqual(offer.status, "waiting")
+            got = b""
+            while piece := phone.recv(65536):
+                got += piece
+            self.assertTrue(got.endswith(b"x" * 300_000))
+            self.assertEqual(offer.status, "waiting")  # until it hangs up
+        self.assertEqual(offer.wait(5), "sent")
 
     def test_page_then_file_once(self):
         offer = send.Offer(self.file, app="selfkeeper://")

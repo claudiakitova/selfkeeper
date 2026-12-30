@@ -18,6 +18,7 @@ export function Composer({
   action,
   returnKey = 'send',
   mic,
+  speak,
   multiline = false,
   above,
   bottom,
@@ -34,6 +35,8 @@ export function Composer({
   returnKey?: ReturnKeyTypeOptions;
   /** the microphone, where there is one: listening now or not, and what a tap does */
   mic?: { listening: boolean; press: () => void } | null;
+  /** what it does, in words: while it is off, and while it listens */
+  speak: [string, string];
   /** a pasted message can have several lines: the field shows them all; the return key still does it (in a browser,
    * Shift+Enter makes a new line) */
   multiline?: boolean;
@@ -80,7 +83,7 @@ export function Composer({
           {mic ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={mic.listening ? 'Stop listening' : 'Speak'}
+              accessibilityLabel={speak[mic.listening ? 1 : 0]}
               onPress={mic.press}
               hitSlop={8}
               style={[styles.mic, { backgroundColor: mic.listening ? c.accent : 'transparent' }]}

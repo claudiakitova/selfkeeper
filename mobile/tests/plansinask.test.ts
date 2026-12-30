@@ -33,10 +33,10 @@ function on(today: string, more: Note[] = []) {
 }
 
 test('a plan is named as today’s on its own day, and a month’s all month', async () => {
-  await each(on('2027-01-08'), [['What are my plans?', 'This is what I wrote down for later.'], ['Какие у меня планы?', 'Вот что записано на потом.'], ['What are my plans for today?', /^\? I haven't written anything down for today\./]]);
+  await each(on('2027-01-08'), [['What are my plans?', 'This is what I wrote down for later.'], ['Какие у меня планы?', 'Вот что впереди.'], ['What are my plans for today?', /^\? I haven't written anything down for today\./]]);
   await each(on('2027-01-09', [SNOW]), [
     ['What are my plans?', 'Today: “The exhibition with Mom” and “Стоматолог в полдень”. And this is what I wrote down for later.'],
-    ['Какие у меня планы?', 'Сегодня: «The exhibition with Mom» и «Стоматолог в полдень». А вот что записано на потом.'],
+    ['Какие у меня планы?', 'Сегодня: «The exhibition with Mom» и «Стоматолог в полдень». А вот что впереди.'],
     ['What are my plans for today?', 'This is what I wrote down for today.'], ['What am I doing today?', 'This is what I wrote down for today.'], ['What’s on today?', 'This is what I wrote down for today.'],
     ['Что у меня сегодня?', 'Вот что записано на сегодня.'], ['Какие у меня планы на сегодня?', 'Вот что записано на сегодня.'],
   ]);

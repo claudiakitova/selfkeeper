@@ -147,6 +147,7 @@ def main():
     parser = argparse.ArgumentParser(description="How I think, in my own words: my big choices and what matters to me.")
     parser.add_argument("exports", help="the folder with your exports (the same one Selfkeeper reads)")
     args = parser.parse_args()
+    selfkeeper.days_by_this_clock(args.exports)
     found = ask.records(selfkeeper.build(args.exports, []))
     mind = thinking(found)
     if not mind["choices"] and not mind["values"]:

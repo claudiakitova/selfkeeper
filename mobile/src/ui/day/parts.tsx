@@ -11,6 +11,7 @@ import type { Reply } from '../../core/day.ts';
 import { fixedKey, fixKey, lineAt } from '../../core/fixes.ts';
 import type { Note } from '../../core/life.ts';
 import { mineKey, said } from '../../core/mine.ts';
+import { coveredNote, coveredTalk } from '../../core/secret.ts';
 import { DoneLine } from '../ahead/parts';
 import { HelpAfter } from '../ask/HelpAfter';
 import { goTo } from '../go';
@@ -151,14 +152,15 @@ export function FileFact({ line, children, ...fact }: { line: OfFile; label: str
 export function WroteLine({ from, title, text, note, line = null }: { from: string; title: string; text: string; note: Note | null; line?: OfFile | null }) {
   const c = useColors();
   const open = useLinePage(line);
+  const [head, words] = coveredNote(title, text);
   const body = (
     <View style={{ gap: 3 }}>
       <T kind="tiny" soft style={{ fontWeight: '600' }}>
         {from}
       </T>
       <T kind="body">
-        {title ? <T kind="body" style={{ fontWeight: '600' }}>{text ? `${title}: ` : title}</T> : null}
-        {text}
+        {head ? <T kind="body" style={{ fontWeight: '600' }}>{words ? `${head}: ` : head}</T> : null}
+        {words}
       </T>
     </View>
   );
@@ -177,8 +179,9 @@ export function WroteLine({ from, title, text, note, line = null }: { from: stri
 }
 
 /** One of my replies in a chat: what they wrote, then what I answered, each with its day when it isn't this one. It opens my page about that person. */
-export function ReplyLine({ name, person, said, reply, wroteOn, answeredOn }: Omit<Reply, 'key'>) {
+export function ReplyLine({ name, person, wroteOn, answeredOn, ...talk }: Omit<Reply, 'key'>) {
   const c = useColors();
+  const [said, reply] = coveredTalk(talk.said, talk.reply);
   return (
     <Pressable
       accessibilityRole="button"
@@ -279,6 +282,7 @@ const styles = StyleSheet.create({
 export function NoteOfMonth({ note }: { note: Note }) {
   const c = useColors();
   const day = note.date.length === 10;
+  const [title, words] = coveredNote(note.title, note.note);
   return (
     <Pressable
       accessibilityRole="button"
@@ -299,9 +303,9 @@ export function NoteOfMonth({ note }: { note: Note }) {
       </View>
       <T kind="small" style={{ flex: 1 }}>
         <T kind="small" style={{ fontWeight: '600' }}>
-          {note.title}
+          {title}
         </T>
-        {note.note ? `: ${note.note}` : ''}
+        {words ? `: ${words}` : ''}
         {note.date.length > 4 ? <T kind="small" soft>{`  ${when(note.date)}`}</T> : null}
       </T>
       {day ? <Icon name="chevron" size={14} color={c.faint} /> : null}

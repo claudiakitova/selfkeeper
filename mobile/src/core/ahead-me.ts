@@ -445,16 +445,18 @@ export const said = (day: string, today: string): string => (/^\d{4}(-\d\d(-\d\d
 export type RowKey = 'dread' | 'wishes' | 'wanted' | 'move' | 'waiting' | 'letters';
 /** A page of mine as Me sees it. `line` is what it has to say today, null when I have nothing there that is still open. `invite` is
  * what the row says before I wrote anything; without one, the page has nothing to offer yet and Me doesn't name it. `calm` is what it
- * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there. */
-export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null; calm: string; used: boolean };
+ * says in a time I handle with care: what the page is, and nothing of what is on it. `used`: something of mine is or was there.
+ * `half`: something of mine is typed there and not kept yet. */
+export type Page = { key: RowKey; title: string; short: string; line: string | null; invite: string | null; calm: string; used: boolean; half?: true };
 
-/** What Me shows of them, in the order they come in. A page I have used has its row, and so has the first one I haven't, the same one
- * every day until I use it; the rest wait behind one row that names them (`more`). In a time I handle with care nothing is offered,
- * and no row says what is open. */
+/** What Me shows of them, in the order they come in. A page with something open on it, or half written, has its row; the rest wait
+ * behind one row that names them (`more`), also a page I used before that has nothing on it now. With nothing open anywhere the first
+ * page I haven't used stands there, the same one every day. In a time I handle with care nothing is offered, every page I used has its
+ * row, and no row says what is open. */
 export function rowsOf(pages: Page[], _today: string, care = false): { rows: (Page & { detail: string })[]; more: (Page & { detail: string })[] } {
   const known = pages.filter(({ line, invite }) => line !== null || invite !== null).map((page) => ({ ...page, detail: care ? page.calm : (page.line ?? page.invite ?? '') }));
-  const mine = known.filter(({ line, used }) => line !== null || used);
-  const offered = care ? undefined : known.find((page) => !mine.includes(page));
+  const mine = known.filter(({ line, used, half }) => line !== null || half || (care && used));
+  const offered = care || mine.length ? undefined : (known.find(({ used }) => !used) ?? known[0]);
   const rows = known.filter((page) => mine.includes(page) || page === offered);
   const more = known.filter((page) => !rows.includes(page));
   // one page alone takes no more room as itself than behind a row that names it

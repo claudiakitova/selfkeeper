@@ -57,7 +57,7 @@ export function comingWith(question: string, life: LeadLife, marks: Marks, named
   if (whom && !who && SOON.test(q) && !NOBODY.test(whom)) {
     const stems = words(whom).filter((stem) => !SMALL.has(stem));
     const lines = stems.length ? ahead(life).filter(({ text }) => { const said = new Set(words(text)); return stems.every((stem) => said.has(stem)); }) : [];
-    if (lines.length) return { kind: 'answer', say: russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', from: 'data', lines: lines.slice(0, 3), rest: [], sure: true, open: 'ahead' };
+    if (lines.length) return { kind: 'answer', say: russian ? 'Вот что впереди.' : 'This is what I wrote down for later.', from: 'data', lines: lines.slice(0, 3), rest: [], sure: true, open: 'ahead' };
     return { kind: 'unknown', why: russian ? 'Впереди такой даты здесь нет.' : 'I have no date ahead for it here.', rest: [], sure: true, plan: addDays(life.today, 1) };
   }
   // "What's planned for Leo's birthday?" is about a day, and not about Leo
@@ -69,7 +69,7 @@ export function comingWith(question: string, life: LeadLife, marks: Marks, named
   const lines = ahead(life).filter(({ text }) => names(text));
   const short = firstOf(who);
   if (!dates.length && !lines.length) return { kind: 'unknown', why: russian ? `Дат впереди здесь пока нет (${ru.personRu(short)}).` : `No date ahead with ${short} is here yet.`, rest: [], sure: true, plan: addDays(life.today, 1) };
-  const say = dates.length ? saidDates(dates, russian) : russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.';
+  const say = dates.length ? saidDates(dates, russian) : russian ? 'Вот что впереди.' : 'This is what I wrote down for later.';
   return { kind: 'answer', say, from: 'data', lines: lines.slice(0, 3), rest: [], sure: true, apart: true, open: 'ahead' };
 }
 
@@ -77,19 +77,28 @@ const UNTIL = re('(?:so )?how (?:long|soon|far|many (?:more )?(?:days|weeks|mont
 const UNTIL_RU = [re('(?:сколько|как долго)(?: (?:еще|осталось|дней|дня|недель|недели|месяцев|месяца|времени|ждать))* до (?<what>.+)'), re('через сколько (?:(?:дней|недель|месяцев|времени) )?(?<what>.+)')];
 /** "When am I moving?", "When is my trip?", «Когда у меня переезд?»: only when I wrote a day down for it that is still to come. */
 const WHEN = re("when(?:(?: am i| are we| do (?:i|we))| is| are|'s) (?<what>.+)");
-const WHEN_RU = re('когда (?:(?:у меня|у нас|мой|моя|мое|мои|наш|наша|наше|мне|я|мы|будет|следующ\\p{L}+) )+(?<what>.+)');
+const WHEN_RU = re('когда (?:(?:у меня|у нас|мой|моя|мое|мои|наш|наша|наше|мне|я|мы|будет|следующ\\p{L}+|к|ко|в|во|на) )*(?<what>.+)');
 /** «Когда я была у зубного», «когда у нас был отпуск»: a time gone by, and no plan answers that. */
 const WAS_RU = /^когда (?:\p{L}+ )*?(?:(?:я|мы) (?:(?:последний раз|в последний раз|впервые|уже|там) )*(?!отдел|стол|футбол|школ)\p{L}+л(?:а|и|ся|ась|ись)?|был[аои]?|проходил[аои]?|прош(?:е|ё)?л[аои]?)(?!\p{L})/u;
 /** Never told by a date: what is felt, a life, a body. */
-const NOT_A_DATE = /(?<!\p{L})(?:di(?:e|es|ed)|break up|breaks up|split up|divorc\p{L}*|leaves? me|fired|lose|loses|broke|rich|pregnan\p{L}*|menopause|расста\p{L}+|развод\p{L}*|уволят|брос\p{L}+|dead|death|gone|over|happy|happier|better|okay|ok|fine|well|feel|heal|sleep|love|loved|period|baby|due|sober|clean|end|cry|kill|quit|give up|умр\p{L}+|умер\p{L}*|смерт\p{L}*|конц\p{L}+|счаст\p{L}+|станет|легче|лучше|месячн\p{L}+|род\p{L}+)(?!\p{L})/u;
-const SMALL = new Set(words('the a an my our your i we me go going to be am is are will it that this next get start begin have do on in at for with again мой моя мое моего моей наш нашего нашей следующий следующего следующей я мы'));
+const NOT_A_DATE = /(?<!\p{L})(?:di(?:e|es|ed)|break up|breaks up|split up|divorc\p{L}*|leaves? me|fired|lose|loses|broke|rich|pregnan\p{L}*|menopause|расста\p{L}+|развод\p{L}*|уволят|брос\p{L}+|dead|death|gone|over|happy|happier|better|okay|ok|fine|well|feel|heal|sleep|love|loved|period|baby(?! shower)|due|sober|clean|end|cry|kill|quit|give up|умр\p{L}+|умер\p{L}*|смерт\p{L}*|кон(?:ец|ц(?:а|е|у|ом|ы|ов))|счаст\p{L}+|станет|легче|лучше|месячн\p{L}+|род\p{L}+)(?!\p{L})/u;
+const SMALL = new Set(words('the a an my our your i we me go going to be am is are will it that this next get start begin have do on in at for with again мой моя мое моего моей наш нашего нашей следующий следующего следующей я мы ехать едем еду поедем поеду поехать уезжаем уезжаю улетаем улетаю travel leave'));
 const SEASONS: [RegExp, month: string][] = [[/^(?:the )?spring$|^весн\p{L}$/u, '03'], [/^(?:the )?summer$|^лет[ао]$/u, '06'], [/^(?:the )?(?:fall|autumn)$|^осен[иь]$/u, '09'], [/^(?:the )?winter$|^зим\p{L}$/u, '12']];
 
+/** What an appointment is called in a question, and what my calendar says for it: "Dr Patel physical", «стоматолог», "Flight MKE-DEN". */
+const VISIT = new Set(words('appointment appointments appt appts checkup checkups visit visits session прием приём приема запись визит'));
+export const ALSO = ['doctor doctors dr physician gp врач врача врачу доктор доктора', 'dentist dental teeth стоматолог стоматолога зубной зубному зубного зубник дантист', 'fly flying flight flights plane вылет рейс самолет самолёт летим лечу вылетаем вылетаю полет полёт', 'haircut hairdresser barber стрижка парикмахерская парикмахер', 'exam test экзамен', 'sing singing sang sung choir chorus петь пою пел пела пели спел спела спели отпели хор хора хоре хору'].map((line) => new Set(words(line)));
+const FLIGHT = /(?<!\p{L})(?:flight|fly|рейс|вылет)(?!\p{L})/iu;
 /** The first line I wrote down for a day to come that has every word of it. */
 function written(what: string, life: LeadLife): LeadLife['found'][number] | undefined {
-  const stems = words(what).filter((stem) => !SMALL.has(stem));
+  const all = words(what).filter((stem) => !SMALL.has(stem));
+  const named = all.filter((stem) => !VISIT.has(stem));
+  const stems = named.length ? named : all;
   if (!stems.length || stems.length > 5) return undefined;
-  const its = ({ text, day }: LeadLife['found'][number]) => { const said = new Set(words(text)); return day.length === 10 && day >= life.today && stems.every((stem) => said.has(stem)); };
+  const same = stems.map((stem) => ALSO.find((group) => group.has(stem)) ?? new Set([stem]));
+  // «когда мы летим в Рим»: the flight there, or any line that names it
+  const going = same.length > 1 ? same.filter((group) => group !== ALSO[2]) : same;
+  const its = ({ text, day }: LeadLife['found'][number]) => { const said = new Set(words(text)); return day.length === 10 && day >= life.today && going.every((group) => [...group].some((stem) => said.has(stem) || (stem.length > 4 && FLIGHT.test(text) && new RegExp(`(?<!\\p{L})${stem.slice(0, 3).toUpperCase()}(?!\\p{L})`, 'u').test(text)))); }; // "MKE-DEN" flies to Denver
   // or a note kept today for today
   return ahead(life).find(its) ?? ahead(life, null, { from: life.today, until: life.today, en: '', ru: '', month: null }).find(its);
 }
@@ -130,7 +139,7 @@ export function untilThat(question: string, life: LeadLife): Reply | null {
     if (line && day === today) return isToday(line, russian);
     const days = leftIn(today, day, question)[russian ? 'ru' : 'en'];
     const said = line ? clip(line.text, 24) : null;
-    return { kind: 'answer', say: russian ? `Осталось: ${days}, до ${ru.dayLabel(day)}${said ? `: «${said}»` : ''}.` : `${days} until ${longDate(day)}${said ? `: “${said}”` : ''}.`, from: line ? (line.kind === 'calendar' ? 'calendar' : 'mine') : 'counted', lines: line ? [line] : [], rest: [], sure: true, plan: day };
+    return { kind: 'answer', say: russian ? `До ${ru.dayLabel(day)} ${/(?:^|[^1\s])?1 (?:день|месяц)/u.test(days) ? 'остался' : /1 неделя/u.test(days) ? 'осталась' : 'осталось'} ${days}${said ? `: «${said}»` : ''}.` : `${days} until ${longDate(day)}${said ? `: “${said}”` : ''}.`, from: line ? (line.kind === 'calendar' ? 'calendar' : 'mine') : 'counted', lines: line ? [line] : [], rest: [], sure: true, plan: day };
   };
   // the calendar itself: a year, a season, the weekend
   const year = /^(?:the year )?(20\d\d)(?: года?)?$/u.exec(what)?.[1];

@@ -18,7 +18,7 @@ import type { Counter, FileLife } from './readers.ts';
 import { casefold } from './text.ts';
 
 /** Daylio's words, and a few like them. */
-const WORDS: Record<string, number> = { rad: 5, great: 5, good: 4, meh: 3, okay: 3, ok: 3, bad: 2, awful: 1, terrible: 1 };
+const WORDS = new Map<string, number>(Object.entries({ rad: 5, great: 5, good: 4, meh: 3, okay: 3, ok: 3, bad: 2, awful: 1, terrible: 1 }));
 export const MIN_DAYS = 5; // a month counts with this many days of moods, or nights of sleep, or days of steps
 export const MIN_MONTHS = 6; // fewer months than this say nothing
 const MIN_SIDE = 2; // two things are set side by side only when each has this many months
@@ -35,7 +35,7 @@ export type Well = { months: [month: string, mood: number, days: number, kind: K
 function moodNumber(mood: string): number | null {
   const text = mood.trim().replace(/,/g, '.');
   if (/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text)) return Number(text);
-  return WORDS[casefold(text)] ?? null;
+  return WORDS.get(casefold(text)) ?? null;
 }
 
 /** company → [first month, last month] from LinkedIn's lines ("Started as Designer at Studio Kran", "Left Studio Kran"). */
@@ -111,11 +111,12 @@ export function moodMonths(moods: FileLife['moods']): Well['months'] {
  */
 export function lowMonths(moods: FileLife['moods']): Set<string> {
   const low = new Set(moodMonths(moods).filter((month) => month[3] === 'hard').map((month) => month[0]));
+  const meh = WORDS.get('meh') as number;
   const marks = [...moods].map(([month, days]) => [month, days.map(([, mood]) => moodNumber(mood)).filter((n): n is number => n !== null)] as const);
   // a diary whose highest mark is 3 has another middle: only the lowest third is known then
-  if (!marks.some(([, numbers]) => numbers.some((n) => n > WORDS.meh))) return low;
+  if (!marks.some(([, numbers]) => numbers.some((n) => n > meh))) return low;
   for (const [month, numbers] of marks) {
-    if (numbers.length && numbers.reduce((sum, n) => sum + n, 0) / numbers.length < WORDS.meh) low.add(month);
+    if (numbers.length && numbers.reduce((sum, n) => sum + n, 0) / numbers.length < meh) low.add(month);
   }
   return low;
 }
@@ -226,7 +227,7 @@ export type Clearest = { label: string; kind: 'good' | 'hard'; count: number; mo
  * of 9 against 1 of 9 is 3 months apart. A difference of a month or two is never named: with a third of the months in
  * each list it happens by chance all the time.
  */
-export function clearest(sides: Beside[]): Clearest | null {
+export function clearest(sides: Beside[], only?: Clearest['kind']): Clearest | null {
   let best: (Clearest & { lead: number }) | null = null;
   for (const beside of sides) {
     for (let i = 0; i < beside.sides.length; i++) {
@@ -238,6 +239,7 @@ export function clearest(sides: Beside[]): Clearest | null {
         ['good', g, rest.reduce((sum, side) => sum + side[2], 0)],
         ['hard', h, rest.reduce((sum, side) => sum + side[3], 0)],
       ] as const) {
+        if (only && kind !== only) continue;
         const rate = mine / months;
         const theirRate = theirs / others;
         const lead = (rate - theirRate) * Math.min(months, others);
@@ -267,8 +269,8 @@ export function clearest(sides: Beside[]): Clearest | null {
  * (see clearest), with its numbers so I can weigh it, or that nothing stands out. It says what went together, never
  * "because", and diagnoses nothing.
  */
-export function plainly(sides: Beside[]): string[] {
-  const found = clearest(sides);
+export function plainly(sides: Beside[], only?: Clearest['kind']): string[] {
+  const found = clearest(sides, only);
   if (!found) return [NOTHING];
   const which = found.kind === 'good' ? 'best' : 'lowest';
   return [

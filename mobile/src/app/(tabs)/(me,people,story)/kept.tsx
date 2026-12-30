@@ -115,6 +115,10 @@ export default function Kept() {
           <T kind="tiny" soft>
             Town names from GeoNames (geonames.org), CC BY 4.0.
           </T>
+          <T kind="tiny" soft>
+            The small model that checks answers is mmarco-mMiniLMv2-L12-H384-v1 (Apache License 2.0), cut to Latin and Cyrillic
+            letters. ONNX Runtime by Microsoft (MIT License) runs it.
+          </T>
         </Card>
       </Fold>
 

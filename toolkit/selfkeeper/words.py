@@ -276,6 +276,26 @@ def table(text):
 
 NAMES = table(NAMES_TEXT)
 
+_KIN_WORD = {"мама", "мамочка", "мать", "папа", "отец", "бабушка", "дедушка", "муж", "жена", "сестра", "брат", "сын", "дочь", "дочка", "няня"}
+_KIN_EN = r"(?:mom|mum|mother|dad|father|grandma|grandpa|husband|wife|sister|brother|son|daughter)"
+_WHOSE_EN = re.compile(r"(?<!\w)(?:[^\W\d_]+['’]s " + _KIN_EN + "|" + _KIN_EN + r" of [^\W\d_]+)(?!\w)", re.I)
+_KNOWN = {fold(one.rstrip("*")) for shorts, fulls in NAMES for one in [*shorts, *fulls]}
+
+
+def without_whose(name):
+    """A chat's name without the words for whose mother or husband it is: "Катя" for «Катя мама Лёвы», nothing for «Мама
+    Лизы» and for "Leo's mom". None when it names nobody else: «Оля сестра» and «Мама Люда» are mine."""
+    found = _WHOSE_EN.search(name)
+    if found:
+        return name[:found.start()].strip()
+    parts = list(re.finditer(r"[^\W\d_]+", name))
+    for one, whose in zip(parts, parts[1:]):
+        of = fold(whose.group())
+        genitive = len(of) > 2 and (of[-1] in "ыи" or of[-1] in "ая" and {of[:-1], of[:-1] + "й", of[:-1] + "ь"} & _KNOWN)
+        if fold(one.group()) in _KIN_WORD and genitive:
+            return name[:one.start()].strip()
+    return None
+
 # ---------- places ----------
 
 # Countries and the world's most visited cities, in Russian, with the English names the trip records use (the names in
@@ -645,6 +665,136 @@ PLACES_TEXT = """
 Калининград = Kaliningrad
 Новосибирск = Novosibirsk
 Екатеринбург = Yekaterinburg
+Челябинск = Chelyabinsk
+Саратов = Saratov
+Тюмень = Tyumen
+Тольятти = Tolyatti
+Ижевск = Izhevsk
+Барнаул = Barnaul
+Ульяновск = Ulyanovsk
+Оренбург = Orenburg
+Кемерово = Kemerovo
+Новокузнецк = Novokuznetsk
+Рязань = Ryazan’
+Астрахань = Astrakhan
+Пенза = Penza
+Набережные Челны = Naberezhnyye Chelny
+Липецк = Lipetsk
+Киров* = Kirov
+Чебоксары = Cheboksary
+Курск = Kursk
+Ставрополь = Stavropol
+Брянск = Bryansk
+Магнитогорск = Magnitogorsk
+Иваново = Ivanovo
+Нижний Тагил = Nizhny Tagil
+Улан-Удэ = Ulan-Ude
+Чита* = Chita
+Белгород = Belgorod
+Смоленск = Smolensk
+Волжский* = Volzhsky
+Саранск = Saransk
+Череповец = Cherepovets
+Вологда = Vologda
+Курган* = Kurgan
+Владикавказ = Vladikavkaz
+Орёл* = Orël
+Сургут = Surgut
+Грозный* = Grozny
+Тамбов = Tambov
+Таганрог = Taganrog
+Кострома = Kostroma
+Комсомольск-на-Амуре = Komsomolsk-on-Amur
+Йошкар-Ола = Yoshkar-Ola
+Стерлитамак = Sterlitamak
+Братск = Bratsk
+Орск = Orsk
+Сыктывкар = Syktyvkar
+Нижневартовск = Nizhnevartovsk
+Ангарск = Angarsk
+Новороссийск = Novorossiysk
+Химки = Khimki
+Нальчик = Nalchik
+Якутск = Yakutsk
+Нижнекамск = Nizhnekamsk
+Дзержинск = Dzerzhinsk
+Старый Оскол = Staryy Oskol
+Благовещенск = Blagoveshchensk
+Шахты* = Shakhty
+Балашиха = Balashikha
+Подольск = Podolsk
+Мытищи = Mytishchi
+Королёв* = Korolev
+Люберцы = Lyubertsy
+Керчь = Kerch
+Феодосия = Feodosiya
+Евпатория = Yevpatoriya
+Туапсе = Tuapse
+Адлер = Adler
+Ессентуки = Yessentuki
+Рыбинск = Rybinsk
+Абакан = Abakan
+Норильск = Norilsk
+Южно-Сахалинск = Yuzhno-Sakhalinsk
+Петропавловск-Камчатский = Petropavlovsk-Kamchatsky
+Находка* = Nakhodka
+Бийск = Biysk
+Донецк = Donetsk
+Запорожье = Zaporizhzhya
+Кривой Рог = Kryvyy Rih
+Николаев* = Mykolayiv
+Винница = Vinnytsya
+Луганск = Luhansk
+Чернигов = Chernihiv
+Полтава = Poltava
+Хмельницкий* = Khmelnytskyi
+Черкассы = Cherkasy
+Черновцы = Chernivtsi
+Житомир = Zhytomyr
+Сумы* = Sumy
+Ровно* = Rivne
+Горловка = Horlivka
+Ивано-Франковск = Ivano-Frankivsk
+Мариуполь = Mariupol
+Ужгород = Uzhhorod
+Луцк = Lutsk
+Тернополь = Ternopil
+Херсон = Kherson
+Кропивницкий* = Kropyvnytskyi
+Могилёв = Mahilyow
+Бобруйск = Bobruysk
+Барановичи = Baranovichi
+Пинск = Pinsk
+Актобе = Aktobe
+Караганда = Karagandy
+Тараз = Taraz
+Кызылорда = Kyzylorda
+Павлодар = Pavlodar
+Усть-Каменогорск = Ust-Kamenogorsk
+Семей* = Semey
+Атырау = Atyrau
+Туркестан = Turkistan
+Костанай = Kostanay
+Петропавловск = Petropavl
+Рустави = Rustavi
+Сухуми = Sokhumi
+Гори* = Gori
+Поти* = Poti
+Зугдиди = Zugdidi
+Кобулети = Kobuleti
+Телави = Telavi
+Дилижан = Dilijan
+Севан = Sevan
+Ванадзор = Vanadzor
+Андижан = Andijon
+Наманган = Namangan
+Нукус = Nukus
+Тирасполь = Tiraspol
+Бельцы = Bălţi
+Бендеры = Bender
+Сумгаит = Sumgayit
+Кентрон = Kentron
+Новый Уренгой = Novyy Urengoy
 Нижний Новгород = Nizhniy Novgorod, Nizhny Novgorod
 Великий Новгород = Velikiy Novgorod, Veliky Novgorod
 Владивосток = Vladivostok
@@ -1085,6 +1235,9 @@ def place_ru(name):
 # "in" the places that don't follow the rules of place_in: islands take «на», «Израиль» and «Базель» are masculine,
 # «Афины» are many
 PLACES_IN_TEXT = """
+Чебоксары: в Чебоксарах; Ставрополь: в Ставрополе; Комсомольск-на-Амуре: в Комсомольске-на-Амуре; Шахты: в Шахтах; Ессентуки: в Ессентуках
+Петропавловск-Камчатский: в Петропавловске-Камчатском; Кривой Рог: в Кривом Роге; Мариуполь: в Мариуполе; Тернополь: в Тернополе; Барановичи: в Барановичах
+Тирасполь: в Тирасполе; Бельцы: в Бельцах; Бендеры: в Бендерах
 Багамы: на Багамах; Барбадос: на Барбадосе; Бермуды: на Бермудах; Кипр: на Кипре; Куба: на Кубе; Мальта: на Мальте; Мадагаскар: на Мадагаскаре
 Мальдивы: на Мальдивах; Маврикий: на Маврикии; Сейшелы: на Сейшелах; Филиппины: на Филиппинах; Тайвань: на Тайване; Ямайка: на Ямайке; Гаити: на Гаити
 Фиджи: на Фиджи; Бали: на Бали; Шри-Ланка: на Шри-Ланке; Кюрасао: на Кюрасао; Аруба: на Арубе; Гренада: на Гренаде; Самоа: на Самоа; Палау: на Палау
@@ -1184,6 +1337,8 @@ COMMON |= set("""
 # More everyday words, longer ones and Russian forms: a word typed right is never read as a name or a town one letter away
 # ("alive" is not "Alice"), nor, in small letters, as a name in the other alphabet («где я рос» is not about Ross).
 ORDINARY = set("""
+bare bear broad canvas coast cookies crab cups dairy diary drawn easel flies glaze laps loaf loaves mugs pies pills pots sacred
+shots signs slot split toys trail trial vases violin
 accept accident admit adult advice afraid afternoon agree airport alive allow amazed amazing angry animal annoyed
 anxious apart apartment apple argue argued arrive arrived aunt average awake aware awful awkward baked balance
 basement bathroom beach beard beautiful bedroom begged behave belong bigger birth bitter black blame blamed blanket

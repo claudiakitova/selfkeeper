@@ -158,6 +158,7 @@ class Offer:
                     request.end_headers()
                     with open(self.path, "rb") as file:
                         shutil.copyfileobj(file, request.wfile)
+                    self._all_there(request.connection)
                 except OSError:  # the phone went away halfway: it can try again
                     with self._lock:
                         self._sending = False
@@ -165,6 +166,18 @@ class Offer:
                 self._end("sent")
                 return
         request.send_error(404)
+
+    @staticmethod
+    def _all_there(connection, seconds=60):
+        """Waits until the phone has the last of the file and hangs up. What was only handed to the network would be lost
+        when the program ends right after it."""
+        connection.shutdown(socket.SHUT_WR)
+        connection.settimeout(seconds)
+        try:
+            while connection.recv(1024):
+                pass
+        except TimeoutError:  # it holds the line open, but it had a whole minute for the rest
+            pass
 
     def _end(self, status):
         with self._lock:

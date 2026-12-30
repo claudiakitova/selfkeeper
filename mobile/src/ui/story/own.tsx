@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import type { Own } from '../../core/life.ts';
 import type { Born } from '../../core/own.ts';
+import { covered } from '../../core/secret.ts';
 import { ownSaid, ownWhen } from '../../core/story.ts';
 import { goTo } from '../go';
 import { Icon, T } from '../kit';
@@ -17,7 +18,7 @@ export function OwnRow({ own }: { own: Own }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${ownSaid(own)}. ${ownWhen(own)}`}
+      accessibilityLabel={`${covered(ownSaid(own))}. ${ownWhen(own)}`}
       accessibilityHint={line ? 'Opens that day' : 'Opens it, to change when'}
       onPress={() => goTo(line ? { pathname: '/day/[day]', params: { day: own.date } } : { pathname: '/undated', params: { find: own.title } })}
       style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44, paddingVertical: 10, paddingHorizontal: line ? 12 : 0, opacity: pressed ? 0.6 : 1 })}
@@ -27,7 +28,7 @@ export function OwnRow({ own }: { own: Own }) {
         <Icon name={line ? 'note' : own.kind === 'show' ? 'watch' : 'book'} size={15} color={hue[line ? 'note' : own.kind === 'show' ? 'watch' : 'book']} />
       </View>
       <T kind="small" style={{ flex: 1 }}>
-        {ownSaid(own)}
+        {covered(ownSaid(own))}
         <T kind="small" soft>{`  ${ownWhen(own)}`}</T>
       </T>
       <View style={{ paddingTop: 4 }}>

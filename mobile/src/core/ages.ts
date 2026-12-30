@@ -10,7 +10,7 @@ import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { formsOf, saysBorn, saysDied, them } from './whose.ts';
-import { casefold } from './text.ts';
+import { casefold, theyAre } from './text.ts';
 import * as ru from './words.ts';
 
 const re = (pattern: string) => new RegExp(`^(?:(?:so|and|but|well|а|и|ну)\\s+)*${pattern}$`, 'iu');
@@ -69,11 +69,11 @@ const NOT_THAT_DAY = /(?<!\p{L})(?:born|родил(?:ся|ась))(?!\p{L})[^.!?
 /** That they didn't live, as the note about the birth may say it. */
 const NOT_LIVING = /(?<!\p{L})(?:did(?:n['’]t| not) (?:live|make it|survive|breathe|wake)|born (?:still|asleep|sleeping|dead)|stillb\p{L}+|lived (?:for )?(?:only |just )?(?:an?|one|two|three|\d+|a few) (?:hours?|minutes?|days?|weeks?)|no heartbeat|died|passed away|не выжил[аи]?|м[её]ртв\p{L}*|мертворожд\p{L}*|умер(?:ла)?|прожил[аи]?)(?!\p{L})/iu;
 const A_CHILD = '(?:son|daughter|baby|child|boy|girl|kid|twins?|сын\\p{L}*|доч\\p{L}*|реб[её]н\\p{L}*|малыш\\p{L}*|мальчик\\p{L}*|девочк\\p{L}*)';
-const OURS = `(?:my|our|мо\\p{L}+|наш\\p{L}*) (?:\\p{L}+ )?${A_CHILD}(?!\\p{L})`;
+const OURS = `(?:my|our|мо\\p{L}+|наш(?![её]?л)\\p{L}*) (?:\\p{L}+ )?${A_CHILD}(?!\\p{L})`;
 /** "Our son died", "We buried our son today": nothing is counted on then, whichever of them it was. */
 const CHILD_DIED = new RegExp(`${OURS}[^.!?\\n]{0,24}(?<!\\p{L})(?:died|dead|passed away|gone|did(?:n['’]t| not) (?:live|make it|survive)|умер(?:ла)?|погиб(?:ла)?|не выжил[аи]?)(?!\\p{L})|(?<!\\p{L})(?:lost|buried|goodbye to|funeral (?:of|for)|умер(?:ла)?|похоронили|потеряли|не стало|похороны) ${OURS}`, 'iu');
 /** "Pixel, our cat, passed away" */
-const BESIDE = /,\s*(?:my|our|мо\p{L}+|наш\p{L}*)\s[^,.!?\n]{1,30},/giu;
+const BESIDE = /,\s*(?:my|our|мо\p{L}+|наш(?![её]?л)\p{L}*)\s[^,.!?\n]{1,30},/giu;
 /** Whether a line of mine, from that day on, says that they died. */
 export function died(life: LeadLife, name: string, from: string): boolean {
   const who = them([name]);
@@ -104,7 +104,7 @@ export function ageFromBirth(question: string, life: LeadLife, marks: Marks, nam
   if (!line && !bornSaid(life, name ?? asked.who).length) return null;
   const now = Number(life.today.slice(0, 4));
   const who = name ? firstOf(name) : asked.who.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
-  if (!line) return { kind: 'unknown', why: russian ? 'Возраст здесь не записан.' : `Nothing here says how old ${who} is.`, rest: [], sure: true };
+  if (!line) return { kind: 'unknown', why: russian ? 'Возраст здесь не записан.' : `Nothing here says how old ${theyAre(who)}.`, rest: [], sure: true, settled: true };
   const born = Number(line.day.slice(0, 4));
   const years = (n: number) => `${n} ${ru.plural(n, 'год', 'года', 'лет')}`;
   const day = russian ? ru.date(when(line.day)) : when(line.day);

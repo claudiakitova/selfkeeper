@@ -124,10 +124,11 @@ Use the town name as the page shows it. An empty "until" means you still live th
 
 A long trip with days without photos can show as two trips. To make it one, write its first and last day in `my_trips.csv`, with a note if you like:
 
-```nfrom,until,note
+```
+from,until,note
 2023-06-02,2023-06-20,By train: Vienna, Ljubljana and Zagreb
-```n
-Everything away from home between those days becomes one trip, and the note describes it.
+```
+Everything away from home between those days becomes one trip, and the note describes it. A trip with a note is never joined to the one before or after it, however close they are.
 
 ## If you have little data
 
@@ -279,7 +280,19 @@ From your chats with one person at a time (Telegram, WhatsApp, Messenger, Instag
 
 Nothing is trained, and there is no Gemini option here: other people's messages are in what the model reads, so the twin never leaves the computer.
 
-The file for the phone (`--snapshot`, Send to my phone) carries the latest 20,000 replies, so the phone app's twin can use them.
+The file for the phone (`--snapshot`, Send to my phone) carries the latest 60,000 replies, so the phone app's twin can use them, and the latest 60,000 of the other messages, so Ask can find them.
+
+### What the file for the phone says about messages
+
+If you make such a file with a program of your own, these are the parts about messages:
+
+- `replies`: `[day, person, what they wrote, what you answered]`, and at the end the day they wrote when it was another one.
+- `said`: the messages no reply goes with, as `[day, chat, who wrote it, words]`. The name is empty when it was you.
+- Messages one person sent in a row, less than ten minutes apart, are one text with a new line between them. Ask on the phone knows by it where one message ends.
+- `reply_times` and `said_times`: when they were written, in two lists beside the others and in the same order. `reply_times` has two numbers for each reply, when they wrote and when you answered. `said_times` has one for each message. A number is the minute of that day counted from midnight, so 1172 is 7:32 PM, and `null` means that only the day is known. A list of another length is left out.
+- `chats`: `[service, the service's own number for the chat, who it is with]`, and `renamed`: `[another name the chat had, the name it has now]`. What you wrote on the phone about somebody goes along when a newer file calls them something else, and a chat you took out there stays out. Keep the numbers the same from one file to the next.
+
+The two lists of times and `renamed` can be left out. The phone app reads an older file without them, and an older app reads a new file and passes over them.
 
 ## What made me well
 

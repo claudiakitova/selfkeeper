@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { apartIn, inDanger, rowsOf } from '../src/core/ahead-me.ts';
 import { untilWords } from '../src/core/coming.ts';
-import { letters, lettersLine, LETTERS_INVITE, openings, opensOn, sampleLetters, sealed, sealing, unread } from '../src/core/letters.ts';
+import { letters, lettersLine, openings, opensOn, sampleLetters, sealed, sealing, unread } from '../src/core/letters.ts';
 import { meCard, mePages } from '../src/core/me-ahead.ts';
 import { mineKey, type Mine } from '../src/core/mine.ts';
 import { FileLife } from '../src/core/readers.ts';
@@ -41,7 +41,7 @@ test('closed until its day, then open on Me until I have read it', () => {
   // I didn't open the app that week
   assert.equal(me(mine, '2028-01-03').card?.label, 'Opened on December 26');
   const read = { ...mine, 'toself:a:seen': '2028-01-03' };
-  assert.deepEqual([me(read, '2028-01-04').card, me(read, '2028-01-04').row], [null, LETTERS_INVITE]);
+  assert.deepEqual([me(read, '2028-01-04').card, me(read, '2028-01-04').row], [null, undefined], 'with none closed the page waits behind the last row');
   assert.deepEqual([untilWords({ text: 'My letter to myself opens' }), openings(mine, TODAY)], ['until my letter to myself opens', [{ id: 'a', day: '2027-12-26', why: 'I wrote it on Dec 26, 2026' }]]);
 });
 

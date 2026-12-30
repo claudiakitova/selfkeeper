@@ -155,7 +155,7 @@ test('"Why did Anna stop writing to me?": my chats know when, not why', async ()
   const ask = irene();
   assert.equal(said(await ask('Why did Anna stop writing to me?')), 'My chats know when, not why. The last message from Anna Berg here is from Nov 29, 2026: “Are you free tonight?”');
   assert.equal(said(await ask('Is Anna mad at me?')), 'My chats don’t say. The last message from Anna Berg here is from Nov 29, 2026: “Are you free tonight?”');
-  assert.match(said(await ask('Почему Анна мне не пишет?')), /^Переписка знает, когда, но не почему\. 29 ноября 2026/u);
+  assert.match(said(await ask('Почему Анна мне не пишет?')), /^По переписке видно, когда, но не видно, почему\. 29 ноября 2026/u);
   // someone who has died gets their own kind words, not that they stopped
   const gone = await irene({ [mineKey.personGone('Grandpa')]: 'yes' })('Why did Grandpa stop writing to me?');
   assert.ok(gone.kind === 'held' && gone.quote?.who === 'Grandpa');

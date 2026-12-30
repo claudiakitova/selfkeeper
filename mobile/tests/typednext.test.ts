@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Marks } from '../src/core/ask.ts';
-import { aboutSearches, hard } from '../src/core/searched.ts';
+import { aboutSearches, hardSearch } from '../src/core/searched.ts';
 import { each, irene, none, say, small, TODAY } from './small.ts';
 
 const MINE_ISNT = "? My own birthday isn't in my data.";
@@ -19,7 +19,7 @@ test('so many days old: from my birthday and the year I was born, and never the 
   assert.equal(asks.kind === 'unknown' && asks.birthdayOf, 'me', 'the note that would tell it can be written right there');
   await each(small({ notes: [['1992-03-08', 'I was born', 'In Leeds.'], ['2023-06-18', 'Grandpa turned 90']] }), [
     ['When do I turn 10000 days old?', 'I turned 10,000 days old on July 25, 2019, seven years and five months ago.'], ['when do i turn 15,000 days old', 'I turn 15,000 days old on April 2, 2033, in six years and two months.'], ['When am I 2000 weeks old?', /^I turn 2,000 weeks old on July 7, 2030/],
-    ['How many days old am I?', '12,721 days, since March 8, 1992.'], ['When do I turn 40?', 'I turn 40 on March 8, 2032, in five years and two months.'], ['When did I turn 30?', /^I turned 30 on March 8, 2022/], ['How old am I?', 'I was born in 1992. I turn 35 in 2027.'],
+    ['How many days old am I?', '12,721 days, since March 8, 1992.'], ['When do I turn 40?', 'I turn 40 on March 8, 2032, in five years and two months.'], ['When did I turn 30?', /^I turned 30 on March 8, 2022/], ['How old am I?', 'I was born on March 8, 1992. I’m 34.'],
     ['Когда мне исполнится 15000 дней?', '15 000 дней мне исполнится 2 апреля 2033, через шесть лет и два месяца.'], ['Сколько дней я живу?', '12 721 день, с 8 марта 1992.'], ['Когда мне исполнится 40?', '40 лет мне исполнится 8 марта 2032, через пять лет и два месяца.'],
   ]);
   // the day is known and the year isn't
@@ -44,18 +44,19 @@ test('when I started my job is told by my job, and not by a class I started', as
   await none(irene(), ['When did I start the evening classes?', 'When did I start drawing?', 'When did I start my trip to Japan?', 'Когда я начала рисовать?', 'Where did I start?', 'When did the trip start?'], /^I started at|^Работа/u);
 });
 
-test('my searches: the newest first or those of a month, and a hard one isn’t listed', async () => {
-  const last = 'My latest searches here are from November 2026: “gekochte eier wie lange haltbar”, “gebrauchtes bücherregal in der nähe”, “lebkuchen wie lange haltbar”, “dunkelgrün welche farbtöne” and “weihnachtsmarkt wo ist es ruhig”. And 1 more.';
+test('my searches: the newest first or those of a month, and a hard one isn’t listed, nor one that says nothing everyday', async () => {
+  const last = 'My latest searches here are from November 2026: “gekochte eier wie lange haltbar”, “gebrauchtes bücherregal in der nähe”, “lebkuchen wie lange haltbar”, “dunkelgrün welche farbtöne” and “weihnachtsmarkt wo ist es ruhig”. And others.';
   await each(irene(), [
     ...['What did I search for?', 'what did i google', 'my searches', 'What was the last thing I googled?', 'Show me my search history', 'What have I been searching for lately?'].map((q): [string, string] => [q, last]),
-    ['What did I search for in March 2021?', 'In March 2021 I searched for “birthday gift ideas for a friend”, “how to stop overthinking a text”, “wool yarn near me”, “rye sourdough” and “which camera lens for portraits”. And 8 more.'],
-    ['What did I look up in 2024?', 'My latest searches in 2024 are from December: “difference between offset and riso”, “trains this weekend”, “easy cello pieces”, “öffnungszeiten bibliothek” and “used bookshelf near me”. And 2 more.'],
+    ['What did I search for in March 2021?', 'In March 2021 I searched for “birthday gift ideas for a friend”, “wool yarn near me”, “rye sourdough”, “which camera lens for portraits” and “weather this week”. And others.'],
+    ['What did I look up in 2024?', 'My latest searches in 2024 are from December: “trains this weekend”, “easy cello pieces”, “öffnungszeiten bibliothek”, “used bookshelf near me” and “schnee diese woche”. And others.'],
     ['What did I search for in April 2020?', '? No search of mine from April 2020 is here.'], ['Did I ever search for flights to Lisbon?', 'I searched for “flights berlin lisbon” in August 2021.'], ['Did I google purple elephants?', '? No search of mine here has these words.'],
-    ['Что я гуглила?', 'Мои последние запросы, в ноябре 2026 года: «gekochte eier wie lange haltbar», «gebrauchtes bücherregal in der nähe», «lebkuchen wie lange haltbar», «dunkelgrün welche farbtöne» и «weihnachtsmarkt wo ist es ruhig». И ещё 1.'],
-    ['Что я искала в марте 2021?', /^Мои запросы в марте 2021 года: «birthday gift ideas for a friend», .* И ещё 8\.$/], ['что я искала в интернете', /^Мои последние запросы/],
+    ['Что я гуглила?', 'Мои последние запросы, в ноябре 2026 года: «gekochte eier wie lange haltbar», «gebrauchtes bücherregal in der nähe», «lebkuchen wie lange haltbar», «dunkelgrün welche farbtöne» и «weihnachtsmarkt wo ist es ruhig». И другие.'],
+    ['Что я искала в марте 2021?', /^Мои запросы в марте 2021 года: «birthday gift ideas for a friend», .* И другие\.$/], ['что я искала в интернете', /^Мои последние запросы/],
   ]);
+  // the latest are from May, so those of March aren't called that
   const ask = small({ searches: [['2025-03', 'how to bake bread'], ['2025-03', 'how to kill myself'], ['2025-04', 'funeral flowers'], ['2025-05', 'i feel so alone']] });
-  await each(ask, [['What did I search for?', 'My latest searches here are from March 2025: “how to bake bread”.'], ['What did I search for in April 2025?', '? My searches in April 2025 are in My story, month by month.']]);
+  await each(ask, [['What did I search for?', 'In March 2025 I searched for “how to bake bread”.'], ['What did I search for in April 2025?', '? My searches in April 2025 are in My story, month by month.']]);
   await none(ask, ['What did I search for?', 'What did I search for in 2025?', 'What did I search for in May 2025?', 'What did I search for most?', 'Что я гуглила?'], /kill|funeral|alone/u);
   await each(small({ mine: { 'care:2025-03': 'yes' }, searches: [['2025-03', 'how to bake bread'], ['2024-03', 'cat names']] }), [['What did I search for?', 'My latest searches here are from March 2024: “cat names”.'], ['What did I search for in 2025?', '? That is from a time I handle with care. It is in My story.']]);
   await each(small({ notes: [['2024-05-01', 'Bought a bike']] }), [['What did I search for?', '? My searches aren’t here yet.'], ['Что я гуглила?', '? Моих поисковых запросов здесь пока нет.']]);
@@ -99,13 +100,13 @@ test('in a life with tens of thousands of searches only those an answer may name
   /** What it says, and how many searches it read closely. */
   const looked = (question: string, all = life): [string, number] => {
     let n = 0;
-    const reply = aboutSearches(question, all, marks, (query) => { n += 1; return hard(query); });
+    const reply = aboutSearches(question, all, marks, (query) => { n += 1; return hardSearch(query); });
     return [reply ? say(reply) : '', n];
   };
   // "funeral flowers" and "rye bread" are both here 300 times: which comes most isn't said, and two are looked at
   for (const [question, says, most] of [
     ['What did I search for most?', /^\? My searches are in My story/, 3], ['Что я искала чаще всего?', /^\? Мои запросы здесь есть в «Моей истории»/, 3], ['What did I look up most in 2020?', /^\? My searches in 2020 are in My story/, 3],
-    ['What did I search for?', /^My latest searches here are from December 2026: “rye bread”, “red shoes 299 0”, .* And 74 more\.$/, 200], ['Что я гуглила?', /^Мои последние запросы, в декабре 2026 года: «rye bread»/, 200], ['What did I search for in March 2021?', /^In March 2021 I searched for “rye bread”/, 80],
+    ['What did I search for?', /^My latest searches here are from December 2026: “rye bread”, “red shoes 299 0”, .* And others\.$/, 200], ['Что я гуглила?', /^Мои последние запросы, в декабре 2026 года: «rye bread»/, 200], ['What did I search for in March 2021?', /^In March 2021 I searched for “rye bread”/, 80],
     ['Did I ever search for rye bread?', /^I searched for “rye bread” in January 2002\.$/, 1],
   ] as [string, RegExp, number][]) {
     const [told, n] = looked(question);
@@ -117,7 +118,7 @@ test('in a life with tens of thousands of searches only those an answer may name
   // that there is nothing else is only said after looking at all of them, and one that isn't hard is found at the very end
   const dark = (last: string) => ({ ...life, months: new Map([...months.keys()].map((month, i) => [month, { searches: Array.from({ length: 5 }, (_, n): [string, number] => [i || n ? `funeral flowers ${i} ${n}` : last, 1]) }])) }) as unknown as typeof life;
   assert.deepEqual(looked('What did I search for?', dark('funeral hats')), ['? My searches are in My story, month by month.', 1500]);
-  assert.equal(looked('What did I search for?', dark('red hats'))[0], 'My latest searches here are from January 2002: “red hats”.');
+  assert.equal(looked('What did I search for?', dark('red hats'))[0], 'In January 2002 I searched for “red hats”.');
   // a hard one isn't shown either when only some of its words were asked for
   assert.equal(looked('Did I ever search for flowers?')[0], '? My searches are in My story, month by month.');
 });

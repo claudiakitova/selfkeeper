@@ -90,6 +90,9 @@ export function clock(at: number): string {
   return phoneRecords?.clock24() ? `${pad(hour)}:${minute}` : `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
+/** An hour of my calendar, "19:30", as this phone says it. */
+export const dayClock = (time: string): string => clock(new Date(2001, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3))).getTime());
+
 const SETTINGS: Record<What, { denied: string; failed: string }> = {
   health: { denied: '', failed: 'Health couldn’t be read this time. Selfkeeper tries again when I open it.' },
   calendar: {
@@ -205,7 +208,7 @@ export function usePhone() {
       setNext((had) => (same(had, coming) ? had : coming));
       if (!whole && past.current === today) return;
       const calendars = await phoneRecords.calendars();
-      const all = await phoneRecords.events(dayStart(FIRST), dayStart(addDays(today, 1)), false);
+      const all = await phoneRecords.events(dayStart(FIRST), dayStart(addDays(today, 1)), true);
       const ahead = await phoneRecords.events(dayStart(addDays(today, 1)), dayStart(`${Number(today.slice(0, 4)) + 2}-01-01`), false).catch(() => []); // what was is not lost with it
       if (gone()) return;
       setLater(eventsAhead(ahead, today));

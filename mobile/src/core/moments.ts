@@ -6,9 +6,10 @@ import { homeRuns, mostCommon, tripPlaces, type Life, type Note, type PhotoRecor
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { countriesOf } from './countries.ts';
-import type { Mine } from './mine.ts';
+import { said, type Mine } from './mine.ts';
 import { isGone, notByItself } from './people.ts';
 import { toCome } from './planned.ts';
+import { maybeGoneKey } from './same.ts';
 import type { Trip } from './places.ts';
 
 /** One thing on a day. A reply of mine has who wrote (`person`) and what they wrote (`said`); `text` is my answer. `wrote`
@@ -129,7 +130,7 @@ export function lifeSoFar(life: Life, photos: Map<string, PhotoRecord>, mine: Mi
         ? { day: onPhone.day, place: onPhone.place ?? null }
         : null;
   const firstPhoto = found && !inCare(mine, found.day) ? found : null;
-  const person = life.people.find((p) => !p.group && !isGone(mine, p.name));
+  const person = life.people.find((p) => !p.group && !isGone(mine, p.name) && said(mine, maybeGoneKey(p.name)) !== 'died'); // by a mark of mine, or by a line (over.ts)
   const tripCared = (trip: Trip) => {
     for (let day = trip.start; day <= trip.end; day = addDays(day, 1)) if (inCare(mine, day)) return true;
     return false;

@@ -111,6 +111,7 @@ export function cyrillic(given: string): string {
 /** Latin letters with the spellings that differ between transliterations made the same: x is ks, w is v, j and y are
  * i, c is k (but ch stays), kh is h, and a doubled letter is one. */
 function loose(given: string): string {
+  if (!/[xwqcjyh]|(.)\1/su.test(given)) return given; // most words have nothing to change
   const word = given
     .replace(/ph/g, 'f')
     .replace(/x/g, 'ks')
@@ -280,6 +281,27 @@ export function table(text: string): [string[], string[]][] {
 }
 
 export const NAMES = table(NAMES_TEXT);
+
+const KIN_WORD = new Set('мама мамочка мать папа отец бабушка дедушка муж жена сестра брат сын дочь дочка няня'.split(' '));
+const KIN_EN = '(?:mom|mum|mother|dad|father|grandma|grandpa|husband|wife|sister|brother|son|daughter)';
+const WHOSE_EN = new RegExp(`(?<![\\p{L}\\p{N}_])(?:\\p{L}+['’]s ${KIN_EN}|${KIN_EN} of \\p{L}+)(?![\\p{L}\\p{N}_])`, 'iu');
+let known: Set<string> | null = null;
+
+/** A chat's name without the words for whose mother or husband it is (words.py: without_whose): "Катя" for «Катя мама Лёвы», nothing
+ * for «Мама Лизы» and for "Leo's mom". Null when it names nobody else: «Оля сестра» and «Мама Люда» are mine. */
+export function withoutWhose(name: string): string | null {
+  const found = WHOSE_EN.exec(name);
+  if (found) return name.slice(0, found.index).trim();
+  known ??= new Set(NAMES.flatMap(([shorts, fulls]) => [...shorts, ...fulls].map((one) => fold(one.replace(/\*$/, '')))));
+  const parts = [...name.matchAll(/\p{L}+/gu)];
+  for (let i = 0; i + 1 < parts.length; i++) {
+    if (!KIN_WORD.has(fold(parts[i][0]))) continue;
+    const of = fold(parts[i + 1][0]);
+    const stem = of.slice(0, -1);
+    if (of.length > 2 && (/[ыи]$/u.test(of) || (/[ая]$/u.test(of) && [stem, `${stem}й`, `${stem}ь`].some((one) => known?.has(one))))) return name.slice(0, parts[i].index).trim();
+  }
+  return null;
+}
 
 // ---------- places ----------
 
@@ -651,6 +673,136 @@ export const PLACES_TEXT = `
 Калининград = Kaliningrad
 Новосибирск = Novosibirsk
 Екатеринбург = Yekaterinburg
+Челябинск = Chelyabinsk
+Саратов = Saratov
+Тюмень = Tyumen
+Тольятти = Tolyatti
+Ижевск = Izhevsk
+Барнаул = Barnaul
+Ульяновск = Ulyanovsk
+Оренбург = Orenburg
+Кемерово = Kemerovo
+Новокузнецк = Novokuznetsk
+Рязань = Ryazan’
+Астрахань = Astrakhan
+Пенза = Penza
+Набережные Челны = Naberezhnyye Chelny
+Липецк = Lipetsk
+Киров* = Kirov
+Чебоксары = Cheboksary
+Курск = Kursk
+Ставрополь = Stavropol
+Брянск = Bryansk
+Магнитогорск = Magnitogorsk
+Иваново = Ivanovo
+Нижний Тагил = Nizhny Tagil
+Улан-Удэ = Ulan-Ude
+Чита* = Chita
+Белгород = Belgorod
+Смоленск = Smolensk
+Волжский* = Volzhsky
+Саранск = Saransk
+Череповец = Cherepovets
+Вологда = Vologda
+Курган* = Kurgan
+Владикавказ = Vladikavkaz
+Орёл* = Orël
+Сургут = Surgut
+Грозный* = Grozny
+Тамбов = Tambov
+Таганрог = Taganrog
+Кострома = Kostroma
+Комсомольск-на-Амуре = Komsomolsk-on-Amur
+Йошкар-Ола = Yoshkar-Ola
+Стерлитамак = Sterlitamak
+Братск = Bratsk
+Орск = Orsk
+Сыктывкар = Syktyvkar
+Нижневартовск = Nizhnevartovsk
+Ангарск = Angarsk
+Новороссийск = Novorossiysk
+Химки = Khimki
+Нальчик = Nalchik
+Якутск = Yakutsk
+Нижнекамск = Nizhnekamsk
+Дзержинск = Dzerzhinsk
+Старый Оскол = Staryy Oskol
+Благовещенск = Blagoveshchensk
+Шахты* = Shakhty
+Балашиха = Balashikha
+Подольск = Podolsk
+Мытищи = Mytishchi
+Королёв* = Korolev
+Люберцы = Lyubertsy
+Керчь = Kerch
+Феодосия = Feodosiya
+Евпатория = Yevpatoriya
+Туапсе = Tuapse
+Адлер = Adler
+Ессентуки = Yessentuki
+Рыбинск = Rybinsk
+Абакан = Abakan
+Норильск = Norilsk
+Южно-Сахалинск = Yuzhno-Sakhalinsk
+Петропавловск-Камчатский = Petropavlovsk-Kamchatsky
+Находка* = Nakhodka
+Бийск = Biysk
+Донецк = Donetsk
+Запорожье = Zaporizhzhya
+Кривой Рог = Kryvyy Rih
+Николаев* = Mykolayiv
+Винница = Vinnytsya
+Луганск = Luhansk
+Чернигов = Chernihiv
+Полтава = Poltava
+Хмельницкий* = Khmelnytskyi
+Черкассы = Cherkasy
+Черновцы = Chernivtsi
+Житомир = Zhytomyr
+Сумы* = Sumy
+Ровно* = Rivne
+Горловка = Horlivka
+Ивано-Франковск = Ivano-Frankivsk
+Мариуполь = Mariupol
+Ужгород = Uzhhorod
+Луцк = Lutsk
+Тернополь = Ternopil
+Херсон = Kherson
+Кропивницкий* = Kropyvnytskyi
+Могилёв = Mahilyow
+Бобруйск = Bobruysk
+Барановичи = Baranovichi
+Пинск = Pinsk
+Актобе = Aktobe
+Караганда = Karagandy
+Тараз = Taraz
+Кызылорда = Kyzylorda
+Павлодар = Pavlodar
+Усть-Каменогорск = Ust-Kamenogorsk
+Семей* = Semey
+Атырау = Atyrau
+Туркестан = Turkistan
+Костанай = Kostanay
+Петропавловск = Petropavl
+Рустави = Rustavi
+Сухуми = Sokhumi
+Гори* = Gori
+Поти* = Poti
+Зугдиди = Zugdidi
+Кобулети = Kobuleti
+Телави = Telavi
+Дилижан = Dilijan
+Севан = Sevan
+Ванадзор = Vanadzor
+Андижан = Andijon
+Наманган = Namangan
+Нукус = Nukus
+Тирасполь = Tiraspol
+Бельцы = Bălţi
+Бендеры = Bender
+Сумгаит = Sumgayit
+Кентрон = Kentron
+Новый Уренгой = Novyy Urengoy
 Нижний Новгород = Nizhniy Novgorod, Nizhny Novgorod
 Великий Новгород = Velikiy Novgorod, Veliky Novgorod
 Владивосток = Vladivostok
@@ -968,17 +1120,27 @@ export function date(text: string): string {
  * Russian full name's short ones ("анна" → "Аня", "Анюта", "Анечка"), compared by stem so every case form counts. */
 export function otherNames(given: string): string[] {
   const word = fold(given);
-  const same = (name: string) => {
-    const other = fold(name.replace(/\*$/, ''));
-    return isCyrillic(other) && isCyrillic(word) ? stemRu(other) === stemRu(word) : other === word;
-  };
-  const out: string[] = [];
-  for (const [shorts, fulls] of NAMES) {
-    if (shorts.some(same)) out.push(...fulls.map((name) => name.replace(/\*$/, '')));
-    if (fulls.some((name) => isCyrillic(name) && same(name))) out.push(...shorts.map((name) => name.replace(/\*$/, '')));
+  // the table is worked out once, by its words: a long life compares thousands of words with it for one question
+  nameTable ??= NAMES.map(([shorts, fulls]) => [shorts, fulls].map((names) => names.map((name) => name.replace(/\*$/, ''))));
+  if (!nameRows) {
+    nameRows = new Map();
+    for (const [row, sides] of nameTable.entries()) for (const [side, names] of sides.entries()) for (const name of names) {
+      const folded = fold(name);
+      const cyrillic = isCyrillic(folded);
+      if (side && !cyrillic) continue; // of the full names only the Russian ones lead back to the short ones
+      // a Russian word is compared with a Russian name in any case it stands in
+      const key = cyrillic ? `ru ${stemRu(folded)}` : folded;
+      nameRows.set(key, (nameRows.get(key) ?? new Set()).add(row * 2 + side));
+      rowsBegin.add((cyrillic ? key.slice(3) : key).slice(0, 2));
+    }
   }
-  return out;
+  if (!rowsBegin.has(word.slice(0, 2)) && !rowsBegin.has(word.slice(0, 1))) return []; // most words: none of these names begins so
+  const rows = nameRows.get(isCyrillic(word) ? `ru ${stemRu(word)}` : word);
+  return rows ? [...rows].sort((a, b) => a - b).flatMap((at) => nameTable![at >> 1][1 - (at & 1)]) : [];
 }
+let nameTable: string[][][] | null = null;
+let nameRows: Map<string, Set<number>> | null = null;
+const rowsBegin = new Set<string>();
 
 /** A name in loose Latin letters, for finding part of it typed in either alphabet: "Лео Харт" → "leo hart". */
 const looseLatin = (text: string) => {
@@ -1021,6 +1183,30 @@ export function typedName(typed: string): TypedName {
     asked: [word, ...otherNames(word)].map((one) => ({ loose: looseLatin(one), folded: fold(one), cyrillic: isCyrillic(one), keys: nameKeys(one) })),
   };
 }
+
+/** The first consonant of a word as nameKeys writes it, "" when it has none, null when its letters aren't of the two alphabets. */
+function firstConsonant(word: string): string | null {
+  const found = /^[aeiouyjаеёиоуыэюяйьъ]*(?:([bcdfghklmnpqrstvwxzбвгджзклмнпрстфхцчшщ][a-zа-яё]?)|$)/.exec(word.toLowerCase());
+  if (!found) return null;
+  if (!found[1]) return '';
+  let its = CONSONANTS.get(found[1]);
+  if (its === undefined) CONSONANTS.set(found[1], (its = loose(isCyrillic(found[1]) ? latin(found[1]) : found[1])[0]));
+  return its;
+}
+const CONSONANTS = new Map<string, string>();
+/** Whether a name in one alphabet can be a word in the other at all: a quick look before nameHasTyped, which takes a phone long for each of
+ * ten thousand words. They begin with the same consonant, or the word is a short name of another one. */
+export function mayBeSame(name: string, word: string): boolean {
+  let its = NAMES_BEGIN.get(name);
+  if (!its) {
+    if (NAMES_BEGIN.size > 5000) NAMES_BEGIN.clear();
+    NAMES_BEGIN.set(name, (its = [firstConsonant(name), isCyrillic(name) ? null : firstConsonant(cyrillic(fold(name)))]));
+  }
+  const begins = firstConsonant(word);
+  return its[0] === null || begins === null || its[0] === begins || its[1] === begins || otherNames(word).length > 0;
+}
+/** A name's own first consonant, and the one it has when it is written in Russian: "Jane" is «Джейн». */
+const NAMES_BEGIN = new Map<string, [string | null, string | null]>();
 
 /** nameHas for a typed word made ready with typedName: the same answer, without the work done again for every name. */
 export function nameHasTyped(name: string, typed: TypedName): boolean {
@@ -1123,6 +1309,9 @@ export const placeRu = (name: string) => RUSSIAN_PLACE.get(name.toLowerCase()) ?
 /** "in" the places that don't follow the rules of placeIn (words.py: PLACES_IN_TEXT): islands take «на», «Израиль» and
  * «Базель» are masculine, «Афины» are many. */
 const PLACES_IN_TEXT = `
+Чебоксары: в Чебоксарах; Ставрополь: в Ставрополе; Комсомольск-на-Амуре: в Комсомольске-на-Амуре; Шахты: в Шахтах; Ессентуки: в Ессентуках
+Петропавловск-Камчатский: в Петропавловске-Камчатском; Кривой Рог: в Кривом Роге; Мариуполь: в Мариуполе; Тернополь: в Тернополе; Барановичи: в Барановичах
+Тирасполь: в Тирасполе; Бельцы: в Бельцах; Бендеры: в Бендерах
 Багамы: на Багамах; Барбадос: на Барбадосе; Бермуды: на Бермудах; Кипр: на Кипре; Куба: на Кубе; Мальта: на Мальте; Мадагаскар: на Мадагаскаре
 Мальдивы: на Мальдивах; Маврикий: на Маврикии; Сейшелы: на Сейшелах; Филиппины: на Филиппинах; Тайвань: на Тайване; Ямайка: на Ямайке; Гаити: на Гаити
 Фиджи: на Фиджи; Бали: на Бали; Шри-Ланка: на Шри-Ланке; Кюрасао: на Кюрасао; Аруба: на Арубе; Гренада: на Гренаде; Самоа: на Самоа; Палау: на Палау
@@ -1212,7 +1401,10 @@ yesterday yet you young your
  * a town one letter away ("alive" is not "Alice"), nor, in small letters, as a name in the other alphabet («где я рос» is
  * not about Ross). */
 export const ORDINARY = new Set(
-  `accept accident admit adult advice afraid afternoon agree airport alive allow amazed amazing angry animal annoyed
+  `ела ел ели пила пил пили шла шел шёл шли вела вел вёл вели несла нес нёс мыла мыл мыли пела пел пели шила шил сыт сыта
+bare bear broad canvas coast cookies crab cups dairy diary drawn easel flies glaze laps loaf loaves mugs pies pills pots sacred
+shots signs slot split toys trail trial vases violin
+accept accident admit adult advice afraid afternoon agree airport alive allow amazed amazing angry animal annoyed
 anxious apart apartment apple argue argued arrive arrived aunt average awake aware awful awkward baked balance
 basement bathroom beach beard beautiful bedroom begged behave belong bigger birth bitter black blame blamed blanket
 blessed block blood board boring borrow bored bother bothered bottle bottom brave bread breakfast breath breathe
@@ -1393,3 +1585,9 @@ export function isReal(word: string): boolean {
 }
 
 export const looksLikePast = (word: string) => /^[а-яё]+[аеиоуыя]л(?:а|о|и|ась|ось|ись|ся)?$/u.test(word);
+
+/** Words of every other question, and no way to type a name: «кто был у вас» isn't about somebody called Vas. */
+export const SMALL = new Set(`я мы ты вы он она оно они мне меня мной нас нам нами тебе тебя тобой вам вас вами ему его ей ее её им их ним ней нем нём них него нее неё ними
+сам сама само сами мой моя мое моё мои наш наша наше наши твой твоя ваш ваша кто что чем кем где куда когда раз все всё всех всем еще ещё уже вот тоже если или как так там тут тот та те то это эта эти
+но на ни не да до за из изо от об обо со ко во по под над при про без для был была было были
+no so to do me my in on an as at us we he she it is am are was did how who why what when then than the that this any all her him his our out`.split(/\s+/u));

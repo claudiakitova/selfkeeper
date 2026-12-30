@@ -16,6 +16,7 @@ import { saidUnder } from '../../../core/mine.ts';
 import { keepTheirWords, outOfCare } from '../../../core/people.ts';
 import { SAMPLE_PERSON } from '../../../core/sample.ts';
 import { pairs } from '../../../core/twin.ts';
+import { young } from '../../../core/young.ts';
 import { CallButton } from '../../../ui/Call';
 import { Reach } from '../../../ui/ask/Reach';
 import { goTo } from '../../../ui/go';
@@ -30,7 +31,7 @@ export default function HardDay() {
   const { source, me, files, life, myNameTyped, mine, today } = useLife();
   const { drafts } = useAbout();
   const name = source === 'sample' ? SAMPLE_PERSON : myName(myNameTyped ? [myNameTyped] : me, files.me);
-  const day = useMemo(() => hardDay(life, mine, today, drafts, files.phones), [life, files, mine, today, drafts]);
+  const day = useMemo(() => hardDay(life, mine, today, drafts, files.phones, (name) => young(files, name)), [life, files, mine, today, drafts]);
   const hasNotes = saidUnder(mine, 'self:').length > 0;
   const { first } = day;
   // whether someone I can't call from here has written something kind to me: it reads our chat, so just after the page shows

@@ -87,6 +87,16 @@ def said_line(day, chat, by, text):
     return f"{by or 'Me'}{where}: “{text}”"
 
 
+# Between two messages somebody sent one right after the other, which a reply or a message keeps as one (selfkeeper.py: BURST).
+# For the eye and for a rule that looks for words it is a space, a little wider than the others (ask.ts: NEXT).
+NEXT = "\u2002"
+
+
+def in_row(text):
+    """What was written in a row, as a line has it."""
+    return NEXT.join(filter(None, (" ".join(part.split()) for part in text.split("\n"))))
+
+
 def records(life, chats=True):
     """Everything Selfkeeper found, as dated one-line records: {"day", "kind", "text"}. With `chats`, my chats too, as
     records of the kind "chat": each reply of mine with the message before it (its day is the day I answered; "wrote" is
@@ -94,7 +104,7 @@ def records(life, chats=True):
     out = []
 
     def add(day, kind, text, wrote=None):
-        text = " ".join(str(text).split())
+        text = NEXT.join(" ".join(part.split()) for part in text.split(NEXT)) if kind == "chat" else " ".join(str(text).split())
         if day and text:
             out.append({"day": day, "kind": kind, "text": text, **({"wrote": wrote} if wrote else {})})
 
@@ -108,7 +118,7 @@ def records(life, chats=True):
         for day, text in items:
             add(day, "LinkedIn", text)
     for items in life.calendar.values():
-        for day, title in items:
+        for day, title, *_ in items:
             add(day, "calendar", title)
     for items in life.did.values():
         for day, kind, text in items:
@@ -137,9 +147,9 @@ def records(life, chats=True):
             add(day, "AI chat", title)
     if chats:
         for day, person, said, reply, *wrote in life.replies:
-            add(day, "chat", f"{person}: “{said}” Me: “{reply}”", wrote[0] if wrote else None)
-        for line in life.said:
-            add(line[0], "chat", said_line(*line))
+            add(day, "chat", f"{person}: “{in_row(said)}” Me: “{in_row(reply)}”", wrote[0] if wrote else None)
+        for day, chat, by, words_ in life.said:
+            add(day, "chat", said_line(day, chat, by, in_row(words_)))
     for month, queries in life.searches.items():
         add(month, "searches", "Searched for " + "; ".join(query for query, _ in queries.most_common(12)))
     for month, activities in life.hours.items():
@@ -387,9 +397,9 @@ def hints(text):
 
 WHY = re.compile(r"\b(?:why|how come|what made me|reasons?|почему|зачем|отчего|причин\w*)\b", re.IGNORECASE)
 WHY_NOTE = "This question asks why: give only the reasons the records state."
-# the person's own words and feelings: where the reasons for a change are written down
-OWN = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note", "AI chat",
-       "mood", "searches")
+# the person's own words and feelings: where the reasons for a change are written down. The title of an AI chat isn't one of
+# them: the AI called it so, after what I asked it, and it gives no reason of mine
+OWN = ("my note", "diary", "Facebook post", "Instagram post", "X post", "Instagram story", "comment", "Keep note", "mood", "searches")
 
 
 def month_number(day):
@@ -429,11 +439,11 @@ def around(found, scored, anchors=1, each=8, events=()):
                 count += 0 if old else 1
 
     def last(item):
-        """A count of a month never leads a why; nor, when the question points to a step, a line far from it: a 2021
+        """A count of a month never leads a why, nor the title an AI gave a chat; nor, when the question points to a step, a line far from it: a 2021
         post with the word "change" doesn't explain a job change in 2024."""
         record = item[4]
         far = bool(pointed) and (len(record["day"]) < 7 or all(abs(month_number(record["day"]) - month) > 1 for month in months))
-        return (record["kind"] in COUNTS) * 2 + far
+        return (record["kind"] in COUNTS or record["kind"] == "AI chat") * 2 + far
     # behind everything else, even after the chat lines are put among them (best sorts by score again)
     out = [(item[0] + BEHIND * last(item), *item[1:]) if last(item) else item for item in best.values()]
     return sorted(out, key=lambda item: item[:4])
@@ -916,7 +926,13 @@ def in_russian(question):
 # Words that end like a past tense and aren't one, so they don't say whether a man or a woman asks: "дела", "стол".
 NOT_PAST = set("""дела села сила скала школа пчела стрела игла метла акула мила кола лола гала юла стол пол вол зал бал мол
 тыл пыл ил сериал журнал канал финал вокзал футбол баскетбол волейбол идеал материал павел михаил даниил нил непал
-сенегал""".split())
+сенегал
+стамбул сеул кабул барнаул измаил тагил урал байкал ямал каракол упсала ангола гватемала кампала самуил рафаил
+гавриил абдул расул камал джамал билал равил рамил камил наил камила людмила анжела памела наила ангел сигнал
+терминал портал квартал скандал карнавал интервал оригинал персонал капитал генерал адмирал ритуал филиал мемориал
+минерал подвал перевал причал бокал пенал стул отгул караул мул крокодил отдел раздел предел пепел котел козел орел
+узел выстрел прицел символ протокол глагол гандбол бейсбол гол укол чехол посол рассол престол парацетамол валидол
+корвалол ментол могила кобыла чернила правила перила смола зола шкала кабала похвала сначала""".split())
 
 
 # What was or changed by itself, not who asks: "с кем была переписка", "как изменился мой сон". With "я" it is about me:
@@ -930,7 +946,7 @@ def gender(question):
     said = set()
     asked = [ru.fold(found) for found in WORD.findall(question)]
     for word in asked:
-        if word in NOT_PAST or "я" not in asked and BY_ITSELF.fullmatch(word):
+        if word in NOT_PAST or word[:-1] in NOT_PAST and word[-1] == "а" or "я" not in asked and BY_ITSELF.fullmatch(word):
             continue
         if re.fullmatch(r"[а-я]+[аеиоуыя]л(?:а|ась)", word):
             said.add("f")
@@ -1109,8 +1125,16 @@ def specific(question):
     return names, [phrase for phrase in phrases if phrase]
 
 
+# the service a computer's file puts before a name ("Instagram · Leo Hart"), and what it says after one (" · message request")
+SERVICE = re.compile(r"^(Facebook(?: Marketplace)?|Messenger|Instagram|LinkedIn|Threads|Telegram|WhatsApp|X) · (?=\S)")
+
+
 def called(name):
-    """A person's name without what stands after the @ of an address: "coming" is nobody at gmail.com."""
+    """A person's name without what stands after the @ of an address: "coming" is nobody at gmail.com. "Instagram · Leo
+    Hart" is Leo Hart."""
+    if " · " in name:
+        name = SERVICE.sub("", name)
+        name = re.sub(r"(?<=\S) · message request$", "", name)
     return re.sub(r"(?<=\w)@[\w.-]+", "", name)
 
 
@@ -1146,9 +1170,11 @@ def who_is_named(names, messages, typed):
     not "Instagram · Tom" or Tom Berg: every word of the name is in the question, and no longer name is; unless there is
     a Tom I wrote far more with (never for a family word: "Mom" isn't "Mom of Anna"). Else, when several are left, the
     one I wrote with much more than with each of the others. With neither, all of them stay."""
+    times = Counter(name for each in names for name in each)  # how many of the question's words name each person
+    # "Mom" is neither «Катя мама Лёвы» nor "Leo's mom", unless the question says more of the name
+    names = [{name for name in each if times[name] > 1 or ru.without_whose(name) is None} if ru.is_family(word) else each for each, word in zip(names, typed)]
     if not any(len(each) > 1 for each in names):
         return names
-    times = Counter(name for each in names for name in each)  # how many of the question's words name each person
 
     def size(name):
         return sum(not word.isdigit() for word in WORD.findall(called(name)))
@@ -1161,7 +1187,14 @@ def who_is_named(names, messages, typed):
         if len(each) > 1:
             whole = {name for name in each if size(name) <= times[name]}
             longest = max(map(size, whole), default=0)
-            left = {name for name in whole if size(name) == longest} or each
+            # with no whole name in the question, those with most of its words: "Vera Stone" is "Vera Stone (yoga)"
+            most_words = max(times[name] for name in each)
+            left = {name for name in whole if size(name) == longest} or {name for name in each if times[name] == most_words}
+            if len(left) > 1:  # "Tom" next to "Instagram · Tom": the one of the service the question names, else the plain one
+                of = {name: SERVICE.match(name) for name in left}
+                asked = {name for name in left if of[name] and of[name][1].split()[0].casefold() in typed}
+                plain = {called(name).casefold() for name in left if not of[name]}
+                left = asked or {name for name in left if not of[name] or called(name).casefold() not in plain}
             if longest == 1:
                 had = max(1, *(messages.get(name, 0) for name in left))
                 far = {name for name in each - left if first(name) in set(map(first, left)) and not ru.is_family(first(name))
@@ -2170,6 +2203,7 @@ def main():
     elif args.ollama:
         write = lambda system, prompt: ollama(system, prompt, args.ollama)  # noqa: E731
 
+    selfkeeper.days_by_this_clock(args.exports)
     found = records(selfkeeper.build(args.exports, args.me), chats=not args.gemini)  # other people's words stay on this computer
     if not found:
         sys.exit("Nothing with a date was found. Check that the folder holds your exports (see docs/download-your-data).")

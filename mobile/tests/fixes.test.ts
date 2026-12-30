@@ -78,6 +78,28 @@ test('a newer copy that calls it something else: nothing is guessed, and my corr
   assert.equal(lineAt(now, { [TRAIN]: 'out' }, TRAIN)?.words, 'Train to Krakow');
 });
 
+test('a Keep note that an older version kept by its title, or by its beginning, stays as I said', () => {
+  const kept = (rows: [string, string][], mine: Mine) => {
+    const now = new FileLife();
+    now.kept.set('2026-03', rows);
+    const all = said(mine, now);
+    return [[...all.kept.values()].flat().map(([day, text]) => `${day} ${text}`), all.lostFixes.size];
+  };
+  const key = (words: string, day = '2026-03-04') => fixKey('Keep note', day, words);
+  const boat: [string, string] = ['2026-03-04', 'Boat day: ropes, a hat, two paddles'];
+  const other: [string, string] = ['2026-03-04', 'Boat day with Vera: her list'];
+  assert.deepEqual(kept([boat, other], { [key('Boat day')]: 'out' }), [['2026-03-04 Boat day with Vera: her list'], 0]);
+  assert.deepEqual(kept([boat], { [key('Boat day', '2026-03-05')]: 'out|not mine' }), [[], 0]);
+  assert.deepEqual(kept([boat], { [key('Boat day')]: '2026-03-09|' }), [['2026-03-09 Boat day: ropes, a hat, two paddles'], 0]);
+  assert.deepEqual(kept([['2026-03-04', 'Is it on? Ask Hugo']], { [key('Is it on?')]: 'out' }), [[], 0]);
+  // a list with no title, and a note of two lines
+  assert.deepEqual(kept([['2026-03-04', 'milk, eggs, tea, figs, rice, soap']], { [key('milk, eggs, tea, figs, rice')]: 'out' }), [[], 0]);
+  assert.deepEqual(kept([['2026-03-04', 'call the marina, then the bakery']], { [key('call the marina then the bakery')]: 'out' }), [[], 0]);
+  // another note of that day that only begins like it, and one that is still there word for word, are left alone
+  assert.deepEqual(kept([other], { [key('Boat day')]: 'out' }), [['2026-03-04 Boat day with Vera: her list'], 1]);
+  assert.deepEqual(kept([boat, ['2026-03-04', 'Boat day']], { [key('Boat day')]: 'out' }), [['2026-03-04 Boat day: ropes, a hat, two paddles'], 0]);
+});
+
 test('without my word the line is back as it was, word for word', () => {
   said({ [TRAIN]: '2026-05-13|A bus', [PIRANESI]: 'out' });
   assert.deepEqual(lines(files), lines(again().files));

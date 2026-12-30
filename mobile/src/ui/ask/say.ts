@@ -17,13 +17,15 @@ import {
 } from '../../core/ask.ts';
 import { monthTitle } from '../../core/dates.ts';
 import type { Reply } from '../../core/lead.ts';
+import type { Question } from '../../core/questions.ts';
 import { casefold } from '../../core/text.ts';
+import { fromTranslit } from '../../core/translit.ts';
 import { date, declines, monthLabel, personRu } from '../../core/words.ts';
 
 export type Lang = 'en' | 'ru';
 
 /** The language a question or a message is in: Russian when it has more Cyrillic letters than Latin ones. */
-export const langOf = (text: string): Lang => (inRussian(text) ? 'ru' : 'en');
+export const langOf = (text: string): Lang => (inRussian(text) || fromTranslit(text) ? 'ru' : 'en');
 
 /** The label above an answer counted from my own lines with no AI. One place to reword it: testers didn't understand
  * "From my numbers" (Dec 13, 2026). */
@@ -203,8 +205,7 @@ export function twinWords(lang: Lang, model: string, found: { loose?: boolean; l
 export function replyWords(lang: Lang) {
   if (lang === 'ru') {
     return {
-      unknown: 'Я пока не знаю.',
-      close: 'Близко, но не ответ',
+      unknown: 'Я пока не знаю',
       more: (n: number) => `Показать ещё ${n}`,
       everything: 'Показать всё',
       open: { someone: 'Добавить человека', ahead: 'Все даты, которые я уже знаю', kept: 'Что здесь хранится', more: 'Добавить мои данные', settings: 'Открыть настройки', hard: 'Мне сейчас тяжело', well: 'Мои хорошие и трудные месяцы', story: 'Моя история', dread: 'Чего я жду со страхом', wishes: 'Мои большие желания', waiting: 'Мой список дел', move: 'Жду ли я переезда', wanted: 'Места, которые повторяются', told: 'Открыть эту историю', comesup: 'Что появляется само', silence: 'После долгого молчания', wrote: 'Всё, что написано мной', out: 'Убрать переписку или сервис', letters: 'Письма себе' },
@@ -212,16 +213,18 @@ export function replyWords(lang: Lang) {
       see: (time: string) => `Открыть: ${time.length === 4 ? time : monthLabel(Number(time.slice(0, 4)) * 12 + Number(time.slice(5, 7)) - 1)}`,
       plan: 'Записать план',
       noteOn: 'Записать, что я помню',
-      writeDown: 'Записать это',
+      writeDown: 'Записать',
       addBirthday: (_title: string) => 'Добавить этот день рождения',
       add: 'Добавить мои данные',
       worded: (model: string) => `Пересказано на этом телефоне: ${model}`,
+      chosen: (model: string) => `Эту строку на этом телефоне выбрал ${model}`,
+      choosing: (model: string) => `${model} ищет ответ в этих строках на этом телефоне…`,
       fewer: 'Свернуть',
       save: 'Сохранить',
       year: 'Год, если знаю',
       yearLabel: 'Год, если я его знаю',
       nextTime: 'В следующий раз, когда я спрошу, это и будет ответом.',
-      kept: 'Сохранено моими словами.',
+      kept: 'Сохранено моими словами',
       myNote: 'Моя записка себе на такой день',
       heavy: 'Похоже, сейчас непросто. Может помочь что-то хорошее.',
       good: 'Покажи мне что-то хорошее',
@@ -231,12 +234,17 @@ export function replyWords(lang: Lang) {
       wroteMe: (who: string) => `От: ${who}`,
       answeredOn: (day: string) => `Мой ответ, ${day}`,
       again: 'Спросить ещё раз',
-      notRight: { title: 'Это не так', write: 'Записать, как было на самом деле', writeHint: 'Мои слова здесь главнее всего', app: 'Ошиблось само приложение', appHint: '«Write to Claudia» в настройках' },
+      isIt: 'Это оно?',
+      yes: ['Да', 'Да, это ответ на мой вопрос'],
+      no: ['Нет', 'Нет, это не ответ на мой вопрос'],
+      thatDay: (day: string) => `Ещё за ${day}`,
+      sameWords: (words: string[]) => (words.length === 1 ? `То же слово: ${words[0]}` : `Те же слова: ${words.join(', ')}`),
+      change: ['Изменить вопрос', 'Изменить вопрос, в поле внизу'],
+      notRight: { title: 'Это не так', yes: 'Отменить моё «да»', yesHint: 'Эта строка отмечена мной как ответ', yesGone: 'Моё «да» больше не действует', write: 'Записать, как было на самом деле', writeHint: 'Мои слова здесь главнее всего', app: 'Ошиблось само приложение', appHint: '«Write to Claudia» в настройках' },
     };
   }
   return {
-    unknown: 'I don’t know yet.',
-    close: 'Close, but not an answer',
+    unknown: 'I don’t know yet',
     more: (n: number) => `Show ${n} more`,
     everything: 'See everything',
     open: { someone: 'Add someone by hand', ahead: 'All the dates I already know', kept: "What's kept, and privacy", more: 'Add to my digital self', settings: 'Open Settings', hard: "I'm having a hard day", well: 'What made me well', story: 'My story', dread: 'What am I worried about?', wishes: 'Big things I want', waiting: 'On my list', move: 'Do I expect to move?', wanted: 'Places that keep coming up', told: 'A story I tell', comesup: 'What comes up by itself', silence: 'After a long silence', wrote: 'Everything I wrote', out: 'Take out a chat or a service', letters: 'Letters to myself' },
@@ -248,12 +256,14 @@ export function replyWords(lang: Lang) {
     addBirthday: (title: string) => `Add ${title.replace(/^My /, 'my ')}`,
     add: 'Add to my digital self',
     worded: (model: string) => `Put into words by ${model} on this phone`,
+    chosen: (model: string) => `${model} chose this line on this phone`,
+    choosing: (model: string) => `${model} is looking through the nearest lines on this phone…`,
     fewer: 'Show less',
     save: 'Save',
     year: 'Year, if I know',
     yearLabel: 'The year, if I know it',
     nextTime: 'Next time I ask, this is the answer.',
-    kept: 'Kept, in my own words.',
+    kept: 'Kept, in my own words',
     myNote: 'A note I wrote for a day like this',
     heavy: 'This sounds heavy. Something good might help a little.',
     good: 'Show me something good',
@@ -263,14 +273,38 @@ export function replyWords(lang: Lang) {
     wroteMe: (who: string) => `${who} wrote to me`,
     answeredOn: (day: string) => `I answered on ${day}`,
     again: 'Ask it again',
-    notRight: { title: 'This isn’t right', write: 'Write down how it really was', writeHint: 'My own words come first here', app: 'Selfkeeper itself got it wrong', appHint: '“Write to Claudia” in Settings' },
+    isIt: 'Is this it?',
+    yes: ['Yes', 'Yes, this answers my question'],
+    no: ['No', 'No, this doesn’t answer my question'],
+    thatDay: (day: string) => `More from ${day}`,
+    sameWords: (words: string[]) => `Same ${words.length === 1 ? 'word' : 'words'}: ${words.join(', ')}`,
+    change: ['Change my question', 'Change my question, in the field below'],
+    notRight: { title: 'This isn’t right', yes: 'Take back my “Yes”', yesHint: 'I said this line answers my question', yesGone: 'My “Yes” is taken back', write: 'Write down how it really was', writeHint: 'My own words come first here', app: 'Selfkeeper itself got it wrong', appHint: '“Write to Claudia” in Settings' },
   };
+}
+
+/** The questions only I can answer that Ask puts under a Russian question (core/questions.ts has them in English), with the example in the field.
+ * None of them shows whether a man or a woman asks: «Откуда я родом?», and not «Где я родился?». */
+const TELL_RU: Record<string, [string, string]> = {
+  born: ['Откуда я родом?', 'Город'],
+  'grew-up': ['Где прошло моё детство?', 'Город'],
+  parents: ['Что я хочу помнить о родителях?', 'Несколько слов'],
+};
+/** The words of the card that asks what only I can tell, in the language of the question it stands under. A name stays as my data has it. */
+export function tellWords(lang: Lang, asked: Pick<Question, 'id' | 'words' | 'hint' | 'person'>, gone = false): { words: string; hint: string } {
+  if (lang === 'ru') {
+    if (asked.person) return { words: `Кто для меня ${asked.person}?`, hint: gone ? 'Например: мой дедушка, он учил меня рыбачить' : 'Например: моя сестра, друг со школы' };
+    const [words, hint] = TELL_RU[asked.id] ?? [];
+    if (words) return { words, hint };
+  }
+  return { words: asked.words, hint: asked.hint || (asked.person ? 'A few words' : '') };
 }
 
 /** Where a line opens: a person's page for a line about a person, the day for a line with a day ("Mar 13, 2020
  * calendar: Anna's birthday" opens Mar 13, 2020), the trip's own page for a trip (it is dated by the day it began), the
  * month for a line about a month, the year for a year. */
-export function opens(entry: Entry): { path: string; hint: string } {
+export function opens(entry: Entry, lang: Lang = 'en'): { path: string; hint: string } {
+  const ru = lang === 'ru';
   const person =
     entry.kind === 'person' && entry.text.includes(': ')
       ? entry.text.slice(0, entry.text.indexOf(': '))
@@ -279,11 +313,11 @@ export function opens(entry: Entry): { path: string; hint: string } {
         : entry.kind === 'their words' && entry.text.includes(': ') // "Grandpa: “Love you”" (core/lead.ts)
           ? entry.text.slice(0, entry.text.indexOf(': '))
           : null;
-  if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: `Opens ${person}'s page` };
-  if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: 'Opens the trip' };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: 'Opens that day' };
-  if (entry.day.length >= 7) return { path: `/month/${entry.day.slice(0, 7)}`, hint: 'Opens that month' };
-  return { path: `/year/${entry.day}`, hint: 'Opens that year' };
+  if (person) return { path: `/person/${encodeURIComponent(person)}`, hint: ru ? `Откроется страница: ${person}` : `Opens ${person}'s page` };
+  if (entry.kind === 'trip' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/trip/${entry.day}`, hint: ru ? 'Откроется поездка' : 'Opens the trip' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return { path: `/day/${entry.day}`, hint: ru ? 'Откроется этот день' : 'Opens that day' };
+  if (entry.day.length >= 7) return { path: `/month/${entry.day.slice(0, 7)}`, hint: ru ? 'Откроется этот месяц' : 'Opens that month' };
+  return { path: `/year/${entry.day}`, hint: ru ? 'Откроется этот год' : 'Opens that year' };
 }
 
 /** A kind of line in plainer words, where its own name needs knowing the service, and in Russian for a Russian question. */

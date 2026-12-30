@@ -6,6 +6,7 @@
 
 import type { Entry } from './ask.ts';
 import { kinOf } from './kin.ts';
+import { kindsOf } from './kinds.ts';
 import { ofPerson } from './names.ts';
 import { casefold } from './text.ts';
 import * as ru from './words.ts';
@@ -41,18 +42,29 @@ function casesOf(word: string): Record<Case, string[]> {
 }
 
 const KIN: Record<string, string[]> = {
-  Mom: 'mom mother mum mommy mama mamma мама мать мамочка мамуля'.split(' '),
-  Dad: 'dad father daddy papa папа отец папочка папуля'.split(' '),
-  Grandma: 'grandma grandmother granny gran nana babushka бабушка бабуля баба'.split(' '),
-  Grandpa: 'grandpa grandfather granddad grandad gramps dedushka дедушка дед дедуля'.split(' '),
-  Sister: 'sister сестра'.split(' '),
-  Brother: 'brother брат'.split(' '),
+  Mom: 'mom mother mum mommy mama mamma mami mamá мама мать мамочка мамуля'.split(' '),
+  Dad: 'dad father daddy papa papi papá папа отец папочка папуля'.split(' '),
+  Grandma: 'grandma grandmother granny gran nana babushka abuela abuelita abue oma nonna бабушка бабуля баба'.split(' '),
+  Grandpa: 'grandpa grandfather granddad grandad gramps dedushka abuelo abuelito opa nonno дедушка дед дедуля'.split(' '),
+  Sister: 'sister hermana сестра'.split(' '),
+  Brother: 'brother hermano брат'.split(' '),
 };
 
 /** One person's names, ready to look for in a line. `names` are the names they go by, the one in my chats first;
  * `alone`: nobody else in my chats has the same family word, so "Grandma" may be how I write about Nana. `asked` is
  * the case a name typed in the question is in, when nobody in my chats has it («сколько лет Лене»). */
 export function them(names: string[], alone = true, asked?: Case): Them {
+  const key = `${alone} ${asked} ${names.join('\n')}`;
+  let made = MADE.get(key);
+  if (!made) {
+    if (MADE.size > 2000) MADE.clear();
+    MADE.set(key, (made = makeThem(names, alone, asked)));
+  }
+  return made;
+}
+/** One question looks for the same person in many ways. */
+const MADE = new Map<string, Them>();
+function makeThem(names: string[], alone: boolean, asked?: Case): Them {
   const out: Them = { nom: new Set(), gen: new Set(), dat: new Set(), acc: new Set(), ins: new Set(), last: new Set(), kin: new Set(), small: new Set(), full: false };
   const add = (word: string, kin: boolean) => {
     const cases = casesOf(word);
@@ -111,7 +123,7 @@ export function anothers(parts: string[], i: number): boolean {
   if (kinOf(parts[i]) === null) return false;
   const [before, after] = [fold(parts[i - 2] ?? ''), parts[i + 2] ?? ''];
   if ((before === 's' && /['’]$/u.test(parts[i - 3] ?? '')) || (/^['’]\s/u.test(parts[i - 1] ?? '') && before.endsWith('s')) || OTHERS.has(before)) return true;
-  return ru.isCyrillic(parts[i]) && ((parts[i + 1] === ' ' && isCapital(after) && ru.isCyrillic(after)) || parts.some((word, n) => n + 2 < i && n % 2 === 1 && fold(word) === 'у' && !/^(?:меня|нас|мо\p{L}+|наш\p{L}+)$/iu.test(parts[n + 2])));
+  return ru.isCyrillic(parts[i]) && ((parts[i + 1] === ' ' && isCapital(after) && ru.isCyrillic(after)) || parts.some((word, n) => n + 2 < i && n % 2 === 1 && fold(word) === 'у' && !/^(?:меня|нас|мо\p{L}+|наш(?![её]?л)\p{L}+)$/iu.test(parts[n + 2])));
 }
 
 /** "Mom died? No, she is fine": what is asked and answered with no isn't so. */
@@ -141,12 +153,28 @@ export function ofItsTitle(text: string, known: (word: string) => boolean): stri
   return `${title}. ${told.join(' ')}`;
 }
 
+/** Names that are words too: in small letters they are read as a name only after "my brother" or "uncle". */
+const A_WORD_TOO = new Set(`will may mark art bill rose joy hope grace faith dawn eve june april august summer autumn holly ivy lily daisy ruby amber pearl olive sky chase drew grant hunter
+rich frank pat sue rob guy buddy angel baby sunny sandy penny gene max miles dean dale glen heath lane reed stone van don jack jean nick wade cliff brook star lucky shadow smoky pepper ginger honey sugar cookie coco bear tiger
+summer winter tech phone car battery plant plants cat dog вера надежда любовь роза лилия марта роман слава мир мила лев май светлана снежана звезда`.split(/\s+/));
+const A = /^(?:the|a|an|my|our|his|her|their|your|this|that|these|those|some|every|no|any|одна|один|эта|этот|моя|мой|твоя|твой)$/u;
+/** Whether the word at `i` may be a name typed in small letters: "ray passed this morning", "uncle ray died", in a line written so. */
+function smallName(t: Token[], i: number): boolean {
+  const { w } = t[i];
+  if (w.length < 3 || !t.every(({ raw }, n) => n === 0 || !isCapital(raw) || /^(?:I|I['’]\p{L}+|Я)$/u.test(raw))) return false;
+  const before = t[i - 1]?.w ?? '';
+  return TITLES.has(before) || kinOf(before) !== null || (!A_WORD_TOO.has(w) && !A.test(before));
+}
+
 /** Whether the word at `i` names them, in this case, and it's them and not somebody else's ("Leo's dad", «папа Лены»). */
 function isThem(t: Token[], i: number, kase: Case, who: Them): boolean {
   const one = t[i];
   if (!one) return false;
   const next = t[i + 1];
-  if (!who[kase].has(one.w) || !(isCapital(one.raw) || who.small.has(one.w))) {
+  // "my brother Ray died": the name stands between
+  const kin = t[i - 1];
+  if (who.kin.size && kin && !who[kase].has(one.w) && who.kin.has(kin.w) && who[kase].has(kin.w) && !kin.own && !one.own && kin.end === ' ' && !ru.isCyrillic(one.w) && !LITTLE.has(one.w) && !/ly$/u.test(one.w) && (isCapital(one.raw) || smallName(t, i))) return isThem(t.slice(0, i), i - 1, kase, who);
+  if (!who[kase].has(one.w) || !(isCapital(one.raw) || who.small.has(one.w) || smallName(t, i))) {
     return who.last.has(one.w) && i > 0 && CASES.some((each) => who[each].has(t[i - 1].w));
   }
   if (who.kin.has(one.w)) {
@@ -180,7 +208,7 @@ function object(t: Token[], at: number): number {
 const UNREAL = /(?<![\p{L}])(?:if|dream\p{L}*|nightmares?|afraid|fear(?:ed|s)?|scared|imagin\p{L}*|almost|nearly|would|could|wish\p{L}*|game|movie|film|episode|season|character|novel|если|снил\p{L}*|приснил\p{L}*|сон|сне|кошмар\p{L}*|боюсь|боял\p{L}*|чуть|едва|бы|фильм\p{L}*|сериал\p{L}*|игр[аеы]|роман\p{L}*)(?![\p{L}])/iu;
 const JOKED = /died\s+(?:of\s+)?(?:laugh\p{L}*|boredom|embarrassment|cringe|shame|inside|(?:just\s+)?a\s+(?:little|bit)(?!\s+(?:after|before|past|earlier|later|over|less))|for\s+a\s+(?:second|moment|minute)|(?:her|his|my|their|the)\s+(?:\p{L}+\s+)?hair)|умер(?:ла|ли)?\s+(?:со|от|с)\s+(?:смех\p{L}*|скуки|стыда|голода)/iu;
 /** A word a line about a death has: the cheap look before reading a line in pieces. */
-const DEATHS = ['died', 'passed away', 'death', 'funeral', 'memorial', 'burial', 'lost ', 'buried', 'умер', 'скончал', 'погиб', 'похорон', 'не стало', 'смерть', 'поминк'];
+const DEATHS = ['died', 'passed', 'death', 'funeral', 'memorial', 'burial', 'lost ', 'buried', 'умер', 'скончал', 'погиб', 'похорон', 'не стало', 'смерть', 'поминк'];
 /** The same words whole, for finding such lines by Ask's index (ask.ts: linesWith). */
 export const DEATH_WORDS = 'died passed death funeral memorial burial passing lost buried умер умерла умерли скончался скончалась погиб погибла погибли похороны похорон похоронах похоронили похоронил похоронила стало смерть смерти поминки поминках гибель'.split(' ');
 export const MEETING_WORDS = 'met meet introduced познакомился познакомилась познакомились познакомил познакомила познакомили знакомство знакомства встретил встретила встретили'.split(' ');
@@ -189,7 +217,26 @@ export const formsOf = (who: Them): string[] => [...new Set([...CASES.flatMap((o
 const AFTER_LOST = /^(?:today|yesterday|to|last|this|on|in|too|when|after|at|and|so)$/u;
 
 /** Whether a line says that they died: "Dad died", "Dad's funeral", "we lost Dad", «папа умер», «похороны дяди Коли». */
-export const saysDied = (text: string, who: Them): boolean => deathIn(ofItsTitle(text, () => true))?.(who) ?? false;
+export const saysDied = (text: string, who: Them): boolean => tellsOfDeath(text) && (deathIn(ofItsTitle(text, () => true))?.(who) ?? false);
+/** Whether a text has a word for it at all: a long life has a hundred thousand lines without one. */
+export const tellsOfDeath = (text: string): boolean => { const low = text.toLowerCase(); return DEATHS.some((word) => low.includes(word)); };
+
+/** The lines that have a word for it, kept with the life: many questions about somebody ask it first. */
+export function linesOfDeath(found: Entry[]): Entry[] {
+  let its = OF_DEATH.get(found);
+  if (!its) OF_DEATH.set(found, (its = found.filter(({ text }) => tellsOfDeath(text))));
+  return its;
+}
+const OF_DEATH = new WeakMap<Entry[], Entry[]>();
+/** The same ahead of a question, with stops (readahead.ts). */
+export function* readDeaths(found: Entry[]): Generator<void, void> {
+  const its: Entry[] = [];
+  for (let i = 0; i < found.length && !OF_DEATH.has(found); i++) {
+    if (tellsOfDeath(found[i].text)) its.push(found[i]);
+    if (i % 200 === 199) yield;
+  }
+  if (!OF_DEATH.has(found)) OF_DEATH.set(found, its);
+}
 
 /** A line with the name after a family word left out: "Grandma Rosa died" says that Grandma died, when I ask of no other. The name stays
  * after somebody else's ("Leo's grandma Rosa") and when it isn't one ("Grandma Died"). */
@@ -209,8 +256,15 @@ export function saysBorn(text: string, who: Them): boolean {
   });
 }
 
+/** "Ray passed this morning" without "away", and not "Leo passed his exam today". */
+const passedSo = (t: Token[], i: number): boolean => /^(?:(?:this|last) (?:morning|afternoon|evening|night|week|weekend|month|year|spring|summer|fall|autumn|winter|\p{L}+day)|yesterday|today|tonight|peacefully|suddenly|in (?:his|her|their) sleep|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?!\p{L})/u.test(t.slice(i + 1, i + 4).map(({ w }) => w).join(' '))
+  && !OF_AN_EXAM(t);
+/** "My grandmother passed. I'm flying home": nothing after it, of a parent or a grandparent. */
+const passedAlone = (t: Token[], i: number): boolean => i === t.length - 1 && /^(?:Mom|Dad|Grandma|Grandpa|Aunt|Uncle)$/u.test(kinOf(t[subject(t, i)]?.w ?? '') ?? '') && !OF_AN_EXAM(t);
+const OF_AN_EXAM = (t: Token[]): boolean => t.some(({ w }) => /^(?:exams?|tests?|class(?:es)?|courses?|driv\p{L}*|licen[cs]e|bar|finals?|grades?|quiz|proud|congrat\p{L}*|yay|woo\p{L}*|bill|law|inspection|audit|cert\p{L}*)$/u.test(w));
+
 /** "Leo, my love, died today": what stands beside the name. A pet of that name is another one. */
-const BESIDE = /(?<=\p{Lu}\p{L}+),\s*(?:my|our|мо\p{L}{1,3}|наш\p{L}*)\s(?![^,.!?\n]*(?:cat|dog|puppy|kitten|hamster|parrot|rabbit|horse|(?<!mom|dad|mother|father)['’]s|кот|кош|пёс|п[её]с|собак|хомяк|попуга))[^,.!?\n]{1,30},/gu;
+const BESIDE = /(?<=\p{Lu}\p{L}+),\s*(?:my|our|мо\p{L}{1,3}|наш(?![её]?л)\p{L}*)\s(?![^,.!?\n]*(?:cat|dog|puppy|kitten|hamster|parrot|rabbit|horse|(?<!mom|dad|mother|father)['’]s|кот|кош|пёс|п[её]с|собак|хомяк|попуга))[^,.!?\n]{1,30},/gu;
 /** The same for a line that is asked about many people: it is taken apart once. Null when it tells of no death. */
 export function deathIn(text: string): ((who: Them) => boolean) | null {
   const low = text.toLowerCase();
@@ -221,12 +275,20 @@ export function deathIn(text: string): ((who: Them) => boolean) | null {
   if (!clauses.length) return null;
   return (who) => clauses.some((t) => {
     return t.some((one, i) => {
-      if (one.w === 'died' || (one.w === 'passed' && t[i + 1]?.w === 'away')) {
+      if (one.w === 'died' || (one.w === 'passed' && (t[i + 1]?.w === 'away' || passedSo(t, i) || passedAlone(t, i)))) {
         const at = subject(t, i);
         return at >= 0 && !t[at].own && (isThem(t, at, 'nom', who) || (/^(?:and|,)$/u.test(t[at - 1]?.w ?? '') && isThem(t, at - 2, 'nom', who)));
       }
       if (/^(?:death|funeral|memorial|burial|passing)$/u.test(one.w)) {
         if (i > 0 && t[i - 1].own && isThem(t, i - 1, 'nom', who)) return true;
+        // "rays funeral", typed without the apostrophe
+        const theirs = !t[i - 1]?.own ? /^(.{2,})s$/u.exec(t[i - 1]?.w ?? '')?.[1] : undefined;
+        if (theirs && !who.nom.has(t[i - 1].w)) {
+          const as = [...t.slice(0, i - 1), { ...t[i - 1], w: theirs, raw: t[i - 1].raw.slice(0, -1), own: true }, ...t.slice(i)];
+          if (isThem(as, i - 1, 'nom', who)) return true;
+        }
+        // "funeral abue 10am", "abue funeral": a line of my calendar
+        if (one.w === 'funeral' && ((i === 0 && who.kin.has(t[1]?.w ?? '') && !t[1].own && (!t[2] || /^(?:\d.*|at|in|on|today|tomorrow|mass|service)$/u.test(t[2].w))) || (i === 1 && !t[0].own && who.kin.has(t[0].w) && (!t[2] || /^(?:\d.*|at|in|on|today|tomorrow|mass|service)$/u.test(t[2].w))))) return true;
         const at = /^(?:of|for)$/u.test(t[i + 1]?.w ?? '') ? object(t, i + 1) : -1;
         return at > 0 && Boolean(t[at]) && !t[at].own && isThem(t, at, 'nom', who);
       }
@@ -241,7 +303,7 @@ export function deathIn(text: string): ((who: Them) => boolean) | null {
       }
       if (/^(?:умер(?:ла|ли)?|скончал(?:ась|ся)|погиб(?:ла|ли)?)$/u.test(one.w)) {
         const before = subject(t, i);
-        return isThem(t, before, 'nom', who) || isThem(t, object(t, i), 'nom', who);
+        return isThem(t, before, 'nom', who) || (!/[.,!;]/u.test(one.end) && isThem(t, object(t, i), 'nom', who)); // «сосед умер, папа расстроен»
       }
       if (one.w === 'стало' && t[i - 1]?.w === 'не') return isThem(t, object(t, i), 'gen', who) || isThem(t, subject(t, i - 1), 'gen', who);
       if (/^(?:похорон(?:ы|ах|ам|)|смерт[ьи]|поминки|поминках|гибель)$/u.test(one.w)) return isThem(t, object(t, i), 'gen', who);
@@ -256,14 +318,23 @@ export function deathIn(text: string): ((who: Them) => boolean) | null {
 export function chatSaysDied(text: string, who: Them): boolean {
   const low = text.toLowerCase();
   if (!DEATHS.some((word) => low.includes(word))) return false;
+  // what I wrote first: "Me to Anna: “Grandma died”"
+  const wrote = MINE_FIRST.exec(text);
+  if (wrote) return saysDied(wrote[1], who);
   const chat = CHAT.exec(text);
   if (!chat) return false;
   if (saysDied(chat[3], who)) return true;
   if (!who.kin.size) return saysDied(chat[2], who);
+  // "Grandma passed this morning" from Mom is my grandma, and "my mom died" from her isn't my mom
+  if (OF_MY_FAMILY.test(kinOf(/^\p{L}+/u.exec(chat[1])?.[0] ?? '') ?? '') && !/(?<!\p{L})(?:my|мо\p{L}{1,3})(?!\p{L})/iu.test(chat[2]) && saysDied(chat[2], who)) return true;
   const mine = chat[2].replace(/(?<![\p{L}])(?:your|твой|твоя|твоего|твоей|твою)\s+(?=\p{L})/giu, '');
   return mine !== chat[2] && saysDied(mine, who);
 }
+const OF_MY_FAMILY = /^(?:Mom|Dad|Grandma|Grandpa|Sister|Brother|Aunt|Uncle)$/u;
+/** What I wrote in a line of my chats, or null. */
+export const mineIn = (text: string): string | null => MINE_FIRST.exec(text)?.[1] ?? CHAT.exec(text)?.[3] ?? null;
 const CHAT = /^(.+?): “(.*)” Me: “(.*)”$/su;
+const MINE_FIRST = /^Me (?:to|in) [^“”]+?: “(.*)”$/su;
 
 // ---------- how old someone was ----------
 
@@ -294,6 +365,8 @@ export function ageSaid(text: string, who: Them): { age: string; turned: boolean
       }
       if (/лети[еяю]$/u.test(t[i].w) && isThem(t, object(t, i), 'gen', who)) return { age, turned: true };
       if (/исполнил/iu.test(clause) && t.some((_, n) => n !== i && isThem(t, n, 'dat', who))) return { age, turned: true };
+      // «тиме 6», «Тиме 8!»: a name and a number are all there is in the message or the sentence
+      if (i === 1 && t[0].w !== 'мне' && Number(age) > 2 && (t[1].end === '' || /[,.!)]/u.test(t[1].end)) && !/[+:%]/u.test(clause) && isThem(t, 0, 'dat', who) && !(t[2] && /^\d/u.test(t[2].raw)) && (!who.kin.has(t[0].w) || Number(age) > 17)) return { age, turned: /!/u.test(t[1].end) };
       if (three && /^(?:лет|год|года)$/u.test(three.w) && (isThem(t, i - 1, 'dat', who) || (/^(?:уже|сейчас|сегодня|всего)$/u.test(one?.w ?? '') && isThem(t, i - 2, 'dat', who)))) return { age, turned: false };
     }
   }
@@ -342,7 +415,7 @@ export function saysMet(text: string, who: Them): boolean {
 // ---------- what I have, where I was, what I watched ----------
 
 const WISH = /(?<![\p{L}])(?:want(?:s|ed)?|wish(?:es|ed)?|would\s+(?:like|love)|i['’]?d\s+(?:like|love)|dream(?:s|ed|ing)?\s+(?:of|about)|hop(?:e|es|ing)\s+to|plan(?:s|ning)?\s+to|going\s+to|gonna|someday|one\s+day|never|not|\p{L}+n['’]t|if|should|could|might|almost|need|wonder(?:ing)?|thinking\s+(?:of|about)|хо(?:чу|чет|чется|тел\p{L}*|тим|тят)|мечта\p{L}*|хорошо\s+бы|если|бы|собира(?:юсь|емся)|планиру\p{L}*|никогда|не|нет|когда-?нибудь)(?![\p{L}])/iu;
-const ME = /(?<![\p{L}])(?:i|i['’]\p{L}+|we|we['’]\p{L}+|me|us|my|our|я|мы|меня|нас|мне|нам|мой|моя|мое|моё|мои|моего|моей|наш\p{L}*)(?![\p{L}])/iu;
+const ME = /(?<![\p{L}])(?:i|i['’]\p{L}+|we|we['’]\p{L}+|me|us|my|our|я|мы|меня|нас|мне|нам|мой|моя|мое|моё|мои|моего|моей|наш(?![её]?л)\p{L}*)(?![\p{L}])/iu;
 const SOMEONE = /(?<![\p{L}])(?:he|she|they|his|her|their|он|она|они|его|её|ее|их)(?![\p{L}])/iu;
 
 /** Whether a clause is about somebody else: it has "he" or a name of someone I know before the words asked about, and nothing about me. */
@@ -371,9 +444,9 @@ export function askedOfMe(question: string): Asked | null {
 }
 
 const GOT = /(?<![\p{L}])(?:have|has|had|having|got|adopted|bought|own|owned|brought|named|called|keep|with|есть|купил\p{L}*|завел\p{L}*|завёл|взял\p{L}*|подарили|назвал\p{L}*|зовут|появил\p{L}*|жив[её]т)(?![\p{L}])/iu;
-const MINE = /(?<![\p{L}])(?:my|our|mine|мой|моя|мое|моё|мои|моего|моей|мою|моему|моим|наш\p{L}*|у\s+(?:меня|нас))(?![\p{L}])/iu;
+const MINE = /(?<![\p{L}])(?:my|our|mine|мой|моя|мое|моё|мои|моего|моей|мою|моему|моим|наш(?![её]?л)\p{L}*|у\s+(?:меня|нас))(?![\p{L}])/iu;
 const WATCHED = /(?<![\p{L}])(?:watch|saw|seen|read|reading|finish|смотр|посмотр|досмотр|прочит|прочел|прочёл|чита)/iu;
-const BY_ME = new Set(['my note', 'Keep note', 'diary', 'my line', 'my words', 'my answer', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
+const BY_ME = kindsOf(['my note', 'Keep note', 'diary', 'my line', 'my words', 'my answer', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment']);
 /** Titles and searches have a place's name without me in it. */
 const NOT_THERE = new Set(['book read', 'watched', 'music', 'searches', 'AI chat', 'chat']);
 

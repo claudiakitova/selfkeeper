@@ -94,6 +94,10 @@ jobs:
           if [ -z "$manifests" ]; then echo "The app's merged manifest wasn't found"; exit 1; fi
           if grep -l "TransportBackendDiscovery" $manifests; then echo "ML Kit's usage reports could leave the phone"; exit 1; fi
           echo "Checked: $manifests"
+      - name: the small model that checks answers is in the app
+        run: |
+          # plugins/small-model/files.js brings it into the build, and Ask only says less without it
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -q "assets/small-check.onnx" || { echo "small-check.onnx isn't in the app"; exit 1; }
       - name: the app asks for these permissions and no others
         run: |
           # A package can bring a permission along without a word. What isn't in this list stops the build.

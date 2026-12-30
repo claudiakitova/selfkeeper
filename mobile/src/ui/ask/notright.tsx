@@ -3,6 +3,7 @@
 
 import { type Href } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
+import { View } from 'react-native';
 
 import type { Entry } from '../../core/ask.ts';
 import { when } from '../../core/dates.ts';
@@ -11,10 +12,11 @@ import { clip, fromOf, fromWords, TRIP_COUNTS, type Reply } from '../../core/lea
 import type { Life, Note } from '../../core/life.ts';
 import { lineRu } from '../../core/linesru.ts';
 import type { FileLife } from '../../core/readers.ts';
+import { isItKey } from '../../core/saidyes.ts';
 import { squash } from '../../core/text.ts';
 import { noteInstead } from '../../core/writedown.ts';
 import { goTo } from '../go';
-import { Button, Group, Row } from '../kit';
+import { Button, Group, Row, T } from '../kit';
 import { useLife } from '../LifeContext';
 import { LOOK } from './lines';
 import { dateIn, opens, replyWords, type Lang } from './say.ts';
@@ -43,8 +45,9 @@ function wayTo(entry: Entry, files: FileLife, notes: Note[]): Href | null {
 }
 
 /** `kept`: what stands here once I've written how it really was. */
-export function NotRight({ question, reply, lang, kept }: { question: string; reply: Extract<Reply, { kind: 'answer' }>; lang: Lang; kept: ReactNode }) {
-  const { files, life, notes: typed } = useLife();
+export function NotRight({ question, reply, lang, yes = null, ask, kept }: { question: string; reply: Extract<Reply, { kind: 'answer' }>; lang: Lang; /** the line I said yes to under this question, and what Ask read it as (core/saidyes.ts) */ yes?: { meant: string; line: Entry } | null; ask: (question: string) => void; kept: ReactNode }) {
+  const { files, life, notes: typed, setMine } = useLife();
+  const [taken, setTaken] = useState(false);
   const [open, setOpen] = useState(false);
   // I wrote a note from here when there is one more than when I left
   const [left, setLeft] = useState<number | null>(null);
@@ -70,11 +73,32 @@ export function NotRight({ question, reply, lang, kept }: { question: string; re
     goTo(note ? { pathname: '/note', params: note } : '/note');
   };
   if (left !== null && typed.length > left) return <>{kept}</>;
+  if (taken) {
+    return (
+      <View style={{ gap: 6 }} aria-live="polite">
+        <T kind="subheading">{say.yesGone}</T>
+        <Button title={replyWords(lang).again} kind="plain" onPress={() => ask(question)} />
+      </View>
+    );
+  }
   return (
     <>
-      <Button title={say.title} kind="quiet" onPress={() => setOpen(!open)} />
+      <Button title={say.title} kind="quiet" open={open} onPress={() => setOpen(!open)} />
       {open ? (
         <Group>
+          {yes ? (
+            <Row
+              icon="close"
+              tint="plain"
+              title={say.yes}
+              detail={say.yesHint}
+              arrow={false}
+              onPress={() => {
+                setMine(isItKey(yes.meant, yes.line), null);
+                setTaken(true);
+              }}
+            />
+          ) : null}
           {lines.map(({ entry, to }) => {
             const [icon, tint] = LOOK[entry.kind] ?? ['note', 'plain'];
             const from = fromWords(entry.kind === 'their words' || entry.kind === 'chat' ? 'chats' : fromOf(entry), lang === 'ru');

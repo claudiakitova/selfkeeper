@@ -47,7 +47,7 @@ test('a job I wrote I lost: its last day, and no other first day in its place', 
   assert.match(say(await lost('Когда я ушла из Lumen?')), /^10 декабря 2026, мои слова/u);
   assert.match(say(await lost('When did I leave Studio Kran?')), /May 2024/u);
   const still = small({ work, notes: [first] });
-  assert.equal(say(await still('What was my last day at Lumen?')), '? My last day there isn’t written here.');
+  assert.equal(say(await still('What was my last day at Lumen?')), "I haven't left Lumen Studio, as far as my data goes: I've been there since June 3, 2024.");
   assert.match(say(await still('What was my last day at Studio Kran?')), /May 2024/u);
   assert.match(say(await still('When did I last change jobs?')), /Lumen Studio/u);
 });

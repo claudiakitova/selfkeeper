@@ -7,7 +7,7 @@ import { View } from 'react-native';
 
 import { fromComputer, isLifeFile } from '../core/link.ts';
 import { Button, Card, IconTile, Screen, T } from '../ui/kit';
-import { CameIn } from '../ui/add/cards';
+import { CameIn, FunnyLine } from '../ui/add/cards';
 import { useLife, type Adding } from '../ui/LifeContext';
 
 export default function Add() {
@@ -88,6 +88,7 @@ export default function Add() {
         )}
       </Card>
       {said ? <CameIn adding={said} /> : null}
+      {said ? <FunnyLine adding={said} /> : null}
     </Screen>
   );
 }

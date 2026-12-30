@@ -14,7 +14,7 @@ import { Towns } from '../src/core/places.ts';
 import { lifeToJson, readFiles, type ExportFile, type FileLife } from '../src/core/readers.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { typedFile, typedFrom } from '../src/core/typed.ts';
-import { leaveFrom, leaveText, outs, serviceBy, SERVICES, without } from '../src/core/without.ts';
+import { leaveFrom, leaveText, outs, serviceBy, SERVICES, withNumbers, without } from '../src/core/without.ts';
 import { irene, say } from './small.ts';
 import { exportEntries, folderFiles } from './walk.ts';
 
@@ -91,6 +91,14 @@ test('a newer copy, another name and a joined name don’t bring a chat back', a
   const joined = { ...chat('Leo Hart'), 'same:leo.h': 'Leo Hart' };
   assert.equal((await open([whatsapp('leo.h')], joined, ME)).people.size, 0, 'I said that leo.h is Leo Hart');
   assert.equal((await open([whatsapp('leo.h')], chat('Leo Hart'), ME)).people.size, 1, 'and without my word it is somebody else');
+});
+
+test('a text to several people is nobody’s own chat, and stays when I take out one of them', async () => {
+  const at = Date.UTC(2025, 2, 5, 12);
+  const texts = file('sms-20250306.xml', `<smses><sms address="+12125550188" date="${at}" type="1" body="The bikes are back" contact_name="Mia Stone" />
+<mms address="+12125550133~+12125550188" date="${at + 1000}" msg_box="1" contact_name="Leo Hart, Mia Stone"><parts><part ct="text/plain" text="Soup at eight?" /></parts><addrs><addr address="+12125550133" type="137" /></addrs></mms></smses>`);
+  const out = withNumbers(leave(chat('Mia Stone')), new Map([['text messages 125550188', 'Mia Stone']]));
+  assert.deepEqual([...(await readFiles([texts], ME, towns, undefined, null, out)).people.keys()], ['Leo Hart, Mia Stone (group)']);
 });
 
 test('the file from my computer: what can be told apart goes, and what stays is said', async () => {

@@ -2,10 +2,14 @@
 // file Selfkeeper closed at, with "Try again" and "Remove it" (core/reading.ts, core/came.ts).
 
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import type { See } from '../../core/came.ts';
+import { when } from '../../core/dates.ts';
+import { mayLaugh } from '../../core/funny.ts';
+import { firstName } from '../../core/about.ts';
+import { Said } from '../ahead/parts';
 import { goTo } from '../go';
 import { asLine, Button, Card, IconTile, T } from '../kit';
 import { useLife, type Adding } from '../LifeContext';
@@ -37,6 +41,27 @@ export function CameIn({ adding }: { adding: Adding }) {
         </View>
       </View>
       {see && came.button ? <Button title={came.button} onPress={() => open(see)} /> : null}
+    </Card>
+  );
+}
+
+/** One line out of what came in that made somebody laugh, with the way to its day and to another one. Nothing when there is none. */
+export function FunnyLine({ adding }: { adding: Adding }) {
+  const { mine, files } = useLife();
+  const [n, setN] = useState(0);
+  const all = useMemo(() => mayLaugh(adding.funny ?? [], mine, files.moods), [adding, mine, files]);
+  if (!all.length) return null;
+  const { text, day, who } = all[n % all.length];
+  return (
+    <Card>
+      <T kind="small" soft>
+        {who ? `${firstName(who)} laughed at this on ${when(day)}` : `I laughed about this on ${when(day)}`}
+      </T>
+      <Said>{text}</Said>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+        <Button title="Open that day" kind="quiet" onPress={() => goTo({ pathname: '/day/[day]', params: { day } })} />
+        {all.length > 1 ? <Button title="Another one" kind="quiet" onPress={() => setN(n + 1)} /> : null}
+      </View>
     </Card>
   );
 }

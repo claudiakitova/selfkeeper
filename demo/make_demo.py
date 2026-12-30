@@ -160,6 +160,22 @@ def answered(turns, said, dice=TIME_DICE):
     return times
 
 
+HOME_AGAIN = datetime(2026, 5, 19)  # the day after the trip to Krakow with Grandpa
+
+
+def once_home(times, said):
+    """Nobody asks how Krakow was before she is back: such a question and its answer change places with the first two that go
+    together after the trip. Nothing else moves, so every count and every other message stays as it was."""
+    said = list(said)
+    pairs = {pair[:2] for each in TALK.values() for pair in each}
+    of_trip = {pair for pair in pairs if "Krakow" in pair[0]}
+    for n in range(len(said) - 1):
+        if times[n] < HOME_AGAIN and (said[n], said[n + 1]) in of_trip:
+            later = next(m for m in range(n + 2, len(said) - 1) if times[m] >= HOME_AGAIN and (said[m], said[m + 1]) in pairs - of_trip)
+            said[n:n + 2], said[later:later + 2] = said[later:later + 2], said[n:n + 2]
+    return said
+
+
 def added(name, seed, low, high, hers=FIRST, theirs=LINES_THEM, share=0.5):
     """A chat in the months added later: (when, mine, text), oldest first."""
     dice = random.Random(seed)
@@ -167,7 +183,8 @@ def added(name, seed, low, high, hers=FIRST, theirs=LINES_THEM, share=0.5):
     turns.append((datetime(2026, 11, 29, 19, 5 + seed % 40), False))  # the chats end with the last Sunday of November
     turns.append((datetime(2026, 11, 29, 19, 9 + seed % 40), True))
     said = converse(turns, name, hers, theirs, dice)
-    return [(when, mine, text) for when, (_, mine), text in zip(answered(turns, said, dice), turns, said)]
+    times = answered(turns, said, dice)
+    return [(when, mine, text) for when, (_, mine), text in zip(times, turns, once_home(times, said))]
 
 
 # Nina from the bookshop writes for a few months, then not for half a year: (first month, last month) of each time
@@ -353,7 +370,7 @@ def meta(text):
 def social():
     posts = [("2019-03-02", "First day at the bookshop. Smells like paper and coffee."), ("2019-09-02", "Back to school: evening design course, twice a week. I want to make things, not just sell them."),
              ("2019-10-13", "Krakow in the fall is unreal."), ("2020-04-11", "Week four at home. Baking bread like everyone else."),
-             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "Happy birthday, Mom. Thank you for everything."),
+             ("2020-12-01", "I'm a designer now. Officially!"), ("2021-05-09", "Happy birthday, Mom! Thank you for everything."),
              ("2021-08-16", "Lisbon, you have my heart."), ("2022-04-02", "Boxes everywhere. We wanted a home with room for both our desks."),
              ("2023-06-18", "Grandpa turned 90 today. Four generations around one table."), ("2024-03-10", "Meet Pixel. She owns us now."),
              ("2025-04-15", "Two weeks in Japan, and I want to stay forever."),
@@ -424,13 +441,17 @@ def more():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("window.YTD.tweets.part0 = " + json.dumps(items, indent=1), encoding="utf-8", newline="\n")
 
-    events = [("20190902", "Design course: first evening"), ("20200115", "Dentist"), ("20200313", "Anna's birthday"), ("20210313", "Anna's birthday party"),
-              ("20210813", "Flight to Lisbon"), ("20220401", "Moving day"), ("20230519", "Flight to Istanbul"), ("20230618", "Grandpa's 90th"),
-              ("20240309", "Pick up Pixel from the shelter"), ("20240611", "Review with the studio"), ("20250405", "Flight to Tokyo"),
-              ("20251006", "Pottery class: first evening"), ("20260313", "Anna's birthday"), ("20260514", "Train to Krakow")]
+    # an event without an hour is of the whole day
+    events = [("20190902T190000", "Design course: first evening"), ("20200115T084500", "Dentist"), ("20200313", "Anna's birthday"), ("20210313T180000", "Anna's birthday party"),
+              ("20210813T094000", "Flight to Lisbon"), ("20220401", "Moving day"), ("20230519T112500", "Flight to Istanbul"), ("20230618T150000", "Grandpa's 90th"),
+              ("20240309T110000", "Pick up Pixel from the shelter"), ("20240611T100000", "Review with the studio"), ("20250405T131000", "Flight to Tokyo"),
+              ("20251006T190000", "Pottery class: first evening"), ("20251013T190000", "Pottery class"), ("20260313", "Anna's birthday"), ("20260514T083000", "Train to Krakow")]
+    repeats = {"Pottery class": "FREQ=WEEKLY;UNTIL=20260629T220000Z"}  # Mondays, until the summer
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Demo//EN"]
     for index, (day, title) in enumerate(events):
-        lines += ["BEGIN:VEVENT", f"UID:demo-{index}@example.com", f"DTSTART;VALUE=DATE:{day}", f"SUMMARY:{title.replace(',', chr(92) + ',')}", "END:VEVENT"]
+        lines += ["BEGIN:VEVENT", f"UID:demo-{index}@example.com", "DTSTAMP:20261201T000000Z",
+                  f"DTSTART;TZID=Europe/Berlin:{day}" if "T" in day else f"DTSTART;VALUE=DATE:{day}", *([f"RRULE:{repeats[title]}"] if title in repeats else []),
+                  f"SUMMARY:{title.replace(',', chr(92) + ',')}", "END:VEVENT"]
     path = OUT / "calendar-irene" / "Irene Brooks.ics"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\r\n".join(lines + ["END:VCALENDAR"]) + "\r\n", encoding="utf-8", newline="\n")
@@ -605,8 +626,9 @@ def looked_up():
         for index, (here, words) in enumerate(chosen):
             query = words if isinstance(words, str) else words[index in german]
             number[here] = number.get(here, 0) + 1
+            day = 2 * number[here] if number[here] <= 14 else 2 * number[here] - 29  # after the 28th, the odd days
             out.append({"header": "Search", "title": f"Searched for {query}", "titleUrl": "https://www.google.com/search?q=" + query.replace(" ", "+"),
-                        "time": f"{here}-{2 * number[here]:02d}T18:{20 + number[here]:02d}:00.000Z", "products": ["Search"], "activityControls": ["Web & App Activity"]})
+                        "time": f"{here}-{day:02d}T18:{20 + number[here]:02d}:00.000Z", "products": ["Search"], "activityControls": ["Web & App Activity"]})
     return out
 
 

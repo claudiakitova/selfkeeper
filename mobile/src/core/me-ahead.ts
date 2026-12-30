@@ -84,16 +84,16 @@ export function meCard({ letters = [], dreads, moves, chores, things, notes = []
 }
 
 /** The pages of mine with the line each has today, or what it offers when nothing is there, always in this order: a row is found
- * where it was yesterday. `places` are the ones I haven't decided about, in one line, or null. `half`: the pages where something of
+ * where it was yesterday. How my worries went is something the page has to say, also with nothing open on it. `places` are the ones I haven't decided about, in one line, or null. `half`: the pages where something of
  * mine is typed and not kept yet. */
 export function mePages({ letters = [], dreads, wishes, moves, chores, places, born, today, half }: Omit<Has, 'things' | 'notes'> & { wishes: Wish[]; places: string | null; born: number | null; half?: ReadonlySet<RowKey> }): Page[] {
   const pages: Page[] = [
     { key: 'wishes', title: 'Big things I want', short: 'big things I want', line: wishesLine(wishes), invite: WISHES_INVITE, calm: WISHES_INVITE, used: wishes.length > 0 },
-    { key: 'dread', title: 'What am I worried about?', short: 'my worries', line: dreadLine(dreads, today), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
+    { key: 'dread', title: 'What am I worried about?', short: 'my worries', line: dreadLine(dreads, today) ?? (dreadInvite(dreads) === DREAD_INVITE ? null : dreadInvite(dreads)), invite: dreadInvite(dreads), calm: DREAD_INVITE, used: dreads.length > 0 },
     { key: 'waiting', title: 'On my list', short: 'my list', line: waitingLine(chores, today), invite: WAITING_INVITE, calm: WAITING_INVITE, used: chores.length > 0 },
     { key: 'move', title: 'Do I expect to move?', short: 'moving', line: moveLine(moves, today), invite: moveInvite(born, today), calm: moveInvite(born, today), used: moves.length > 0 },
     { key: 'letters', title: 'A letter to myself', short: 'a letter to myself', line: lettersLine(letters, today), invite: LETTERS_INVITE, calm: LETTERS_CALM, used: letters.length > 0 },
     { key: 'wanted', title: 'Places that keep coming up', short: 'places', line: places, invite: null, calm: 'Towns I searched for or wrote about', used: false },
   ];
-  return half ? pages.map((page) => (half.has(page.key) ? { ...page, used: true } : page)) : pages;
+  return half ? pages.map((page) => (half.has(page.key) ? { ...page, used: true, half: true as const } : page)) : pages;
 }

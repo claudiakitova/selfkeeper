@@ -11,6 +11,7 @@ import { ageTold, birthdayIn, birthdaysIn, byTrust, CONTACT, type BirthdayLine, 
 import { casefold } from './text.ts';
 import { inCare } from './chapters.ts';
 import { dateOff } from './comesup.ts';
+import { kinCalled } from './farewell.ts';
 import { whoIsMeant } from './kin.ts';
 import { type Mine } from './mine.ts';
 import { over } from './over.ts';
@@ -308,13 +309,15 @@ export function upcoming(
 ): Coming[] {
   const items: (Coming & { at: string })[] = [];
   const meant = whoIsMeant(life.people, mine, (name) => personNamed(life.people, name));
-  const { died, ended } = over(life, null, mine); // what other lines of mine say, also when I marked nothing
+  const { bornGone, ended } = over(life, null, mine); // what other lines of mine say, also when I marked nothing
   const seen = new Set<string>(); // one person's birthday on one day, once, however my lines name them
   for (const item of dates) {
     if (!item.day || item.day > limit || dateOff(mine, item.key)) continue;
     const told = item.person ? { names: [item.person], person: item.person } : item.who ? meant(item.who) : null;
     if (told?.names.some((name) => !speaksToday(mine, name))) continue;
-    if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text) || (item.who && died([item.who], item.alive)))) continue;
+    if (!told?.names.length && (!mayMention(mine, item.text) || namesGone(mine, item.text) || (item.who && bornGone(item.who, item.alive, item.day.slice(5))))) continue;
+    // "Hugo's birthday", and one Hugo died while another one writes to me: left out only when nothing tells whose it is
+    if (told?.names.length && item.birthday && item.who && ['calendar', 'my note'].includes(item.by ?? '') && !item.who.split(' ').some((word) => kinCalled(word) !== null) && bornGone(item.who, '', item.day.slice(5))) continue;
     if (!item.birthday && item.from && ended(item.from, item.text)) continue; // our wedding anniversary, after a divorce
     const cared = !!item.from && inCare(mine, item.from);
     // a birthday is about the person now, not about the year it was found in; an anniversary is that day itself

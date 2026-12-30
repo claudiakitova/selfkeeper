@@ -5,7 +5,8 @@
 
 import { careOf } from './chapters.ts';
 import { addDays, thousands } from './dates.ts';
-import type { LeadLife } from './lead.ts';
+import { tidy } from './again.ts';
+import type { LeadLife, Reply } from './lead.ts';
 import { moodNumber } from './moods.ts';
 import { apart, mean, timeSlept } from './theday.ts';
 import * as ru from './words.ts';
@@ -92,4 +93,68 @@ export function goesWith(kind: Goes, life: LeadLife, russian = false): { average
   const tried = pairs.map(({ by }) => (russian ? SAME_RU : SAME)[by]);
   const none = russian ? `Заметной разницы не видно (${tried.join(', ')}).` : `Nothing here makes a clear difference: not ${tried.length > 1 ? `${tried.slice(0, -1).join(', not ')} and not ${tried[tried.length - 1]}` : tried[0]}.`;
   return { average: mean([...values.values()]), clear, none };
+}
+
+const re = (text: string) => new RegExp(`^(?:${text})$`, 'u');
+const WHEN = '(?:when(?:ever)?|if|after|on days)';
+const SLEPT = "(?:(?:i|i've|i have) )?(?:sleep(?:ing)?|slept)(?: (?:more|well|better|longer|enough|a lot|less|badly|little))+|(?:a )?(?:good|long|full|bad|short) nights?(?: of sleep|'s sleep)?";
+const WALKED = "(?:(?:i|i've|i have) )?(?:walk(?:ed|ing)?|mov(?:e|ed|ing)|exercis(?:e|ed|ing)|work(?:ed)? out|(?:am |was )?(?:more )?active)(?: (?:more|a lot|less|enough|farther))*|(?:more|many) steps";
+const AWAY = "(?:(?:i|i'm|i am) )?(?:travel(?:l?ing)?|away|on (?:a )?(?:trips?|vacation|holidays?))";
+const GLAD = "(?:do|did|am|is|are|does) (?:i|my (?:mood|moods|days?)) (?:(?:usually|really|actually|generally) )?(?:(?:feel|feeling|get|be) )?(?:better|happier|happy|good|less sad|in a (?:better|good) mood|worse|sadder|sad|bad)";
+/** "Do I feel better when I sleep more?", "Does sleep affect my mood?", "Do I sleep better after I walk a lot?" */
+const ASKED: [RegExp, Goes, Beside][] = [
+  [re(`${GLAD} ${WHEN} (?:${SLEPT})`), 'mood', 'slept'],
+  [re("(?:does|do|did|can) (?:more |good |my |bad |enough )*(?:sleep(?:ing)?(?: more| well| better| less)?|a good night(?:'s sleep)?) (?:affect|change|help|improve|matter for|make|lift)(?: with)? (?:my mood|my moods|me (?:happier|happy|feel better|feel good)|how i feel)"), 'mood', 'slept'],
+  [re(`${GLAD} ${WHEN} (?:${WALKED})`), 'mood', 'walked'],
+  [re("(?:does|do|did|can) (?:more |my )*(?:walk(?:ing|s)?(?: more| a lot)?|steps|moving(?: more)?|exercis(?:e|ing)) (?:affect|change|help|improve|matter for|make|lift)(?: with)? (?:my mood|my moods|me (?:happier|happy|feel better|feel good)|how i feel)"), 'mood', 'walked'],
+  [re(`${GLAD} ${WHEN} (?:${AWAY})|${GLAD} (?:on (?:my )?(?:trips?|vacation|holidays?)|away from home)`), 'mood', 'trip'],
+  [re(`(?:do|did) i sleep (?:(?:better|more|longer|well|worse|less) )*${WHEN} (?:${WALKED})`), 'sleep', 'walked'],
+  [re("(?:does|do) (?:more )?(?:walk(?:ing|s)?(?: more| a lot)?|steps|moving(?: more)?|exercis(?:e|ing)) (?:affect|change|help|improve)(?: with)? (?:my sleep|me sleep(?: (?:better|more|longer))?|how i sleep)"), 'sleep', 'walked'],
+  [re(`(?:do|did) i (?:walk|move) (?:(?:more|a lot|less|farther) )*${WHEN} (?:${SLEPT})`), 'steps', 'slept'],
+  [re(`(?:do|did) i (?:walk|move) (?:(?:more|a lot|less|farther) )*(?:${WHEN} (?:${AWAY})|on (?:my )?(?:trips?|vacation|holidays?))`), 'steps', 'trip'],
+];
+const GLAD_RU = '(?:(?:лучше|хуже|веселее|счастливее|радостнее)(?: ли)? (?:мне|я)(?: себя)?(?: чувствую)?(?: себя)?|(?:мне|я|у меня)(?: себя)? (?:(?:чувствую )?(?:себя )?(?:лучше|хуже|счастливее|веселее)|(?:настроение )?(?:лучше|хуже))(?: себя)?(?: чувствую)?(?: настроение)?|настроение (?:лучше|хуже))';
+const SLEPT_RU = '(?:когда|если|после того как) (?:я )?(?:(?:больше|лучше|дольше|хорошо|много|мало|меньше|плохо|долго) )?(?:сплю|высыпаюсь|посплю|высплюсь|поспал[аи]?)(?: (?:больше|лучше|дольше|хорошо|много|мало|меньше|плохо|долго))?';
+const WALKED_RU = '(?:когда|если|после того как) (?:я )?(?:(?:больше|много|долго|мало|меньше) )?(?:хожу|гуляю|двигаюсь|похожу|погуляю|занимаюсь(?: спортом)?)(?: (?:больше|много|долго|мало|меньше|пешком))*';
+const ASKED_RU: [RegExp, Goes, Beside][] = [
+  [re(`${GLAD_RU} ${SLEPT_RU}`), 'mood', 'slept'],
+  [re('(?:как )?(?:влияет(?: ли)? (?:мой )?сон|(?:мой )?сон(?: как то)? влияет) на (?:мое )?(?:настроение|самочувствие)'), 'mood', 'slept'],
+  [re(`${GLAD_RU} ${WALKED_RU}`), 'mood', 'walked'],
+  [re('(?:как )?(?:влия(?:ет|ют)(?: ли)? (?:ходьба|прогулки|шаги|движение|спорт)|(?:ходьба|прогулки|шаги|движение|спорт) влия(?:ет|ют)) на (?:мое )?(?:настроение|самочувствие)'), 'mood', 'walked'],
+  [re(`${GLAD_RU} (?:в (?:поездк\\p{L}+|путешестви\\p{L}+|отпуске?)|когда (?:я )?(?:путешествую|в отпуске|в поездке))`), 'mood', 'trip'],
+  [re(`(?:(?:лучше|хуже|больше|дольше) ли я сплю|я (?:лучше|хуже|больше|дольше) сплю|(?:я )?сплю(?: ли)?(?: я)? (?:лучше|хуже|больше|дольше)) ${WALKED_RU}`), 'sleep', 'walked'],
+];
+
+/** One thing asked against one other: the two numbers, whichever way they go, and that they are close when they are. Null when it isn't
+ * asked, or when there are too few days to say. */
+export function aboutTwoThings(question: string, life: LeadLife): Reply | null {
+  const q = tidy(question.replace(/,/gu, ' ')).replace(/\s+/gu, ' ');
+  const russian = ru.isCyrillic(question);
+  const asked = (russian ? ASKED_RU : ASKED).find(([pattern]) => pattern.test(q));
+  if (!asked) return null;
+  const [, kind, by] = asked;
+  const pair = sideBySide(kind, life, daily(kind, life)).find((one) => one.by === by);
+  if (!pair) {
+    const why = russian ? 'Для этого здесь пока слишком мало дней.' : 'There are too few days here to tell yet.';
+    return { kind: 'unknown', why, rest: [], sure: true };
+  }
+  const [a, b] = [mean(pair.yes), mean(pair.no)];
+  const amount = (n: number) => (kind === 'sleep' ? timeSlept(n, russian) : kind === 'steps' ? (russian ? ru.thousandsRu(n) : thousands(n)) : `${n}%`);
+  const clear = apart(pair.yes, pair.no) >= CLEAR && Math.abs(a - b) >= NEAR[kind];
+  const up = a > b;
+  if (russian) {
+    const what = kind === 'sleep' ? ['сон', up ? 'длиннее' : 'короче'] : kind === 'steps' ? ['шагов в день', up ? 'больше' : 'меньше'] : ['хороших дней', up ? 'больше' : 'меньше'];
+    const where = RU[by].replace(/^./u, (one) => one.toUpperCase());
+    const comma = /^(?:По|В) /u.test(where) ? '' : ',';
+    const say = clear ? `${where}${comma} ${what[0]} ${what[1]}: ${amount(a)} против ${amount(b)}.` : `Заметной разницы нет. ${where}${comma} ${what[0]}: ${amount(a)}, в остальное время ${amount(b)}.`;
+    return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true };
+  }
+  const did = kind === 'mood' ? 'felt good on' : kind === 'sleep' ? 'slept' : 'walked';
+  const others = by === 'slept' ? 'after shorter nights' : by === 'walked' ? (kind === 'sleep' ? 'after the other days' : 'on the other days') : by === 'weekend' ? (kind === 'sleep' ? 'on the other nights' : 'on the other days') : 'at home';
+  /** "worse when I sleep less" is "better when I sleep more" */
+  const against = [...q.matchAll(/(?<!\p{L})(?:worse|sadder|sad|bad|badly|less|little|short)(?!\p{L})/gu)].length % 2 === 1;
+  const say = kind === 'mood'
+    ? `${EN.mood[by]} I felt good on ${amount(a)} of the days, and ${others} on ${amount(b)}.`
+    : `${EN[kind][by]} I ${did} ${amount(a)}${kind === 'steps' ? ' steps a day' : ' a night'}, and ${others} ${amount(b)}.`;
+  return { kind: 'answer', say: clear ? `${up === !against ? 'Yes' : 'No, the other way round'}. ${say}` : `Not clearly. ${say}`, from: 'counted', lines: [], rest: [], sure: true };
 }

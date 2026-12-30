@@ -77,7 +77,7 @@ test('somebody’s birthday today is named, and days until a birthday with its n
   ]);
   await each(irene({}, '2027-03-12'), [['whose birthday is it tomorrow', 'Tomorrow is Anna’s birthday.'], ['кого поздравить завтра', 'Завтра день рождения: Anna.'], ['What is on today?', /^(?!.*birthday)/u]]);
   await each(irene(), [
-    ["how many weeks until grandpa's 94th birthday", '23 weeks and 3 days until Friday, June 18, 2027.'], ['сколько дней до 94-летия дедушки', 'Осталось: 164 дня, до 18 июня 2027 года.'],
+    ["how many weeks until grandpa's 94th birthday", '23 weeks and 3 days until Friday, June 18, 2027.'], ['сколько дней до 94-летия дедушки', 'До 18 июня 2027 года осталось 164 дня.'],
     ["how many days until grandpa's 90th birthday", '? I have no date ahead for it here.'],
   ]);
 });

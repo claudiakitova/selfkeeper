@@ -18,6 +18,7 @@ import type { LeadLife, Reply } from './lead.ts';
 import { namesOfMine } from './townwords.ts';
 import { full, howLong } from './since.ts';
 import { keepsComing } from './willit.ts';
+import { jobLasted } from './myjobs.ts';
 import { jobsOf } from './workedat.ts';
 import * as ru from './words.ts';
 
@@ -80,7 +81,7 @@ function aboutMyJob(q: string, life: LeadLife, russian: boolean): Reply | null {
   const plan = ahead(life).find(({ text }) => JOB_AHEAD.test(text));
   if (plan) return stillPlanned(plan, life.today, russian);
   const before = all.filter((job) => job !== last && job.until !== null && job.line.day.length >= 7 && !careWithin(life.mine, job.line.day, job.left as string))
-    .reverse().slice(0, 3).map(({ at, line, left }) => ({ at, long: howLong(line.day.slice(0, 7), (left as string).slice(0, 7), null, russian) }));
+    .reverse().slice(0, 3).map(({ at, line, left }) => ({ at, long: jobLasted(line.day.slice(0, 7), left as string, russian) }));
   // known only by its year: no months to count
   const long = now.day.length < 7 ? null : howLong(now.day, life.today, null, russian);
   const begun = now.day.slice(0, 7) === life.today.slice(0, 7);

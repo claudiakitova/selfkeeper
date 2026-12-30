@@ -317,7 +317,10 @@ export function keptKinds(life: Life): KeptKind[] {
   };
   return read.map(([what, n]) => {
     const kind = Object.hasOwn(KINDS, what) ? KINDS[what] : undefined;
-    const span = own(what) ?? covered.get(what) ?? null;
+    let span = own(what) ?? covered.get(what) ?? null;
+    // a weekly class goes on in months that no event begins in
+    const goesOn = what === 'calendar events' ? (life.held.get(what)?.last ?? '').slice(0, 7) : '';
+    if (span && goesOn > span[1]) span = [span[0], goesOn];
     const words = kindOf(what, n);
     return { what, line: span ? `${words}, ${spanWords(span)}` : words, span, from: kind ? `From ${kind.from}` : '' };
   });

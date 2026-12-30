@@ -99,12 +99,14 @@ def better(words, version, was, before):
 
 
 class Chat:
-    """One chat, put together from its copies. A row is (its time in seconds, day, who wrote it, the words, its number)."""
+    """One chat, put together from its copies. A row is (its time in seconds, day, who wrote it, the words, its number, and
+    the minute of that day where it is known)."""
 
     def __init__(self, key, kind):
         self.key, self.kind = key, kind    # kind: "one", "group", "channel", or None when only the people in it tell
         self.names = []                    # (where its copy ends, name, the people in it)
         self.at, self.day, self.who, self.said, self.uid, self.made = [], [], [], [], [], []
+        self.minute = []                   # of its day (selfkeeper.py: minutes), or None when it isn't known
         self.mine = set()                  # who of them is me, where the file says so
         self.called = {}                   # who → name, where the two differ
         self.also = {}                     # a name in one copy → the same person's name here
@@ -117,13 +119,27 @@ class Chat:
     def when(self, n):
         return moment(self.at[n], self.day[n])
 
-    def push(self, row, made, shift=0, who=None, moves=False):
+    def push(self, row, made, shift=0, who=None, day_then=None):
         self.at.append(row[0] if row[0] is None else row[0] + shift)
-        self.day.append(day_at(row[0] + shift) if moves and shift and row[0] is not None else row[1])
+        self.day.append(day_then(row[0] + shift) if day_then and shift and row[0] is not None else row[1])
         self.who.append(who if who is not None else row[2])
         self.said.append(row[3])
         self.uid.append(row[4])
+        minute = row[5] if len(row) > 5 else None
+        if minute is not None and shift:
+            minute = (minute + round(shift / 60)) % 1440 if day_then else None  # on this chat's clock, or not known
+        self.minute.append(minute)
         self.made.append(made)
+
+    def clock_of_days(self):
+        """How this chat's times tell its days: as they are written, or on this computer's own clock (day_here). None when neither
+        does, and when both do: then each message keeps the day its own file gives."""
+        def fits(day_of):
+            return all(at is None or day_of(at) == day for at, day in zip(self.at, self.day))
+        if day_here is None:
+            return day_at if fits(day_at) else None
+        written, here = fits(day_at), fits(day_here)
+        return None if written == here else day_at if written else day_here
 
     def join(self, rows, made, step, sure="same number"):
         """Adds another copy of this chat. `step`: the file tells the time to the second (1), to the minute and on the
@@ -144,12 +160,12 @@ class Chat:
             return False
         self.copies += 1
         # on this chat's clock a message can be on another day; a phone's database has the exact time and the day beside it
-        moves = any(shifts) and all(at is None or day_at(at) == day for at, day in zip(self.at, self.day))
+        day_then = self.clock_of_days() if any(shifts) else None
         for n, row in enumerate(rows):
             who = self.also.get(row[2], row[2])
             place = found[n]
             if place is None:
-                self.push(row, made, shifts[n], who, moves)
+                self.push(row, made, shifts[n], who, day_then)
                 continue
             if row[3] != self.said[place] and better(row[3], made, self.said[place], self.made[place]):
                 self.said[place] = row[3]
@@ -301,6 +317,9 @@ def moment(at, day):
         return at
     year, month, number = map(int, day.split("-"))
     return (date(year, month, number).toordinal() - 719163) * 86400
+
+
+day_here = None  # the day of a moment on this computer's clock, once days go by it (selfkeeper.py: days_by_this_clock)
 
 
 def day_at(at):

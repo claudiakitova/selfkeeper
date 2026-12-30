@@ -9,7 +9,7 @@
 //
 // Phone-only.
 
-import { CARE_IS_IN, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { CARE_IS_IN, careHidden, notUnasked, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { count, joined, thousands, when } from './dates.ts';
 import { kinOf } from './kin.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
@@ -36,7 +36,7 @@ const OUR_FIRST = [
   `^[^\\p{L}]*(?:(?:какое|какие)\\s+(?:было\\s+|были\\s+)?|покажи\\s+)?наш[аие]\\p{L}?\\s+(?:самое\\s+|самые\\s+)?перв(?:ое|ые)\\s+(?:сообщени|слов)`,
 ].map(re);
 /** Whose it is when nobody is named: "our first message" is with somebody, "the first message" may be anyone's. */
-const OURS = re(`${B}(?:we|our|мы|наш\\p{L}*)${E}`);
+const OURS = re(`${B}(?:we|our|мы|наш(?![её]?л)\\p{L}*)${E}`);
 /** "Who wrote first, me or Leo?" */
 const WHO_FIRST = re(`^\\W*(?:who\\s+(?:${VERB}|started)\\s+(?:to\\s+(?:who|whom)\\s+)?(?:first|it|our\\s+chat|the\\s+chat)|did\\s+(?:i|.+)\\s+(?:write|text|message)\\s+first)${E}|^[^\\p{L}]*(?:кто\\s+(?:из\\s+нас\\s+)?(?:(?:на)?писал\\s+)?перв(?:ым|ый)|кто\\s+начал\\s+(?:нашу\\s+)?переписку)`);
 /** "Who writes first more often, me or Anna?", "Do I always text first?", «Кто обычно пишет первым?»: which of us begins, day after day. */
@@ -45,7 +45,7 @@ const BEGINS = [
   `^\\W*(?:(?:so|and)\\s+)*(?:who|which\\s+of\\s+us)\\s+(?:${HABIT}\\s+)?(?:(?:writes|texts|messages|reaches\\s+out|says\\s+hi)(?:\\s+(?:to\\s+)?(?:me|whom?))?\\s+first|(?:starts|initiates|begins)(?:\\s+(?:(?:the|our|a|most|of|all|more)\\s+)*(?:chats?|conversations?|talks?|talking|texting)|\\s+first(?=[\\s?.!,]*(?:$|me|i${E})))?(?=[\\s?.!,]*(?:$|more|most|me|i${E}|between|with|usually|or|and)))${E}`,
   `^\\W*(?:(?:so|and)\\s+)*(?:who|which\\s+of\\s+us)\\s+(?:${HABIT}\\s+)?(?:write|wrote|text|texted|messaged?|started)\\s+(?:me\\s+)?(?:first\\s+(?:more|most|usually|mostly)|(?:more|most)\\s+(?:chats|conversations|often\\s+first))`,
   `^\\W*(?:(?:do|did)\\s+i|does\\s+.+?|am\\s+i|is\\s+it|how\\s+often\\s+(?:do|does)\\s+.+?)\\s+(?:(?:${HABIT}|ever|never|the\\s+(?:only\\s+)?one|me|who|to|that|has|is|always|have)\\s+)*(?:write|text|message|writes|texts|messages|writing|texting|reach(?:es|ing)?\\s+out)(?:\\s+(?:to\\s+)?(?:me|.+?))?\\s+first(?:\\s+(?:more|most|all\\s+the\\s+time).*)?[\\s?.!]*$`,
-  `^[^\\p{L}]*(?:(?:а|и)\\s+)*(?:кто|как\\s+часто|всегда\\s+ли|я\\s+всегда|.+\\s+всегда)(?!.*(?:${B}начал|писал)).*(?:пи(?:шет|шу)\\s+(?:.*\\s)?перв(?:ым|ой|ый|ая)${E}|перв(?:ым|ой|ый|ая)\\s+(?:.*\\s)?пи(?:шет|шу)${E}|начина(?:ет|ю)\\s+(?:наш\\p{L}*\\s+)?(?:разговор|переписк|общени|чат))`,
+  `^[^\\p{L}]*(?:(?:а|и)\\s+)*(?:кто|как\\s+часто|всегда\\s+ли|я\\s+всегда|.+\\s+всегда)(?!.*(?:${B}начал|писал)).*(?:пи(?:шет|шу)\\s+(?:.*\\s)?перв(?:ым|ой|ый|ая)${E}|перв(?:ым|ой|ый|ая)\\s+(?:.*\\s)?пи(?:шет|шу)${E}|начина(?:ет|ю)\\s+(?:наш(?![её]?л)\\p{L}*\\s+)?(?:разговор|переписк|общени|чат))`,
 ].map(re);
 /** "What was the last message in Book club?" */
 const OF_GROUP = re(`${B}(?:(first|earliest|oldest|перв\\p{L}+|сам\\p{L}+\\s+стар\\p{L}+)|last|latest|newest|most\\s+recent|последн\\p{L}+)\\s+(?:message|text|thing|word|line|сообщени|слов|запис)`);
@@ -79,6 +79,8 @@ const NOT_EVERYBODY = /\p{L}/u;
 const PROMISED_BY_ANY = re(`^\\W*what\\s+(?:(?:did|have|has)\\s+(?:people|anyone|anybody|everyone|everybody|they|someone|my\\s+friends?)\\s+(?:ever\\s+)?promised?\\s+(?:to\\s+)?me|(?:was|were|have|had)\\s+i\\s+(?:been\\s+|ever\\s+)*promised)[\\s?.!]*$|^[^\\p{L}]*что\\s+(?:мне\\s+)?(?:(?:люди|друзья|все)\\s+)?(?:мне\\s+)?(?:по)?обещали(?:\\s+(?:мне|люди|друзья|все))*[\\s?.!]*$`);
 /** What a promise says of itself, and not "I can't promise" nor somebody's "You promised". */
 const PROMISE = re(`(?<!${B}(?:not|never|cannot|don't|don’t|can't|can’t|didn't|didn’t|won't|won’t|не|никогда|не\\s+могу)\\s+)${B}(?:i\\s+(?:(?:do|really|absolutely|solemnly|swear\\s+and|had|have|already)\\s+)*promised?|i['’]ve\\s+promised|we\\s+promised?|promise(?=\\W*$)|обеща(?:ю|ем)|(?:я|мы)\\s+(?:\\p{L}+\\s+)?(?:по)?обещал[аи]?)${E}`);
+/** Only supposed, or promised to myself: no promise to them. */
+const NO_PROMISE = /(?<!\p{L})бы,? что (?:я|мы) (?:по)?обещ|(?:по)?обещал[аи]? (?:сам\p{L}+ )?себе|себе (?:по)?обещал|(?<!\p{L})(?:if|as if|like) (?:i|we) promised|promised? myself/iu;
 /** "Which is my oldest chat?" */
 const OLDEST = re(`^\\W*(?:(?:which|what|who)(?:['’]s|\\s+is|\\s+was)?\\s+)?my\\s+(?:oldest|first|longest|earliest)\\s+(?:chat|conversation|messages?\\s+thread)${E}|^\\W*which\\s+chat\\s+(?:is|goes\\s+back)\\s+(?:the\\s+)?(?:oldest|furthest|farthest)|^[^\\p{L}]*(?:как(?:ая|ой)\\s+)?(?:у\\s+меня\\s+|мо[йя]\\s+)?сам(?:ый|ая)\\s+(?:старый|старая|первый|первая|давняя|давний)\\s+(?:чат|переписка)`);
 /** "When did we meet?", with nobody named: with whom is all that is missing. */
@@ -211,7 +213,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   if (mine) {
     // "What did I promise the landlord?": nobody here, so not what I promised to everybody else
     if (!name && (mine[2] || ru.isCyrillic(given)) && NOT_EVERYBODY.test(given.replace(PROMISING, ' '))) return null;
-    const every = (life.toThem?.() ?? []).filter((one) => (name ? one.person === name : !outOfTouch(marks, one.person) && !maybeGone(life.mine, one.person)) && PROMISE.test(one.said));
+    const every = (life.toThem?.() ?? []).filter((one) => (name ? one.person === name : !outOfTouch(marks, one.person) && !maybeGone(life.mine, one.person)) && PROMISE.test(one.said) && !NO_PROMISE.test(one.said));
     const those = every.filter(({ day }) => !hide?.({ day })).reverse(); // the latest first
     const [last] = those;
     if (!last && every.length) return inCare();
@@ -242,7 +244,7 @@ export function aboutFirstLast(question: string, life: LeadLife, marks: Marks, p
   }
   if (!name) {
     if (!weWhen && !((first || whoFirst) && (OURS.test(question) || whoFirst))) return null;
-    const known = life.people.filter((one) => !one.group && !marks.gone.has(one.name) && !marks.quiet.has(one.name)).sort((a, b) => b.messages - a.messages)[0];
+    const known = life.people.filter((one) => !one.group && !notUnasked(marks, one.name)).sort((a, b) => b.messages - a.messages)[0];
     const like = known ? firstOf(known.name) : null;
     if (russian) return none(`Здесь не видно, кто «мы». С именем ответ может найтись.`);
     return none(`Nothing here says who “we” is.${like ? ` With a name there may be an answer, like “${whoFirst ? `Who wrote first, me or ${like}?` : first ? `What did ${like} and I write first?` : `When did ${like} and I meet?`}”` : ' With a name there may be an answer.'}`);

@@ -441,15 +441,15 @@ export function typedYear(year: string, today: string): string | null {
  * until I fix the year or empty the field: a year is never dropped without a word. For where I was born, a year in my
  * words counts too ("Brno, 9999").
  */
-export function yearProblem(q: Question, words: string, year: string, a: AskLife, mine: Mine, today: string): string | null {
+export function yearProblem(q: Question, words: string, year: string, a: AskLife, mine: Mine, today: string, russian = false): string | null {
   if (!q.askYear) return null;
   const inWords = q.id === 'born' && !year.trim() ? (words.match(/(?<!\d)\d{4}(?!\d)/g) ?? []) : [];
   for (const y of year.trim() ? [year.trim()] : inWords) {
-    if (!/^\d{4}$/.test(y)) return 'A year has four digits, like 1990. I can also leave it empty.';
-    if (y > today.slice(0, 4)) return `${y} hasn’t come yet. Is it a slip?`;
-    if (Number(y) < 1900) return `${y} is too long ago to be mine. Is it a slip?`;
+    if (!/^\d{4}$/.test(y)) return russian ? 'В году четыре цифры, например 1990. Можно и не писать.' : 'A year has four digits, like 1990. I can also leave it empty.';
+    if (y > today.slice(0, 4)) return russian ? `${y} год ещё не наступил. Опечатка?` : `${y} hasn’t come yet. Is it a slip?`;
+    if (Number(y) < 1900) return russian ? `${y} год был слишком давно. Опечатка?` : `${y} is too long ago to be mine. Is it a slip?`;
     const bornIn = q.id === 'born' ? null : born(a, mine);
-    if (bornIn && Number(y) < bornIn) return `That is before I was born, in ${bornIn}. Is it a slip?`;
+    if (bornIn && Number(y) < bornIn) return russian ? `Это раньше года моего рождения, ${bornIn}. Опечатка?` : `That is before I was born, in ${bornIn}. Is it a slip?`;
   }
   return null;
 }

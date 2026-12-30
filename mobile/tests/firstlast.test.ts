@@ -84,13 +84,15 @@ test('who wrote first is said only when it is known', async () => {
 
 test('with nobody named, it asks who, and never tells about the cat', async () => {
   const ask = irene();
-  for (const question of ['When did we meet?', 'What was our first message?', 'what did we write first', 'When did we stop talking?']) assert.match(await ask(question), /^\? Nothing here says who “we” is\. With a name there may be an answer/, question);
-  assert.match(await ask('Когда мы познакомились?'), /^\? Здесь не видно, кто «мы»/);
+  // the one I live with is who "we" are, where a line says how we met
+  assert.match(await ask('When did we meet?'), /^On Mar 14, 2021 I wrote: Met Leo/);
+  for (const question of ['What was our first message?', 'what did we write first', 'When did we stop talking?']) assert.match(await ask(question), /^\? Nothing here says who “we” is\. With a name there may be an answer/, question);
+  assert.match(await ask('Когда мы познакомились?'), /^14 марта 2021, мои слова: «Met Leo/u);
   // not the ones it knows an answer to
   assert.match(await ask('How long have we been together?'), /^Five years and nine months, since March 14, 2021\./);
   assert.match(await ask('When did we get together?'), /^Five years and nine months, since March 14, 2021\./);
   // and the name it offers is nobody who has died
-  assert.match(await irene({ 'person:Anna Berg:gone': 'yes' })('When did we meet?'), /“When did Leo and I meet\?”$/);
+  assert.match(await irene({ 'person:Anna Berg:gone': 'yes' })('When did we stop talking?'), /“When did Leo and I meet\?”$/);
 });
 
 test('what someone writes again and again is counted, and a promise is in their own words', async () => {

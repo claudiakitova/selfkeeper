@@ -7,6 +7,7 @@ import type { Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useState } from 'react';
 
+import { useRulesSoon } from '../../ui/ahead/rules.ts';
 import { goTo } from '../../ui/go';
 import { useLife } from '../../ui/LifeContext';
 import { Loading, Reading, Welcome } from '../../ui/start';
@@ -43,6 +44,7 @@ function useStart(): (page: Href) => void {
 export default function TabsLayout() {
   const { mode } = useLife();
   useWhereIWas();
+  useRulesSoon(mode === 'ready'); // what Ask goes by, once the first screen stands
   const onStart = useStart();
   const c = useColors();
   const [hidden, setHidden] = useState(false); // a screen with its own field at the bottom hides the bar (ui/tabs.tsx)

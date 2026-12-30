@@ -42,6 +42,11 @@ jobs:
           echo "$lines"
           if [ -z "$lines" ]; then echo "Foundation Models isn't linked: Ask can't use Apple Intelligence"; exit 1; fi
           if echo "$lines" | grep -v "weak"; then echo "Foundation Models must be linked weakly, or the app won't open before iOS 26"; exit 1; fi
+      - name: the small model that checks answers is in the app
+        working-directory: mobile/ios
+        run: |
+          # plugins/small-model/files.js brings it into the build, and Ask only says less without it
+          find build/Build/Products/Debug-iphonesimulator/Selfkeeper.app -name small-check.onnx | grep -q . || { echo "small-check.onnx isn't in the app"; exit 1; }
       - name: Shortcuts finds the action
         working-directory: mobile/ios
         run: |

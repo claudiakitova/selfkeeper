@@ -56,7 +56,7 @@ test('nothing is counted, or taken from another line, in a month my data does no
 test('a town the trip only passed through has its own days, and the one I stayed in the whole trip', async () => {
   const ask = irene();
   assert.equal(say(await ask('How many days was I in Kyoto?')), 'My data shows 1 day in Kyoto: Apr 12, 2025, on a trip from Apr 5 to 18.');
-  assert.equal(say(await ask('when was I in Sintra')), 'My data shows 1 day in Sintra: Aug 17, 2021, on a trip from Aug 13 to 21.');
+  assert.equal(say(await ask('when was I in Sintra')), 'I was in Sintra on Aug 17, 2021, on my trip to Lisbon.');
   assert.equal(say(await ask('Сколько дней было в Киото?')), 'По моим данным, в Киото 1 день: 12 апреля 2025.');
   assert.equal(say(await ask('how many days in Tokyo')), 'I was in Tokyo for 14 days: Apr 5 to 18, 2025.');
   assert.equal(say(await ask('how many days was I in Japan')), 'I was in Japan for 14 days: Apr 5 to 18, 2025.');

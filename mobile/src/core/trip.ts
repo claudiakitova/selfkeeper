@@ -8,6 +8,7 @@ import { dayNumber, MONTH_NAMES, SHORT, span } from './dates.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import { isTown, type Trip } from './places.ts';
 import type { FileLife } from './readers.ts';
+import { coveredNote, coveredTalk } from './secret.ts';
 import { tripName, tripPhotoIds, type PhotoOf } from './story.ts';
 import { shortBeside } from './theirday.ts';
 
@@ -136,7 +137,9 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
 
   const wrote: Written[] = [];
   const add = (day: string, from: string, title: string, text: string, note: Note | null = null) => {
-    if (inTrip(day) && (title || text)) wrote.push({ key: `w${wrote.length}`, day, from, title, text, note, person: null });
+    if (!inTrip(day) || !(title || text)) return;
+    const [shown, more] = coveredNote(title, text);
+    wrote.push({ key: `w${wrote.length}`, day, from, title: shown, text: more, note, person: null });
   };
   for (const key of months) {
     const month = life.months.get(key);
@@ -155,7 +158,8 @@ export function tripPage(life: Life, files: Files, start: string, photoOf: Photo
   const byPerson = new Map<string, number>();
   for (const [day, person, said, reply, wrote] of files.replies) {
     if (!inTrip(day) || touchesCare(cared, { day, wrote })) continue;
-    replies.push({ key: `r${replies.length}`, day, from: `my reply to ${person}`, title: said, text: reply, note: null, person, ...(wrote ? { wrote: shortBeside(wrote, day) } : {}) });
+    const [theirs, answer] = coveredTalk(said, reply);
+    replies.push({ key: `r${replies.length}`, day, from: `my reply to ${person}`, title: theirs, text: answer, note: null, person, ...(wrote ? { wrote: shortBeside(wrote, day) } : {}) });
     byPerson.set(person, (byPerson.get(person) ?? 0) + 1);
   }
   replies.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

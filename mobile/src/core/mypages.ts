@@ -9,7 +9,7 @@
 // In English and Russian. Only a whole question is read, so "What do I want for dinner?" is none of these. Phone-only.
 
 import { tidy } from './again.ts';
-import { words as wordsIn } from './ask.ts';
+import { timesIn, words as wordsIn } from './ask.ts';
 import { apartIn, awayIn, inDanger, type Around } from './ahead-me.ts';
 import { readPeople, timesNow, writeNow } from './ahead-people.ts';
 import { chores, laterChores, openChores, runningChore, type Chore } from './chores.ts';
@@ -168,6 +168,22 @@ const PLACES = [
   re("(?:which|what) (?:places?|towns?|cities|city|countries) (?:keeps?|kept) (?:on )?(?:coming (?:up|back)|popping up|showing up)(?: (?:in my (?:searches|posts|life)|for me|lately|recently))*|(?:which|what) (?:places?|towns?|cities|city) do i keep (?:on )?(?:looking up|coming back to|searching(?: for)?|googling|thinking (?:of|about)|writing about|mentioning)(?: (?:lately|recently))?|(?:the )?places (?:that )?keep coming up|where do i keep (?:wanting|thinking of going) (?:to go)?"),
   re('какие (?:места|города|страны) (?:(?:все время|постоянно|часто|все|снова) )*(?:всплывают|повторяются|появляются|возникают|возвращаются)(?: (?:снова|опять|у меня|в моих (?:запросах|постах)))*|какие (?:места|города) я (?:(?:все время|постоянно|часто|все) )*(?:ищу|гуглю|вспоминаю|упоминаю)'),
 ];
+const THEN = '(?<time>(?: (?:in|during|last|this|back in|as of|that|since|before) .+)?)';
+const THEN_RU = '(?<time>(?: (?:в|за|летом|зимой|весной|осенью) .+)?)';
+/** What I wanted once: the wishes I wrote down then. */
+const WISHED = [
+  re(`what (?:did|have) i ${VERY}(?:want(?:ed)?|wish(?:ed)? for|dream(?:ed|t)? of)(?: (?:to (?:do|be|have|achieve|try)|(?:from|out of|in) life))?${THEN}|what (?:were|was) my (?:big |biggest )?(?:wish(?:es)?|dreams?|goals?)${THEN.replace('time', 'time2')}|which (?:wishes|dreams) did i (?:have|write(?: down)?)${THEN.replace('time', 'time3')}`),
+  re(`(?:чего|что) я ${VERY_RU}(?:хотел[аи]?|желал[аи]?)(?: (?:сделать|успеть|достичь|попробовать))?(?: (?:от|в) жизни)?${THEN_RU}|о ч[её]м я ${VERY_RU}мечтал[аи]?${THEN_RU.replace('time', 'time2')}|(?:какие|что за) (?:у меня )?были (?:желания|мечты)${THEN_RU.replace('time', 'time3')}`),
+];
+const FIRST_WISH = [
+  re("(?:when did i (?:write(?: down)?|have|make|add) my (?:very )?first (?:wish|dream)|(?:what(?:'s| was| is) )?my (?:very )?(?:first|oldest|earliest) (?:wish|dream)(?: (?:i (?:wrote|had|made)(?: down)?|here))*)"),
+  re('(?:(?:какое|когда) (?:у меня )?(?:было )?)?мо[её] (?:самое )?первое желание|когда я записал[аи]? (?:мо[её] )?первое желание'),
+];
+/** What I was afraid of once: the worries whose day is over. The closed ones stay closed. */
+const FEARED = [
+  re(`(?:what|which things) (?:was|were|have) i ${VERY}(?:been )?(?:afraid|scared|worried|nervous|anxious|terrified|dreading)(?: (?:of|about))?${THEN}|what did i ${VERY}(?:fear|worry about|dread|be afraid of)${THEN.replace('time', 'time2')}|(?:what were )?my (?:old|past) (?:fears|worries)`),
+  re(`чего я ${VERY_RU}(?:боял(?:ась|ся|ись)|опасал(?:ась|ся|ись))${THEN_RU}|(?:о ч[её]м|из-за чего|из за чего) я ${VERY_RU}(?:волновал(?:ась|ся|ись)|переживал[аи]?|беспокоил(?:ась|ся|ись)|тревожил(?:ась|ся|ись))${THEN_RU.replace('time', 'time2')}|мои (?:старые|прошлые|прежние) страхи`),
+];
 const TELL = [
   re('how (?:many times|often) (?:did|have|do|had) i (?:ever )?(?:tell|told|retell|retold|mention(?:ed)?)(?: (?:people|everyone|everybody|anyone|them))?(?: (?:about|of))? (?<what>.+?)'),
   re('(?:сколько раз|как часто) я (?:уже )?(?:рассказ|пересказ|упомина|вспомина)\\p{L}+ (?:(?:про|о|об|обо|историю|историю про|историю о|историю об|ту|эту) )*(?<what>.+?)'),
@@ -297,6 +313,34 @@ export function aboutMyPages(question: string, { pages, mine, today }: LeadLife,
     const list = named(some.map(({ text }) => text), n, russian);
     if (russian) return answered(`${n === 1 ? 'Моё большое желание' : 'Мои большие желания, сначала последние'}: ${list}.`, { ...lines, open: 'wishes' });
     return answered(`${n === 1 ? 'One big thing I want' : 'The big things I want, the latest first'}: ${list}.`, { ...lines, open: 'wishes' });
+  }
+
+  const inTime = (on: string, times: ReturnType<typeof timesIn>['times']) => { const n = Number(on.slice(0, 4)) * 12 + Number(on.slice(5, 7)) - 1; return !times.length || times.some(([, from, until]) => n >= from && n <= until); };
+  if (asks(FIRST_WISH)) {
+    const first = pages.wishes().filter(({ apart, away, gone }) => !apart && !away && !gone).sort((a, b) => (a.on < b.on ? -1 : 1))[0];
+    if (!first) return null;
+    return answered(russian ? `Моё первое желание здесь: ${quoted(first.text, true)}, ${day(first.on, today, true)}.` : `My first wish here is ${quoted(first.text, false)}, from ${day(first.on, today, false)}.`, { open: 'wishes' });
+  }
+  const wished = asks(WISHED);
+  if (wished) {
+    const { times, vague } = timesIn(q, today);
+    const all = pages.wishes().filter(({ on, apart, away, gone }) => !apart && !away && !gone && inTime(on, times));
+    // "What did I want?" with no time is asked about now, or about something else
+    if (vague || !times.length || !all.length) return null;
+    const came = happened(all);
+    const n = all.length;
+    const then = times.length === 1 ? (russian ? ru.during(times[0][1], times[0][2]) : `${times[0][0].includes(' to ') ? 'from' : 'in'} ${times[0][0]}`) : russian ? 'тогда' : 'then';
+    const list = named(all.map(({ text }) => text), n, russian);
+    const true_ = came.length ? (russian ? ` ${ru.plural(came.length, 'Сбылось', 'Сбылись', 'Сбылось')}: ${named(came.map(({ text }) => text), came.length, true)}.` : ` ${came.length === n && n > 1 ? (n === 2 ? 'Both' : 'All of them') : named(came.map(({ text }) => text), came.length, false)} came true.`) : '';
+    return answered(russian ? `${capital(then)} ${n === 1 ? 'записано желание' : 'записаны желания'}: ${list}.${true_}` : `${capital(then)} I wrote down ${n === 1 ? 'that I wanted' : 'these wishes'}: ${list}.${true_}`, { open: 'wishes' });
+  }
+  const feared = asks(FEARED);
+  if (feared) {
+    const { times, vague } = timesIn(q, today);
+    const all = pages.dreads().filter(({ on, closed, apart, opens }) => !apart && !closed && opens <= today && inTime(on, times)).sort((a, b) => (a.on < b.on ? 1 : -1));
+    if (vague || !all.length) return null;
+    const count = better(all);
+    return answered(`${russian ? 'Мои записанные страхи, сначала последние' : 'What I was worried about, the latest first'}: ${named(all.map(({ text }) => text), all.length, russian)}.${count ? ` ${russian ? `Из ${count.all} прошли лучше, чем мне казалось: ${count.yes}.` : betterWords(count)}` : ''}`, { open: 'dread' });
   }
 
   if (asks(LIST)) return answered(listSaid(pages.chores(), mine, today, russian), { open: 'waiting' });

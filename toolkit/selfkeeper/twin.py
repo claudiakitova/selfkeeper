@@ -536,6 +536,7 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")
     if not Path(args.exports).is_dir():
         sys.exit(f"Not a folder: {args.exports}")
+    selfkeeper.days_by_this_clock(args.exports)
     life = selfkeeper.build(args.exports, args.me)
     found, records = pairs(life), ask.records(life, chats=False)  # my replies are already here, as examples
     if not found:

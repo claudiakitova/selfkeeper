@@ -63,20 +63,42 @@ const OUT = whole(
   `(?:как |можно |можно ли |хочу )*(?:экспортировать|выгрузить)(?: ${ALL_RU})?`, 'экспорт(?: данных| моих данных)?',
   `(?:а )?(?:что )?(?:(?:будет|станет|случится) )?(?:с (?:моими )?данными )?(?:если|когда) (?:я )?(?:куплю|поменяю|сменю|потеряю|сломаю|заменю) (?:новый )?(?:телефон|айфон|iphone)`,
 );
+/** "How do I set a password?", "Can I lock this app?" */
+const KEY = '(?:password|passcode|pin|pin code|lock|app lock|face id|face lock|touch id|fingerprint)';
+const KEY_RU = '(?:пароль|пин код|пинкод|пин|код|код пароль|замок|блокировку|face id|фейс айди|отпечаток)';
+const LOCK = whole(
+  `(?:(?:how (?:do|can|could) i|can i|could i|is there (?:a|any) way to|i want to|where (?:do|can) i) )?(?:set|set up|add|put|turn on|use|have|create|make|enable) (?:an? |the |my )?${KEY}(?: (?:on|for|to|here|in) ?(?:${IT}|the selfkeeper app)?)?`,
+  `(?:(?:how (?:do|can|could) i|can i|could i|is there (?:a|any) way to|i want to) )?(?:lock|protect|password protect) (?:${IT}|${MINE}|the selfkeeper app)(?: with (?:an? |my )?${KEY})?`,
+  `(?:does|do|is there|has) (?:${IT} (?:have|use|support) )?(?:an? )?${KEY}(?: ${HERE.trim()})?`,
+  `(?:как |можно |можно ли |хочу |где )*(?:поставить|установить|включить|сделать|добавить|задать) (?:сюда |здесь |тут |на это |на приложение |на selfkeeper )*${KEY_RU}(?: (?:на |в )?(?:сюда|здесь|тут|приложение|это приложение|selfkeeper|вход|входа))?`,
+  `(?:как |можно |можно ли |хочу )*(?:закрыть|защитить|заблокировать|запаролить) (?:${ALL_RU})(?: (?:на )?(?:паролем|пароль|кодом|код|замком|замок|от чужих))?`,
+);
 /** Who can read it. */
 const SEEN = whole(
   `who (?:else )?(?:can|could|will|gets to|is able to) (?:see|read|access|look at|open|hear) ${ANY}${HERE}`,
   `who (?:else )?(?:has|gets) access(?: to ${ANY})?${HERE}`,
   `can (?:anyone|anybody|someone|somebody|others|other people|people|strangers|apple|google|hackers|the developers?|my \\p{L}+)(?: else)? (?:see|read|access|look at|open|hear) (?:${ANY}|me)${HERE}`,
+  `can (?!(?:i|you|we|it|this)(?!\\p{L}))\\p{L}+(?: \\p{L}+)? (?:see|read|access|look at|open) (?:this|it|this app|the app|what i (?:write|wrote|type|ask|asked)|${MINE})${HERE}`,
   `кто (?:еще )?(?:это |все это |мои данные |мои сообщения )?(?:видит|читает|может видеть|может читать|может увидеть|может прочитать|может прочесть|увидит|прочитает)(?: ${ALL_RU})?`,
   `кто нибудь (?:это )?(?:видит|читает|увидит|прочитает)(?: ${ALL_RU})?`,
 );
 const FREE = whole(
   `(?:is|are) ${IT} (?:really |still |completely |totally |always )*(?:free|paid)(?: forever| to use)*`,
   `(?:how much|what) (?:does|do|is|will|would) ${IT} (?:cost|going to cost|the price)(?: me)?`,
+  `(?:does|do|will|would) ${IT} (?:cost|charge)(?: me)?(?: (?:money|anything|something|extra|any money))?(?: later)?`, `(?:is|are) there (?:a |any )?(?:charges?|costs?|price)(?: for ${IT})?`,
   `(?:do|will|must|should) i (?:have to |need to |ever )*pay(?: for ${IT})?(?: later)?`,
   'is there (?:a |any )*(?:subscription|fee|paid version|premium|premium version|pro version|trial)', '(?:are there|does it have|do you have|has it|will there be) (?:any )?(?:ads|adverts|advertising|(?:in ?app |hidden )?(?:purchases|payments|costs|fees))', '(?:in ?app purchases|ads)', '(?:есть|будут|будет)(?: ли)? (?:тут |здесь |там )?(?:реклама|встроенные покупки|покупки|подписка|платная версия)', '(?:тут |здесь |там )?есть (?:реклама|встроенные покупки|покупки|подписка|платная версия)',
   '(?:это |приложение |selfkeeper )*(?:бесплатно|бесплатное|платно|платное)', '(?:сколько|и сколько) (?:это |приложение |selfkeeper )*стоит(?: это| приложение| selfkeeper)?', '(?:надо|нужно) ли (?:за это )?платить',
+);
+/** "Who made this?" */
+/** Telegram's "Saved Messages", «Избранное»: a drawer of other people's texts, counted and never read as mine. */
+const SAVED_CHAT = whole(
+  "(?:what(?:'s| is| was| do i have| did i (?:save|keep))?|where are|where is|show(?: me)?|find|open|list) (?:in |to |all )?(?:my |the )?(?:telegram )?saved messages(?: (?:in|on|from) telegram)?",
+  '(?:что|покажи|открой|где|найди|о чем|какие)(?: у меня| там| лежит| есть)* (?:в |во )?(?:мо[йеёи]+ |мо[её]м )?(?:избранном|избранное|сохраненках|сохраненные сообщения|сохраненных сообщениях)(?: (?:в|из) (?:телеграм\\p{L}*|телеге|тг|telegram))?',
+);
+const MADE_BY = whole(
+  `who (?:has |is |are )?(?:made|makes|making|built|builds|created|creates|wrote|writes|developed|develops|designed|programmed|coded|behind|runs|owns|responsible for|the (?:maker|author|developer|creator|owner) of) ${IT}`, `who (?:is|are) (?:the |your )?(?:maker|author|developers?|creator|owner)(?: of ${IT})?`,
+  `(?:who|what company|which company) (?:is |are )?(?:made|makes|built|owns|behind) ${IT}`, 'кто (?:это |это приложение |приложение |selfkeeper |тебя )*(?:сделал[аи]?|создал[аи]?|написал[аи]?|разработал[аи]?|придумал[аи]?|делает)(?: это| это приложение| приложение| selfkeeper| тебя)?', 'кто (?:автор|разработчик|создатель)(?: (?:этого )?приложения| selfkeeper)?',
 );
 /** What answers me. */
 /** "Do I need an account?" */
@@ -243,7 +265,7 @@ const HID = whole(
 );
 
 const DELETE = whole(
-  `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
+  `(?:(?:how (?:do|can|to)(?: i| we)?|can (?:i|you)|could you|will you|i want to|please) )?(?:delete|erase|remove|wipe|clear|reset|forget) (?:everything|it all|all of it|all of this|all this|all|this app|the app|this|it|selfkeeper|you|${MINE}|my account|my history|me)${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
   '(?:how (?:do|can) i |i want to |can i )?start (?:over|again from scratch|from scratch)', `(?:how (?:do|can) i |i want to )?(?:uninstall|get rid of) (?:this|it|selfkeeper|this app|the app|you)`,
   '(?:как |можно |можно ли |хочу )?(?:удалить|удали|стереть|сотри|очистить|очисти|забудь) (?:все|все это|все данные|все мои данные|мои данные|приложение|меня|историю)(?: (?:отсюда|здесь|с телефона))?', '(?:как |хочу )?начать (?:все )?(?:сначала|заново)',
 );
@@ -276,22 +298,22 @@ const HAD: Record<string, [company: string, russian: string]> = {
   'films in my Letterboxd diary': ['Letterboxd', 'фильмы'], 'books read (StoryGraph)': ['StoryGraph', 'книги'], 'Day One entries': ['Day One', 'дневник'], 'Journey entries': ['Journey', 'дневник'], 'LinkedIn positions': ['LinkedIn', 'работа'], 'periods (Flo)': ['Flo', 'цикл'],
 };
 /** What a company is called when I type it. Meta is both of its apps here. */
-const CALLED: Record<string, string[]> = {
+const CALLED = new Map<string, string[]>(Object.entries({
   google: ['Google'], гугл: ['Google'], youtube: ['Google'], ютуб: ['Google'], facebook: ['Facebook'], фейсбук: ['Facebook'], instagram: ['Instagram'], инстаграм: ['Instagram'], meta: ['Facebook', 'Instagram'], мета: ['Facebook', 'Instagram'], twitter: ['X'], твиттер: ['X'], x: ['X'],
   telegram: ['Telegram'], телеграм: ['Telegram'], spotify: ['Spotify'], netflix: ['Netflix'], goodreads: ['Goodreads'], chatgpt: ['ChatGPT'], openai: ['ChatGPT'], linkedin: ['LinkedIn'], flo: ['Flo'],
   signal: ['Signal'], snapchat: ['Snapchat'], снапчат: ['Snapchat'], tiktok: ['TikTok'], тикток: ['TikTok'], claude: ['Claude'], anthropic: ['Claude'], letterboxd: ['Letterboxd'], storygraph: ['StoryGraph'], 'day one': ['Day One'], journey: ['Journey'],
-};
+}));
 /** "How do I delete my chat with Leo?", "Remove Instagram": one chat or one service, not everything (DELETE). */
-const OUT_OF = `(?:${Object.keys(CALLED).join('|')}|whats ?app|ватсап|вотсап|imessage|google (?:searches|calendar|keep|maps|timeline)|(?:google )?maps timeline|apple journal|gemini)`;
+const OUT_OF = `(?:${[...CALLED.keys()].join('|')}|whats ?app|ватсап|вотсап|imessage|google (?:searches|calendar|keep|maps|timeline)|(?:google )?maps timeline|apple journal|gemini)`;
 const TAKE_OUT = whole(
   `(?:(?:how|where) (?:do|can|could|to|should|would)(?: (?:i|we|you))? |can (?:i|you) |could (?:i|you) |is there a way to |i want to |i'd like to |let me |please )*(?:delete|remove|take out|take|erase|get rid of|exclude|leave out|clear) (?:${[
     '(?:(?:just|only|one|a|an|the|my|our|this|that|these|all|single|whole|entire|some|certain) )*(?:chats?|conversations?|threads?|messages|texts)(?: (?:with|from|to|between) .{1,60}?)?',
     `(?:(?:just|only|my|all|everything|the|data|messages|chats|posts|one|from|on|of) )*${OUT_OF}(?: (?:data|chats?|messages|posts|history|copy|export))*`,
-    '(?:(?:just|only|one|a|an|single|the|my) )+(?:service|app|source)',
+    '(?:(?:just|only|one|a|an|single|the|my) )+(?:service|source)|(?:(?:just|only|one|a|an|single|my) )+app',
   ].join('|')})(?: out)?${HERE}(?: from (?:here|this phone|my phone|selfkeeper|this app|the app))?`,
   `(?:(?:как|где|можно|можно ли|хочу|мне|нужно|пожалуйста) )*(?:удалить|удали|убрать|убери|стереть|сотри|исключить|исключи) (?:(?:мою|нашу|мои|наши|все|всю|всё|одну|только|эту|один|этот|из|данные|сообщения|чаты|посты) )*(?:(?:переписк[уи]|чаты?|сообщения|диалоги?)(?: (?:с|со|из|от) .{1,60}?)?|${OUT_OF}|(?:сервис|источник))(?: (?:отсюда|здесь|с телефона))?`,
 );
-const WHOSE = `(${Object.keys(CALLED).join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
+const WHOSE = `(${[...CALLED.keys()].join('|')}|companies|they|all these companies|the companies|big tech|these apps|компании|они|все эти компании|корпорации)`;
 const KNOWS = whole(
   `(?:what|how much) (?:do|does|did|has|have) ${WHOSE} (?:really |actually |already )?(?:know|knows|have|has|got|keep|store|collect|collected|remember)(?: (?:on|about|of|from))? me`,
   `what (?:data|information) (?:do|does|did|has|have) ${WHOSE} (?:have|keep|store|collect|collected|got)(?: (?:on|about|of|from))? me`,
@@ -307,7 +329,7 @@ export function whatTheyHad(question: string, kept: () => KeptKind[]): Answered 
   if (!named && !WHO_HAS.test(q)) return null;
   const russian = isCyrillic(q);
   const answer = (en: string, ru: string, open: Answered['open']): Answered => ({ kind: 'answer', say: russian ? ru : en, from: 'app', lines: [], rest: [], sure: true, open });
-  const wanted = CALLED[named?.slice(1).find(Boolean) ?? ''] ?? null;
+  const wanted = CALLED.get(named?.slice(1).find(Boolean) ?? '') ?? null;
   const all = kept().filter(({ what }) => HAD[what]);
   const mine = wanted ? all.filter(({ what }) => wanted.includes(HAD[what][0])) : all;
   const names = [...new Set((mine.length ? mine : []).map(({ what }) => HAD[what][0]))];
@@ -371,19 +393,19 @@ export const toTryInRussian = (tries: string[], next: string[]): string[] => [
 /** Whether a text asks for a person's help now, in one or two words: "SOS", "emergency", «вызовите скорую». */
 export const asksForHelpNow = (question: string): boolean => NOW.test(started(cleaned(question)));
 
-/** Where Selfkeeper runs, for the device a question names. True on December 25, 2026: the iPhone app is in the App Store, the Android
- * one is in a closed test on Google Play, and the one for computers is for Windows and for Macs with an Apple chip (README.md,
- * docs/android-app.md). Change it when the Android app is there for everyone. */
+/** Where Selfkeeper runs, for the device a question names. True on December 26, 2026: the iPhone app is in the App Store, the Android
+ * one is in a closed test on Google Play, and the one for Windows and for Macs with an Apple chip is on GitHub and no longer on the
+ * website, so it is told only to who asks about a computer (README.md, docs/android-app.md). Change it when the Android app is there for everyone. */
 function whereItRuns(q: string, android: boolean): [en: string, russian: string] {
   const [IPHONE, IPHONE_RU] = ['The iPhone app is in the App Store', 'Приложение для iPhone есть в App Store'];
   const [ANDROID, ANDROID_RU] = ['the Android app is in a closed test on Google Play', 'приложение для Android пока в закрытом тесте в Google Play'];
-  const [COMPUTER, COMPUTER_RU] = ['there is a version for Windows and for Macs with an Apple chip on selfkeeper.app', 'версия для Windows и для Mac с чипом Apple есть на selfkeeper.app'];
+  const [COMPUTER, COMPUTER_RU] = ['there is a version for Windows and for Macs with an Apple chip on GitHub', 'версия для Windows и для Mac с чипом Apple есть на GitHub'];
   const up = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
-  const all: [string, string] = [`${IPHONE}, and ${ANDROID}. ${up(COMPUTER)}.`, `${IPHONE_RU}, ${ANDROID_RU}. ${up(COMPUTER_RU)}.`];
+  const all: [string, string] = [`${IPHONE}, and ${ANDROID}.`, `${IPHONE_RU}, ${ANDROID_RU}.`];
   if (ON_LINUX.test(q)) return ['There is no app for Linux. The script behind the computer version runs there with Python 3.10 or later.', 'Приложения для Linux нет. Скрипт, на котором работает версия для компьютера, запускается там с Python 3.10 или новее.'];
   if (ON_TABLET.test(q)) return [`Selfkeeper is made for phones, not for tablets. ${all[0]}`, `Selfkeeper сделан для телефонов, не для планшетов. ${all[1]}`];
-  if (ON_ANDROID.test(q) && android) return [`Yes, this is the Android app. It is in a closed test on Google Play. ${IPHONE}, and ${COMPUTER}.`, `Да, это приложение для Android. Оно пока в закрытом тесте в Google Play. ${IPHONE_RU}, ${COMPUTER_RU}.`];
-  if (ON_ANDROID.test(q)) return [`${up(ANDROID)}, so only its testers can install it. ${IPHONE}, and ${COMPUTER}.`, `${up(ANDROID_RU)}, поэтому поставить его могут только тестировщики. ${IPHONE_RU}, ${COMPUTER_RU}.`];
+  if (ON_ANDROID.test(q) && android) return [`Yes, this is the Android app. It is in a closed test on Google Play. ${IPHONE}.`, `Да, это приложение для Android. Оно пока в закрытом тесте в Google Play. ${IPHONE_RU}.`];
+  if (ON_ANDROID.test(q)) return [`${up(ANDROID)}, so only its testers can install it. ${IPHONE}.`, `${up(ANDROID_RU)}, поэтому поставить его могут только тестировщики. ${IPHONE_RU}.`];
   if (ON_COMPUTER.test(q)) return [`Yes, ${COMPUTER}. ${IPHONE}, and ${ANDROID}.`, `Да, ${COMPUTER_RU}. ${IPHONE_RU}, ${ANDROID_RU}.`];
   return all;
 }
@@ -403,11 +425,20 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
     return answer(`If I need a person now, the numbers are one tap away. Selfkeeper can tell me about ${RANGE}.`, `Если мне сейчас нужен человек, номера в одном касании. А Selfkeeper может рассказать про ${RANGE_RU}.`, { urgent: true, offer: true });
   }
   if (ASK.test(q)) return answer(`Anything about ${RANGE}, in my own words.`, `Что угодно про ${RANGE_RU}, своими словами.`, { offer: true });
+  if (SAVED_CHAT.test(q)) return answer('Telegram’s Saved Messages aren’t read here: most of what is kept there was written by somebody else. My chats with people are.', '«Избранное» из Telegram здесь не читается: там обычно лежат чужие тексты. Читаются чаты с людьми.');
+  if (MADE_BY.test(q)) return answer('Claudia Kitova makes Selfkeeper. In Settings there is “Write to Claudia”.', 'Selfkeeper делает Клавдия Китова. В настройках есть «Write to Claudia».', { open: 'settings' });
   if (SEEN.test(q)) {
     return answer(
       'Anyone who can open my phone. Selfkeeper sends nothing to anyone, and with the lock in Settings on, it asks for me before it opens.',
       'Любой, кто может открыть мой телефон. Selfkeeper никому ничего не отправляет, а с замком в настройках он сначала проверит, что это я.',
       { open: 'kept' },
+    );
+  }
+  if (LOCK.test(q)) {
+    return answer(
+      'With the lock in Settings. Then Selfkeeper asks for my face, my fingerprint or the phone’s passcode before it opens. It has no password of its own.',
+      'Замком в настройках. Тогда Selfkeeper перед открытием проверит лицо, отпечаток или код-пароль телефона. Своего пароля у него нет.',
+      { open: 'settings' },
     );
   }
   if (ENCRYPTED.test(q)) {
@@ -446,8 +477,8 @@ export function aboutTheApp(question: string, android = false, today = ''): Answ
   if (FREE.test(q) || ACCOUNT.test(q)) return answer('Selfkeeper is free: no in-app purchases, no ads, no subscription and no account.', 'Selfkeeper бесплатный: без встроенных покупок, рекламы, подписки и аккаунта.');
   if (AI.test(q)) {
     return answer(
-      'Selfkeeper searches, counts and quotes what it has read here, with no AI. Where the phone has an AI of its own, that one writes some of the answers, on this phone, and each of them says so. Nothing goes to ChatGPT or any other service.',
-      'Selfkeeper ищет, считает и цитирует то, что здесь прочитано, без ИИ. Если у телефона есть свой ИИ, часть ответов пишет он, прямо на телефоне, и под каждым таким ответом это сказано. В ChatGPT и другие сервисы ничего не уходит.',
+      'Selfkeeper searches, counts and quotes what it has read here. A small model on this phone may check an answer and leave it out when it doesn’t fit. If the phone has its own AI, that one can also choose which of my lines answers, and draft replies. Nothing goes to any outside service.',
+      'Selfkeeper ищет, считает и цитирует то, что здесь прочитано. Маленькая модель на этом телефоне может проверить ответ и убрать его, если он не подходит. Если у телефона есть свой ИИ, он может ещё выбрать, какая из моих строк отвечает на вопрос, и набросать ответ на сообщение. В другие сервисы ничего не уходит.',
     );
   }
   if (WHAT.test(q)) {

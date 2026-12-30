@@ -16,6 +16,7 @@ import { dayNumber, joined, MONTH_NAMES, monthTitle, pad, when } from './dates.t
 import { homeRuns, type Life, type Note } from './life.ts';
 import { inCare } from './chapters.ts';
 import { hurts } from './gentle.ts';
+import { secret } from './secret.ts';
 import { isEx } from './kin.ts';
 import { markOf } from './markof.ts';
 import { marked, mineKey, said, saidUnder, withMine, type Mine } from './mine.ts';
@@ -98,7 +99,7 @@ export function readOwnWords(lines: string[]): OwnWord[] {
 /** My sentences that may show by themselves: none from a year or month I marked to handle with care, and none that
  * names someone I keep out of Today (Today's own rule, thisday.mayMention: out of it in any words, mine too). */
 export const ownWordsShown = (words: OwnWord[], mine: Mine): OwnWord[] =>
-  words.filter((word) => !inCare(mine, word.day) && mayMention(mine, word.text));
+  words.filter((word) => !inCare(mine, word.day) && mayMention(mine, word.text) && !secret(word.text));
 
 // ---------- names ----------
 

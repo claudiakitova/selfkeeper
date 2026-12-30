@@ -90,7 +90,7 @@ test('several people of one first name: the answer says which one it means, or t
   const found = records(more.files, theirs, []);
   const said = async (question: string) => (await firstAnswer(question, lifeToAsk({ life: theirs, files: more.files, notes: [], mine: {}, today: TODAY, name: 'Irene Brooks', records: found, pairs: pairs(more.files) }))).reply;
   const leo = await said('When did I last write to Leo?');
-  assert.match(leo.kind === 'answer' ? leo.say : '', /^The last message between Leo Hart and me was on /);
+  assert.match(leo.kind === 'answer' ? leo.say : '', /^I last wrote to Leo Hart on /);
   const daniel = await said('What did Daniel say about the wedding?');
   assert.match(daniel.kind === 'unknown' ? daniel.why : '', /^There is more than one Daniel here: Daniel (?:Ross|Cole) and Daniel (?:Ross|Cole)\. I can ask with the last name\.$/);
 });
@@ -104,4 +104,10 @@ test('a ring I lost is no death, and a dog or a person may be', async () => {
     const reply = await ask(question);
     assert.match(reply.kind === 'unknown' ? reply.why : '', /^Nothing here says that .+ passed away\./, question);
   }
+});
+
+test('a number nobody saved a name for is told whole', () => {
+  assert.equal(firstOf('+1 555 010 1234'), '+1 555 010 1234');
+  assert.equal(firstOf('+7 (900) 000-00-00'), '+7 (900) 000-00-00');
+  assert.equal(firstOf('Anna 2'), 'Anna');
 });

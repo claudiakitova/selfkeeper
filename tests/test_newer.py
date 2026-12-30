@@ -140,6 +140,10 @@ class Small(unittest.TestCase):
     """Small cases, one rule each. The phone app's tests read the same files."""
 
     def setUp(self):
+        # a test before this one may have switched the days to this computer's clock (days_by_this_clock); here it is London's, as in a new process
+        was = (selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here)
+        selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here = False, None
+        self.addCleanup(lambda: (setattr(selfkeeper, "BY_THIS_CLOCK", was[0]), setattr(selfkeeper.copying, "day_here", was[1])))
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
 
@@ -244,7 +248,7 @@ class Small(unittest.TestCase):
         event = "BEGIN:VEVENT\r\nUID:1@x\r\nDTSTAMP:{}T000000Z\r\nDTSTART:{}T100000Z\r\nSUMMARY:Dentist\r\nEND:VEVENT\r\n"
         self.write("a/Irene.ics", event.format("20261220", "20260620"))
         self.write("b/Irene.ics", event.format("20260614", "20260618") + event.replace("UID:1", "UID:2").format("20260614", "20260601"))
-        self.assertEqual(dict(self.build().calendar), {"2026-06": [("2026-06-20", "Dentist"), ("2026-06-01", "Dentist")]})
+        self.assertEqual(dict(self.build().calendar), {"2026-06": [("2026-06-20", "Dentist", "10:00"), ("2026-06-01", "Dentist", "10:00")]})
 
     def test_half_a_day_of_steps(self):
         self.write("a/Daily activity metrics.csv", "Date,Step count\n2026-06-13,8000\n2026-06-14,900\n")

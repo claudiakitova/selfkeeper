@@ -12,17 +12,17 @@ import { BEGINS, NOT_DONE } from './mydoing.ts';
  * than a note. */
 const ELSEWHERE = /^(?:see|saw|meet|met|talk\p{L}*|speak|spoke|write|wrote|text\p{L}*|call\p{L}*|messag\p{L}*|hear|heard|go|went|been|be|was|visit\p{L}*|travel\p{L}*|fly|flew|live\p{L}*|work\p{L}*|say|said|tell|told|have|had|do|did|feel|felt)$/iu;
 /** ... but "the dentist" and "a doctor" are neither somebody I write to nor a trip. */
-const GOING: Record<string, string> = { go: '(?:went|was|been)', went: '(?:went|was|been)', was: '(?:went|was|been)', see: '(?:saw|went|was|been)', saw: '(?:saw|went|was|been)', visit: 'visited', visited: 'visited' };
+const GOING = new Map<string, string>(Object.entries({ go: '(?:went|was|been)', went: '(?:went|was|been)', was: '(?:went|was|been)', see: '(?:saw|went|was|been)', saw: '(?:saw|went|was|been)', visit: 'visited', visited: 'visited' }));
 const A_PLACE = /^(?:(?:to|at) )?(?:the|an?) \p{Ll}/u;
 const LAST = /^(?:(?:so|and|ok|okay) )*when (?:did i last (?<now>.+)|was the last time (?:that )?i (?<then>.+)|did i (?<end>.+?) (?:last|the last time)|(?<was>was) i last (?<there>.+))$/iu;
 /** "When was I last sick?" */
 const SICK = /^(?:sick|ill)$/iu;
 /** "When did I last not sleep?", "When couldn't I sleep?" */
 const NOT = /^(?:(?:so|and|ok|okay) )*when (?:did|could|couldn't|didn't) i (?:last )?(?<not>not (?:able to )?)?(?<verb>[a-z]+)(?<rest>.*)$/iu;
-const PARTICIPLE: Record<string, string> = {
+const PARTICIPLE = new Map<string, string>(Object.entries({
   eaten: 'ate', run: 'run', taken: 'took', gotten: 'got', forgotten: 'forgot', woken: 'woke', begun: 'began', broken: 'broke', driven: 'drove', worn: 'wore', grown: 'grew', drunk: 'drank', sung: 'sang', ridden: 'rode', chosen: 'chose', stolen: 'stole',
   frozen: 'froze', given: 'gave', thrown: 'threw', drawn: 'drew', swum: 'swam', shaken: 'shook', torn: 'tore', bitten: 'bit', hidden: 'hid', rung: 'rang', been: 'was', gone: 'went', seen: 'saw',
-};
+}));
 const PLAIN = /^(?:(?:so|and|ok|okay) )*when did i (?<now>.+)$/iu;
 /** «Когда я последний раз теряла ключи?»: asked with "was losing", written down as "lost". */
 const LAST_RU = /^(?:(?:а|и|ну) )*когда (?:я )?(?:в )?последний раз (?:я )?(?<now>.+)$/iu;
@@ -48,7 +48,8 @@ export type Doing = { last: boolean; /** what a line of mine begins with when I 
 
 const past = (verb: string): string => {
   const low = verb.toLowerCase();
-  if (PAST[low] ?? IRREGULAR[low]) return PAST[low] ?? IRREGULAR[low];
+  const known = [PAST, IRREGULAR].find((table) => Object.hasOwn(table, low))?.[low];
+  if (known) return known;
   if (Object.values(PAST).includes(low) || Object.values(IRREGULAR).includes(low) || /(?:[^e]ed|ied)$/u.test(low)) return low;
   if (/(?:cut|put|hurt|hit|read|let|set|shut)$/u.test(low)) return low;
   if (/e$/u.test(low)) return `${low}d`;
@@ -61,8 +62,8 @@ const cleaned = (question: string) => question.trim().replace(/[\s?!.…]+$/u, '
 /** The thing done, from "lose my keys", "went to the dentist", "eaten sushi". */
 function doingIn(asked: string, last: boolean): Doing | null {
   const [said, ...rest] = /^break up(?: |$)/iu.test(asked) ? ['break up', ...asked.split(' ').slice(2)] : asked.split(' ');
-  const verb = PARTICIPLE[said.toLowerCase()] ?? said;
-  const going = last && A_PLACE.test(rest.join(' ')) ? GOING[verb.toLowerCase()] : undefined;
+  const verb = PARTICIPLE.get(said.toLowerCase()) ?? said;
+  const going = last && A_PLACE.test(rest.join(' ')) ? GOING.get(verb.toLowerCase()) : undefined;
   if ((ELSEWHERE.test(verb) && !going) || !/^[a-z ]+$/iu.test(verb)) return null;
   // "Dentist, one filling" and "Mom took me to the dentist" say that I was there too
   const there = going && /^(?:(?:to|at) )?(?:the|an?) ([\p{L} ]+)$/u.exec(rest.join(' '))?.[1];
@@ -138,7 +139,7 @@ export function endedLine<L extends Line>(question: string, lines: L[], today: s
   const newest = asked ? stillLine(asked.ru ? `у меня ещё есть ${asked.ru}` : `am I still ${asked.now}`, lines, today) : null;
   return newest && ENDED.test(newest.text) && !undone(newest.text) ? newest : null;
 }
-const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$|^когда (?:был[аои]?|появил\p{L}+) (?:мо\p{L}+ |наш\p{L}+ )?(перв\p{L}+ \p{L}+)$/iu;
+const FIRST_OF = /^when (?:was|were) (?:the|my|our) (first \p{L}+(?: \p{L}+)?)$|^когда (?:был[аои]?|появил\p{L}+) (?:мо\p{L}+ |наш(?![её]?л)\p{L}+ )?(перв\p{L}+ \p{L}+)$/iu;
 /** "When were the first tomatoes?": the line that has just these words, "First tomatoes", and not the day they were planted.
  * `may`: whether a line may be told, asked of the few that have the words (a long life has thousands of lines). */
 export function firstOfAll<L extends Line>(question: string, lines: L[], may: (line: L) => boolean): L | null {

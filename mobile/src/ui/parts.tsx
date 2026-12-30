@@ -6,6 +6,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { count, when } from '../core/dates.ts';
 import type { Note } from '../core/life.ts';
+import { coveredNote } from '../core/secret.ts';
 import { spokenFact } from '../core/spoken.ts';
 import { goTo } from './go';
 import { Icon, T, type IconName } from './kit';
@@ -33,6 +34,7 @@ export function Strip({ ids, n = 4, set }: { ids: string[]; n?: number; set?: st
 export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boolean }) {
   const c = useColors();
   const open = () => goTo({ pathname: '/note', params: { id: note.id } });
+  const [title, words] = coveredNote(note.title, note.note);
   return (
     <Pressable
       accessibilityRole="button"
@@ -53,9 +55,9 @@ export function NoteLine({ note, showDate = true }: { note: Note; showDate?: boo
       </View>
       <T kind="small" style={{ flex: 1 }}>
         <T kind="small" style={{ fontWeight: '600' }}>
-          {note.title}
+          {title}
         </T>
-        {note.note ? `: ${note.note}` : ''}
+        {words ? `: ${words}` : ''}
         {showDate && note.date.length > 4 ? <T kind="small" soft>{`  ${when(note.date)}`}</T> : null}
       </T>
     </Pressable>

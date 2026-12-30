@@ -28,7 +28,7 @@ const FIRST = 20;
 const LONG = 160; // of one's words on its row: the whole of it is inside
 const LOOKS: Record<PartOfMine, [IconName, Hue]> = {
   notes: ['note', 'photo'], days: ['sun', 'mood'], answers: ['message', 'people'], self: ['heart', 'people'], people: ['person', 'people'], about: ['person', 'photo'], homes: ['home', 'place'], places: ['globe', 'place'],
-  times: ['book', 'book'], dread: ['lock', 'calendar'], letters: ['mail', 'note'], wish: ['star', 'mood'], chore: ['check', 'work'], story: ['book', 'photo'], move: ['home', 'work'], when: ['watch', 'book'], fix: ['archive', 'work'],
+  times: ['book', 'book'], dread: ['lock', 'calendar'], letters: ['mail', 'note'], wish: ['star', 'mood'], chore: ['check', 'work'], story: ['book', 'photo'], move: ['home', 'work'], when: ['watch', 'book'], isit: ['message', 'note'], fix: ['archive', 'work'],
 };
 
 /** What I removed here: what it was, and what to keep so that it is back. */

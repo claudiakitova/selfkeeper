@@ -7,9 +7,10 @@ import { Alert, AppState, Platform } from 'react-native';
 import { cantRead, cleanName, keptLines, lookInto, type AnyPart, type Looked } from '../core/anyfile.ts';
 import { monthComesFirst } from '../core/anydate.ts';
 import { handNames, lifeWithByHand } from '../core/byhand.ts';
-import { localDay } from '../core/dates.ts';
+import { hiddenAlong } from '../core/comesup.ts';
+import { daysByPhone, localDay } from '../core/dates.ts';
 import { fixesText, withFixes } from '../core/fixes.ts';
-import { leaveFrom, leaveText, outs, without } from '../core/without.ts';
+import { leaveFrom, leaveText, outs, withNumbers, without } from '../core/without.ts';
 import { buildLife, shownNotes, withoutChanged, type Home, type Life, type NotSo, type Note, type PhotoRecord } from '../core/life.ts';
 import { withPhone } from '../core/phone.ts';
 import { withShortcuts } from '../core/shortcut.ts';
@@ -21,7 +22,7 @@ import { whatCame, type Came } from '../core/came.ts';
 import type { Ends } from '../core/ahead.ts';
 import { chatEnds, whatIsNew, withoutArrived, type Newer } from '../core/newer.ts';
 import type { PutOff } from '../core/renew.ts';
-import { aboutFile, again, atStart, maybeUnknown, NOT_READING, outdated, readSafely, readsAtStart, waits, type Reading, type Stopped } from '../core/reading.ts';
+import { aboutFile, again, atStart, maybeUnknown, NOT_READING, outdated, readSafely, readsAtStart, readsBefore, waits, type Reading, type Stopped } from '../core/reading.ts';
 import type { SourceState } from '../core/sources.ts';
 import { File } from 'expo-file-system';
 import * as Linking from 'expo-linking';
@@ -49,11 +50,13 @@ import {
 } from '../data/imports';
 import { askForPhotos, canReadPhotos, libraryFingerprint, photoAccess, readPhotos, type Access } from '../data/photos';
 import { mineKey, saidUnder, withMine, type Mine } from '../core/mine.ts';
+import { whatIsFunny, type Funny } from '../core/funny.ts';
 import { withDied } from '../core/over.ts';
 import { withoutCopies } from '../core/markof.ts';
 import { withEx } from '../core/people.ts';
 import { forgetEverything, forgotten, load, save } from '../data/store';
-import { carryOver, hideJoined, joinSame, saidAbout, sameText, withMaybeGone } from '../core/same.ts';
+import { withoutIsIt } from '../core/saidyes.ts';
+import { carryOver, hideJoined, joinSame, saidAbout, sameText, stillOut, withMaybeGone } from '../core/same.ts';
 import { withTyped, type Saved, type Typed } from '../core/typed.ts';
 import { tellPhone } from '../data/remind';
 import { loadTowns } from '../data/towns';
@@ -61,6 +64,8 @@ import { typedIn } from '../data/typed';
 import { goTo } from './go';
 import { setLook, type Look } from './theme';
 import { usePhone, type Phone } from './usePhone';
+
+daysByPhone(); // before anything of mine is read
 
 /** What came of adding files: what they added, and what went wrong, a sentence each. */
 export type Adding = {
@@ -72,6 +77,8 @@ export type Adding = {
   newer?: Newer | null;
   /** files no reader knows, and what is in them: nothing of them is in before I say so (ui/add/unknown.tsx) */
   strange?: Looked[];
+  /** lines in what is new that made somebody laugh (core/funny.ts), before my marks */
+  funny?: Funny[];
 };
 /** Files the app closed at while reading: each is left alone until I say (core/reading.ts). `lost` never came in;
  * `waits` when the app no longer reads the others by itself. */
@@ -242,6 +249,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
   const typedNow = useRef<Typed>({ mine: {}, notes: [], homes: [] });
   const turn = useRef<Promise<unknown>>(Promise.resolve()); // adding, removing and reading my files take turns
   const readWithout = useRef(''); // what the files were last read without
+  const readBy = useRef<number | null>(null); // the readers' number they were last read with, null when nothing was kept
   const onScreen = useRef<(() => void)[]>([]); // who waits for what was read to be on screen
   const [today, setToday] = useState(() => localDay(Date.now()));
   const [prefs, setPrefs] = useState<Prefs>({ look: 'phone', newestFirst: false, lock: false, name: '', ownWords: null, later: {}, opened: null, opens: 0, tapped: [], saved: null }); // oldest first, like Claudia's timeline
@@ -344,11 +352,13 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       const t = await loadTowns();
       if (deleted()) return null;
       const unread = new Set(stopsNow.current.fresh);
-      const leaving = leaveText(wordsNow.current);
+      const words = wordsNow.current;
+      let leaving = leaveText(words);
+      const leave = withNumbers(leaveFrom(leaving), filesNow.current.numbers); // a chat I took out stays out under another name too
       const done = await readSafely(stopsNow.current, downloadsNow.current, {
         write: keepStops,
         async read(some, at, shut) {
-          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current), leaveFrom(leaving));
+          const life = await readFiles(downloadFiles(some, at, shut), me, t, undefined, saidAbout(wordsNow.current), leave);
           for (const d of some) for (const [why, n] of d.left) bump(life.skipped, why, n);
           return life;
         },
@@ -356,7 +366,9 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           new Promise((resolve) => {
             onScreen.current.push(resolve);
             // what I wrote about someone who has another name now goes along, before anything shows them
-            const along = carryOver(wordsNow.current, filesNow.current, life);
+            const out = stillOut(wordsNow.current, filesNow.current, life);
+            if (out.length) leaving = leaveText(out.reduce((all, [key, value]) => withMine(all, key, value), words)); // it was read without them already
+            const along = [...carryOver(wordsNow.current, filesNow.current, life), ...out, ...hiddenAlong(wordsNow.current, filesNow.current, life)];
             if (along.length) {
               const next = along.reduce((words, [key, value]) => withMine(words, key, value), wordsNow.current);
               wordsNow.current = next;
@@ -367,6 +379,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           }),
         keep: (life) => {
           readWithout.current = leaving;
+          readBy.current = READERS;
           return save('files-life', { ...(lifeToJson(life) as object), readers: READERS, out: leaving });
         },
         gone: deleted,
@@ -441,6 +454,7 @@ export function LifeProvider({ children }: { children: ReactNode }) {
       setMyHomes(homes);
       setChecklist(marks);
       downloadsNow.current = list;
+      readBy.current = cached ? (cached.readers ?? 0) : null;
       setDownloads(list);
       const t = await loadTowns();
       setTowns(t);
@@ -607,6 +621,11 @@ export function LifeProvider({ children }: { children: ReactNode }) {
         let replaced = false;
         let back: string | null = null;
         try {
+          if (picked.some((file) => isLifeFile(file.name)) && readsBefore(stopsNow.current, downloadsNow.current, readBy.current, READERS)) {
+            setImporting({ label: 'my files again', done: 0, total: 0 });
+            await readDownloads(settings.me, deleted).catch(() => undefined); // what was read before is on screen, and the new file comes in all the same
+          }
+          const outBefore = new Set(outs(wordsNow.current).map(({ key }) => key));
           for (const file of picked) {
             if (deleted()) return nothing;
             const typed = await typedIn(file);
@@ -656,6 +675,10 @@ export function LifeProvider({ children }: { children: ReactNode }) {
           setImporting({ label: 'everything together', done: 0, total: 0 });
           const before = filesNow.current;
           const life = await readDownloads(settings.me, deleted);
+          // somebody of whom I took one chat out is one person with it in the new file: then all of it is out, and that is said
+          for (const { key, what, name } of life ? outs(wordsNow.current) : []) {
+            if (what === 'chat' && !outBefore.has(key) && before.people.has(name)) problems.push(`${name.replace(/ \(group\)$/u, '')} is out now. The new file has the chat I took out together with the rest of what we wrote. It can come back in “Take out a chat or a service”, under What's kept, and privacy.`);
+          }
           // the computer's own file is never a stranger, also when a newer one stands in its place or a newer Selfkeeper made it
           const unknown = came.filter(({ d }) => life && !life.taken.has(d.label) && !isLifeFile(d.label) && maybeUnknown(d.left));
           for (const one of came) if (life && !unknown.includes(one) && (await swallowed(one.d, life)) && (await lookAt(one.file, one.d, true))) unknown.push(one);
@@ -669,8 +692,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
             if (unknown.length === came.length) return { came: back ? { line: back, see: null, button: null } : null, problems: problems.filter((one) => one !== back), already, strange };
           }
           // names I joined are one person in what is new too, so someone marked as died is known under each of them
-          const joined = (one: FileLife) => joinSame(one, joinsNow.current);
-          return { came: life && whatCame(before, life, replaced), newer: life && whatIsNew(joined(before), joined(life), localDay(Date.now())), problems, strange };
+          const [had, has] = life ? [joinSame(before, joinsNow.current), joinSame(life, joinsNow.current)] : [null, null];
+          return { came: life && whatCame(before, life, replaced), newer: had && has && whatIsNew(had, has, localDay(Date.now())), problems, strange, funny: had && has ? whatIsFunny(had, has) : [] };
         } catch (error) {
           return deleted() ? nothing : { came: null, problems: [...problems, `That couldn't be read.${why(error)}`] };
         } finally {
@@ -814,7 +837,8 @@ export function LifeProvider({ children }: { children: ReactNode }) {
     [towns, settings.source, photos, livedNotes, homes, fileLife, notSo],
   );
   // whoever I added by hand is there for every page and every rule about people; the same life again until somebody is added or taken out
-  const life = useMemo(() => built && lifeWithByHand(built, hideJoined(words, joinsText)), [built, words, joinsText]);
+  const lasting = useMemo(() => withoutIsIt(words), [words]); // a yes or a no in Ask changes nothing of my life (saidyes.ts)
+  const life = useMemo(() => built && lifeWithByHand(built, hideJoined(lasting, joinsText)), [built, lasting, joinsText]);
   const shownMine = useMemo(() => {
     const shown = hideJoined(words, joinsText);
     const all = withEx(shown);

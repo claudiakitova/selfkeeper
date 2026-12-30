@@ -7,7 +7,8 @@
 
 import type { Mine } from './mine.ts';
 
-/** A short number for any words, the same each time. It can't be turned back into them. */
+/** A short number for any words, the same each time. A long line can't be read back from it; a short word or a code can be guessed by trying
+ * them all, so it is never made of one. */
 export function markOf(words: string): string {
   let [a, b] = [0xdeadbeef, 0x41c6ce57];
   for (let i = 0; i < words.length; i++) {

@@ -319,7 +319,7 @@ function sinceWhen(known: { had: string; begins: string }[]): string | null {
 /** The last day of my calendar up to `limit`: events still to come say nothing about how far it goes. */
 function calendarTo(life: FileLife, limit: string): string | null {
   let to: string | null = null;
-  for (const [month, events] of life.calendar) if (month <= limit.slice(0, 7)) for (const [day] of events) if (day <= limit) to = later(to, day);
+  for (const [month, events] of life.calendar) if (month <= limit.slice(0, 7)) for (const [day, , , days] of events) for (const at of days ? [day, ...days.split(' ')] : [day]) if (at <= limit) to = later(to, at);
   return to;
 }
 

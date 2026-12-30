@@ -20,6 +20,7 @@
 import { realName } from './copies.ts';
 import { count, dayNumber } from './dates.ts';
 import type { Life, Person } from './life.ts';
+import { asTimed } from './minutes.ts';
 import { marked, mineKey, said, withMine, type Mine } from './mine.ts';
 import { SERVICE } from './names.ts';
 import { family } from './birthdays.ts';
@@ -130,19 +131,71 @@ export function saidAbout(mine: Mine): SaidAbout {
   };
 }
 
+type Names = Pick<FileLife, 'renamed' | 'people'> & Partial<Pick<FileLife, 'numbers'>>;
+
+/** What a newer file from my computer calls the chats the older one called by a name, by the service's own number for each: '' for a chat it
+ * doesn't have. */
+function calledNow(was: Names, now: Names): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const [number, name] of was.numbers ?? []) out.set(name, (out.get(name) ?? new Set()).add(now.numbers?.get(number) ?? ''));
+  return out;
+}
+
+/**
+ * The people a newer file from my computer calls something else: a name it corrected, or two names it joined into one. The number is the same,
+ * whatever the name is. Words about one person on another's page are worse than words that stay behind, so only when the numbers leave no doubt:
+ * - every chat of the old name has the one new name now: a name two people had, whom the file tells apart now, leads to neither;
+ * - nobody else has the old name now;
+ * - whoever had the new name before is still called so: when "Leo" is Leo Hart now and the Leo Hart of before is Leo Stone, the page of Leo Hart
+ *   has another man's words.
+ */
+function calledAnew(was: Names, now: Names): [string, string][] {
+  const news = calledNow(was, now);
+  const taken = new Set(now.numbers?.values());
+  return [...news].flatMap(([name, all]): [string, string][] => {
+    const [here, ...more] = [...all].filter(Boolean);
+    if (!here || more.length || here === name || isGroup(here) !== isGroup(name) || taken.has(name) || now.people.has(name)) return [];
+    const before = news.get(here);
+    return !before || [...before].every((one) => one === here) ? [[name, here]] : [];
+  });
+}
+
+/** Whether the numbers say that two names a file joins (`renamed`) aren't one person after all. */
+function numbersPart(was: Names, now: Names): (a: string, b: string) => boolean {
+  if (!was.numbers?.size || !now.numbers?.size) return () => false;
+  const news = calledNow(was, now);
+  const elsewhere = (name: string, other: string) => [...(news.get(name) ?? [])].some((one) => one && one !== name && one !== other);
+  return (a, b) => elsewhere(a, b) || elsewhere(b, a);
+}
+
+/** The chats I took out ("out:chat:Leo") that a newer file calls something else: the same mark under the name each has now, or the chat would be
+ * back with everything in it. The old mark stays: another copy may still have the old name. */
+export function stillOut(mine: Mine, was: Pick<FileLife, 'numbers'>, now: Pick<FileLife, 'numbers'>): [string, string][] {
+  const out = new Map<string, string>();
+  const to = joins(mine);
+  for (const [number, name] of was.numbers) {
+    const on = said(mine, mineKey.out('chat', name)) ?? said(mine, mineKey.out('chat', to.get(name) ?? name));
+    const here = on && now.numbers.get(number);
+    if (here && here !== name && said(mine, mineKey.out('chat', here)) === null) out.set(mineKey.out('chat', here), on);
+  }
+  return [...out];
+}
+
 /**
  * What to write to my words store when a reading gave someone another name, so that all I wrote about them goes along: a
  * number that has a name now, or a name that is gone because I removed the copy that had it. `was` is what was on screen
  * before. The new name is joined as I would join it (joining) to the one my words are under, which is the name I joined
- * the old one to if I did; only a number goes under the name. Nothing I wrote is deleted, and I can take them apart. As
+ * the old one to if I did; only a number goes under the name, and any name under the one a newer file from my computer has for the same
+ * chat (calledAnew). Nothing I wrote is deleted, and I can take them apart. As
  * [key, words] pairs, for setMine one by one.
  */
-export function carryOver(mine: Mine, was: Pick<FileLife, 'renamed' | 'people'>, now: Pick<FileLife, 'renamed' | 'people'>): [string, string][] {
+export function carryOver(mine: Mine, was: Names, now: Names): [string, string][] {
   const out: [string, string][] = [];
   let next = mine;
   const pairs = [...was.renamed, ...now.renamed].flatMap(([a, b]) => [[a, b], [b, a]]);
-  for (const [mineIs, here] of pairs) {
-    if (!now.people.has(here)) continue;
+  const two = numbersPart(was, now);
+  for (const [mineIs, here, sure] of [...pairs, ...calledAnew(was, now).map((pair) => [...pair, 'sure'])]) {
+    if (!sure && (!now.people.has(here) || two(mineIs, here))) continue;
     // the old name can still be there for another chat with them, while the chat both names had is under the new one only:
     // then the two together have no more than the one had
     const n = (life: typeof now, name: string) => life.people.get(name)?.messages ?? 0;
@@ -150,8 +203,10 @@ export function carryOver(mine: Mine, was: Pick<FileLife, 'renamed' | 'people'>,
     if (now.people.has(mineIs) && !left) continue;
     const about = saidAbout(next);
     const [owner, there] = [keptName(next, mineIs), keptName(next, here)];
-    if (owner === there || !wroteAbout(next, true).has(mineIs) || about.apart(mineIs, here)) continue;
-    const under = realName(owner) && !wroteAbout(next).has(here);
+    // words under both names keep two chats apart, unless the file with their numbers says they are one: then only my own "two people" does
+    const apart = sure ? different(next, joins(next)).has(notSameKey(owner, there)) : about.apart(mineIs, here);
+    if (owner === there || !wroteAbout(next, true).has(mineIs) || apart) continue;
+    const under = !sure && realName(owner) && !wroteAbout(next).has(here); // a name corrected on my computer is the one to show
     const words = under ? joining(next, here, owner) : joining(next, owner, here);
     for (const [key, value] of words) next = { ...next, [key]: value };
     out.push(...words);
@@ -252,8 +307,8 @@ export function joinSame(files: FileLife, text: string): FileLife {
     talk.set(month, next);
   }
 
-  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? [reply[0], rename(reply[1]), ...reply.slice(2)] as unknown as Reply : reply));
-  const said: FileLife['said'] = files.said.map(([day, chat, by, text]) => (to.has(chat) || to.has(by) ? [day, rename(chat), rename(by), text] : [day, chat, by, text]));
+  const replies: Reply[] = files.replies.map((reply) => (to.has(reply[1]) ? asTimed(reply, [reply[0], rename(reply[1]), ...reply.slice(2)] as unknown as Reply) : reply));
+  const said: FileLife['said'] = files.said.map((line) => asTimed(line, [line[0], rename(line[1]), rename(line[2]), line[3]]));
 
   // how far each service goes with them, and which of my downloads hold a chat with them
   const held: FileLife['held'] = new Map();

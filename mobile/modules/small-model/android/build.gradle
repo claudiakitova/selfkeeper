@@ -1,0 +1,30 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.smallmodel'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.smallmodel"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    // read by the app's own build, which leaves out what looks unused
+    consumerProguardFiles 'keep.pro'
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+// not in git: plugins/small-model/files.js puts it here
+if (!file('src/main/assets/small-check.onnx').exists()) {
+  throw new GradleException('modules/small-model/android/src/main/assets/small-check.onnx is missing: run npx expo prebuild, which brings it in')
+}
+
+dependencies {
+  // Microsoft's engine for models, MIT license. One version, not "the latest": a newer one is up to half as big again
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.3'
+}

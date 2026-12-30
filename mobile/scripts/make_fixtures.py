@@ -101,11 +101,14 @@ def scenario(seed):
         told.append((rng.choice(TOWNS), str(year) if rng.random() < 0.3 else f"{year}-{rng.randint(1, 12):02d}",
                      rng.choice(["", str(year + 1), f"{year + 2}-{rng.randint(1, 12):02d}", f"{year + 1}-03-15"])))
     notes = sorted((date.fromordinal(rng.randint(start.toordinal(), end.toordinal())).isoformat()[:rng.choice([4, 7, 10, 10])],
-                    f"note {n}") for n in range(rng.randint(0, 12)))
+                    f"note {n}" if n % 3 else f"note {n} about the trip") for n in range(rng.randint(0, 12)))
     told_trips = []  # days I say were one trip, some with a note
     for _ in range(rng.randint(0, 3)):
         first = date.fromordinal(rng.randint(start.toordinal(), end.toordinal()))
         told_trips.append((first.isoformat(), (first + timedelta(days=rng.randint(5, 40))).isoformat(), rng.choice(["", "one trip"])))
+        if rng.random() < 0.5:  # and another right after it
+            first = date.fromisoformat(told_trips[-1][1]) + timedelta(days=rng.randint(1, 3))
+            told_trips.append((first.isoformat(), (first + timedelta(days=rng.randint(3, 20))).isoformat(), rng.choice(["", "the next trip"])))
     return by_place, told, notes, told_trips
 
 

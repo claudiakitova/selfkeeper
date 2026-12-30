@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import zoneinfo
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -21,6 +22,10 @@ def meta(text):
 
 class Formats(unittest.TestCase):
     def setUp(self):
+        # a test before this one may have switched the days to this computer's clock (days_by_this_clock); here it is London's, as in a new process
+        was = (selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here)
+        selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here = False, None
+        self.addCleanup(lambda: (setattr(selfkeeper, "BY_THIS_CLOCK", was[0]), setattr(selfkeeper.copying, "day_here", was[1])))
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
 
@@ -213,7 +218,37 @@ class Formats(unittest.TestCase):
         self.write("cal.ics", "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Berlin:20220401T090000\r\n"
                               "SUMMARY:Moving day\\, finally and a very long\r\n  title\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
         life = self.build()
-        self.assertEqual(life.calendar["2022-04"], [("2022-04-01", "Moving day, finally and a very long title")])
+        self.assertEqual(life.calendar["2022-04"], [("2022-04-01", "Moving day, finally and a very long title", "09:00")])
+
+    def test_an_evening_in_the_zone_of_the_calendar_stays_on_its_day(self):
+        try:
+            zoneinfo.ZoneInfo("America/Chicago")
+        except zoneinfo.ZoneInfoNotFoundError:
+            self.skipTest("this computer has no list of time zones")
+        self.write("cal.ics", "BEGIN:VCALENDAR\nX-WR-TIMEZONE:America/Chicago\nBEGIN:VEVENT\nDTSTART:20270101T020000Z\nSUMMARY:Party at Nora's\nEND:VEVENT\n"
+                              "BEGIN:VEVENT\nDTSTART;VALUE=DATE:20270101\nSUMMARY:Day off\nEND:VEVENT\nEND:VCALENDAR\n")
+        life = self.build()
+        self.assertEqual({month: list(events) for month, events in life.calendar.items()}, {"2026-12": [("2026-12-31", "Party at Nora's", "20:00")], "2027-01": [("2027-01-01", "Day off")]})
+
+    def test_a_repeating_event_has_all_its_days_up_to_the_day_the_copy_was_made(self):
+        event = "BEGIN:VEVENT\nUID:{}\nDTSTAMP:20240620T120000Z\nDTSTART{}\n{}SUMMARY:{}\nEND:VEVENT\n"
+        self.write("cal.ics", "BEGIN:VCALENDAR\n"
+                   + event.format("yoga", ";TZID=America/Chicago:20240521T183000", "RRULE:FREQ=WEEKLY;BYDAY=TU\nEXDATE;TZID=America/Chicago:20240604T183000\n", "Yoga")
+                   + event.format("yoga", ";TZID=America/Chicago:20240612T183000", "RECURRENCE-ID;TZID=America/Chicago:20240611T183000\n", "Yoga")  # moved by a day
+                   + event.format("rent", ";VALUE=DATE:20240131", "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4\n", "Rent")
+                   + event.format("band", ":20240426T200000", "RRULE:FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20240531T200000\n", "Band night")
+                   + event.format("odd", ":20240501T100000", "RRULE:FREQ=YEARLY;BYWEEKNO=20\n", "Something odd")
+                   + event.format("off", ":20240502T100000", "STATUS:CANCELLED\n", "Called off")
+                   + "END:VCALENDAR\n")
+        life = self.build()
+        self.assertEqual({month: list(events) for month, events in life.calendar.items()}, {
+            "2024-01": [("2024-01-31", "Rent", "", "2024-02-29 2024-03-31 2024-04-30")],
+            "2024-04": [("2024-04-26", "Band night", "20:00", "2024-05-31")],
+            "2024-05": [("2024-05-21", "Yoga", "18:30", "2024-05-28 2024-06-18"), ("2024-05-01", "Something odd", "10:00")],
+            "2024-06": [("2024-06-12", "Yoga", "18:30")]})
+        self.assertEqual(life.read["calendar events"], 5)
+        page = selfkeeper.events_in(life, "2024-05")
+        self.assertEqual(page, [("2024-05-01", "10:00", "Something odd", 1), ("2024-05-21", "18:30", "Yoga", 2), ("2024-05-31", "20:00", "Band night", 1)])
 
     def test_spotify_both_formats(self):
         self.write("StreamingHistory_music_0.json", json.dumps([{"endTime": "2023-01-05 10:00", "artistName": "Björk", "msPlayed": 200000}]))
@@ -622,6 +657,13 @@ class Formats(unittest.TestCase):
 
 
 class Places(unittest.TestCase):
+    def test_a_trip_is_named_only_by_a_note_about_it(self):
+        names = ["Oslo", "Norway"]
+        for note in ("Two weeks in Norway", "Первый день в Осло", "The flight was late", "My aunt died", "Умерла тётя", "In the hospital with a broken arm"):
+            self.assertTrue(places.of_the_trip(note, names), note)
+        for note in ("Finished the long to-do list", "New chair", "Купила стул"):
+            self.assertFalse(places.of_the_trip(note, names), note)
+
     def test_names(self):
         self.assertEqual(selfkeeper.place_name(52.52, 13.40), "Berlin")
         self.assertEqual(selfkeeper.place_name(52.42, 13.05), "Potsdam")  # a real town of its own, 30 km from Berlin
@@ -659,6 +701,8 @@ class Places(unittest.TestCase):
         self.assertEqual(there({"Doha": {"2021-04-05": 1, "2021-04-13": 2}, "Phuket": stay}), [["Phuket", "Doha"]])
         self.assertEqual(there({"Doha": {"2021-04-05": 9}, "Phuket": stay}), [["Doha", "Phuket"]])  # I looked around
         self.assertEqual(there({"Lisbon": {"2021-04-05": 1}, "Porto": stay}), [["Lisbon", "Porto"]])  # the same country
+        self.assertEqual(there({"Pittsburgh": {"2021-04-05": 2}, "Las Vegas": stay}), [["Las Vegas", "Pittsburgh"]])  # a photo from the plane
+        self.assertEqual(there({"Pittsburgh": {"2021-04-05": 9}, "Las Vegas": stay}), [["Pittsburgh", "Las Vegas"]])
         self.assertEqual(there({"Doha": {"2021-04-05": 1}, "Vienna": {"2021-04-06": 2}}), [["Doha", "Vienna"]])  # nothing says which was the trip
 
     def test_home_month_by_month(self):
@@ -732,6 +776,19 @@ class Places(unittest.TestCase):
                          [(["Vienna", "Ljubljana", "Zagreb"], "2023-06-02", "2023-06-20", "By train")])
         self.assertEqual(places.read_trips("from,until,note\n2023-06-02,2023-06-20,By train\n2023-06-25,2023-06-01,backwards\nsoon,later,\n"),
                          [("2023-06-02", "2023-06-20", "By train")])
+
+    def test_a_trip_you_named_is_never_joined_to_the_next(self):
+        """As in lifefile.test.ts: two that follow each other, in two towns and in one."""
+        home = {f"2025-{m:02d}-{d:02d}": 1 for m in range(1, 13) for d in (3, 12, 27)}
+        said = lambda away, told: [(t["start"], t["end"], t["places"], t["photos"], t["note"]) for t in places.trips({"Berlin": home, **away}, told_trips=told)]  # noqa: E731
+        two = {"Oslo": {"2025-05-14": 1, "2025-05-16": 1}, "Rome": {"2025-05-18": 1, "2025-05-21": 2}}
+        self.assertEqual(len(said(two, [])), 1)
+        self.assertEqual(said(two, [("2025-05-14", "2025-05-16", "The boat show"), ("2025-05-18", "2025-05-21", "Hugo turns forty")]),
+                         [("2025-05-14", "2025-05-16", ["Oslo"], 2, "The boat show"), ("2025-05-18", "2025-05-21", ["Rome"], 3, "Hugo turns forty")])
+        self.assertEqual([note for *_, note in said(two, [("2025-05-18", "2025-05-21", "Hugo turns forty")])], ["", "Hugo turns forty"])
+        one = {"Lisbon": {"2025-08-14": 1, "2025-08-16": 2, "2025-08-18": 3, "2025-08-20": 4}}
+        self.assertEqual(said(one, [("2025-08-14", "2025-08-16", "Surfing"), ("2025-08-17", "2025-08-20", "Lighthouses")]),
+                         [("2025-08-14", "2025-08-16", ["Lisbon"], 3, "Surfing"), ("2025-08-18", "2025-08-20", ["Lisbon"], 7, "Lighthouses")])
 
 
 if __name__ == "__main__":

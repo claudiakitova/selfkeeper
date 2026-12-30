@@ -1,5 +1,6 @@
 // One year beside another (core/changed.ts): which two a question means, and what is said to have changed. All made up.
 
+import { say, small } from './small.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -47,11 +48,11 @@ test('which two years a question puts side by side', () => {
 test('a year beside another is told by what was different, and what stayed is said too', async () => {
   const june = irene('2026-06-03');
   assert.equal(await june('What changed this year?'), 'From January to May I went to Kraków in 2026, and to Tokyo and Kyoto in 2025. About the same: my steps (6,588 a day), my sleep (7 h 20 min a night) and my moods.');
-  assert.equal(await june('Compare 2024 and 2025'), 'I went to Tokyo and Kyoto in 2025, and on no trip in 2024. About the same: my steps (6,699 a day), my sleep (7 h 18 min a night) and my moods.');
+  assert.equal(await june('Compare 2024 and 2025'), 'In October 2025 I started a pottery class. I went to Tokyo and Kyoto in 2025, and on no trip in 2024. About the same: my steps (6,699 a day), my sleep (7 h 18 min a night) and my moods.');
   assert.equal(await june('Что изменилось в этом году?'), 'Поездки с января по май: в 2026 году Краков, в 2025 году Токио и Киото. Примерно так же: шаги (6 588 в день), сон (7 ч 20 мин за ночь), настроение.');
   const eve = irene('2026-12-24');
   // Leo isn't in it: her phone's messages begin in March 2021, so that year isn't whole there
-  assert.equal(await eve('What has changed since 2021?'), 'Compared with 2021, by the end of November Daniel and I wrote no messages instead of 48. I went to Kraków in 2026, and to Lisbon and Sintra in 2021.');
+  assert.equal(await eve('What has changed since 2021?'), 'In April 2022 I moved in with Leo, in March 2024 I adopted Pixel the cat, and in June 2024 I started as Senior Designer at Lumen Studio. Compared with 2021, by the end of November Daniel and I wrote no messages instead of 48. I went to Kraków in 2026, and to Lisbon and Sintra in 2021.');
   // nobody who has died is brought up, and no month I handle with care
   assert.doesNotMatch(await irene('2026-12-24', { 'person:Leo Hart:gone': 'August 2026' })('What has changed since 2021?'), /Leo/u);
   assert.doesNotMatch(await irene('2026-12-24', { 'care:2026-05': 'yes' })('What changed this year?'), /Kraków/u);
@@ -105,4 +106,11 @@ test('from which day on a chat is here', () => {
   ]) } as unknown as Parameters<typeof chatStarts>[0], [{ name: 'Dana Frost', first: '2026-03-02' }, { name: 'Cleo Marsh', first: '2025-06-01' }]);
   // a WhatsApp chat comes from its own beginning, but no more than its last 40,000 messages
   assert.deepEqual(['Mira Voss', 'Ben Adler', 'Cleo Marsh', 'Dana Frost', 'nobody'].map(starts), ['2026-01-07', '2019-03-01', '', '2026-03-02', '']);
+});
+
+test('a year begins with what began in it, and never with what is over, hard or kept out', async () => {
+  const of = async (notes: [string, string][], mine = {}) => say(await small({ notes: [...notes, ['2023-05-05', 'New curtains'], ['2024-05-05', 'New lamp']], mine, today: '2026-12-24', talk: ['2023', '2024'].flatMap((year) => ['01', '02', '03', '04', '05', '06'].map((m): [string, string, number] => [`${year}-${m}`, 'Mira Voss', year === '2024' ? 30 : 5])) })('What changed in 2024?'));
+  assert.match(await of([['2024-02-10', 'Adopted Rex the dog'], ['2024-04-01', 'Met Ben']]), /^In February 2024 I adopted Rex the dog, and in April I met Ben\./u);
+  assert.doesNotMatch(await of([['2024-02-10', 'Adopted Rex the dog'], ['2026-01-05', 'Rex died']]), /Rex/u);
+  assert.doesNotMatch(await of([['2024-02-10', 'Started chemo'], ['2024-03-03', 'Moved in with Ben'], ['2025-03-03', 'Ben and I broke up']]), /chemo|Ben/u);
 });

@@ -4,11 +4,13 @@
 
 import { monthNumber, sentences, type Entry } from './ask.ts';
 import { when } from './dates.ts';
+import { kindsIn } from './kinds.ts';
 import { quoteMark } from './markof.ts';
 import { marked, saidUnder, type Mine } from './mine.ts';
+import { secret } from './secret.ts';
 
 /** Where I speak in my own voice (AI chats are left out: their titles are made by the AI). */
-const VOICE = ['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note'];
+const VOICE = kindsIn(['my note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'comment', 'Keep note']);
 
 const W = '[\\p{L}\\p{N}_]';
 const start = `(?<!${W})`;
@@ -120,7 +122,7 @@ export function thinking(found: Entry[]): Mind {
   const own: [Entry, string][] = [];
   const mayChoose = new Set<Entry>();
   voiced.forEach((entry, i) => {
-    if (telling[i]) for (const sentence of sentences(entry.text)) own.push([entry, sentence]);
+    if (telling[i]) for (const sentence of sentences(entry.text)) if (!secret(sentence)) own.push([entry, sentence]);
     if (choosing[i]) mayChoose.add(entry);
   });
   const quote = (entry: Entry, text: string): Quote => ({ day: entry.day, kind: entry.kind, text });
@@ -147,7 +149,7 @@ export function thinking(found: Entry[]): Mind {
       (entry.kind === 'my note' && STEP.test(entry.text) && !SMALL.test(entry.text.split('\n')[0])) ||
       (entry.kind === 'LinkedIn' && entry.text.startsWith('Left ') && !(entry.day.length >= 7 && taken.has(monthNumber(entry.day)))) ||
       (mayChoose.has(entry) && mine(entry.text, CHOSE));
-    if (!step || entry.day.length < 7) continue;
+    if (!step || entry.day.length < 7 || secret(entry.text)) continue;
     const month = monthNumber(entry.day);
     const near: Near[] = [month - 1, month, month + 1]
       .flatMap((around) => reasons.get(around) ?? [])

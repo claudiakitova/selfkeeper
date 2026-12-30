@@ -11,7 +11,7 @@
 import { tidy } from './again.ts';
 import { aroundWords, called, COUNTED, fairWords, goingOn, guessWords, NEEDED, PHOTOS, WITHOUT_IT, yearAhead, type Ahead, type Fewer, type Guess, type What } from './ahead.ts';
 import { messagesWith } from './answers.ts';
-import { afterToday, careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
+import { afterToday, careHidden, notUnasked, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { saidDates, type Sure } from './coming.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, thousands, when } from './dates.ts';
 import { joinedRu, myBirthYear, NOT_YET as NOT_YET_SAID } from './known.ts';
@@ -57,6 +57,8 @@ const MANY = /\bhow (?:many|much|far)\b|(?<![а-яё])сколько(?![а-яё]
 const ODDS = /\b(?:odds|chances?|likelihood|probability|how likely)\b|(?<![а-яё])(?:шанс|вероятн)/u;
 /** Someone from long ago: "Who will be back in January?" */
 const COMES_BACK = /\b(?:who|anyone|anybody|someone|somebody)\b.*\b(?:be|come|coming) back\b|\breconnect\b|(?<![а-яё])кто.*(?:верн[её]тся|вернутся|объявится|появится)(?![а-яё])/u;
+/** "Any trips planned?": only a trip is an answer. */
+const TRIPS_ONLY = /\b(?:trips?|flights?|vacations?|travels?)\b|(?<![а-яё])(?:поезд(?:ка|ки|ок|ку)|путешестви[еяй])(?![а-яё])/u;
 /** Where I'll go, and what a plan of mine says when it is a trip. */
 const TRAVEL = /\b(?:travel\w*|trips?|vacation|holidays?|fly)\b|\bwhere (?:will|am) i (?:go|going|be going|fly|visit)\b|(?<![а-яё])(?:поед(?:у|ем)|поездк|полеч|путешеств|отпуск)/u;
 const A_TRIP = /\b(?:trip|flight|fly|flying|travel\w*|hotel|train to|vacation|holidays?|airport|visit\w*)\b|(?<![а-яё])(?:поезд|рейс|перел[её]т|вылет|отел|отпуск|путешеств|самол[её]т|аэропорт)/u;
@@ -149,7 +151,7 @@ const HOW_GOOD = /\b(?:20\d\d|year|month|week|weekend|tomorrow|life|future|it|th
 const GOOD_MONTH = new RegExp(`\\b(?:${MONTH_NAMES.join('|').toLowerCase()})\\b.*\\b(?:good|great|bad|better|worse|hard|easy|fun|lucky|best|worst)\\b|(?:${[...ru.MONTHS, 'месяц', 'недел[яи]', 'завтра', 'выходные'].join('|')}).*(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив)|(?:хорош|лучш|плох|худш|легк|л[её]гк|тяж[её]л|трудн|удачн|счастлив).*(?:${[...ru.MONTHS, 'месяц', 'недел[яи]'].join('|')})`, 'u');
 /** Where I'll be, live or work: my life as it is now says it. */
 const WHERE = /\bwhere\b.*\b(?:be|live|living|work|working|end up)\b|(?<![а-яё])где(?![а-яё]).*(?:буд(?:у|ем)|жить|работать)/u;
-const MY_AGE_THEN = /\b(?:how old|what age) (?:will|am|would) i (?:be|going to be|turn)\b|\bwhen (?:will|do|am) i (?:going to )?(?:turn|be) (\d{1,3})\b|(?<![а-яё])сколько (?:мне )?(?:лет )?(?:мне )?(?:будет|исполнится)(?: мне)?(?![а-яё])|(?<![а-яё])когда мне (?:будет|исполнится) (\d{1,3})(?!\d)/u;
+const MY_AGE_THEN = /\b(?:how old|what age) (?:will|am|would) i (?:be|going to be|turn)\b|\bwhen (?:will|do|am) i (?:going to )?(?:turn|be) (\d{1,3})\b|(?<![а-яё])сколько (?:мне (?:лет )?|лет мне )(?:будет|исполнится)(?![а-яё])|(?<![а-яё])сколько (?:лет )?(?:будет|исполнится) мне(?![а-яё])|(?<![а-яё])когда мне (?:будет|исполнится) (\d{1,3})(?!\d)/u;
 /** A question about me and what hasn't happened: "Who will I meet in 2027?" A past day can't answer it. */
 const OF_MINE = /^(?:(?:and|so|but|ok)\s+)*(?:what|which|who|whom|where|when|why|how)\b.*?\bwill (?:be )?(?:i|we|my|there)\b|^(?:(?:а|и|ну)\s+)*(?:что|кто|кого|с кем|где|когда|куда|как|какой|какая|какие|сколько)(?![а-яё]).*(?<![а-яё])буд(?:у|ем)(?![а-яё])/u;
 
@@ -163,9 +165,9 @@ const nextMonth = (month: string) => (month.endsWith('-12') ? `${Number(month.sl
 
 /** "What's on tomorrow?", «Что у меня на следующей неделе?»: every word is one of these, so nothing else is asked. */
 const ON_THEN = new Set(
-  `a after agenda am any anything are at be big calendar coming dates day do does doing for going happening happens have how i important in is like look looking looks my next now of on our plan planned plans s schedule
+  `a after agenda am any anything are at be big calendar coming days weeks few couple several two three four five six seven ten following dates day do does doing for going happening happens have how i important in is like look looking looks my next now of on our plan planned plans s schedule
 something special the there this to tomorrow up we week weekend what month ${MONTH_NAMES.join(' ').toLowerCase()}
-будет в выглядит выходные выходных день есть завтра и как какая какие какой месяц месяце мои моих мой моя мы на неделе неделю неделя нас планах планы по послезавтра следующая следующей следующем
+ближайшие ближайшую ближайших дни дней недели недель две три четыре пять шесть семь десять пару несколько будет в выглядит выходные выходных день есть завтра и как какая какие какой месяц месяце мои моих мой моя мы на неделе неделю неделя нас планах планы по послезавтра следующая следующей следующем
 следующие следующих следующую следующий у меня что эта этих эти это этом этой эту ${ru.IN_MONTHS.join(' ')} ${ru.MONTHS.join(' ')}`.split(/\s+/),
 );
 /** "What dates are coming up?", "When is the next anniversary?", «Какие даты впереди?»: the ones that come every year. */
@@ -238,6 +240,7 @@ function longerAsked(q: string, today: string): Soon | null {
   return null;
 }
 
+const SOME_DAYS: Record<string, number> = { couple: 2, 'couple of': 2, few: 4, several: 5, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10, две: 2, два: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, десять: 10, пару: 2, несколько: 4 };
 /** The day, week or month ahead a question names, with how a sentence says it, or null: "tomorrow", "this weekend", "next
  * month", "in January". A month of no year is the next one to come. */
 export function soonAsked(q: string, today: string): Soon | null {
@@ -252,7 +255,16 @@ export function soonAsked(q: string, today: string): Soon | null {
     return { from: addDays(today, Math.max(0, saturday)), until: addDays(today, saturday + 1), en: later ? 'next weekend' : 'this weekend', ru: later ? 'следующие выходные' : 'выходные', month: null, days: true };
   }
   if (/\bnext week\b|следующ[а-яё]* недел/u.test(q)) return { from: addDays(today, 7 - weekday), until: addDays(today, 13 - weekday), en: 'next week', ru: 'следующую неделю', month: null, days: true };
-  if (/\b(?:this|my) week\b|(?:эт[а-яё]*|мо[а-яё]*|у меня) недел/u.test(q)) return { from: today, until: addDays(today, 6 - weekday), en: 'this week', ru: 'эту неделю', month: null, days: true };
+  // "the next 7 days", "the next few days", «в ближайшие дни», «на ближайшие две недели»
+  const some = /\b(?:next|coming|upcoming|following) (?:(few|couple of|couple|several|\d{1,2}|two|three|four|five|six|seven|ten) )?(days|weeks)\b/u.exec(q) ?? /ближайш[а-яё]+ (?:(\d{1,2}|две|два|три|четыре|пять|шесть|семь|десять|пару|несколько) )?(дн[а-яё]+|недел[а-яё]+)/u.exec(q);
+  if (some) {
+    const weeks = /^(?:weeks|недел)/u.test(some[2]);
+    const n = Number(some[1]) || SOME_DAYS[some[1] ?? ''] || (weeks ? 2 : 4);
+    const [en, russian] = [some[1] ? `the next ${some[1]} ${some[2]}` : `the coming ${some[2]}`, some[1] ? `ближайшие ${some[1]} ${some[2]}` : weeks ? 'ближайшие недели' : 'ближайшие дни'];
+    if (n * (weeks ? 7 : 1) <= 60) return { from: today, until: addDays(today, n * (weeks ? 7 : 1)), en, ru: russian, month: null, days: true };
+  }
+  // an English week begins on Sunday: asked that day, "this week" is the one ahead
+  if (/\b(?:this|my) week\b|(?:эт[а-яё]*|мо[а-яё]*|у меня) недел/u.test(q)) return { from: today, until: addDays(today, weekday === 6 && !/недел/u.test(q) ? 6 : 6 - weekday), en: 'this week', ru: 'эту неделю', month: null, days: true };
   const now = today.slice(0, 7);
   const whole = (month: string): Soon => ({ from: month === now ? today : `${month}-01`, until: addDays(`${nextMonth(month)}-01`, -1), en: monthTitle(month), ru: `${ru.MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`, month, days: true });
   if (NEW_YEAR.test(q)) return { from: `${today.slice(0, 4)}-12-31`, until: `${Number(today.slice(0, 4)) + 1}-01-01`, en: "New Year's Eve", ru: 'Новый год', month: null, eve: true };
@@ -299,14 +311,17 @@ export function yearMeant(q: string, today: string): number | null {
 export const surely = (e: Entry, today: string): boolean => !!e.plan || e.day !== today || e.kind !== 'my note';
 /** What I wrote down for later, the soonest first: never a time I handle with care, nor a line that names someone who has died. */
 export const planned = (life: LeadLife, year: number | null, soon: Soon | null = null): Entry[] => ahead(life, year, soon).slice(0, 3);
+/** From my list, quiet until that day: it is told for a day or a week, and for "What are my plans?", but it is no answer to a month or a year. */
+export const fromMyList = (e: Entry): boolean => !PLAN_KINDS.has(e.kind) || e.text.startsWith('On my list: ');
+const forDays = (soon: Soon | null) => !!soon && soon.until <= addDays(soon.from, 7);
 /** All of it. */
 export function ahead(life: LeadLife, year: number | null = null, soon: Soon | null = null): Entry[] {
   const within = (day: string) => (soon ? day >= soon.from.slice(0, day.length) && day <= soon.until.slice(0, day.length) && (day.length === 10 || soon.month !== null) : year === null || day.startsWith(String(year)));
   // today belongs to this week, this month and this year
   const [now, only] = [soon ? soon.from <= life.today && life.today <= soon.until : year === Number(life.today.slice(0, 4)), soon?.from === life.today && soon.until === life.today && !soon.days];
   const all = life.found
-    .filter((e) => PLAN_KINDS.has(e.kind) && (e.plan || afterToday(e.day, life.today) || (now && e.day === life.today)) && within(e.day))
-    .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text));
+    .filter((e) => (PLAN_KINDS.has(e.kind) || e.plan) && (e.plan || afterToday(e.day, life.today) || (now && e.day === life.today)) && within(e.day))
+    .filter((e) => !inCare(life.mine, e.day) && !namesGone(life.mine, e.text) && (!fromMyList(e) || (soon ? forDays(soon) : year === null)));
   // a note kept today for today may be a plan or what happened. Asked for today alone it is told when nothing is surely a plan: "I haven't
   // written anything down for today" would be wrong. This week and this month have it too, unless it hurts
   const sure = all.filter((e) => surely(e, life.today));
@@ -379,7 +394,7 @@ function known(life: LeadLife, from: string, until: string, russian: boolean): s
   if (dates.length && from === life.today && until === from && dates.every(({ kind }) => kind === 'birthday')) return birthdaysOn(dates, russian);
   return saidDates(dates, russian, { near: 2 });
 }
-const WRITTEN = (russian: boolean, soon: Soon | null = null) => (russian ? `Вот что записано на ${soon ? soon.ru : 'потом'}.` : `This is what I wrote down for ${soon ? soon.en : 'later'}.`);
+const WRITTEN = (russian: boolean, soon: Soon | null = null) => (russian ? (soon ? `Вот что записано на ${soon.ru}.` : 'Вот что впереди.') : `This is what I wrote down for ${soon ? soon.en : 'later'}.`);
 /** What I wrote down for later, and first what is for today or for this month: "Today: “The exhibition with Mom”." */
 function writtenAhead(lines: Entry[], today: string, russian: boolean, soon: Soon | null = null): string {
   if (soon) return WRITTEN(russian, soon);
@@ -387,7 +402,7 @@ function writtenAhead(lines: Entry[], today: string, russian: boolean, soon: Soo
   const [now, month] = [named(today), named(today.slice(0, 7))];
   const said = [now.length ? `${russian ? 'Сегодня' : 'Today'}: ${russian ? ru.inWords(now) : joined(now)}.` : '', month.length ? `${russian ? 'В этом месяце' : 'This month'}: ${russian ? ru.inWords(month) : joined(month)}.` : ''].filter(Boolean);
   if (!said.length) return WRITTEN(russian);
-  return [...said, ...(lines.length > now.length + month.length ? [russian ? 'А вот что записано на потом.' : 'And this is what I wrote down for later.'] : [])].join(' ');
+  return [...said, ...(lines.length > now.length + month.length ? [russian ? 'А вот что впереди.' : 'And this is what I wrote down for later.'] : [])].join(' ');
 }
 const bareLine = (text: string) => text.trim().replace(/[.…]+$/u, '');
 
@@ -458,7 +473,7 @@ function moodsBefore(q: string, soon: Soon | null, life: LeadLife, marks: Marks,
 /** "Who will I talk to tomorrow?": a day or a week is too short to guess, so it says whom I wrote with most in the latest month here. */
 function lately(life: LeadLife, marks: Marks, russian: boolean): Answered | null {
   const groups = new Set(life.people.filter((one) => one.group).map((one) => one.name));
-  const named = (entry: Entry) => messagesWith(entry.text).map(([name]) => name).filter((name) => !outOfTouch(marks, name) && !groups.has(name) && !life.parted?.(name)).slice(0, 2);
+  const named = (entry: Entry) => messagesWith(entry.text).map(([name]) => name).filter((name) => !notUnasked(marks, name) && !groups.has(name) && !life.parted?.(name)).slice(0, 2);
   // the newest month with someone to name: one with only a group chat in it says nothing here
   const latest = life.found.filter((entry) => entry.kind === 'messages' && entry.day.slice(0, 7) <= life.today.slice(0, 7)).sort((a, b) => (a.day < b.day ? 1 : -1)).find((entry) => named(entry).length);
   if (!latest) return null;
@@ -697,7 +712,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const next = NEXT.test(q);
   // "What's coming up in 2027?" is about the whole year, and "What's coming up in March?" about what is written down for it
   const whole = asksAhead(q, yearMeant(q, life.today), life.today);
-  const plans = PLANNED.test(q) && !next && !whole;
+  const plans = PLANNED.test(q) && !next && !whole && !TRIPS_ONLY.test(q);
   const losing = LOSING.test(q);
   const now = Number(life.today.slice(0, 4));
   const year = plans ? yearAsked(q, life.today) : yearMeant(q, life.today);
@@ -709,7 +724,8 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const dates = DATES.test(q);
   const right = howRight(q.replace(/ё/gu, 'е'), life, russian);
   if (right) return right;
-  if (!FUTURE.test(q) && !next && !plans && !dates && !losing && !whole && !predicts && !on && !like && !(ODDS.test(q) && TOUCH.test(q)) && !comesBack && !(year !== null && year > now && TRAVEL.test(q))) return null;
+  const trips = PLANNED.test(q) && TRIPS_ONLY.test(q);
+  if (!FUTURE.test(q) && !next && !plans && !trips && !dates && !losing && !whole && !predicts && !on && !like && !(ODDS.test(q) && TOUCH.test(q)) && !comesBack && !(year !== null && year > now && TRAVEL.test(q))) return null;
   if (year !== null && year < now) return null; // "what will I ... in 2020" is about my past
   // with nothing but words about the time ahead in it, a word that is close to a name ("Make a prediction", with a Маке in my
   // chats) is no name
@@ -754,10 +770,11 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const lines = planned(life, year, soon);
     const sure = soon ? known(life, soon.from, soon.until, russian) : ''; // Anna's birthday is no plan, but good to know
     if (!lines.length && soon) return { kind: 'unknown', why: `${russian ? `На ${soon.ru} пока ничего не записано.` : `I haven't written anything down for ${soon.en}.`}${sure && ` ${sure}`}`, rest: [], sure: true, plan: soon.month ?? soon.from };
-    if (!lines.length && !/\bi\b|\bm[ey]\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
-    if (!lines.length) {
+    if (!soon && lines.every(fromMyList) && !/\bi\b|\bm[ey]\b|(?<![а-яё])(?:я|меня|мо[йяеи]|мне)(?![а-яё])/u.test(q)) return null;
+    if (!soon && lines.every(fromMyList)) {
       const near = saidDates((year === null ? life.coming?.(life.today, addDays(life.today, 365)) : life.coming?.(`${year}-01-01`, `${year}-12-31`)) ?? [], russian, { most: 2, more: false });
       const later = year === null ? (russian ? 'На потом' : 'for later') : russian ? `На ${year} год` : `for ${year}`;
+      if (lines.length) return answer([writtenAhead(lines, life.today, russian), near].filter(Boolean).join(' '), null, lines);
       const how = russian ? 'План можно записать заметкой с датой.' : 'A note with a date still to come is a plan.';
       return { kind: 'unknown', why: [russian ? `${later} пока ничего не записано.` : `I haven't written anything down ${later}.`, near, how].filter(Boolean).join(' '), rest: [], sure: true, plan: year !== null && year > now ? String(year) : addDays(life.today, 1) };
     }
@@ -772,12 +789,15 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
   const aMonthAtATime = soon?.part ? (russian ? 'Я угадываю по одному месяцу. ' : 'I guess a month at a time. ') : '';
   const wanted = A_GUESS.test(q);
   if (soon && !names && (on || next || like || YEAR_LIKE.test(q) || OF_MINE.test(q)) && !MANY.test(q) && (soon.eve || !WHO.test(q)) && !TRAVEL.test(q)) {
-    const lines = planned(life, null, soon);
+    const some = planned(life, null, soon);
+    const lines = soon.eve && some.every(fromMyList) ? [] : some; // the page of that day tells it with how it was before (theday.ts)
     const sure = known(life, soon.from, soon.until, russian);
     const first = sure ? `${sure} ` : '';
     const guess = !wanted ? null : soon.eve ? aboutEve(inTime, life, russian) : aboutMonth(inTime, life, russian);
     if (guess) return answer(`${first}${aMonthAtATime}${guess.say}`, guess.fair, lines);
-    if (lines.length) return answer(`${first}${WRITTEN(russian, soon)}`, null, lines);
+    // only a thing from my list: how that time usually goes is told after it
+    const usually = lines.length && lines.every(fromMyList) && !sure ? before(soon) : null;
+    if (lines.length) return answer(`${first}${WRITTEN(russian, soon)}${usually?.kind === 'answer' ? ` ${usually.say}` : ''}`, null, lines);
     if (sure) return { kind: 'answer', say: sure, from: 'data', lines: [], rest: [], sure: true, apart: true, plan: soon.month ?? soon.from };
     const none = russian ? `На ${soon.ru} пока ничего не записано${wanted ? ', и догадки у меня нет' : ''}.` : `I haven't written anything down for ${soon.en}${wanted ? ', and I have no guess for it' : ''}.`;
     const then = wanted ? null : before(soon); // what that time was like in other years
@@ -926,7 +946,7 @@ export function aboutFuture(question: string, life: LeadLife, marks: Marks, name
     const there = names ? null : aboutGoingThere(question, life);
     if (there) return there;
     const lines = tripsAhead(life, year, soon);
-    if (lines.length) return answer(russian ? 'Вот что записано на потом.' : 'This is what I wrote down for later.', null, lines);
+    if (lines.length) return answer(russian ? 'Вот что впереди.' : 'This is what I wrote down for later.', null, lines);
     const time = soon ? (russian ? ` на ${soon.ru}` : ` for ${soon.en}`) : year === null ? '' : russian ? ` на ${year} год` : ` for ${year}`;
     const none = russian ? `Поездка${time} пока не записана.` : `No trip is written down${time} yet.`;
     const plan = soon ? (soon.month ?? soon.from) : year !== null ? String(year) : addDays(life.today, 1);

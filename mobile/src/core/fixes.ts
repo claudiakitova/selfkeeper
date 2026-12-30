@@ -11,7 +11,7 @@
 // Phone-only: the computer's toolkit never has what I typed on the phone.
 
 import type { Entry } from './ask.ts';
-import { when } from './dates.ts';
+import { addDays, when } from './dates.ts';
 import { CALLS, PHONE_EVENTS, REMINDERS, WORKOUTS } from './itself.ts';
 import type { Note } from './life.ts';
 import { mineKey, saidUnder, type Mine } from './mine.ts';
@@ -26,7 +26,7 @@ type List = 'posts' | 'work' | 'calendar' | 'did' | 'kept' | 'books' | 'diary' |
 const LISTS: Record<List, { kind: (row: Row) => string; words: (row: Row) => string; own: (row: Row) => string; put: (row: Row, words: string) => Row }> = {
   posts: { kind: ([, where]) => `${where} post`, words: ([, , text]) => text, own: ([, , text]) => text, put: ([day, where], text) => [day, where, text] },
   work: { kind: () => 'LinkedIn', words: ([, text]) => text, own: ([, text]) => text, put: ([day], text) => [day, text] },
-  calendar: { kind: () => 'calendar', words: ([, title]) => title, own: ([, title]) => title, put: ([day], title) => [day, title] },
+  calendar: { kind: () => 'calendar', words: ([, title]) => title, own: ([, title]) => title, put: ([day, , ...rest], title) => [day, title, ...rest] },
   did: { kind: ([, kind]) => kind, words: ([, kind, what]) => (kind === 'reminder' ? `Done: ${what}` : what), own: ([, , what]) => what, put: ([day, kind], what) => [day, kind, what] },
   kept: { kind: () => 'Keep note', words: ([, text]) => text, own: ([, text]) => text, put: ([day], text) => [day, text] },
   books: { kind: () => 'book read', words: ([, title, author]) => (author ? `${title} by ${author}` : title), own: ([, title]) => title, put: ([day, , author], title) => [day, title, author] },
@@ -49,6 +49,18 @@ export function listOf(kind: string): List | null {
 const LONGEST = 160;
 /** The key of a line as the file says it: its first 160 letters tell it from the others of its day. */
 export const fixKey = (kind: string, day: string, words: string): string => mineKey.fix(kind, day, [...squash(words)].slice(0, LONGEST).join(''));
+
+/** The day before and the day after; none for a month or a year. */
+const daysBeside = (day: string): string[] => (/^\d{4}-\d\d-\d\d$/.test(day) ? [addDays(day, -1), addDays(day, 1)] : []);
+
+/** Whether these are the words the app kept of a Keep note until 0.2.1: its title without the note, 120 letters of a note with no title,
+ * or the first five lines of a list. */
+const letters = (words: string): string => words.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+function keptBefore(note: string, words: string): boolean {
+  if (note.startsWith(words) && (/^:/u.test(note.slice(words.length)) || (/[.!?:]$/u.test(words) && note[words.length] === ' ') || (note[words.length] === ',' && words.split(', ').length > 4))) return true;
+  const its = letters(words);
+  return its !== '' && ([...words].length > 110 ? letters(note).startsWith(its) : letters(note) === its);
+}
 
 /** Why I took a line out. */
 export const REASONS = { 'not mine': 'It isn’t mine', 'did not happen': 'It didn’t happen', 'not here': 'I don’t want it here' } as const;
@@ -101,7 +113,7 @@ export function withFixes(files: FileLife, text: string): FileLife {
   const months = new Map<List, Set<string>>(); // where to look: only there is a row turned into words
   for (const { kind, day } of fixes.values()) {
     const list = listOf(kind);
-    if (list) months.set(list, (months.get(list) ?? new Set()).add(day.slice(0, 7)));
+    if (list) for (const at of [day, ...daysBeside(day)]) months.set(list, (months.get(list) ?? new Set()).add(at.slice(0, 7)));
   }
   const found = new Set<string>();
   const fixed = new Map<string, string>();
@@ -111,11 +123,22 @@ export function withFixes(files: FileLife, text: string): FileLife {
     const all = files[list] as Map<string, Row[]>;
     const next = new Map(all);
     const added: Row[] = [];
+    // a line whose day is told by another clock than when I corrected it (dates.ts: daysByPhone) is a day away, with the same words
+    const here = new Set<string>();
+    for (const month of at) for (const row of all.get(month) ?? []) here.add(fixKey(kind(row), row[0], words(row)));
+    const notes = list === 'kept' ? [...fixes.values()].filter((fix) => listOf(fix.kind) === list) : [];
+    const keyOf = (row: Row): string => {
+      const key = fixKey(kind(row), row[0], words(row));
+      if (fixes.has(key)) return key;
+      const beside = daysBeside(row[0]).map((day) => fixKey(kind(row), day, words(row))).filter((other) => fixes.has(other) && !here.has(other) && !found.has(other));
+      if (beside.length || list !== 'kept') return beside.length === 1 ? beside[0] : key;
+      return [row[0], ...daysBeside(row[0])].flatMap((day) => notes.filter((fix) => fix.day === day && !here.has(fix.key) && keptBefore(words(row), fix.words)))[0]?.key ?? key;
+    };
     for (const month of at) {
       const rows = all.get(month);
       if (!rows) continue;
       const left = rows.filter((row) => {
-        const key = fixKey(kind(row), row[0], words(row));
+        const key = keyOf(row);
         const said = fixes.get(key)?.said;
         if (!said) return true;
         found.add(key);

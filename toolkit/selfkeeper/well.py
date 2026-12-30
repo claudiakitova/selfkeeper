@@ -227,6 +227,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    selfkeeper.days_by_this_clock(args.exports)
     found = well(selfkeeper.build(args.exports, []))
     if not found:
         print(f"This needs a mood diary with {MIN_MONTHS} months or more, each with {MIN_DAYS} days or more.")

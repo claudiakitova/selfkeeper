@@ -134,12 +134,17 @@ test('the first day: the same one offer every day, and one row for the rest, nev
   }
 });
 
-test('what I have used keeps its row and its place, and the first I have not is offered', () => {
-  // half written, or all of it over: no line, and still its row
+test('a page with nothing open waits behind the last row, also one I used before', () => {
   const { rows, more } = rowsOf([EMPTY[0], page('dread', null, 'b', true), ...EMPTY.slice(2)], TODAY);
-  assert.deepEqual([keys(rows), keys(more)], [['wishes', 'dread'], ['waiting', 'move']]);
+  assert.deepEqual([keys(rows), keys(more)], [['wishes'], ['dread', 'waiting', 'move']], 'nothing is open: the first I have not used');
+  const half = rowsOf([EMPTY[0], { ...page('dread', null, 'b', true), half: true }, ...EMPTY.slice(2)], TODAY);
+  assert.deepEqual([keys(half.rows), keys(half.more)], [['dread'], ['wishes', 'waiting', 'move']], 'half written');
+  const used = rowsOf(EMPTY.slice(0, 4).map(({ key }) => page(key, null, 'b', true)), TODAY);
+  assert.deepEqual([keys(used.rows), keys(used.more)], [['wishes'], ['dread', 'waiting', 'move']], 'I used them all');
   const next = rowsOf([page('wishes', 'One', 'a'), page('dread', null, 'b', true), ...EMPTY.slice(2)], TODAY);
-  assert.deepEqual([keys(next.rows), keys(next.more)], [['wishes', 'dread', 'waiting', 'move'], []], 'one page alone stands there itself');
+  assert.deepEqual([keys(next.rows), keys(next.more)], [['wishes'], ['dread', 'waiting', 'move']], 'something is open: nothing more is offered');
+  const last = rowsOf([page('wishes', 'One', 'a'), page('dread', 'One', 'b'), page('waiting', 'One', 'c'), EMPTY[3]], TODAY);
+  assert.deepEqual([keys(last.rows), keys(last.more)], [['wishes', 'dread', 'waiting', 'move'], []], 'one page alone stands there itself');
   assert.equal(namesOf([{ short: 'moving' }, { short: 'my list' }]), 'Moving and my list');
 });
 

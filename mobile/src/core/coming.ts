@@ -15,6 +15,7 @@ import { careWithin } from './chapters.ts';
 import { dateKey, dateOff, datesOff } from './comesup.ts';
 import { addDays, dayNumber, MONTH_NAMES, monthTitle, SHORT, span, thousands, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
+import { secret } from './secret.ts';
 import { isEx, kinOf, relationOf } from './kin.ts';
 import { firstDay } from './jobday.ts';
 import { jobNews, type Wrote } from './newnews.ts';
@@ -133,8 +134,8 @@ function inShort(title: string): string | null {
 type Item = Sure;
 const blank = { person: null, who: null, birthday: false, plan: false, from: null, note: null, trip: null } as const;
 
-/** Whether a line may come up by itself: about nobody I keep out, nothing hard, and from no time in care. */
-export const fine = (mine: Mine, text: string) => !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
+/** Whether a line may come up by itself: about nobody I keep out, nothing hard, no password, and from no time in care. */
+export const fine = (mine: Mine, text: string) => !secret(text) && !hurts(text) && !HEAVY.test(text) && !NOT_THIS.test(text) && !ofParting(text) && mayMention(mine, text) && !namesGone(mine, text);
 
 /** A line as one sentence, so that a name at its beginning is seen as a name too: "Rex learned to swim". */
 const asOne = (text: string) => `… ${text.replace(/[.!?:\n]+/gu, ',')}`;
@@ -267,7 +268,7 @@ function fromTrips(known: Known, from: string, until: string): Item[] {
       n, days: trip.days,
       item: {
         ...blank, key: `trip ${trip.start} ${day}`, kind: 'trip', day, month: day.slice(0, 7), text: `${years(n)} since ${name}`,
-        ru: `будет ${yearsRu(n)} поездке: ${name.split(' and ').map(ru.placeRu).join(' и ')}`, from: trip.start, trip: trip.start,
+        ru: `будет ${yearsRu(n)} с поездки: ${name.split(' and ').map(ru.placeRu).join(' и ')}`, from: trip.start, trip: trip.start,
         why: `${span(trip.start, trip.end)}: ${trip.note ? trip.note.replace(/[.]+$/u, '') : trip.places.slice(0, 4).join(', ')}.`,
         weight: n % 5 === 0 ? 68 : 58,
       },
@@ -382,7 +383,7 @@ export function sureDates(known: Known, from: string, until: string, born: strin
     .filter(({ date }) => date >= start.slice(0, date.length) && date <= until.slice(0, date.length))
     .map((note): Item => ({
       ...blank, key: `plan ${note.id}`, kind: 'plan', day: note.date.length === 10 ? note.date : null, month: note.date.length >= 7 ? note.date.slice(0, 7) : null, year: note.date.slice(0, 4), plan: true, note: note.id,
-      text: note.title, ru: note.title, why: note.note.trim(), weight: 100,
+      text: note.title, ru: note.title, why: secret(note.note) ? '' : note.note.trim(), weight: 100, // the plan stays: a tap opens all of it
     }));
   const told = new Set([...birthdays, ...later].map(({ day, text }) => `${day} ${text.toLowerCase()}`));
   // the phone's own calendar, and what a calendar file I added has ahead (Google Calendar's copy); the same event in both is there once

@@ -40,15 +40,38 @@ const WENT = re("how (?:was|were|did)\\b|what (?:was|happened)\\b|what did (?:i|
 /** Who was there, which my calendar and a wish don't say. */
 const WHO_CAME = re("who (?:all )?(?:came|comes|was|were|attended|showed up|turned up|joined|celebrated|has been|had been|(?:will|would|is going to|is) (?:come|coming|be|join|attend))\\b|who(?:m)? (?:did|have|were) (?:i|we) (?:celebrate|celebrated|celebrating|spend|spent|with|have over)\\b|(?:а )?(?:с кем (?:я |мы )?(?:праздн|отмеч|отмет|отпраздн|провел|провёл|был)\\p{L}*|кто (?:(?:у меня|ко мне|к нам|там|еще|ещё|приш[её]л|приходил\\p{L}*) )*(?:был|приш|приход|прид|приех|приезж|собрал|праздн|отмеч|будет)\\p{L}*)");
 const WILL_BE = /\b(?:will|would|is going to|coming)\b|(?<!\p{L})(?:будет|прид[её]т|придут|приедет|приедут)(?!\p{L})/u;
+/** A name says who came when it stands in company, and not when a contact is called like a word of the line. */
+const BESIDE_ME = /(?<!\p{L})(?:and|with|came|brought|gave|sang|cooked|baked|called|here|и|со?|приш\p{L}+|прин[её]с\p{L}*|подарил\p{L}*|был[аи]?)(?!\p{L})/iu;
 /** What a line of mine about it says of who was there. */
 const THERE = /\b(?:came|family|friends|every(?:one|body)|guests?|generations|people|of us|together|joined|visited|with|(?:we|us) (?:both|all|two|three|four|five|six))\b|(?<!\p{L})(?:приш\p{L}+|приех\p{L}+|собрал\p{L}+|семь\p{L}{1,2}|друз\p{L}+|гост\p{L}+|вместе|вс[её]й|втро[её]м|вчетвером|вдво[её]м)(?!\p{L})/iu;
 const PARTY = /\b(?:turned|party|cake|candles?|celebrat\w*|jubilee|\d{1,3}(?:st|nd|rd|th))\b|(?<!\p{L})(?:исполнил\p{L}*|юбилей\p{L}*|торт\p{L}*|празднова\p{L}*|отмеча\p{L}*|свечи)/iu;
 
 /** My own lines with a day of their own (again.ts), and my calendar. */
 const TOLD = new Map([['diary', 4], ['Facebook post', 4], ['Instagram post', 4], ['X post', 4], ['Instagram story', 3], ['my line', 3], ['my note', 2], ['Keep note', 2], ['calendar', 0]]);
-const telling = ({ kind, text }: Entry) => (TOLD.get(kind) ?? 0) + Math.min(text.split(/\s+/).length, 14) / 14;
+const telling = ({ kind, text }: Entry) => (TOLD.get(kind) ?? (/ post$/u.test(kind) ? 4 : 0)) + Math.min(text.split(/\s+/).length, 14) / 14;
 
 type Year = { year: string; day: string; lines: Entry[]; sent: Pair[] };
+
+/** How somebody is called in my lines, as `mentions` asks for it. */
+function calledAs(name: string, life: LeadLife) {
+  const person = life.people.find((one) => one.name === name);
+  const kin = name === 'me' ? null : kinOf(wordOf(name));
+  const known = { name, group: false };
+  return { ...known, also: [...calledNames(life.mine, person ?? known, life.people as unknown as readonly Person[]), ...(kin ? kinWords(kin) : [])] };
+}
+/** A present in one sentence: given, ordered or baked for the day, and not what somebody else gave. */
+const FOR_THE_DAY = /\b(?:ordered|bought|got|made|baked|knitted|cake)\b|(?<!\p{L})(?:заказал|купил|испекл?|связал|торт)\p{L}*/iu;
+const NOT_MINE = /\b(?:gave|got|bought|sent) (?:me|us)\b|(?<!\p{L})(?:мне|нам) (?:\p{L}+ )?(?:подар|вручил)|(?:подарил|вручил)\p{L}* (?:мне|нам)(?!\p{L})|(?<!\p{L})(?:мама|папа|бабушка|муж|он|она|они) (?:\p{L}+ )?(?:подарил|купил)\p{L}*|\b(?:he|she|they|mom|dad|grandma|grandpa) (?:gave|bought|got)\b/iu;
+/** "Looked for a present for Mom" says what it was no more than a wish does. */
+const ONLY_LOOKED = /\b(?:look(?:ed|ing) for|search(?:ed|ing) for|for (?:a|the) (?:gift|present)|think(?:ing)? (?:of|about))\b|(?<!\p{L})(?:искал|ищу|выбира|думаю|придум)\p{L}*/iu;
+function presentIn(entry: Entry, who: ReturnType<typeof calledAs>): string | null {
+  const parts = entry.text.split(/(?<=[.!?…;])\s+|\n+/u);
+  return parts.find((part) => {
+    if (NOT_MINE.test(part)) return false;
+    const day = BIRTHDAY.test(part.toLowerCase());
+    return ((A_GIFT.test(part) && (day || mentions([{ day: entry.day, kind: 'my note', text: part } as Entry], who).length > 0)) || (day && FOR_THE_DAY.test(part)));
+  }) ?? null;
+}
 
 /** Each year something is written about it, or to them on that day, the newest first. */
 function yearsOf(name: string, date: string, life: LeadLife, hide: ((entry: Entry) => boolean) | null): Year[] {
@@ -63,11 +86,8 @@ function yearsOf(name: string, date: string, life: LeadLife, hide: ((entry: Entr
     }
     return null;
   };
-  const near = life.found.filter((entry) => TOLD.has(entry.kind) && entry.day.length === 10 && entry.day <= life.today && of(entry.day) !== null && !hide?.(entry) && tellable(life, entry.text));
-  const person = life.people.find((one) => one.name === name);
-  const kin = name === 'me' ? null : kinOf(wordOf(name));
-  const known = { name, group: false };
-  const naming = name === 'me' ? new Set<Entry>() : new Set(mentions(near.map((entry) => (entry.kind === 'calendar' ? { ...entry, kind: 'my note' } : entry)), { ...known, also: [...calledNames(life.mine, person ?? known, life.people as unknown as readonly Person[]), ...(kin ? kinWords(kin) : [])] }).map((entry) => near.find((one) => one.day === entry.day && one.text === entry.text) ?? entry));
+  const near = life.found.filter((entry) => (TOLD.has(entry.kind) || / post$/u.test(entry.kind)) && entry.day.length === 10 && entry.day <= life.today && of(entry.day) !== null && !hide?.(entry) && tellable(life, entry.text));
+  const naming = name === 'me' ? new Set<Entry>() : new Set(mentions(near.map((entry) => (entry.kind === 'calendar' ? { ...entry, kind: 'my note' } : entry)), calledAs(name, life)).map((entry) => near.find((one) => one.day === entry.day && one.text === entry.text) ?? entry));
   for (const entry of near) {
     const year = of(entry.day);
     if (!year) continue;
@@ -144,7 +164,11 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
     const others = life.people.filter((one) => !one.group && one.name !== name && !marks.gone.has(one.name)).map((one) => wordOf(one.name));
     const names = (text: string) => { const said = new Set(text.match(/[\p{L}'-]+/gu) ?? []); return others.some((one) => said.has(one) || said.has(`${one}'s`)); };
     const some = WILL_BE.test(q) ? [] : ofIt.filter((one) => !year || one.year === year);
-    const says = some.flatMap(best).filter((entry) => entry.kind !== 'calendar' && !greeted(entry.text) && (THERE.test(entry.text) || names(entry.text)));
+    // who came has to stand in the words that are quoted, and not somewhere further on in a long note
+    const shown = (text: string) => text.split(/\s+/u).slice(0, 25).join(' ');
+    // "Vera's birthday", written on mine
+    const another = (text: string) => name === 'me' && /(?<!\p{L})\p{Lu}\p{L}+['’]s (?:birthday|b-?day)(?!\p{L})/u.test(text) && !/(?<!\p{L})(?:i|my|me|we|our)(?!\p{L})/iu.test(text);
+    const says = some.flatMap(best).filter((entry) => entry.kind !== 'calendar' && !greeted(entry.text) && !another(entry.text) && (THERE.test(shown(entry.text)) || (names(shown(entry.text)) && BESIDE_ME.test(shown(entry.text)))));
     const inYear = year ? (russian ? ` в ${year} году` : ` in ${year}`) : '';
     if (!says[0]) return { kind: 'unknown', why: russian ? `Кто ${WILL_BE.test(q) ? 'будет' : 'был'} на ${about}${inYear}, здесь не сказано.` : `Nothing here says who ${WILL_BE.test(q) ? 'will come' : 'came'} to ${about}${inYear}.`, rest: some.flatMap(best).slice(0, 3), sure: true };
     return { kind: 'answer', say: wrote(says[0]), from: says[0].kind === 'diary' ? 'diary' : says[0].kind.endsWith('note') ? 'note' : 'mine', lines: unlessSaid(says, says[0]), rest: [], sure: true, day: says[0].day };
@@ -160,6 +184,12 @@ export function aboutBirthday(question: string, life: LeadLife, marks: Marks, na
 
   if (kind === 'gave') {
     const gifts = all.filter((one) => !year || one.year === year).flatMap((one) => [...one.lines.filter(({ text }) => A_GIFT.test(text)), ...one.sent.filter(({ said }) => A_GIFT.test(said)).map((pair) => lineOf(pair, short))]);
+    // of a long day only the sentence that has the present is told, and a day with somebody else's present is no answer
+    const who = calledAs(name, life);
+    const given = name === 'me' ? [] : all.filter((one) => !year || one.year === year).flatMap(({ lines }) => lines).flatMap((entry) => { const part = presentIn(entry, who); return part ? [{ entry, part }] : []; })
+      .sort((a, b) => Number(ONLY_LOOKED.test(a.part)) - Number(ONLY_LOOKED.test(b.part)));
+    if (given[0]) return { kind: 'answer', say: wrote({ ...given[0].entry, text: given[0].part }), from: 'mine', lines: given.slice(0, 4).map(({ entry }) => entry), rest: [], sure: true, day: given[0].entry.day };
+    if (name !== 'me') for (let i = gifts.length - 1; i >= 0; i--) if (gifts[i].kind !== 'chat' && gifts[i].text.length > 160) gifts.splice(i, 1);
     if (gifts[0]) return { kind: 'answer', say: gifts[0].kind === 'chat' ? `${on(gifts[0].day)}: ${gifts[0].text}` : wrote(gifts[0]), from: gifts[0].kind === 'chat' ? 'chats' : 'mine', lines: gifts.slice(1, 4), rest: [], sure: true, day: gifts[0].day };
     if (name === 'me') return null;
     const inYear = year ? (russian ? ` в ${year} году` : ` in ${year}`) : '';

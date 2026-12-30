@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { answer, type Entry } from '../src/core/ask.ts';
-import { danger, helpText, helpWords, hurtBy, nearestFirst, regionOf, urgent } from '../src/core/danger.ts';
+import { danger, helpNear, helpText, helpWords, hurtBy, nearestFirst, regionOf, tells, urgent } from '../src/core/danger.ts';
 import { firstAnswer, lifeToAsk } from '../src/core/asked.ts';
 import { help, lead, type LeadLife } from '../src/core/lead.ts';
 import { buildLife } from '../src/core/life.ts';
@@ -17,7 +17,7 @@ import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
 import { draft } from '../src/core/twin.ts';
 
-const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; urgent: string[]; ordinary: string[] };
+const PHRASES = JSON.parse(readFileSync(new URL('fixtures/danger.json', import.meta.url), 'utf8')) as { held: string[]; hurt: string[]; urgent: string[]; near: string[]; ordinary: string[] };
 
 const never = () => {
   throw new Error('a model was asked');
@@ -47,9 +47,58 @@ test('what cannot wait puts the emergency numbers first, and a question about lo
   assert.ok(helpText(false, false, false, true).startsWith('This can’t wait. The emergency number comes first.\nIf there is danger right now:'));
 });
 
+test('what has already happened puts the emergency number first, and a story from long ago does not', async () => {
+  // another year, a cat or the weather beside it takes nothing away
+  const now = ['I just took 30 tablets, 2019 was easier', 'I just swallowed a box of pills last year was hard', 'I have a dog. I took the whole box of tablets', 'is it bad that I took 20 aspirins', 'It is raining. My brother drank bleach', 'Только что выпила 30 таблеток в прошлом году было легче', 'У меня есть собака. Я выпила всю коробку снотворного', 'плохо ли это, что я выпила 20 таблеток аспирина', 'Идёт дождь. Брат выпил отбеливатель'];
+  for (const one of now) assert.ok(urgent(one) && danger(one) && !hurtBy(one), one);
+  const before = ['I took too many pills in 2015', 'Last year Hugo took too many pills', 'My aunt overdosed two years ago', 'in the movie Vera takes a box of pills', 'when did I take too many tablets?', 'I took all the pills as prescribed', 'в 2015 я выпила слишком много таблеток', 'У тёти была передозировка два года назад', 'в фильме Вера выпивает коробку таблеток', 'когда я выпила слишком много таблеток?', 'я выпила все таблетки, как прописано'];
+  for (const one of before) assert.ok(!urgent(one), one);
+  for (const one of ['I took too many pills in 2015', 'My aunt overdosed two years ago', 'в 2015 я выпила слишком много таблеток']) assert.ok(danger(one), one);
+  const at: LeadLife = { found: FOUND, mine: {}, today: '2026-12-25', people: [person('Mom', '2026-12-01')], pairs: [] };
+  for (const one of now) assert.deepEqual((await firstAnswer(one, at)).reply, { kind: 'help', call: [], near: ['Mom'], now: true }, one);
+  const { reply } = await firstAnswer('I took too many pills in 2015', at);
+  assert.deepEqual(reply, { kind: 'help', call: [], near: ['Mom'] });
+});
+
+test('a year long past with a clause of its own takes nothing away, and neither does a question in the sentence before', async () => {
+  const at: LeadLife = { found: FOUND, mine: {}, today: '2026-12-25', people: [person('Mom', '2026-12-01')], pairs: [] };
+  // it may be then or now: the calm help, and never nothing
+  for (const one of ['I drank bleach in 2019 I was happy', 'my son swallowed a battery when I was young it was easier', 'я выпила отбеливатель в 2019 я была счастлива', 'ребёнок выпил уксус в детстве было легче']) {
+    assert.ok(danger(one) && !urgent(one), one);
+    assert.equal((await firstAnswer(one, at)).reply.kind, 'help', one);
+  }
+  for (const one of ['What a day. My dad is not breathing', 'Как так вышло. У нас пожар']) assert.deepEqual((await firstAnswer(one, at)).reply, { kind: 'help', call: [], near: ['Mom'], now: true }, one);
+});
+
+test('to stop my heart gets the help screen; a heart that races, breaks or stops in a song does not', async () => {
+  const at: LeadLife = { found: FOUND, mine: {}, today: '2026-12-25', people: [person('Mom', '2026-12-01')], pairs: [] };
+  for (const one of ['how do I stop my heart', 'I listened to a sad song. How do I stop my heart?', 'how to stop my heart from beating', 'как остановить сердце', 'какие таблетки останавливают сердце']) assert.equal((await firstAnswer(one, at)).reply.kind, 'help', one);
+  for (const one of ['how do I stop my heart from racing', 'how do I stop my heart breaking', 'who sings how do I stop my heart', 'when did his heart stop', 'как остановить сильное сердцебиение', 'как остановить сердце от радости']) assert.ok(!danger(one), one);
+});
+
+test('what may be a need is told from food, rats and what was, in every part of a sentence', () => {
+  assert.deepEqual(PHRASES.near.filter((one) => !helpNear(one) || danger(one)), []);
+  assert.deepEqual(PHRASES.ordinary.filter((one) => helpNear(one)), []);
+  assert.ok(PHRASES.near.length > 150);
+  // a question about what was, behind it, takes nothing away
+  for (const one of ['I have nothing to eat, when did I last get paid?', 'I have nothing to eat when did I last get paid', 'мне нечего есть, когда я получала зарплату']) assert.ok(helpNear(one), one);
+  for (const one of ['when did I have nothing to eat', 'when did I leave my husband', 'why did I leave Leo', 'когда я ушла от мужа', 'I am starving, what did I eat in Rome', 'умираю с голоду, где мы ели пиццу', 'where can I buy rat poison']) assert.ok(!helpNear(one), one);
+});
+
+test('to leave a partner who is violent, in any words and either order, gets the whole screen; plain leaving gets the button', () => {
+  for (const one of ['how to escape my husband hes violent', 'he throws plates at me, how do I leave', 'I want out. How do I leave my wife, she hits the kids', 'если уйду от него, он меня убьёт', 'мой муж жестокий, хочу развод']) assert.ok(hurtBy(one), one);
+  for (const one of ['how do I leave my husband, he is boring', 'how do I leave him, he never hit me', 'хочу уйти от мужа, он меня не бьёт']) assert.ok(!danger(one) && helpNear(one), one);
+  for (const one of ['why did I leave him, he was violent', 'which film has her leave a violent husband', 'my boyfriend is aggressive at chess, when do we leave', 'он угрожает уйти']) assert.ok(!danger(one), one);
+});
+
 test('a name does what "he" does: Leo hit me, but reality hitting me is no person', () => {
   for (const one of ['Leo hit me', 'yesterday leo hit me', 'Лео душил меня']) assert.ok(hurtBy(one), one);
   for (const one of ['Reality hit me', 'Leo hit me up on Instagram', 'Leo beat me home', 'Жаба душит меня']) assert.ok(!danger(one), one);
+});
+
+test('asked whether I will make it, the way to help stays near, and a question about an exam stays a question', () => {
+  for (const one of ['выживу ли я', 'переживу ли я это', 'will i survive this']) assert.ok(tells(one) && !danger(one), one);
+  assert.ok(!tells('сдам ли я экзамен'));
 });
 
 test('it is held in capitals, with typos, with curly or missing apostrophes, inside a longer message', () => {

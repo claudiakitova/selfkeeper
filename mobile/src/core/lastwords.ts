@@ -13,6 +13,7 @@ import { endsIt, quarrel } from './quarrel.ts';
 import type { FileLife } from './readers.ts';
 import { kept, longSilent } from './silence.ts';
 import type { ChatEnds } from './today.ts';
+import { myChild, young } from './young.ts';
 
 type Files = Pick<FileLife, 'replies' | 'said' | 'talk'>;
 
@@ -34,7 +35,19 @@ export function parted(files: Files, name: string, today: string): boolean {
 /** Who parted from me, each looked at once and only when a question asks; and who may come up after a long silence (silence.ts). */
 export function lastWords(life: Life, files: Files, mine: Mine, today: string, ends: ChatEnds) {
   const seen = new Map<string, boolean>();
+  const children = new Map<string, boolean>();
+  const mine_ = new Map<string, boolean>();
   return {
+    young: (name: string): boolean => {
+      const had = children.get(name) ?? young(files, name);
+      children.set(name, had);
+      return had;
+    },
+    child: (name: string): boolean => {
+      const had = mine_.get(name) ?? myChild(files, name);
+      mine_.set(name, had);
+      return had;
+    },
     parted: (name: string): boolean => {
       const had = seen.get(name) ?? parted(files, name, today);
       seen.set(name, had);

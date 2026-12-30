@@ -85,7 +85,7 @@ const NOT_SO = new RegExp(`(?<!${L})(?:if|would|could have|almost|nearly|as if|p
 /** Who doesn't make it to dinner is late. */
 const LATE = /(?<!\p{L})(?:train|flight|plane|bus|traffic|party|dinner|lunch|brunch|meeting|deadline|exam|game|concert|cut|finals?|interview|late|work|show|tickets?|wedding|practice|class|snow)(?!\p{L})/u;
 /** "We lost Mom, found her at the cheese." */
-export const WAS_FOUND = /(?<!\p{L})(?:(?:found|spotted|met) (?:him|her|them)|there (?:he|she) was|наш(?:[её]л|ла|ли) (?:е[её]|его|их)|наш(?:[её]л|л[аи])с[яь]|потом наш\p{L}+)(?!\p{L})/iu;
+export const WAS_FOUND = /(?<!\p{L})(?:(?:found|spotted|met) (?:him|her|them)|there (?:he|she) was|наш(?:[её]л|ла|ли) (?:е[её]|его|их)|наш(?:[её]л|л[аи])с[яь]|потом наш[её]?л\p{L}*)(?!\p{L})/iu;
 
 /** Whether a line says it of whoever the "@" in it stands for. Small letters, «ё» as «е». */
 export function diedSo(line: string): boolean {

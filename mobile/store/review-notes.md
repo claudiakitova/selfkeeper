@@ -8,7 +8,7 @@ Paste into App Store Connect → the version → App Review Information → Note
 >
 > To review it without personal data: tap "Skip" on the first pages, then "Look around a made-up life first". Photos there show as colored tiles.
 >
-> "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence, Apple's on-device model writes a short answer from the matching lines. Try "When did I meet Leo?" and "What's coming in 2027?".
+> "Ask myself" on the first tab (Me) takes a question and searches the person's own data on the device. With Apple Intelligence, Apple's on-device model checks the answer and can choose which of the nearest lines answers. It writes no answer itself. Try "When did I meet Leo?" and "What's coming in 2027?".
 >
 > "My 2027" (the row 2027 in My story) lists dates already in the person's data with what they wrote back then. If a question in Ask asks for a prediction ("Predict my 2027"), the answer is counted on the device from the person's own past and says that it is a guess. It predicts nothing about health, moods or money.
 >

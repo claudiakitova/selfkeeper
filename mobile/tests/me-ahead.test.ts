@@ -139,7 +139,7 @@ test('in a month I handle with care no row says what is open, and no wish stands
 test('a page I have half written on keeps its row', () => {
   const pages = (half: RowKey[]) => rowsOf(mePages({ dreads: [], wishes: [], moves: [], chores: [], places: null, born: null, mine: {}, today: TODAY, half: new Set(half) }), TODAY).rows.map(({ key }) => key);
   assert.deepEqual(pages([]), ['wishes']);
-  assert.deepEqual(pages(['waiting']), ['wishes', 'waiting']);
+  assert.deepEqual(pages(['waiting']), ['waiting']);
 });
 
 test('"Show me something else" goes through what is there and round again', () => {

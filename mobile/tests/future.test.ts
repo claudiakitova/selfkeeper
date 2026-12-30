@@ -306,7 +306,7 @@ test('what a month will be like, next month or any other', async () => {
     ['What does March look like?', "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo."],
     ["What's coming in March?", "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo."],
     ['Каким будет март?', '9 марта будет 3 года: «Adopted Pixel the cat». 13 марта день рождения: Anna. 14 марта будет 6 лет: «Met Leo».'],
-    ['Что будет в мае?', '9 мая день рождения: мама. 14 мая будет 1 год поездке: Краков.'],
+    ['Что будет в мае?', '9 мая день рождения: мама. 14 мая будет 1 год с поездки: Краков.'],
   ] as const) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && reply.say === say && !!reply.plan, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
@@ -356,7 +356,7 @@ test('a season, the next few months and half a year are told by their dates, and
     ['What will this summer be like?', "On June 3 it's three years since I started at Lumen Studio. Grandpa turns 94 on June 18. On July 2 it's five years since Lisbon and Cascais."],
     ['What will the fall of 2027 be like?', "On September 22 it's 2,000 days since I moved in with Leo. On October 6 it's two years since I started a pottery class."],
     ['What will the next three months be like?', march], ['What do the next months look like?', march], ["What's coming in the next few months?", march],
-    ['Что будет летом?', '3 июня будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет поездке: Лиссабон и Кашкайш.'],
+    ['Что будет летом?', '3 июня будет 3 года с начала работы: Lumen Studio. 18 июня день рождения: дедушка, 94 года. 2 июля будет 5 лет с поездки: Лиссабон и Кашкайш.'],
   ] as const) {
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && reply.say === say, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
@@ -731,8 +731,10 @@ test('how old someone is, was or will be, from the day they were born', async ()
     const reply = await ask(question);
     assert.ok(reply.kind === 'answer' && reply.from === 'data' && reply.say === say, `${question} ${JSON.stringify(reply).slice(0, 300)}`);
   }
+  const met = await ask('How old was Grandpa when I met Leo?');
+  assert.ok(met.kind === 'answer' && met.say === 'Grandpa was 87: that was Mar 14, 2021.');
   // no year for Anna, me, a thing, or a time it can't count to; and nothing is counted on for someone who has died
-  for (const question of ['How old is Anna?', 'How old will I be in 2030?', 'How old is Pixel?', 'How old was Grandpa when I met Leo?']) assert.equal((await ask(question)).kind, 'unknown', question);
+  for (const question of ['How old is Anna?', 'How old will I be in 2030?', 'How old is Pixel?']) assert.equal((await ask(question)).kind, 'unknown', question);
   const gone = await asker({ 'person:Grandpa:gone': 'yes' })('How old is Grandpa?');
   assert.ok(!/93|94/.test(JSON.stringify(gone).slice(0, 200)), JSON.stringify(gone).slice(0, 200));
 });
