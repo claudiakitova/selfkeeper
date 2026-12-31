@@ -460,8 +460,8 @@ function HowItWorks() {
         people&apos;s answers, and nothing about you is sent.
       </Point>
       <Point icon="ai" tint="time" title="AI on the phone">
-        Most answers are counted or found, with no AI. Where the phone has its own, such as Apple Intelligence or Gemini Nano, it can
-        write one. A sentence stays only if it points to your lines and its dates and numbers match them.
+        Answers are counted or found in your data. A small model that comes with the app can check them. If the phone has its own AI,
+        such as Apple Intelligence or Gemini Nano, it can also choose which of your lines answers. It doesn&apos;t write the answer.
       </Point>
       <Point icon="message" tint="post" title="Replies in your words">
         It keeps each reply you wrote with the message before it. For a new message, it looks at your replies to messages like it. The

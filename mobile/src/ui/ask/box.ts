@@ -9,6 +9,7 @@ import { isDark } from '../../core/gentle.ts';
 import type { Mine } from '../../core/mine.ts';
 import { maybeGone } from '../../core/same.ts';
 import { latest, type Pair } from '../../core/twin.ts';
+import type { Lang } from './say.ts';
 
 export type Mode = 'ask' | 'reply' | 'first';
 
@@ -21,9 +22,13 @@ export type BoxWords = {
   label: string;
   /** what the round button does, for a screen reader: nothing is ever sent anywhere, so never "Send" */
   action: string;
+  /** what the microphone does, for a screen reader: while it is off, and while it listens */
+  speak: [string, string];
   /** the return key on a phone's keyboard: "Go" for a message, "Send" (the phone's word for done) for a question */
   returnKey: 'go' | 'send';
 };
+
+const SPEAK: [string, string] = ['Speak', 'Stop listening'];
 
 export function boxWords({
   mode,
@@ -33,6 +38,7 @@ export function boxWords({
   asked,
   listening = false,
   large = false,
+  lang = 'en',
 }: {
   mode: Mode;
   /** the phone's own AI is there to write a draft; without it the screen shows what I wrote before, and never says "draft" */
@@ -46,17 +52,30 @@ export function boxWords({
   listening?: boolean;
   /** the phone's text is large: a question's field is one line, and a hint longer than the field is cut off */
   large?: boolean;
+  /** the language of the last question: the field under a Russian answer is in Russian, as the answer is */
+  lang?: Lang;
 }): BoxWords {
+  if (mode === 'ask' && lang === 'ru') {
+    return {
+      title: 'Ask', // the name of the tab
+      placeholder: listening ? 'Говорю…' : large ? 'Спросить' : asked + drafted ? 'Спросить ещё' : 'Спросить о моей жизни',
+      label: 'Мой вопрос',
+      action: 'Спросить',
+      speak: ['Продиктовать', 'Закончить диктовку'],
+      returnKey: 'send',
+    };
+  }
   if (mode === 'ask') {
     return {
       title: 'Ask',
       placeholder: listening ? 'Listening…' : asked + drafted ? (large ? 'Ask more' : 'Ask something else') : large ? 'Ask' : 'Ask about my life',
       label: 'My question',
       action: 'Ask',
+      speak: SPEAK,
       returnKey: 'send',
     };
   }
-  const reply = { label: 'The message to answer', action: 'Show how I’d answer', returnKey: 'go' as const };
+  const reply = { label: 'The message to answer', speak: SPEAK, action: 'Show how I’d answer', returnKey: 'go' as const };
   if (mode === 'first' && !drafted) {
     return {
       ...reply,

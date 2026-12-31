@@ -82,14 +82,31 @@ test('a repeating event is there once, a birthday on the last day it came around
     [event('2026-12-24', 'Dentist'), event('2019-09-02', 'Choir', { repeats: true, last: at('2026-12-21') }), event('2000-03-04', "Mom's birthday", { repeats: true, last: at('2026-03-04') }), event('2026-12-22', ' Lunch\nwith Anna ')],
     TODAY,
   );
-  assert.deepEqual(days, [['2019-09-02', 'Choir', 'home', true], ['2026-03-04', "Mom's birthday", 'home', true], ['2026-12-22', 'Lunch with Anna', 'home', false]]);
+  assert.deepEqual(days, [['2019-09-02', 'Choir', 'home', true, '12:00'], ['2026-03-04', "Mom's birthday", 'home', true, '12:00'], ['2026-12-22', 'Lunch with Anna', 'home', false, '12:00']]);
+});
+
+test('every time a repeating event comes: one line with its other days, and the hour it has now', () => {
+  const again = (day: string, title: string, time: string, more: Partial<RawEvent> = {}) => event(day, title, { repeats: true, from: at(day, time), ...more });
+  const days = calendarDays(
+    [again('2026-12-01', 'Yoga', '18:30'), again('2026-12-08', 'Yoga', '18:30'), again('2026-12-15', 'Yoga', '19:00'), again('2026-12-29', 'Yoga', '19:00'), again('2025-03-04', "Mom's birthday", '00:00', { allDay: true }), again('2026-03-04', "Mom's birthday", '00:00', { allDay: true }), event('2026-12-20', 'Trip', { allDay: true })],
+    TODAY,
+  );
+  assert.deepEqual(days, [['2026-03-04', "Mom's birthday", 'home', true], ['2026-12-01', 'Yoga', 'home', true, '19:00', '2026-12-08 2026-12-15'], ['2026-12-20', 'Trip', 'home', false]]);
+});
+
+test('a repeating event my copy of the calendar ends in goes on with what the phone knows', async () => {
+  const files = await readFiles([file('google.zip/irene.ics', 'BEGIN:VEVENT\nUID:1\nDTSTAMP:20261209T100000Z\nDTSTART;TZID=America/Chicago:20261124T183000\nRRULE:FREQ=WEEKLY\nSUMMARY:Yoga\nEND:VEVENT\n')], [], towns);
+  assert.deepEqual(files.calendar.get('2026-11'), [['2026-11-24', 'Yoga', '18:30', '2026-12-01 2026-12-08']]);
+  const all = withPhone(files, { health: NO_HEALTH, events: [['2026-12-08', 'yoga', 'home', true, '18:30', '2026-12-15 2026-12-22']] });
+  assert.deepEqual([...all.calendar], [['2026-11', [['2026-11-24', 'Yoga', '18:30', '2026-12-01 2026-12-08 2026-12-15 2026-12-22']]]]);
+  assert.deepEqual(files.calendar.get('2026-11'), [['2026-11-24', 'Yoga', '18:30', '2026-12-01 2026-12-08']], 'what was read from my downloads is never touched');
 });
 
 test('an iPhone that shows only the last weeks of my calendar takes nothing from what I had', () => {
   const had: PhoneEvent[] = [['2019-09-02', 'Choir', 'home', true], ['2025-03-04', "Mom's birthday", 'home', true], ['2026-05-01', 'Picnic', 'home', false], ['2026-12-15', 'Moved to another day', 'home', false]];
   const now: PhoneEvent[] = [['2026-11-23', 'Choir', 'home', true], ['2026-11-30', 'Movie', 'home', false], ['2026-12-01', "Mom's birthday", 'home', true], ['2026-12-16', 'Moved to another day', 'home', false]];
   assert.deepEqual(calendarTogether(had, now), [
-    ['2019-09-02', 'Choir', 'home', true],
+    ['2019-09-02', 'Choir', 'home', true, '', '2026-11-23'],
     ['2026-05-01', 'Picnic', 'home', false],
     ['2026-11-30', 'Movie', 'home', false],
     ['2026-12-01', "Mom's birthday", 'home', true],
@@ -124,7 +141,7 @@ test('with my downloads: a day, a night, a mood, a period and an event that are 
   assert.equal(all.read.get('days of steps'), 3);
   assert.deepEqual(all.moods.get('2025-06'), [['2025-06-01', '4']], "a month of my mood diary stays in its own words");
   assert.equal(all.read.get(PHONE_MOODS), 1);
-  assert.deepEqual(all.calendar.get('2025-06'), [['2025-06-01', 'Lunch with Anna'], ['2025-06-01', 'Lunch with Anna']], 'one of the two was in the file');
+  assert.deepEqual(all.calendar.get('2025-06'), [['2025-06-01', 'Lunch with Anna', '10:00'], ['2025-06-01', 'Lunch with Anna']], 'one of the two was in the file');
   assert.equal(all.calendar.get('2019-01'), undefined, 'a repeating event the file has');
   assert.equal(all.read.get(PHONE_EVENTS), 2);
   assert.equal(all.read.get('calendar events'), 2);

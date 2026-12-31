@@ -235,6 +235,12 @@ class Stems(unittest.TestCase):
 
 
 class RussianLife(unittest.TestCase):
+    def setUp(self):
+        # a test before this one may have switched the days to this computer's clock (days_by_this_clock); here it is London's, as in a new process
+        was = (selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here)
+        selfkeeper.BY_THIS_CLOCK, selfkeeper.copying.day_here = False, None
+        self.addCleanup(lambda: (setattr(selfkeeper, "BY_THIS_CLOCK", was[0]), setattr(selfkeeper.copying, "day_here", was[1])))
+
     def best(self, question, limit=3):
         return [line(record) for record in ask.best(FOUND, question, limit, TODAY)]
 
@@ -301,6 +307,11 @@ class RussianLife(unittest.TestCase):
         self.assertIsNone(ask.gender("кто мне писал больше всего"))  # the verb is theirs
         self.assertIsNone(ask.gender("сколько стран в моих поездках"))
         self.assertIsNone(ask.gender("как дела у Лео"))
+        # a town, a name or a thing that ends like a verb
+        for nobody in ("в Стамбул когда летали", "что было до Стамбула", "кто такая Людмила", "какие там правила"):
+            self.assertIsNone(ask.gender(nobody), nobody)
+        self.assertEqual(ask.gender("когда я ездила на Урал"), "f")
+        self.assertEqual(ask.gender("когда я начала бегать"), "f")
 
     def test_each_shape_in_russian(self):
         for question, said in SAID.items():

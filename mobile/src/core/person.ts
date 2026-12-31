@@ -10,6 +10,7 @@ import type { Life, Person } from './life.ts';
 import type { Counter } from './readers.ts';
 import { birthdaysIn, byTrust, CONTACT, family, type BirthdayLine, type Found } from './birthdays.ts';
 import type { Replied } from './moments.ts';
+import { secret } from './secret.ts';
 import { firstOf, nameless } from './names.ts';
 import { personNamed } from './today.ts';
 import { wroteOn } from './theirday.ts';
@@ -366,7 +367,7 @@ export function lastReplies(found: Pair[], person: Pick<Person, 'name' | 'group'
   return latest(
     found.filter((pair) => pair.person === person.name && !touchesCare((day) => inCare(mine, day), pair)),
     limit,
-  );
+  ).filter(({ said, reply }) => !secret(`${said}\n${reply}`));
 }
 
 /** True when I have replies to this person in a one-to-one chat, so my twin can draft the next one. */

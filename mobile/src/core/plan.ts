@@ -6,7 +6,10 @@
 //
 // Nothing from a time I handle with care, nothing hard, and nobody who has died or whom I keep out of Today. Phone only.
 
-import { outOfTouch, type Entry, type Marks } from './ask.ts';
+import { noHint } from './nohint.ts';
+import { onlyAFigure } from './aside.ts';
+import { DONE_THEN, titled } from './telling.ts';
+import { notUnasked, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, joined, MONTH_NAMES, monthsNamed, monthTitle, thousands, when } from './dates.ts';
@@ -148,7 +151,7 @@ const PRESENT = [
   re(`${START}${ASKED_FOR}(?:(?:birthday|christmas|new year|anniversary|wedding|holiday) )?(?:gift|present)s?(?: ideas?| suggestions?)? for ${WHO}${FOR_WHAT}`),
   re(`${START}${ASKED_FOR}ideas? for (?:an? |the )?(?:(?:birthday|christmas) )?(?:gift|present)s? for ${WHO}${FOR_WHAT}`),
 ];
-const LIKES = re(`${START}what (?:does|would|did) ${WHO} (?:(?:really|actually|still|most) )?(?:want|like|love|enjoy|wish for)(?: for .+| as a .+| to get| most)?$`);
+const LIKES = re(`${START}what (?:does|would|did) (?!i |we )${WHO} (?:(?:really|actually|still|most) )?(?:want|like|love|enjoy|wish for)(?: for .+| as a .+| to get| most)?$`);
 const PRESENT_RU = [
   re(`${START}что (?:(?:мне|нам|бы|можно|лучше|стоит|такого) )*(?:подарить|подарим|дарить|купить в подарок) ${WHO}(?: (?:на|к) .+)?$`),
   re(`${START}(?:(?:какой|идея|идеи|идею|дай|придумай|посоветуй|подскажи|нужен) )*подар(?:ок|ка|ки|ков) (?:для )?${WHO}(?: (?:на|к) .+)?$`),
@@ -214,8 +217,9 @@ function goodDay(tools: Tools, ends: boolean, month: number): Entry | null {
   const { life } = tools;
   const good = new Set([...(life.months?.values() ?? [])].flatMap(({ moods }) => moods).filter(([, mood]) => (moodNumber(mood) ?? 0) >= 4).map(([day]) => day));
   const latest = addDays(life.today, -30);
-  const all = linesOf(tools, ({ day, text }) => day < latest && (glad(text) || good.has(day)));
-  const far = ({ day }: Entry) => (ends && !weekend(day) ? 2 : 0) + (near(monthOf(day), month) ? 0 : 1);
+  const all = linesOf(tools, ({ day, text }) => day < latest && !/^\W*(?:happy (?:new|birthday|holidays|monday|friday|weekend)|good (?:morning|night)|с (?:новым|днем|днём|праздник)|добр\p{L}+ (?:утро|день|вечер))|\?\s*$/iu.test(text) && !onlyAFigure(text) && !/^(?:Done from my list|On my list|A worry of mine|A wish of mine|A story I tell|My note for a hard day): /u.test(text) && (glad(text) || good.has(day)));
+  // "my best friend is coffee today" from a good day is no idea for one: a line about a place, somebody or something done comes first
+  const far = ({ day, text }: Entry) => (DONE_THEN.test(text) ? 0 : 4) + (ends && !weekend(day) ? 2 : 0) + (near(monthOf(day), month) ? 0 : 1);
   const heard = life.told?.lines;
   const key = ({ day, text }: Entry) => `idea ${day} ${text.length}`;
   const some = all.filter((entry) => !heard?.has(key(entry)));
@@ -280,8 +284,8 @@ function fromAGoodDay(soon: Soon, tools: Tools): string | null {
   if (good) {
     const day = russian ? ru.date(when(good.day)) : when(good.day);
     const alike = ends && weekend(good.day);
-    return russian ? `${alike ? 'Из хороших выходных' : 'Из хорошего дня'}, ${day}, мои слова: ${quoted(short(good.text), true)}.`
-      : `A good ${alike ? 'weekend day' : 'day'} from before, ${day}: ${quoted(short(good.text), false)}`;
+    return russian ? `${alike ? 'Из хороших выходных' : 'Из хорошего дня'}, ${day}, мои слова: ${quoted(short(titled(good).text), true)}.`
+      : `A good ${alike ? 'weekend day' : 'day'} from before, ${day}: ${quoted(short(titled(good).text), false)}`;
   }
   const trip = ends ? tripsOf(tools).filter((one) => one.days <= 4 && one.start < addDays(life.today, -30)).at(-1) : null;
   if (!trip) return null;
@@ -303,7 +307,7 @@ function thisTimeBefore(soon: Soon, tools: Tools): string | null {
   }
   const good = goodDay(tools, false, monthOf(soon.from));
   if (!good || !months.has(monthOf(good.day))) return null;
-  return russian ? `Из хорошего дня, ${ru.date(when(good.day))}, мои слова: ${quoted(short(good.text), true)}.` : `A good day from before, ${when(good.day)}: ${quoted(short(good.text), false)}`;
+  return russian ? `Из хорошего дня, ${ru.date(when(good.day))}, мои слова: ${quoted(short(titled(good).text), true)}.` : `A good day from before, ${when(good.day)}: ${quoted(short(titled(good).text), false)}`;
 }
 
 /** Words of a place I want to be in again. */
@@ -408,8 +412,10 @@ function better(said: string, tools: Tools, asked = false): Reply | null {
   if (!asked && !first(russian ? BETTER_RU : BETTER, said)) return null;
   const found = life.well?.() ?? null;
   const days = found && goesWith('mood', life, russian);
-  const clear = found && clearest(found.sides);
-  const counted = days?.clear.length ? days.clear.join(' ') : !clear ? '' : russian ? clearRu(clear) : plainlyWell(found.sides)[0];
+  // "what makes me happy" isn't told by what my hard months had
+  const only = /(?<!\p{L})(?:mak(?:es?|ing)|made) me (?:\p{L}+ )?(?:happy|happier|smile|feel (?:good|better|great))(?!\p{L})|(?<!\p{L})радует(?!\p{L})|делает меня (?:\p{L}+ )?счастлив/u.test(said) ? 'good' as const : undefined;
+  const clear = found && clearest(found.sides, only);
+  const counted = days?.clear.length ? days.clear.join(' ') : !clear ? '' : russian ? clearRu(clear) : plainlyWell(found.sides, only)[0];
   const words = linesOf(tools, ({ text }) => HELPED.test(text)).slice(0, 1).map((entry) => byIts(HELPED, entry));
   if (!counted && !words.length) return null;
   return answered(said_([counted, words.length > 0 && `${phrase(words[0], russian)}${russian ? '.' : ''}`]), counted ? 'counted' : 'mine', LOW.test(said) ? { open: 'hard' } : found ? { open: 'well' } : {});
@@ -460,7 +466,7 @@ function present(said: string, tools: Tools, named: () => string | null): Reply 
     if (entry.kind !== 'chat' || !entry.text.startsWith(who) || careOf(life.mine, entry.day)) return false;
     const alone = readSaid(entry.text);
     const words = CHAT.exec(entry.text)?.[2] ?? (alone && alone.by === who ? alone.words : null);
-    return !!words && words.length <= 300 && WISHES.test(words) && !hurts(words) && !HEAVY.test(words);
+    return !!words && words.length <= 300 && WISHES.test(words) && !hurts(words) && !HEAVY.test(words) && !noHint(words);
   }).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   const seen = new Set<string>();
   const each = wishes.filter(({ text }) => { const key = casefold(text); const had = seen.has(key); seen.add(key); return !had; });
@@ -486,7 +492,7 @@ function whom(said: string, tools: Tools): Reply | null {
   const { life, marks, russian } = tools;
   const found = (russian ? WHOM_RU : WHOM).exec(said);
   if (!found) return null;
-  const fine = (name: string) => !outOfTouch(marks, name) && !life.cut?.(name) && !life.parted?.(name) && !name.startsWith('an unknown ') && !!life.people.find((one) => one.name === name && !one.group);
+  const fine = (name: string) => !notUnasked(marks, name) && !life.cut?.(name) && !life.parted?.(name) && !name.startsWith('an unknown ') && !!life.people.find((one) => one.name === name && !one.group);
   const latest = [...(life.months?.keys() ?? [])].filter((month) => month <= life.today.slice(0, 7) && life.months!.get(month)!.talk.length).sort().slice(-3);
   const sums = new Map<string, number>();
   for (const month of latest) for (const [name, n] of life.months!.get(month)!.talk) if (fine(name)) sums.set(name, (sums.get(name) ?? 0) + n);

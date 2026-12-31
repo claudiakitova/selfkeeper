@@ -2,9 +2,9 @@
 // The same rules as the page toolkit/selfkeeper/selfkeeper.py makes (render): your own notes first, then trips, work,
 // where you were, who you talked to, what you listened to, watched and read, and what you wrote.
 
-import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
+import { addDays, count, joined, MONTH_NAMES, thousands } from './dates.ts';
 import { fixed1, homes, isTown, saidTowns, trips, type DaysByPlace, type ToldHome, type Towns, type Trip } from './places.ts';
-import { FileLife, type Counter } from './readers.ts';
+import { FileLife, type CalendarRow, type Counter } from './readers.ts';
 
 /** A photo as the phone's library gives it: when it was taken and, if the phone knew, where. */
 export type PhotoRecord = {
@@ -82,7 +82,7 @@ export type MonthView = {
   /** day → steps */
   steps: Counter;
   diary: Dated2[];
-  calendar: Dated2[];
+  calendar: CalendarRow[];
   /** workouts and reminders done, from this phone, and calls, from a computer: day, 'workout', 'reminder' or 'call', and what */
   did: Dated3[];
   kept: Dated2[];
@@ -170,11 +170,11 @@ export function mostCommon(counter: Counter | undefined, limit = Infinity): [str
   return [...counter.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
-function compareTuples(a: readonly string[], b: readonly string[]): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+function compareTuples(a: readonly (string | undefined)[], b: readonly (string | undefined)[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return (a[i] ?? '') < (b[i] ?? '') ? -1 : 1;
   return a.length - b.length;
 }
-function sorted<T extends readonly string[]>(items: T[] | undefined): T[] {
+function sorted<T extends readonly (string | undefined)[]>(items: T[] | undefined): T[] {
   return [...(items ?? [])].sort(compareTuples);
 }
 
@@ -184,6 +184,13 @@ export function placeOf(photo: PhotoRecord, towns: Towns): string | null {
 }
 
 export const oneName = (country = '') => (/^(?:USA|US|U\.S\.A?\.|America)$/u.test(country) ? 'United States' : /^(?:UK|Great Britain)$/u.test(country) ? 'United Kingdom' : country);
+
+/** Whether I said of this trip that it was none, by its first day. That day is another one when the days are told by another clock than
+ * when I said it (dates.ts: daysByPhone): the day after, or the day before for a trip of one day. A trip that has the day itself comes first. */
+function isTrip(trip: Trip, day: string, all: readonly Trip[]): boolean {
+  if (trip.start <= day && day <= trip.end) return true;
+  return (trip.start === addDays(day, 1) || (trip.start === trip.end && trip.end === addDays(day, -1))) && !all.some((one) => one.start <= day && day <= one.end);
+}
 
 /** What I said isn't so (mine.ts: notSo): towns that were never my home, and trips that were none, by a day of theirs. */
 export type NotSo = { homes?: readonly string[]; trips?: readonly string[] };
@@ -245,7 +252,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     [...files.toldHomes.map(([place, from, until]) => ({ place, from, until })), ...myHomes.map(({ place, from, until }) => ({ place, from, until }))],
     located,
   );
-  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips, notSo.homes).filter((trip) => !notSo.trips?.some((day) => trip.start <= day && day <= trip.end)) : [];
+  const journeys = located.size ? trips(located, { countryOf, where: whereIs }, told, noteDays, files.toldTrips, notSo.homes).filter((trip, _, all) => !notSo.trips?.some((day) => isTrip(trip, day, all))) : [];
   // a home with no end runs to the newest month here with anything that has happened, not only to the last photo
   const lastOf = (...maps: Map<string, unknown>[]) => maps.flatMap((map) => [...map.keys()]).filter((month) => /^\d{4}-\d{2}$/.test(month)).reduce((a, b) => (b > a ? b : a), '');
   const homeByMonth = homes(located, told, lastOf(files.sent, files.talk, files.posts, files.steps, files.sleep, files.moods, files.music, files.diary, files.asked, photoMonths), notSo.homes);
@@ -393,7 +400,7 @@ export function buildLife(photos: PhotoRecord[], myNotes: Note[], myHomes: Home[
     townMonths: new Map([...located].map(([town, days]) => [town, [...new Set([...days.keys()].map((day) => day.slice(0, 7)))]])),
     photosByDay,
     read: files.read,
-    skipped: files.skipped,
+    skipped: files.unsaid.size ? new Map([...files.skipped, ...files.unsaid]) : files.skipped, // what Ask doesn't have the words of was left out as well
     itself: files.itself,
     held: files.held,
     born: files.born,

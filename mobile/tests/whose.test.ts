@@ -99,7 +99,8 @@ test('a line says that someone died only when it is about them', () => {
 test('a friend who writes about their own dad is not writing about mine', () => {
   const cases: Case[] = [
     ['dad', 'Daniel Osei: “My dad died” Me: “I am so sorry”', 0],
-    ['dad', 'Mom: “Dad died last night” Me: “coming”', 0],
+    ['dad', 'Mom: “My dad died last night” Me: “coming”', 0],
+    ['dad', 'Mom: “Dad died last night” Me: “coming”', 1],
     ['dan', 'Mom: “Daniel died last night” Me: “what”', 1],
     ['dad', 'Eva: “How are you” Me: “My dad died yesterday”', 1],
     ['kolya', 'Мама: “Коля умер сегодня” Me: “Мам, выезжаю”', 1],
@@ -352,7 +353,7 @@ test('a death, an age, a meeting or a having is never read from a line that only
     ['How old is Daniel?', "I don't know yet. Nothing here says how old Daniel is."],
     ['How did I meet Daniel?', "I don't know yet. Nothing here says how I met Daniel. Our first message is from Mar 1, 2016."],
     ['When did I meet Eva?', "On Apr 2, 2018 I wrote: Met Daniel's sister Eva: At the station."],
-    ['do I have a cat', "I don't know yet. Nothing here says so."],
+    ['do I have a cat', "I don't know yet. Nothing here says I have a cat."],
     ['have I been to Berlin', "I don't know yet. Nothing here says so."],
     ['был ли я на море', "I don't know yet. Здесь об этом ничего не сказано."],
     ['daniels birthday', "I don't know yet. Daniel Osei's birthday isn't in my data."],
@@ -369,7 +370,7 @@ test('a Russian answer never puts a name in a case it cannot have', async () => 
   const at = small();
   const want: [string, string][] = [
     ['где я вырос?', 'Мои слова: «Я вырос в Саратове».'],
-    ['кто мой лучший друг', 'Лучший друг в моих словах пока не назван. Больше всего сообщений с мамой: 1 200.'],
+    ['кто мой лучший друг', 'Здесь пока не сказано, кто мой лучший друг. Больше всего сообщений с мамой: 1 200.'],
     ['когда умер Игорь?', "I don't know yet. Игорь Петров: о смерти здесь нигде не сказано. Последнее сообщение: 14 августа 2021."],
     ['сколько лет Игорю', "I don't know yet. Игорь Петров: возраст здесь не записан."],
     ['когда день рождения Игоря', "I don't know yet. Игорь Петров: дня рождения нет в моих данных."],

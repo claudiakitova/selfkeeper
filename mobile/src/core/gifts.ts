@@ -5,10 +5,12 @@
 //
 // Phone-only.
 
-import { askedOf, onDay, quote, tellable, tidy } from './again.ts';
+import { GAVE_ME } from './holds.ts';
+import { askedOf, onDay, quote, sameName, tellable, tidy } from './again.ts';
 import { careHidden, outOfTouch, type Entry, type Marks } from './ask.ts';
 import { dayNumber } from './dates.ts';
 import { kinOf, kinWords } from './kin.ts';
+import { kindsOf } from './kinds.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import type { Person } from './life.ts';
 import { firstOf, wordOf } from './names.ts';
@@ -64,7 +66,27 @@ const NOBODY = /^(?:he|she|they|him|her|them|it|you|i|we|me|someone|somebody|eve
 const A_GIFT = /\b(?:gifts?|gifted|presents|(?:a|an|the|my|your|his|her|their|our|christmas|this|that|perfect|best|lovely|little) presents?|gave (?:me|him|her|them|you|it to))\b|(?<!\p{L})(?:подар(?!ил[аи]? (?:себе|время))\p{L}+|дарил\p{L}*)/iu;
 const THANKS = /\b(?:thanks?|thank you|thx|love (?:it|them|the|my|your)|loved (?:it|them|the|my|your))\b|(?<!\p{L})(?:спасибо|благодар\p{L}+)/iu;
 const TO_ME = /\b(?:gave|got|bought|sent|brought|made) (?:me|us)\b|\bfrom\b|\bi got\b|(?<!\p{L})(?:мне|нам) (?:по)?дар|(?:по)?дарил[аи]? (?:мне|нам)/iu;
-const TELLS = new Set(['diary', 'my line', 'my note', 'Keep note', 'Facebook post', 'Instagram post', 'X post', 'Instagram story']);
+/** "Dad got me a kettle", «мне подарили чайник»: a present to me that I tell them about is none to them. */
+const GIVEN_ME = /(?<!\p{L})(?:gave|got|bought|sent|brought) (?:me|us)(?!\p{L})|(?<!\p{L})(?:мне|нам)(?!\p{L})[^.!?\n]*(?<!\p{L})(?:по)?дарил/iu;
+/** What somebody says to me about a present of mine. */
+const BY_YOU = /(?<!\p{L})(?:you (?:\p{L}+ )?(?:gave|got|bought|sent|brought|knitted|made) (?:me|us)|(?:ты|вы) (?:\p{L}+ )?(?:мне |нам )?(?:по)?дарил\p{L}*)(?!\p{L})/iu;
+const NAME_GAVE = /(?<!\p{L})(\p{Lu}\p{L}+) (?:\p{L}+ )?(?:(?:по)?дарила?|gave (?:me|us|it))(?!\p{L})/gu;
+/** Eugene is Евгений too: the same letters, but for u and v. */
+const loose = (name: string): string => ru.nameKeys(name)[1].replace(/[vw]/gu, 'u');
+const TELLS = kindsOf(['diary', 'my line', 'my note', 'Keep note', 'Facebook post', 'Instagram post', 'X post', 'Instagram story']);
+
+/** A question about a gift, and a gift for somebody else, say nothing of one to me. */
+const TO_YOU = /(?<!\p{L})(?:you|your|yours|u|ur|тебе|тебя|тво\p{L}+|вам|вас)(?!\p{L})/iu;
+const KIN_TO = '(?:ему|ей|им|маме|папе|сестре|брату|мужу|жене|сыну|дочери|дочке|другу|подруге|бабушке|дедушке|тете|дяде)';
+const TO_ANOTHER = new RegExp(`(?<!\\p{L})${KIN_TO} (?:\\p{L}+ )?в подарок|подар(?:ок|ки) (?:для (?!тебя|вас)|${KIN_TO}(?!\\p{L}))|(?:gifts?|presents?) for (?!you|u |your birthday|christmas|new year|the )\\p{L}+`, 'iu');
+/** "Did my present arrive?" is about one to me. */
+const MY_GIFT = /(?<!\p{L})(?:my|our|the|мой|мои|наш|наши) (?:\p{L}+ )?(?:gifts?|presents?|подар\p{L}+)|подар(?:ок|ки) от меня/iu;
+const notToMe = (said: string): boolean => {
+  const parts = said.split(/(?<=[.!?\n])/u).filter((part) => A_GIFT.test(part));
+  return parts.length > 0 && parts.every((part) => (/\?\s*$/u.test(part) && !MY_GIFT.test(part)) || (!TO_YOU.test(part) && TO_ANOTHER.test(part)));
+};
+/** What they got themselves: "she gave me", «и мне их подарили». */
+const GIVEN_THEM = /\bgave (?:me|him|her|them)\b|(?<!\p{L})(?:мне|нам|ему|ей|им) (?:\p{L}+ ){0,2}(?:по)?дарил\p{L}*|(?:по)?дарил\p{L}* (?:мне|нам|ему|ей|им)(?!\p{L})/giu;
 
 type Asked = { mine: boolean; who: string | null; gifts?: true };
 function asks(q: string): Asked | null {
@@ -95,9 +117,20 @@ export function aboutGifts(question: string, all: LeadLife, marks: Marks, named:
   const days = (times?.itself ?? times?.groups.flat() ?? []).map(dayNumber);
   const year = /\b(?:19|20)\d\d\b/u.exec(q)?.[0] ?? (/last year|прошлом году/u.test(q) ? String(Number(life.today.slice(0, 4)) - 1) : null);
   const word = occasion && !days.length ? new RegExp(`(?<!\\p{L})(?:${occasion[0].replace(/\(\?:our \|the[^)]*\)\?/gu, '')})(?!\\p{L})`, 'iu') : null;
-  const then = (day: string, text: string) => day.length === 10 && day <= life.today && (days.length ? days.some((on) => dayNumber(day) - on >= -21 && dayNumber(day) - on <= 14) : (!year || day.startsWith(year)) && (!word || word.test(text)));
+  // each day of my life is held against them once: twenty birthdays against every message there is would be millions of dates
+  const looked = new Map<string, boolean>();
+  const near = (day: string): boolean => {
+    let is = looked.get(day);
+    if (is === undefined) { const at = dayNumber(day); looked.set(day, (is = days.some((on) => at - on >= -21 && at - on <= 14))); }
+    return is;
+  };
+  const then = (day: string, text: string) => day.length === 10 && day <= life.today && (days.length ? near(day) : (!year || day.startsWith(year)) && (!word || word.test(text)));
   const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
   const fine = (entry: Entry) => !hide?.(entry) && tellable(life, entry.text);
+
+  // "the scarf you gave me", «ношу плащ, Вера подарила»: said to me, and given by me
+  const me = life.me?.name?.split(' ')[0] ?? null;
+  const fromMe = (said: string): boolean => BY_YOU.test(said) || (!!me && [...said.matchAll(NAME_GAVE)].some(([, who]) => sameName(me, who) || loose(me) === loose(who)));
 
   const lines: Entry[] = [];
   const own = life.found.filter((entry) => TELLS.has(entry.kind) && A_GIFT.test(entry.text) && then(entry.day, entry.text) && TO_ME.test(entry.text) !== asked.mine && fine(entry));
@@ -108,23 +141,24 @@ export function aboutGifts(question: string, all: LeadLife, marks: Marks, named:
   } else if (!asked.who) lines.push(...own);
   if (!asked.who || name) {
     const from = (who: string) => (name ? who === name : !outOfTouch(marks, who));
-    // "thank you for the gift" is said by the one who got it
-    for (const { person, day, said } of life.toThem?.() ?? []) if (from(person) && then(day, said) && A_GIFT.test(said) && THANKS.test(said) !== asked.mine) lines.push({ day, kind: 'chat', text: `Me to ${firstOf(person)}: “${said}”` });
-    for (const { person, day, said, wrote } of life.theirs ?? life.pairs) if (from(person) && then(wrote ?? day, said) && A_GIFT.test(said) && THANKS.test(said) === asked.mine) lines.push({ day: wrote ?? day, kind: 'chat', text: `${firstOf(person)}: “${said}”` });
+    // "thank you for the gift" is said by the one who got it, and "he gave me a pill" by the one who gave me nothing
+    for (const { person, day, said } of life.toThem?.() ?? []) if (from(person) && then(day, said) && A_GIFT.test(said) && THANKS.test(said) !== asked.mine && !(asked.mine && GIVEN_ME.test(said))) lines.push({ day, kind: 'chat', text: `Me to ${firstOf(person)}: “${said}”` });
+    for (const { person, day, said, wrote } of life.theirs ?? life.pairs) if (from(person) && then(wrote ?? day, said) && A_GIFT.test(asked.mine ? said : said.replace(GIVEN_THEM, '')) && THANKS.test(said) === asked.mine && (asked.mine || (!fromMe(said) && !notToMe(said)))) lines.push({ day: wrote ?? day, kind: 'chat', text: `${firstOf(person)}: “${said}”` });
   }
-  const told = lines.filter((entry) => entry.kind !== 'chat' || fine(entry)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  // "Priya gave me a teapot, and Leo carried it up the stairs": hers, and not his
+  const another = (text: string): boolean => { const gives = [...text.matchAll(GAVE_ME)].map(([, who]) => who); return !!name && gives.length > 0 && !gives.some((who) => sameName(name, who) || kinOf(who) !== null || /^(?:He|She|They|Он|Она|Они)$/u.test(who)); };
+  const told = lines.filter((entry) => entry.kind === 'chat' || asked.mine || !another(entry.text)).filter((entry) => entry.kind !== 'chat' || fine(entry)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   const [first] = told;
   if (first) {
     const on = onDay(first.day, russian);
     const upper = `${on.slice(0, 1).toUpperCase()}${on.slice(1)}`;
     const say = first.kind === 'chat' ? `${upper}, ${first.text}` : russian ? `${upper}, мои слова: ${quote(first.text, true, 25)}` : `${upper} I wrote: ${quote(first.text, false, 25)}`;
-    return { kind: 'answer', say, from: first.kind === 'chat' ? 'chats' : first.kind === 'diary' ? 'diary' : first.kind.endsWith('note') ? 'note' : 'mine', lines: told.slice(1, 4), rest: [], sure: true, day: first.day };
+    return { kind: 'answer', say, from: first.kind === 'chat' ? 'chats' : first.kind === 'diary' ? 'diary' : first.kind.endsWith('note') ? 'note' : 'mine', lines: told.slice(1, 4), rest: [], sure: true, ...(occasion ? { ruled: true as const } : {}), day: first.day };
   }
   const [, en, inRu] = occasion ?? [];
   const inYear = year ? (russian ? ` в ${year} году` : ` in ${year}`) : /\blast (?:christmas|xmas|new year)/u.test(q) ? ' last time' : '';
   if (russian) {
-    const them = !called ? '' : asked.mine || !ru.declines(called) ? ` (${ru.personRu(called)})` : ` от ${ru.personRu(called, 1)}`;
-    return { kind: 'unknown', why: `О подарк${asked.mine || asked.who ? 'е' : 'ах мне'}${inRu ? ` на ${inRu}` : ''}${them}${inYear} здесь ничего не написано.`, rest: [], sure: true };
+    return { kind: 'unknown', why: !asked.mine && called && ru.declines(called) ? `О подарке${inRu ? ` на ${inRu}` : ''} от ${ru.personRu(called, 1)}${inYear} здесь ничего не написано.` : asked.mine || asked.who ? `О таком подарке${inRu ? ` на ${inRu}` : ''}${inYear} здесь ничего нет.` : `О подарках мне${inRu ? ` на ${inRu}` : ''}${inYear} здесь ничего не написано.`, rest: [], sure: true };
   }
   const forIt = en ? ` for ${en}` : '';
   const what = asked.mine ? `what${asked.gifts ? ' gifts' : ''} I gave${called ? ` ${called}` : ''}` : asked.who ? `what ${called} gave me` : `what${asked.gifts ? ' gifts' : ''} I got`;

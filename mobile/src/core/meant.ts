@@ -119,6 +119,8 @@ export function pointing(question: string, before: { place: string | null; perso
   return `${question.slice(0, found.index)}${name}${owned ? '’s' : ''}${next}`;
 }
 
+/** What a question may call each of my people, worked out once for a life. */
+const CALLED = new WeakMap<readonly Someone[], { name: string; first: string; word: string }[]>();
 /** The person a question names by a name that is also an everyday word, which the search leaves out: "Who is Will?",
  * "When did I meet May?", "Tell me about A Berg". By the whole name, or by a first name only one person has, with the
  * capital letter it is written with; a month only when nothing makes it one ("in May", "May 2023"). */
@@ -136,12 +138,12 @@ export function namedPlainly(question: string, people: readonly Someone[]): stri
   let first: string | null = null;
   let many = 0;
   const near: string[] = [];
-  for (const { name, group } of people) {
-    if (group || !isCapital(name)) continue;
+  let called = CALLED.get(people);
+  if (!called) CALLED.set(people, (called = people.filter(({ name, group }) => !group && isCapital(name)).map(({ name }) => ({ name, first: firstOf(name), word: wordOf(name) }))));
+  for (const { name, first: said, word } of called) {
     if (name.includes(' ') && has(name)) return name;
     // "Aunt Rose" is Aunt Rose Miller, however many aunts there are
-    if (firstOf(name).includes(' ') && has(firstOf(name))) near.push(name);
-    const word = wordOf(name);
+    if (said.includes(' ') && has(said)) near.push(name);
     if ([...word].length > 1 && has(word)) {
       if (name === word) return name;
       first = name;

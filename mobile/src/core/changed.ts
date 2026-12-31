@@ -15,6 +15,7 @@ import { addUp } from './moods.ts';
 import { shortName } from './person.ts';
 import { casefold, squash } from './text.ts';
 import { apart, mean, timeSlept, upper } from './theday.ts';
+import { turnsOf } from './turns.ts';
 import * as ru from './words.ts';
 
 const TIME = "(?:my |the )?(?:19|20)\\d\\d|the year before last|(?:this|that|last|past|previous|the last|the past|the previous|my) year";
@@ -177,7 +178,8 @@ export function whatChanged(question: string, life: LeadLife, marks: Marks): Rep
     } else same.push(russian ? 'настроение' : 'my moods');
   }
 
-  if (!mine.length && !people && !mood && !journeys && !same.length) return null;
+  const turns = turnsOf(a + 1, b, life, marks, question);
+  if (!mine.length && !people && !mood && !journeys && !same.length && !turns) return null;
   const part = last < 12;
   const until = part ? (russian ? `${upper(ru.during(b * 12, b * 12 + last - 1))}` : `From January to ${monthTitle(key(b, last))}`) : '';
   const beside = russian ? (part ? `${until} по сравнению с теми же месяцами ${a} года` : `По сравнению с ${a} годом`) : part ? `${until}, compared with the same months of ${a}` : `Compared with ${a}`;
@@ -189,7 +191,7 @@ export function whatChanged(question: string, life: LeadLife, marks: Marks): Rep
     mood,
   ].filter(Boolean);
   const alike = !same.length ? '' : russian ? `Примерно так же: ${same.join(', ')}.` : `About the same: ${joined(same)}.`;
-  if (!said.length) said.push(russian ? `${beside} мало что изменилось.` : `${beside}, not much changed that shows here.`);
-  const say = [begun && (russian ? `${now} год только начался, поэтому здесь ${b}.` : `${now} has only begun, so this is about ${b}.`), ...said, alike].filter(Boolean).join(' ');
-  return { kind: 'answer', say, from: 'counted', lines: [], rest: [], sure: true, see: String(b) };
+  if (!said.length && !turns) said.push(russian ? `${beside} мало что изменилось.` : `${beside}, not much changed that shows here.`);
+  const say = [begun && (russian ? `${now} год только начался, поэтому здесь ${b}.` : `${now} has only begun, so this is about ${b}.`), turns?.say, ...said, alike].filter(Boolean).join(' ');
+  return { kind: 'answer', say, from: 'counted', lines: turns?.lines ?? [], rest: [], sure: true, see: String(b) };
 }

@@ -7,8 +7,10 @@ import { View } from 'react-native';
 import { fileNotes } from '../../../core/about.ts';
 import { dateIn, type Part } from '../../../core/ahead-me.ts';
 import { askWords, BORN_KEY, cameWords, hasNumbers, howWords, isDue, moves, myBirthYear, NOBODY, saidWords, SAYS, saying, study, thenWords, waiting, type Move } from '../../../core/move.ts';
+import { topNumbers } from '../../../core/me.ts';
 import { DoneLine, HowOften, RemovedRow } from '../../../ui/ahead/parts';
 import { OpenRow, RemovedCard, RemoveIt, Small, useParts, useRemoved } from '../../../ui/ahead/writing';
+import { goTo } from '../../../ui/go';
 import { Button, Card, Group, Heading, Screen, T } from '../../../ui/kit';
 import { newId, useLife } from '../../../ui/LifeContext';
 import { Choice, Choices } from '../../../ui/me/parts';
@@ -25,6 +27,7 @@ export default function MovePage() {
   }, [mine, notes, files]);
   const [changes, setChanges] = useState(false);
   const [told, setTold] = useState<string | null>(null); // the answer I said just now how it went for
+  const [fresh, setFresh] = useState(false); // I answered a moment ago: the field for my year stands open
 
   const open = waiting(all.filter((one) => !gone.is(one)));
   const removed = open ? undefined : all.find((one) => gone.is(one) && one.came === null); // a new answer stands in its place
@@ -45,6 +48,7 @@ export default function MovePage() {
     put(open && !due ? open.id : newId(), parts);
     setChanges(false);
     setTold(null);
+    setFresh(true);
   };
 
   return (
@@ -74,7 +78,8 @@ export default function MovePage() {
               <RemoveIt what={whatOf(open)} onPress={() => gone.remove(open)} />
             </Small>
           </Card>
-          <Others one={open} born={born} onBorn={(year) => setMine(BORN_KEY, year)} typed={typed} />
+          <Others one={open} born={born} onBorn={(year) => setMine(BORN_KEY, year)} typed={typed} fresh={fresh} />
+          {study(born, open.said, today) ? <MyOwn /> : null}
         </>
       ) : now ? (
         <Button title="Answer again for the next year" kind="plain" onPress={() => (setTold(null), setChanges(true))} />
@@ -117,9 +122,9 @@ export default function MovePage() {
 
 /** How it went for others of my age who said the same. Without my year of birth, the way to say it; outside the study's ages, nothing.
  * `typed`: I said the year here and nowhere else, so here is where I change it. The old one stays until I keep another. */
-function Others({ one, born, onBorn, typed }: { one: Move; born: number | null; onBorn: (year: string) => void; typed: boolean }) {
+function Others({ one, born, onBorn, typed, fresh }: { one: Move; born: number | null; onBorn: (year: string) => void; typed: boolean; fresh: boolean }) {
   const { today } = useLife();
-  const [asks, setAsks] = useState(false);
+  const [asks, setAsks] = useState(fresh && !born);
   const [year, setYear] = useState('');
   const [problem, setProblem] = useState('');
   const found = study(born, one.said, today);
@@ -163,6 +168,19 @@ function Others({ one, born, onBorn, typed }: { one: Move; born: number | null; 
     <Card>
       <T>To see how many others moved, it needs the year I was born.</T>
       {asks ? field : <Button title="Say when I was born" kind="quiet" onPress={() => asking(true)} />}
+    </Card>
+  );
+}
+
+/** For someone who began with this question and has nothing of their own here yet: where the rest comes from. */
+function MyOwn() {
+  const { life, canAddFiles, canReadPhotos } = useLife();
+  if (!life || topNumbers(life, 0).length || !(canAddFiles || canReadPhotos)) return null;
+  return (
+    <Card tint="accent">
+      <T kind="subheading">These numbers are other people’s</T>
+      <T kind="small">My own come from what I already have: photos, chats, posts and music. One at a time is enough.</T>
+      <Button title="Add to my digital self" icon="download" onPress={() => goTo('/more')} />
     </Card>
   );
 }

@@ -112,8 +112,8 @@ test('which day a question means', () => {
 
 test('one day is told by what is from that day, never by another day of its month', async () => {
   for (const [question, wanted] of [
-    ['What happened on May 9, 2021?', 'On May 9, 2021 I wrote: Happy birthday, Mom. Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
-    ['May 9, 2021', 'On May 9, 2021 I wrote: Happy birthday, Mom. Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
+    ['What happened on May 9, 2021?', 'On May 9, 2021 I wrote: Happy birthday, Mom! Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
+    ['May 9, 2021', 'On May 9, 2021 I wrote: Happy birthday, Mom! Thank you for everything. I wrote with Mom, Leo and Grandpa.'],
     ['What did I do on July 20, 2026?', 'On Jul 20, 2026 I was in Berlin, wrote with Anna and took 1 photo.'],
     ['How many photos did I take on July 20, 2026?', 'On Jul 20, 2026 I took 1 photo in Berlin.'],
     ['Where was I on March 14, 2021?', 'No photo from Mar 14, 2021 says where I was. Home was Berlin then.'],
@@ -121,7 +121,7 @@ test('one day is told by what is from that day, never by another day of its mont
     ['Who did I meet on March 14, 2021?', "On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party. I wrote with Mom."],
     ['Who did I write with on December 24, 2025?', 'This phone keeps no message of mine from Dec 24, 2025. That day I wrote: Nine people, one small kitchen, one very interested cat.'],
     ['What did I do a year ago today?', 'On Dec 24, 2025 I wrote: Nine people, one small kitchen, one very interested cat.'],
-    ['Что было 9 мая 2021 года?', '9 мая 2021, мои слова: «Happy birthday, Mom. Thank you for everything». В переписке: мама, Leo и дедушка.'],
+    ['Что было 9 мая 2021 года?', '9 мая 2021, мои слова: «Happy birthday, Mom! Thank you for everything». В переписке: мама, Leo и дедушка.'],
   ]) {
     const reply = await irene(question);
     assert.equal(said(reply), wanted, question);
@@ -185,7 +185,7 @@ test('something else about a day is answered by its own lines, or not at all', a
 
 test('a week is told as one time', async () => {
   const then = asker({ today: '2025-04-16' });
-  assert.equal(said(await then('What did I do last week?')), 'Last week I was in Tokyo, wrote with Anna, Leo and Grandpa and took 14 photos. On Apr 12, 2025 I wrote: Kyoto mornings.');
+  assert.equal(said(await then('What did I do last week?')), 'Last week I was in Tokyo, wrote with Anna, Leo and Grandpa and took 14 photos. On Apr 8, 2025 I wrote: Cherry blossoms, finally.');
   assert.equal(said(await then('How was my week?')), 'In the last 7 days I was in Tokyo, wrote with Anna and Leo and took 11 photos. On Apr 15, 2025 I wrote: Two weeks in Japan, and I want to stay forever.');
   assert.equal(said(await then('Where was I last week?')), 'Last week I was in Tokyo.');
   assert.equal(said(await then('How many photos did I take last week?')), 'Last week I took 14 photos.');
@@ -272,9 +272,9 @@ test('what someone said about something, and whose words they are', async () => 
   ]) assert.equal(said(await irene(question)), none, question);
   assert.match(said(await irene('What did Anna write about in 2022?')), /^Anna Berg wrote to me on \p{L}+ \d+, 2022/u);
   // about Leo, and not to him
-  assert.equal(said(await irene('What did I write about Leo?')), 'On Apr 1, 2022 I wrote: Moved in with Leo: The apartment near the park.');
-  assert.equal(said(await irene('What did I write about work?')), 'On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
-  assert.match(said(await irene('Tell me about Leo')), /^Leo and I have written 1,321 messages here since March 2021/u); // who he is to me
+  assert.equal(said(await irene('What did I write about Leo?')), '3 lines of mine here are about Leo, from 2021 to 2022. On Apr 1, 2022 I wrote: Moved in with Leo: The apartment near the park.');
+  assert.equal(said(await irene('What did I write about work?')), '2 lines of mine here are about work, from 2019 to 2025. On Oct 6, 2025 I wrote: Started a pottery class: Mondays after work, with Sofia.');
+  assert.match(said(await irene('Tell me about Leo')), /^I met Leo on Mar 14, 2021, and we moved in together on Apr 1, 2022\. We have written 1,321 messages here since March 2021/u); // who he is to me
   assert.equal(said(await irene('What did people say about Leo?')), 'Nothing here says so.');
 });
 
@@ -497,7 +497,7 @@ test('some days and whole months are told by what I did in them, day by day', as
 test('a whole year: what it was like, and then a line of mine from it', async () => {
   assert.equal(said(await irene('What did I do in 2021?')), "In 2021 I lived in Berlin and went to Lisbon and Sintra in August. I wrote most with Leo Hart, Grandpa and Anna Berg. On Mar 14, 2021 I wrote: Met Leo: At Anna's birthday party.");
   assert.match(said(await irene('What did I do in the last 3 months?')), /^From October to December 2026 I lived in Berlin\./u);
-  assert.match(said(await irene('Что я делала в 2025 году?')), /^В 2025 году мой дом был в Берлине\. .*мои слова: «Two weeks in Japan/u);
+  assert.match(said(await irene('Что я делала в 2025 году?')), /^В 2025 году мой дом был в Берлине\. .*мои слова: «Started a pottery class/u);
   assert.doesNotMatch(said(await irene('What did I do in 2025 with Anna?')), /^In 2025 I lived/u, 'Anna is not left out');
   const year = await irene('What did I do last year?');
   assert.equal(year.kind === 'answer' && year.see, '2025');
@@ -567,12 +567,18 @@ test("someone's news is the last thing they wrote", async () => {
   assert.doesNotMatch(said(await quiet("What's new with Grandpa?")), /^The last message/u);
 });
 
-test('a line from another time than the question names says so', async () => {
+test('a line from another time than the question names is only shown', async () => {
+  for (const [question, answer, under] of [
+    ['What did I learn in 2024?', 'Nothing here from 2024 says so.', 'Learned to make sourdough'],
+    ['What did I bake this year?', 'Nothing here from 2026 says so.', 'Baking bread like everyone else'],
+    ['Did I bake in winter?', 'Nothing here from winter says so.', 'Baking bread like everyone else'],
+    ['When did I go to Tokyo in 2024?', 'Nothing here from 2024 says so.', 'Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025'],
+  ]) {
+    const reply = await irene(question);
+    assert.equal(said(reply), answer, question);
+    assert.ok(reply.kind === 'unknown' && reply.otherTime && reply.rest.some(({ text }) => text.includes(under)), `${question} ${reply.kind === 'unknown' ? reply.rest.map(({ text }) => text).join(' | ') : ''}`);
+  }
   for (const [question, answer] of [
-    ['What did I learn in 2024?', 'Nothing here from 2024 says so. On Mar 28, 2020 I wrote: Day 14 of staying home. Learned to make sourdough. Learned to fail at sourdough.'],
-    ['What did I bake this year?', 'Nothing here from 2026 says so. On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
-    ['Did I bake in winter?', 'Nothing here from winter says so. On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
-    ['When did I go to Tokyo in 2024?', 'Nothing here from 2024 says so. Trip to Tokyo, Kyoto (Japan), Apr 5–18, 2025: Two weeks in Japan'],
     ['What did I bake in 2020?', 'On Apr 11, 2020 I wrote: Week four at home. Baking bread like everyone else.'],
     // nothing from that time at all, or a time still to come: no line from another is an answer
     ['Where was I in 2010?', 'Nothing here is from 2010.'],
@@ -588,7 +594,7 @@ test('a line from another time than the question names says so', async () => {
 test('what I did since a time is told like a time, and what I lost is no death', async () => {
   const june = asker({ today: '2026-06-03' });
   assert.equal(said(await june('What have I done since March?')), 'From March to June 2026 I lived in Berlin and went to Kraków in May. I wrote most with Anna Berg, Leo Hart and Mom.');
-  assert.match(said(await june('What did I do after 2020?')), /^From January 2021 to June 2026 I lived in Berlin and went on 5 trips, .* On Mar 14, 2021 I wrote: Met Leo/u);
+  assert.match(said(await june('What did I do after 2020?')), /^From January 2021 to June 2026 I lived in Berlin and went on 5 trips, .* On Apr 1, 2022 I wrote: Moved in with Leo/u);
   assert.match(said(await june('Что я делала с марта?')), /^С марта по июнь 2026 мой дом был в Берлине\./u);
   assert.doesNotMatch(said(await june('What did I do since 2021 with Anna?')), /^From January 2021/u);
   for (const question of ['What did I lose this year?', 'Who did I lose last year?', 'When did my phone die?', 'Is my laptop dead?']) assert.equal(said(await irene(question)), 'Nothing here says so.', question);

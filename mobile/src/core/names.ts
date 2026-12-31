@@ -36,6 +36,17 @@ const plain = (word: string) => bare(word).toLowerCase().replace(/ё/g, 'е');
  * whole, or they would be Leo and my own mom.
  */
 export function firstOf(name: string): string {
+  let first = FIRSTS.get(name);
+  if (first === undefined) {
+    if (FIRSTS.size > 20000) FIRSTS.clear();
+    FIRSTS.set(name, (first = firstWords(name)));
+  }
+  return first;
+}
+/** Asked for each person of a life, several times a question. */
+const FIRSTS = new Map<string, string>();
+function firstWords(name: string): string {
+  if (/^\+?[\d\s().-]*\d[\d\s().-]*$/u.test(name.trim())) return name.trim(); // a number nobody saved a name for: all of it, not "+1"
   const all = name.trim().replace(SERVICE, '').split(/\s+/), named = all.findIndex((word) => /[\p{L}\p{N}]/u.test(word)); // "❤️ Anna" is Anna
   const words = named > 0 ? all.slice(named) : all;
   if (words.length > 1) {
@@ -59,3 +70,13 @@ export function wordOf(name: string): string {
   const [word = name] = name.trim().replace(SERVICE, '').split(/\s+/);
   return /[\p{L}\p{N}]/u.test(word) && !SAYS_NOTHING.has(plain(word)) ? word : firstOf(name);
 }
+
+/** Whether a chat is called by somebody's name, and not by what they do or sell: "Lima tour guide", "Pottery class (Oslo)", "Hotel Vista | Bergen". */
+export function isName(name: string): boolean {
+  const words = ofPerson(name).replace(/\s*\(.*?\)/gu, '').split(/\s+/u).filter(Boolean);
+  return words.length > 0 && !/[|/]/u.test(name) && !(words.length > 1 && /^(?!(?:van|von|der|den|de|del|della|di|da|dos|la|le|el|al|bin|ibn|and|и)$)\p{Ll}/u.test(words[1]));
+}
+
+/** "Omar, Vera's boyfriend" is Omar, «Аня мама Лёши» is Аня: neither my boyfriend nor my mother, and not Vera. */
+const THEIRS_TOO = /^(\p{L}[\p{L} .-]*?),? \p{L}+['’]s? \p{L}[\p{L} ]*$|^(\p{L}+),? (?:мама|папа|муж|жена|сын|доч(?:ь|ка)|сестра|брат|парень|девушка|друг|подруга|бабушка|дедушка|няня|врач|учител\p{L}+) \p{Lu}\p{L}+$/u;
+export const itself = (name: string): string => { const said = THEIRS_TOO.exec(name); return said?.[1] ?? said?.[2] ?? name; };

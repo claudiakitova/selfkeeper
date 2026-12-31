@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.parse
 import zipfile
 import zoneinfo
 from pathlib import Path
@@ -218,6 +219,33 @@ class Sources(unittest.TestCase):
         self.assertEqual(life.asked["2025-03"], [("2025-03-01", "Soup for two"), ("2025-03-01", "Trains to Krakow")])
         self.assertEqual((life.read["chats with Claude"], life.read["chats with Gemini"]), (2, 2))
 
+    def test_google_and_meta_in_another_language(self):
+        """Google and Meta write their own words around mine in the language of my account: a search is read from its link."""
+        search = lambda title, words, time: {"header": "Поиск", "title": title, "titleUrl": f"https://www.google.com/search?q={urllib.parse.quote_plus(words)}", "time": time}
+        video = lambda title, one, time: {"header": "YouTube", "title": title, "titleUrl": f"https://www.youtube.com/watch?v={one}", "subtitles": [{"name": "Slow Trains"}], "time": time}
+        self.write("takeout/Мои действия/Поиск/МоиДействия.json", [
+            search("Вы искали: рецепт медовика", "рецепт медовика", "2024-02-03T10:00:00.000Z"),
+            search("Hai cercato lezioni di violoncello", "lezioni di violoncello", "2024-02-04T10:00:00.000Z"),
+            {"header": "Поиск", "title": "Посещено: Медовик за час", "titleUrl": "https://www.google.com/url?q=https://example.com/", "time": "2024-02-03T10:01:00.000Z"}])
+        self.write("takeout/Mon activité/YouTube/MonActivité.json", [
+            *(video(f"Vous avez regardé Alps by train {n}", f"id{n}", f"2024-02-0{n}T10:00:00.000Z") for n in range(1, 10)),
+            video("Vous avez aimé Alps by train 3", "id3", "2024-02-05T11:00:00.000Z")])
+        self.write("takeout/Мои действия/Приложения с Gemini/МоиДействия.json", [
+            {"header": "Приложения с Gemini", "title": f"Отправлен запрос: {words}", "time": f"2025-03-0{n}T10:00:00.000Z"} for n, words in enumerate(("суп на двоих", "поезда в Краков", "как назвать кота", "подарок маме"), 1)])
+        self.write("your_instagram_activity/messages/inbox/annalee_1/message_1.json", {"participants": [{"name": "Anna Lee"}, {"name": "Irene Brooks"}], "title": "Anna Lee", "thread_path": "inbox/annalee_1", "messages": [
+            {"sender_name": "Anna Lee", "timestamp_ms": 1706954460000, "content": "Anna Lee отправил(-а) вложение.", "share": {"link": "https://example.com"}},
+            {"sender_name": "Anna Lee", "timestamp_ms": 1706954520000, "content": "look at this one"},
+            {"sender_name": "Irene Brooks", "timestamp_ms": 1706954580000, "content": "Irene Brooks har skickat en bilaga.", "photos": [{"uri": "a.jpg"}]},
+            {"sender_name": "Irene Brooks", "timestamp_ms": 1706954640000, "content": "oh I love it"}]})
+        life = self.build()
+        self.assertEqual(dict(life.searches["2024-02"]), {"рецепт медовика": 1, "lezioni di violoncello": 1})
+        self.assertEqual(dict(life.watched["2024-02"]), {"Slow Trains": 9})
+        self.assertEqual([words for _, words in life.asked["2025-03"]], ["суп на двоих", "поезда в Краков", "как назвать кота", "подарок маме"])
+        told = str(life.replies) + str(getattr(life, "said", ""))
+        self.assertIn("look at this one", told)
+        self.assertNotIn("вложение", told)
+        self.assertNotIn("bilaga", told)
+
     def test_letterboxd(self):
         self.write("letterboxd/diary.csv", "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2024-03-11,The Boat,2019,https://boxd.it/aBcD,4.5,,,2024-03-07\n2024-03-12,The Boat,2019,https://boxd.it/aBcE,5,Yes,,2024-03-12\n")
         self.write("letterboxd/reviews.csv", 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n2024-03-11,The Boat,2019,https://boxd.it/aBcD,4.5,,"So <i>quiet</i>, and so long.",,2024-03-07\n')
@@ -235,6 +263,121 @@ class Sources(unittest.TestCase):
         self.assertEqual((life.books["2023-05"], life.books["2024-01"]), ([("2023-05-14", "The Sea", "Mara Lind")], [("2024-01-02", "The Sea", "Mara Lind")]))  # once, though both apps have it
         self.assertEqual(life.undated_books, [("Old Tales", "Mara Lind")])
         self.assertEqual(sum(life.read[what] for what in ("books read", "books read (StoryGraph)")), 2)
+
+    def chat(self, *lines, name="WhatsApp Chat with Omar Reyes.txt"):
+        """What Ask gets of a WhatsApp chat with these lines."""
+        self.write(name, "\r\n".join(lines))
+        life = self.build()
+        return [reply[2:4] for reply in life.replies] + [line[2:4] for line in life.said]
+
+    def test_whatsapp_more_regions(self):
+        for n, (one, two) in enumerate((
+                ("2026-02-03 21 h 05 - ", "2026-02-14 09 h 40 - "), ("3.02.26 г., 21:05 ч. - ", "14.02.26 г., 09:40 ч. - "),
+                ("3/2/26, 9:05 μ.μ. - ", "14/2/26, 9:40 π.μ. - "), ("[3/2/26, 9:05:07 μ.μ.] ", "[14/2/26, 9:40:07 π.μ.] "),
+                ("21:05, 03/02/2026 - ", "09:40, 14/02/2026 - "), ("[21:05:07, 03/02/26] ", "[09:40:07, 14/02/26] "),
+                ("३/२/२६, ९:०५ PM - ", "१४/२/२६, ९:४० AM - "), ("26/2/3, 21:05 - ", "26/2/14, 09:40 - "),
+                ("03.02.26 21:05:07: ", "14.02.26 09:40:07: "))):
+            rows = selfkeeper.whatsapp_messages(f"{one}Omar :): The piano is sold\n{two}Irene Brooks: Oh no")
+            self.assertEqual([(day, who, said, at % 86400 // 60) for day, who, said, at in rows],
+                             [("2026-02-03", "Omar :)", "The piano is sold", 21 * 60 + 5), ("2026-02-14", "Irene Brooks", "Oh no", 9 * 60 + 40)], one)
+            self.write(f"{n} WhatsApp Chat with Omar.txt", f"{one}Omar :): The piano is sold\n{two}Irene Brooks: Oh no")
+        self.assertEqual(self.build().read["WhatsApp chats"], 9)
+
+    def test_whatsapp_what_people_wrote(self):
+        self.assertEqual(self.chat(
+            "3/4/26, 9:00 AM - Omar Reyes: Our week:", "3/5/26, 8:00 AM swimming", "3/6/26, 6:30 PM choir",  # days in a message, and no messages of their own
+            '3/4/26, 9:01 AM - Omar Reyes changed the group name from "Hike" to "Hike: June"',
+            "3/4/26, 10:00 AM - Omar Reyes: \u200eIMG-20260304-WA0003.jpg (file attached)", "The new kitchen",
+            "3/4/26, 11:00 AM - Omar Reyes: <Media omitted>", "And the garden",
+            "3/4/26, 12:00 PM - Omar Reyes: \u200fשלום",
+            "3/4/26, 12:20 PM - Omar Reyes: Se eliminó este mensaje.", "3/4/26, 12:21 PM - Omar Reyes: null", "3/4/26, 12:30 PM - Omar Reyes: Um sechs <Diese Nachricht wurde bearbeitet.>",
+            "3/4/26, 1:00 PM - Omar Reyes: POLL:", "Where do we eat?", "OPTION: Thai (3 votes)", "OPTION: Soup (1 vote)"),
+            [["Omar Reyes", "Our week: 3/5/26, 8:00 AM swimming 3/6/26, 6:30 PM choir"], ["Omar Reyes", "The new kitchen"], ["Omar Reyes", "And the garden"],
+             ["Omar Reyes", "שלום"], ["Omar Reyes", "Um sechs"], ["Omar Reyes", "Where do we eat? Thai (3 votes), Soup (1 vote)"]])
+
+    def test_whatsapp_what_only_looks_like_a_sign_of_the_app(self):
+        self.assertEqual(self.chat(
+            '3/4/26, 9:00 AM - Hugo "Huge Lind: Name with one quote', "3/4/26, 9:30 AM - Omar Reyes: Shopping:", "for Sunday", "Eggs: large (6 pieces)", "Milk: two (1 liter)",
+            "3/4/26, 10:00 AM - Omar Reyes: LIST:", "for Monday", "EGGS: large (6 pieces)", "MILK: two (1 liter)",
+            "3/4/26, 11:00 AM - Omar Reyes: <not for children>", "The film was long", "3/4/26, 12:00 PM - Omar Reyes: Look what I found:", "[12/24/25, 9:14:33 PM] Vera Holm: Come at nine",
+            "3/4/26, 1:00 PM - Omar Reyes: Are you there"),  # the one the chat isn't named after is me
+            [["", "Name with one quote"], ["Omar Reyes", "Shopping: for Sunday Eggs: large (6 pieces) Milk: two (1 liter)"],
+             ["Omar Reyes", "LIST: for Monday EGGS: large (6 pieces) MILK: two (1 liter)"], ["Omar Reyes", "<not for children> The film was long"],
+             ["Omar Reyes", "Look what I found: [12/24/25, 9:14:33 PM] Vera Holm: Come at nine"], ["Omar Reyes", "Are you there"]])
+
+    def test_a_line_copied_from_another_phone_keeps_a_chat_of_two(self):
+        self.write("WhatsApp Chat with Omar Reyes.txt", "\n".join((
+            "3/4/26, 9:00 AM - Omar Reyes: See what Hugo wrote", "[12/24/25, 9:14:33 PM] Hugo Lind: Come at nine", "3/4/26, 9:05 AM - Irene Brooks: I will",
+            "3/4/26, 9:06 AM - Omar Reyes: Good", "3/4/26, 9:07 AM - Irene Brooks: See you")))
+        self.assertEqual([reply[1:] for reply in self.build().replies], [
+            ["Omar Reyes", "See what Hugo wrote [12/24/25, 9:14:33 PM] Hugo Lind: Come at nine", "I will"], ["Omar Reyes", "Good", "See you"]])
+
+    def test_whatsapp_a_second_copy_by_itself(self):
+        self.assertEqual(self.chat("[3/4/26, 9:00:07 AM] Omar Reyes: \u200ePOLL:", "Boat or train", "\u200eOPTION: Boat (2 votes)", "\u200eOPTION: Train (0 votes)", "",
+                                   "[3/4/26, 9:20:07 AM] Omar Reyes: \u200eimage omitted", name="_chat 2.txt"), [["Omar Reyes", "Boat or train: Boat (2 votes), Train (0 votes)"]])
+
+    def test_telegram_polls_and_groups_i_left(self):
+        def said(n, who, **more):
+            return {"id": n, "type": "message", "date": f"2026-02-03T09:{n:02}:00", "from": who, "from_id": f"user{len(who)}", "text": "", **more}
+        self.write("telegram/result.json", {"personal_information": {"user_id": 5, "first_name": "Irene", "last_name": "Brooks"}, "chats": {"list": [
+            {"name": "Choir", "type": "private_group", "id": 7, "messages": [
+                said(1, "Omar Reyes", poll={"question": "Where do we eat?", "closed": True, "answers": [{"text": "Thai", "voters": 2}, {"text": "Soup", "voters": 0}]}),
+                said(20, "Omar Reyes", todo_list={"title": "For the trip", "answers": [{"text": "tent", "id": 1}, {"text": "stove", "id": 2}]}),
+                said(40, "Omar Reyes", photo="photos/1.jpg")]}]},
+            "left_chats": {"list": [{"name": "Old choir", "type": "private_supergroup", "id": 8, "messages": [said(1, "Hugo Lind", text="Rehearsal moves to Monday")]}]}})
+        life = self.build()
+        self.assertEqual([line[1:] for line in life.said], [["Choir (group)", "Omar Reyes", "Where do we eat? Thai, Soup"], ["Choir (group)", "Omar Reyes", "For the trip: tent, stove"],
+                                                            ["Old choir (group)", "Hugo Lind", "Rehearsal moves to Monday"]])
+
+    def test_texts_with_pictures_and_to_several_people(self):
+        self.write("sms-20260203.xml", """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><smses count="5">
+  <sms protocol="0" address="+15550100199" date="1770109200000" type="1" body="Are you home" contact_name="Omar Reyes" />
+  <mms date="1770109320000" msg_box="1" address="+15550100199" contact_name="Omar Reyes" m_type="132"><parts><part seq="-1" ct="application/smil" text="&lt;smil/&gt;" />
+    <part seq="0" ct="text/plain" text="Look at the roof" /><part seq="1" ct="image/jpeg" text="null" data="AAAA" /></parts><addrs><addr address="+15550100199" type="137" /></addrs></mms>
+  <mms date="1770109380000" msg_box="2" address="+15550100199" contact_name="Omar Reyes" m_type="128"><parts><part seq="0" ct="text/plain" text="Oh no, the &quot;new&quot; one" /></parts><addrs /></mms>
+  <mms date="1770112980000" msg_box="1" address="+15550100199~+15550100188" contact_name="Omar Reyes, Hugo Lind" m_type="132"><parts><part seq="0" ct="text/plain" text="Dinner for three" /></parts>
+    <addrs><addr address="+15550100199" type="137" /><addr address="+15550100188" type="151" /></addrs></mms>
+  <mms date="1770113980000" msg_box="1" address="+15550100188~+15550100199" contact_name="Omar Reyes, Hugo Lind" m_type="132"><parts><part seq="0" ct="text/plain" text="I bring soup" /></parts>
+    <addrs><addr address="+15550100188" type="137" /></addrs></mms>
+</smses>""")
+        life = self.build()
+        self.assertEqual([reply[1:] for reply in life.replies], [["Omar Reyes", "Are you home\nLook at the roof", 'Oh no, the "new" one']])
+        self.assertEqual([line[1:] for line in life.said], [["Omar Reyes, Hugo Lind (group)", "Omar Reyes", "Dinner for three"], ["Omar Reyes, Hugo Lind (group)", "Someone", "I bring soup"]])
+        self.assertEqual(life.read["text messages"], 5)
+
+    def test_lines_copied_from_an_older_chat_on_the_same_phone(self):
+        self.write("WhatsApp Chat - Omar Reyes/_chat.txt", "\n".join((
+            "[3/4/26, 9:00:07 AM] Omar Reyes: See what they wrote", "[12/24/25, 9:14:33 PM] Hugo Lind: Come at nine", "and bring soup", "[12/24/25, 9:20:33 PM] Vera Holm: We will",
+            "[3/4/26, 9:05:07 AM] Irene Brooks: I will", "[3/3/26, 11:05:07 PM] Omar Reyes: My clock was wrong", "[3/4/26, 9:07:07 AM] Irene Brooks: See you")))
+        life = self.build()
+        self.assertEqual([reply[1:4] for reply in life.replies], [
+            ["Omar Reyes", "See what they wrote [12/24/25, 9:14:33 PM] Hugo Lind: Come at nine and bring soup [12/24/25, 9:20:33 PM] Vera Holm: We will", "I will"],
+            ["Omar Reyes", "My clock was wrong", "See you"]])
+        self.assertEqual(list(life.people), ["Omar Reyes"])
+
+    def test_texts_on_their_way_and_never_sent(self):
+        rows = "".join(f'<sms address="+15550100199" date="{1770109200000 + n * 3600000}" type="{kind}" body="{said}" contact_name="Omar Reyes" />' for n, (kind, said) in enumerate((
+            (1, "Are you home"), (3, "I am not s"), (5, "Did not go through"), (4, "Waits for the network"), (6, "In the line"))))
+        self.write("sms-20260204.xml", f'<smses count="6">{rows}<mms date="1770139200000" msg_box="3" address="+15550100199" contact_name="Omar Reyes"><parts><part ct="text/plain" text="Never sent" /></parts></mms></smses>')
+        life = self.build()
+        self.assertEqual([reply[1:] for reply in life.replies], [["Omar Reyes", "Are you home", "Did not go through"]])
+        self.assertEqual([line[2:4] for line in life.said], [["", "Waits for the network"], ["", "In the line"]])
+        self.assertEqual(life.read["text messages"], 4)
+
+    def test_what_the_videos_were_called(self):
+        def video(title, n, **more):
+            return {"header": "YouTube", "title": title, "titleUrl": f"https://www.youtube.com/watch?v=v{n}", "subtitles": [{"name": "Bread with Vera"}], "time": f"2024-02-0{n}T10:00:00Z", **more}
+        self.write("Takeout/watch-history.json", [video(f"Vous avez regardé {one}", n + 1) for n, one in enumerate(("Alps by train", "Rye bread", "Rye bread", "Old maps", "https://www.youtube.com/watch?v=v5"))]
+                   + [video("Vous avez regardé Buy this oven", 6, details=[{"name": "From Google Ads"}])])
+        self.assertEqual(dict(self.build().videos), {"2024-02": ["Alps by train", "Rye bread", "Old maps"]})
+
+    def test_reels_and_words_under_pictures(self):
+        self.write("instagram/your_instagram_activity/media/reels.json", {"ig_reels_media": [{"media": [{"uri": "media/reels/1.mp4", "creation_timestamp": 1770109200, "title": "First snow on the pier"}]}]})
+        self.write("facebook/your_facebook_activity/posts/your_posts__check_ins__photos_and_videos_1.json", [
+            {"timestamp": 1770109200, "attachments": [{"data": [{"media": {"uri": "a.jpg", "description": "Our new boat"}}, {"media": {"uri": "b.jpg", "description": "Our new boat"}}]}], "data": [{"update_timestamp": 1770109200}]},
+            {"timestamp": 1770209200, "attachments": [{"data": [{"media": {"uri": "c.jpg", "description": "The same words"}}]}], "data": [{"post": "A post of its own"}]}])
+        self.assertEqual(sorted(post[1:] for posts in self.build().posts.values() for post in posts),
+                         [("Facebook", "A post of its own"), ("Facebook", "Our new boat"), ("Instagram", "First snow on the pier")])
 
 
 class Arriving(unittest.TestCase):
@@ -257,7 +400,6 @@ class Arriving(unittest.TestCase):
                 self.assertIn(key, collect.NAMES)
             for other in (zipped("settings.zip", "settings.json", "readme.txt"), zipped("chat.zip", "conversations.json")):
                 self.assertNotIn(collect.recognize(other), ("claude", "dayone"), other.name)
-
 
 if __name__ == "__main__":
     unittest.main()

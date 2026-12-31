@@ -60,7 +60,7 @@ test('whether it is encrypted, and how to take it with me', async () => {
 test('what it is, how it works, and whether there is AI in it', async () => {
   for (const question of ['Who are you?', 'What is this app?', 'What does this app do?', 'Are you me?', 'What’s Selfkeeper?', 'Кто ты?', 'Что это?', 'Ты человек?']) assert.match((await said(question)).say, /digital self|цифровая копия/, question);
   for (const question of ['How does this work?', 'How do you know that?', 'Where does this come from?', 'Как это работает?', 'Откуда ты это знаешь?']) assert.match((await said(question)).say, /reads what I give it|читает то, что я ему даю/, question);
-  for (const question of ['Do you use AI?', 'Are you ChatGPT?', 'Is this AI?', 'Which model do you use?', 'Ты нейросеть?']) assert.match((await said(question)).say, /Nothing goes to ChatGPT|В ChatGPT/, question);
+  for (const question of ['Do you use AI?', 'Are you ChatGPT?', 'Is this AI?', 'Which model do you use?', 'Ты нейросеть?']) assert.match((await said(question)).say, /A small model on this phone.*any outside service|Маленькая модель на этом телефоне.*В другие сервисы/, question);
   for (const question of ['Are there in-app purchases?', 'Does it have ads?', 'Есть ли встроенные покупки?', 'Есть реклама?', 'Is it free?', 'How much does this cost?', 'Do I have to pay?', 'Это бесплатно?', 'Сколько это стоит?']) assert.match((await said(question)).say, /is free: no in-app purchases, no ads|бесплатный: без встроенных покупок, рекламы/, question);
 });
 
@@ -91,7 +91,7 @@ test('where it runs, by the device I ask about', () => {
   const android = (question: string) => assert.match(aboutTheApp(question)?.say ?? '', /^(?:The Android app is in a closed test on Google Play, so only its testers can install it\. The iPhone app is in the App Store|Приложение для Android пока в закрытом тесте в Google Play)/, question);
   for (const question of ['Does it work on Android?', 'does this app work on android phones', 'Is there an Android version?', 'Do you have an app for Android?', 'Is it on Google Play?', 'Can I use it on my Samsung?', 'Can my mom install this on an Android phone?', 'Работает ли на андроиде?', 'Есть версия для Android?', 'можно это скачать на андроид?']) android(question);
   assert.match(aboutTheApp('Does it work on Android?', true)!.say, /^Yes, this is the Android app\./);
-  for (const question of ['Does it work on my computer?', 'Can I use it on a Mac?', 'Is there a Windows version?', 'Can I run it on my laptop?', 'Есть версия для компьютера?', 'Работает на ноутбуке?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Yes, there is a version for Windows and for Macs with an Apple chip on selfkeeper\.app|Да, версия для Windows и для Mac с чипом Apple)/, question);
+  for (const question of ['Does it work on my computer?', 'Can I use it on a Mac?', 'Is there a Windows version?', 'Can I run it on my laptop?', 'Есть версия для компьютера?', 'Работает на ноутбуке?']) assert.match(aboutTheApp(question)?.say ?? '', /^(?:Yes, there is a version for Windows and for Macs with an Apple chip on GitHub|Да, версия для Windows и для Mac с чипом Apple)/, question);
   for (const question of ['Is it in the App Store?', 'Does it work on iPhone?', 'Where can I download it?', 'What devices does it work on?']) assert.match(aboutTheApp(question)?.say ?? '', /^The iPhone app is in the App Store, and the Android app is in a closed test on Google Play\./, question);
   assert.match(aboutTheApp('Does it run on Linux?')!.say, /^There is no app for Linux\./);
   assert.match(aboutTheApp('Is there an iPad app?')!.say, /^Selfkeeper is made for phones, not for tablets\./);
@@ -146,12 +146,12 @@ test('a question about my life never lands here', () => {
 
 test('what each company had, from the copies I added', async () => {
   const google = await said('What does Google know about me?');
-  assert.match(google.say, /^At least this, when Google gave me my copy\. Where I was, Aug 2021 to Apr 2025\. 14 calendar events, .+ 624 Google searches, Jan 2021 to Nov 2026\.$/);
+  assert.match(google.say, /^At least this, when Google gave me my copy\. Where I was, Aug 2021 to Apr 2025\. 15 calendar events, Sep 2019 to Jun 2026\. .+ 624 Google searches, Jan 2021 to Nov 2026\.$/);
   assert.equal(google.open, 'kept');
   assert.match((await said('How much does Meta know about me?')).say, /^At least this, when Instagram and Facebook gave me my copy\. /);
   assert.match((await said('What do companies know about me?')).say, /^At least what was in the copies I got\. \d+ of them are here: Telegram, Instagram, /);
   assert.match((await said('Who has my data?')).say, /^At least what was in the copies I got\./);
-  assert.match((await said('Что Google знает обо мне?')).say, /^По крайней мере это было в моей копии из Google\. Мои места\. Календарь: 14\. Заметки: 4\. Поиск: 624\.$/);
+  assert.match((await said('Что Google знает обо мне?')).say, /^По крайней мере это было в моей копии из Google\. Мои места\. Календарь: 15\. Заметки: 4\. Поиск: 624\.$/);
   assert.equal(whatTheyHad('What does Netflix know about me?', () => [])!.open, 'more');
   for (const question of ['What does Leo know about me?', 'What do you know about me?', 'What does Google know about Leo?', 'Did Instagram have my photos?', 'What did they say about me?']) assert.equal(whatTheyHad(question, () => []), null, question);
 });

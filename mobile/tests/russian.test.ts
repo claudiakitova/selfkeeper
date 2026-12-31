@@ -246,6 +246,10 @@ test('times and who asks, in Russian', () => {
   assert.equal(gender('с кем я больше всего общался'), 'm');
   assert.equal(gender('кто мне писал больше всего'), null);
   assert.equal(gender('как дела у Лео'), null);
+  // a town, a name or a thing that ends like a verb
+  for (const nobody of ['в Стамбул когда летали', 'что было до Стамбула', 'кто такая Людмила', 'какие там правила']) assert.equal(gender(nobody), null, nobody);
+  assert.equal(gender('когда я ездила на Урал'), 'f');
+  assert.equal(gender('когда я начала бегать'), 'f');
 });
 
 test('each shape says its sentence in Russian', async () => {

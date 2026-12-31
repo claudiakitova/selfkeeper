@@ -12,9 +12,28 @@ type Tag = import('typescript').JsxElement | import('typescript').JsxSelfClosing
 const src = new URL('../src/', import.meta.url);
 const files = readdirSync(src, { recursive: true }).map((name) => String(name).replaceAll('\\', '/')).filter((name) => /\.tsx?$/u.test(name));
 
+/** The words Ask's page takes from ui/ask/say.ts, by their name there, in both languages: a header there reads {say.unknown}, not its words. */
+const SAID = new Map<string, string[]>();
+(function read(node: Node): void {
+  if (ts.isPropertyAssignment(node)) {
+    // a text, a function that gives one, or a button's words with what a screen reader says for them
+    const texts = (value: Node): string[] => (ts.isArrowFunction(value) ? texts(value.body) : ts.isArrayLiteralExpression(value) ? value.elements.slice(0, 1).flatMap(texts) : ends(value));
+    const name = node.name.getText();
+    SAID.set(name, [...(SAID.get(name) ?? []), ...texts(node.initializer)]);
+  }
+  ts.forEachChild(node, read);
+})(ts.createSourceFile('say.ts', readFileSync(new URL('ui/ask/say.ts', src), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
+/** Two sentences said in large letters are a paragraph, as anywhere else. */
+function fromSay(node: Node): string[] {
+  if (ts.isCallExpression(node)) return fromSay(node.expression);
+  return ts.isPropertyAccessExpression(node) && /^(?:say|(?:reply|life|twin)Words\()/u.test(node.getText()) ? (SAID.get(node.name.text) ?? []).filter(oneSentence) : [];
+}
+
 /** The words a value can end with: both sides of a choice, the last part of a sum or a template. */
 function ends(node?: Node): string[] {
   if (!node) return [];
+  const said = fromSay(node);
+  if (said.length) return said;
   if (ts.isJsxExpression(node) || ts.isParenthesizedExpression(node)) return ends(node.expression);
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
   if (ts.isTemplateExpression(node)) return [node.getText().slice(1, -1)];
@@ -78,6 +97,10 @@ function wrong(file: string): string[] {
   walk(tree);
   return out;
 }
+
+test('the words that Ask’s page takes from say.ts are read with it', () => {
+  assert.ok((SAID.get('unknown') ?? []).length === 2 && (SAID.get('notRight') ?? []).length === 0 && (SAID.get('yesGone') ?? []).length === 2, JSON.stringify([...SAID].slice(0, 5)));
+});
 
 test('no header ends with a period, and no single line under one', () => {
   assert.ok(files.length > 100, `${files.length} files`);

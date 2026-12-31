@@ -13,12 +13,16 @@
 import { asking, careHidden, linesWith, timesIn, words, type Entry, type Marks, type Time } from './ask.ts';
 import { fine } from './coming.ts';
 import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { everyTime } from './events.ts';
 import { NEVER } from './future.ts';
 import { daysBetween, FIRST_DAY, firstDay, from1, JOB_BEGAN, namesIt } from './jobday.ts';
+import { kindsOf } from './kinds.ts';
 import { NOT_YET } from './known.ts';
 import { clip, type LeadLife, type Reply } from './lead.ts';
 import { casefold } from './text.ts';
 import { formsOf, them } from './whose.ts';
+import { kinOf } from './kin.ts';
+import { itself } from './names.ts';
 import * as ru from './words.ts';
 
 // ---------- what is asked ----------
@@ -157,12 +161,12 @@ const ANIMALS: [string, RegExp][] = [
 const A_PET = /\b(?:new|another|second|first|get|getting|got|adopt\w*|bring\w*|brought|having|last)\b|(?<!\p{L})(?:нов|втор|перв|завест|завед|завел|взя|возьм|приют|друг)\p{L}*/u;
 const PET = /(?<!\p{L})(?:pets?|питом\p{L}*)(?!\p{L})/iu;
 const TRAVELS = /\b(?:trip|trips|travel\w*|vacation|holiday|journey|visit\w*|flying|flight|fly|flew|going|went|go|gone|weekend in|week in|days in|in|to)\b|(?<!\p{L})(?:поездк\p{L}*|путешеств\p{L}*|отпуск\p{L}*|съезд\p{L}*|ездил\p{L}*|поеха\p{L}*|поед\p{L}*|полет\p{L}*|слета\p{L}*|лета\p{L}*|полеч\p{L}*|был|была|были|в|во)(?!\p{L})/u;
-const A_TRIP_ALONE = /^(?:(?:my|the|a|our|next|last|this|another|coming|upcoming|big|summer|winter) )*(?:trip|vacation|holiday|journey|travels?|travelling|traveling)(?: away)?$|^(?:travell?ed|(?:went|go|going|was|took|take|had) (?:(?:on|away|off|a|my|the|our|for) )*(?:trip|vacation|holiday|journey|travell?ing))$|^(?:путешествовал\p{L}*|(?:ездил\p{L}*|был\p{L}*|летал\p{L}*) в (?:отпуск\p{L}*|поездк\p{L}*|путешестви\p{L}*))$|^(?:(?:мо\p{L}+|наш\p{L}+|следующ\p{L}+|прошл\p{L}+|последн\p{L}+|эт\p{L}+|нов\p{L}+) )*(?:поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)$/u;
+const A_TRIP_ALONE = /^(?:(?:my|the|a|our|next|last|this|another|coming|upcoming|big|summer|winter) )*(?:trip|vacation|holiday|journey|travels?|travelling|traveling)(?: away)?$|^(?:travell?ed|(?:went|go|going|was|took|take|had) (?:(?:on|away|off|a|my|the|our|for) )*(?:trip|vacation|holiday|journey|travell?ing))$|^(?:путешествовал\p{L}*|(?:ездил\p{L}*|был\p{L}*|летал\p{L}*) в (?:отпуск\p{L}*|поездк\p{L}*|путешестви\p{L}*))$|^(?:(?:мо\p{L}+|наш(?![её]?л)\p{L}+|следующ\p{L}+|прошл\p{L}+|последн\p{L}+|эт\p{L}+|нов\p{L}+) )*(?:поездк\p{L}*|отпуск\p{L}*|путешестви\p{L}*)$/u;
 
 // ---------- what happened then ----------
 
 /** My own lines with a day of their own. What I answered to the app's questions was typed on another day. */
-const MINE = new Set(['my line', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story']);
+const MINE = kindsOf(['my line', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'Instagram story']);
 export const wrote = ({ kind }: Pick<Entry, 'kind'>): boolean => MINE.has(kind);
 
 /** One time it happened: its first day (or its month), the lines that say so, and what it was called. */
@@ -200,8 +204,43 @@ function apart(all: Event[], days = 45): Event[] {
 
 /** Each job I started, the newest first: LinkedIn knows its month, and a line of mine its first day. */
 export function jobs(life: LeadLife): Event[] {
+  return once(JOBS, life, life.today, () => jobsOf(life));
+}
+const JOBS: Kept = new WeakMap();
+/** What is found in the lines of a life, worked out once for them: a question makes its own copy of the life, never of its lines. */
+type Kept = WeakMap<Entry[], Map<string, Event[]>>;
+function once(kept: Kept, { found }: LeadLife, key: string, make: () => Event[]): Event[] {
+  let its = kept.get(found);
+  if (!its) kept.set(found, (its = new Map()));
+  let had = its.get(key);
+  if (!had) its.set(key, (had = make()));
+  return had;
+}
+/** My lines that may tell of a job or of a move, read once for a life. `until` stops after so many lines: the reading ahead takes them a few at
+ * a time (readahead.ts). */
+type Read = { n: number; jobs: Entry[]; moves: Entry[] };
+const READ = new WeakMap<Entry[], Read>();
+export function jobsAndMoves(found: Entry[], until = found.length): Read {
+  let read = READ.get(found);
+  if (!read) READ.set(found, (read = { n: 0, jobs: [], moves: [] }));
+  for (; read.n < Math.min(until, found.length); read.n++) {
+    const entry = found[read.n];
+    const mine = wrote(entry);
+    if (mine && (JOB_BEGAN.test(entry.text) || FIRST_DAY.test(entry.text))) read.jobs.push(entry);
+    if ((mine || entry.kind === 'calendar') && MOVED.test(entry.text)) read.moves.push(entry);
+  }
+  return read;
+}
+/** The same for some of those lines, without reading them again (aside.ts). */
+export function sameJobs(found: Entry[], kept: Entry[]): void {
+  const read = READ.get(found);
+  if (!read || read.n < found.length) return;
+  const its = new Set(kept);
+  READ.set(kept, { n: kept.length, jobs: read.jobs.filter((entry) => its.has(entry)), moves: read.moves.filter((entry) => its.has(entry)) });
+}
+function jobsOf(life: LeadLife): Event[] {
   const past = life.found.filter((entry) => entry.day <= life.today);
-  const own = past.filter((entry) => wrote(entry) && (JOB_BEGAN.test(entry.text) || FIRST_DAY.test(entry.text)));
+  const own = jobsAndMoves(life.found).jobs.filter((entry) => entry.day <= life.today);
   const told = past.flatMap((entry): Event[] => {
     const at = entry.kind === 'LinkedIn' ? STARTED.exec(entry.text)?.[2] : null;
     if (!at) return [];
@@ -217,7 +256,11 @@ const MOVED = /(?:^|[.!?;:,] |\b(?:i|we|i've|we've|and|finally|just|have|today) 
 
 /** Each time I moved, the newest first: my own lines and calendar, and the homes I typed. */
 export function moves(life: LeadLife): Event[] {
-  const lines = life.found.filter((entry) => entry.day <= life.today && (wrote(entry) || entry.kind === 'calendar') && MOVED.test(entry.text)).map((entry): Event => ({ day: entry.day, lines: [entry] }));
+  return once(MOVES, life, `${life.today} ${JSON.stringify(life.toldHomes ?? [])}`, () => movesOf(life));
+}
+const MOVES: Kept = new WeakMap();
+function movesOf(life: LeadLife): Event[] {
+  const lines = jobsAndMoves(life.found).moves.filter((entry) => entry.day <= life.today).map((entry): Event => ({ day: entry.day, lines: [entry] }));
   const homes = (life.toldHomes ?? []).filter(({ from }) => from.length >= 7 && from <= life.today);
   // the first home is where I was born, or where the list begins: only a home after another one is a move
   const typed = homes.sort((a, b) => (a.from < b.from ? -1 : 1)).slice(1).map(({ place, from }): Event => ({ day: from, at: place, lines: [] }));
@@ -228,12 +271,17 @@ const CAME_HOME = /\b(?:adopted|rescued|brought \p{Lu}?\p{L}+ home|picked up (?:
 const PET_NAME = /(?<!\p{L})(?:[Aa]dopted|[Rr]escued|[Bb]rought|[Mm]eet) (\p{Lu}\p{L}+)/u;
 /** Each pet that came to live with me, the newest first: of the kind asked about when the line says a kind. */
 export function pets(life: LeadLife, animal: string | null): Event[] {
+  // whether one of them has died is asked each time: it hangs on whom the question names
+  return once(PETS, life, `${life.today} ${animal}`, () => petsOf(life, animal)).filter(({ day, lines }) => !lines.some(({ text }) => life.over?.(day, text)));
+}
+const PETS: Kept = new WeakMap();
+function petsOf(life: LeadLife, animal: string | null): Event[] {
   const lines = life.found.filter((entry) => {
     if (entry.day > life.today || !wrote(entry) || !CAME_HOME.test(entry.text)) return false;
     const kind = ANIMALS.find(([, named]) => named.test(entry.text))?.[0] ?? null;
     return kind !== null ? animal === null || kind === animal : /\b(?:adopted|rescued) \p{Lu}/u.test(entry.text);
   });
-  return apart(lines.map((entry) => ({ day: entry.day, lines: [entry] })), 20).filter(({ day, lines }) => !lines.some(({ text }) => life.over?.(day, text)));
+  return apart(lines.map((entry) => ({ day: entry.day, lines: [entry] })), 20);
 }
 
 export type TripTold = { start: string; end: string; places: string[]; country: string; days: number; title: string; entry: Entry };
@@ -492,7 +540,7 @@ function otherAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, 
   // somebody alone is no thing that happens again: "What happened last time I saw Anna?"
   const people = new Set(asking(life.found, question, life.today).names.flat().flatMap((name) => words(name)));
   if (!stems.some((word) => !people.has(word)) || stems.length > 3) return null;
-  const named = linesWith(life.found, stems).filter((entry) => (wrote(entry) || entry.kind === 'calendar') && entry.day.length === 10 && entry.day <= life.today && (!at || at(entry.day)) && stems.every((word) => words(entry.text).includes(word)));
+  const named = linesWith(life.found, stems).flatMap(everyTime).filter((entry) => (wrote(entry) || entry.kind === 'calendar') && entry.day.length === 10 && entry.day <= life.today && (!at || at(entry.day)) && stems.every((word) => words(entry.text).includes(word)));
   const open = named.filter((entry) => !hide?.(entry) && tellable(life, entry.text) && !life.over?.(entry.day, entry.text)).sort((a, b) => (a.day < b.day ? 1 : -1));
   const newest_ = open[0];
   if (!newest_) return null;
@@ -516,10 +564,36 @@ function otherAgain(question: string, asked: Asked, life: LeadLife, hide: Hide, 
 export function sameName(name: string, typed: string): boolean {
   const word = casefold(typed).replace(/['’]s$/u, '');
   if (word.length < 2) return false;
+  if (ru.SMALL.has(word) && typed !== name) return false;
   let known = nameParts.get(name);
-  if (!known) nameParts.set(name, known = { all: new Set([...casefold(name).split(/[^\p{L}\p{N}]+/u), ...formsOf(them([name]))]), parts: name.split(/[^\p{L}\p{N}]+/u).filter((part) => part.length > 2) });
-  return known.all.has(word) || (word.length > 2 && known.parts.some((part) => ru.isCyrillic(part) !== ru.isCyrillic(word) && ru.nameHas(part, word)));
+  // one word in the same letters that begins with another one: no form of it is that word, unless it is what a relative is called
+  if (!known && ONE_WORD.test(name) && (ru.isCyrillic(name) === ru.isCyrillic(word) ? ru.fold(name[0]) !== ru.fold(word[0]) : !ru.mayBeSame(name, word)) && kinOf(name) === null) return false;
+  if (!known) {
+    const own = itself(name);
+    nameParts.set(name, known = { all: new Set([...casefold(own).split(/[^\p{L}\p{N}]+/u), ...formsOf(them([own]))]), parts: own.split(/[^\p{L}\p{N}]+/u).filter((part) => part.length > 2) });
+  }
+  return known.all.has(word) || (word.length > 2 && known.parts.some((part) => ru.isCyrillic(part) !== ru.isCyrillic(word) && ru.mayBeSame(part, word) && ru.nameHasTyped(part, typedOnce(word))));
 }
+/** Whether a word is a name of any of my people: asked of each word of a question in each of its wordings, and answered once for a word. */
+export function isSomeones(word: string, people: LeadLife['people']): boolean {
+  let known = SOMEONES.get(people);
+  if (!known || known.size > 3000) SOMEONES.set(people, (known = new Map()));
+  let is = known.get(word);
+  if (is === undefined) known.set(word, (is = people.some(({ name, group }) => !group && sameName(name, word))));
+  return is;
+}
+const SOMEONES = new WeakMap<LeadLife['people'], Map<string, boolean>>();
+/** What a typed word is compared by: made once, and not for each of a thousand names. */
+function typedOnce(word: string): ru.TypedName {
+  let typed = typedWords.get(word);
+  if (!typed) {
+    if (typedWords.size > 3000) typedWords.clear();
+    typedWords.set(word, typed = ru.typedName(word));
+  }
+  return typed;
+}
+const ONE_WORD = /^\p{L}+$/u;
+const typedWords = new Map<string, ru.TypedName>();
 const nameParts = new Map<string, { all: Set<string>; parts: string[] }>();
 
 /** Somebody else's: "Leo's trip to Oslo", "her new job", «переезд Лео». "Moving in with Leo" is mine. */
@@ -538,6 +612,7 @@ const HOME_WORDS = /\b(?:mov(?:ed|ing)|boxes|box|unpack\w*|pack(?:ed|ing)|keys|f
 export function aboutAgain(question: string, all: LeadLife, marks: Marks): Reply | null {
   const asked = askedAgain(question);
   if (!asked || NEVER.test(asked.about)) return null;
+  if (asked.next && /(?<!\p{L})(?:был|была|было|были)(?!\p{L})/u.test(tidy(question))) return null; // «какой год был самым тяжёлым» is over
   asked.about = asked.about.replace(FEELING, '') || asked.about;
   const life = askedOf(all, asking(all.found, question, all.today).names.flat());
   const { about } = asked;

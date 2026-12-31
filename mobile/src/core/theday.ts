@@ -9,13 +9,16 @@
 // Phone only, like lead.ts: it speaks of the day's page, and it leaves out the times I handle with care, unless the
 // question says the day with its year.
 
-import { apartFromCare, CARE_IS_IN, careHidden, datesIn, gender, monthNumber, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
+import { kindsOf } from './kinds.ts';
+import { holdsSecret } from './secret.ts';
+import { mostTelling, telling, titled } from './telling.ts';
+import { apartFromCare, CARE_IS_IN, careHidden, datesIn, gender, monthNumber, notUnasked, outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
 import { saidDates } from './coming.ts';
 import { addDays, count, dayNumber, joined, monthTitle, thousands, when } from './dates.ts';
 import { addMonths } from './today.ts';
 import { longDate, realDay, type DayView } from './day.ts';
-import { asksPlans, FUTURE, planned, soonAsked } from './future.ts';
+import { asksPlans, fromMyList, FUTURE, planned, soonAsked } from './future.ts';
 import { CHAT, naming, personAsked, phrase, type LeadLife, type Reply } from './lead.ts';
 import type { Life } from './life.ts';
 import { addUp, daysByMood, moodNumber, moodRu, moodSaid, plainMood } from './moods.ts';
@@ -58,7 +61,7 @@ export type DayAsked = {
 
 const two = (n: number) => String(n).padStart(2, '0');
 const iso = (year: number, month: number, day: number) => `${year}-${two(month)}-${two(day)}`;
-const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 /** The nth such weekday of a month, or the last one (n = -1). Sunday is 0. */
 function nth(year: number, month: number, weekday: number, n: number): string {
   if (n < 0) {
@@ -565,7 +568,7 @@ function heldSaid(one: Holds, life: LeadLife, russian: boolean, home?: string): 
 
 /** My own words of a day, the ones that say most first: a note, my diary or a post before what my calendar says. */
 const TELLS = ['my line', 'my note', 'diary', 'Keep note', 'Facebook post', 'Instagram post', 'X post', 'Instagram story', 'calendar'];
-const tells = ({ entries }: Holds): Entry | null => TELLS.map((kind) => entries.find((entry) => entry.kind === kind)).find(Boolean) ?? null;
+const tells = ({ entries }: Holds): Entry | null => TELLS.map((kind) => mostTelling(entries.filter((entry) => entry.kind === kind || (kind === 'X post' && !TELLS.includes(entry.kind) && / post$/u.test(entry.kind))))).find(Boolean) ?? null;
 const dateSaid = (day: string, russian: boolean) => (russian ? ru.date(when(day)) : when(day));
 /** A second sentence about the same day doesn't say its date again. */
 const sayAgain = (say: string, date: string, russian: boolean) => (russian ? say.replace(`${date}, `, 'В тот день ') : say.replace(`On ${date} `, 'That day ').replace(`On ${date}, `, 'That day '));
@@ -577,14 +580,14 @@ function told(one: Holds, life: LeadLife, russian: boolean): { say: string; used
   const line = tells(one);
   const held = heldSaid(one, life, russian);
   const date = dateSaid(one.day, russian);
-  if (line) return { say: `${stop(phrase(line, russian))}${held ? ` ${russian ? upper(held) : `I ${held}`}.` : ''}`, used: line };
+  if (line) return { say: `${stop(phrase(titled(line), russian))}${held ? ` ${russian ? upper(held) : `I ${held}`}.` : ''}`, used: line };
   if (held) return { say: russian ? `${date}, ${held}.` : `On ${date} I ${held}.`, used: null };
   const other = one.entries[0];
-  return { say: other ? stop(phrase(other, russian)) : russian ? `За ${date} здесь есть только страница дня.` : `${date} has its own page here.`, used: other ?? null };
+  return { say: other ? stop(phrase(titled(other), russian)) : russian ? `За ${date} здесь есть только страница дня.` : `${date} has its own page here.`, used: other ?? null };
 }
 
 type Asks = 'where' | 'who' | 'met' | 'photos' | 'posted' | 'do';
-const POSTS = new Set(['Facebook post', 'Instagram post', 'X post', 'Instagram story']);
+const POSTS = kindsOf(['Facebook post', 'Instagram post', 'X post', 'Instagram story']);
 function asksWhat(said: string): Asks {
   if (PHOTOS.test(said)) return 'photos';
   if (WHERE.test(said)) return 'where';
@@ -620,7 +623,7 @@ function tell(one: Holds, asks: Asks, life: LeadLife, russian: boolean, none?: s
   }
   if (asks === 'posted') {
     const post = one.entries.find(({ kind }) => POSTS.has(kind));
-    if (post) return { say: stop(phrase(post, russian)), used: post };
+    if (post) return { say: stop(phrase(titled(post), russian)), used: post };
     const { say, used } = told(one, life, russian);
     return { say: `${russian ? `Моих постов за ${date} здесь нет.` : `No post of mine here is from ${date}.`} ${sayAgain(say, date, russian)}`, used };
   }
@@ -645,7 +648,7 @@ function linesOf({ entries }: Holds, used: Entry | null): Entry[] {
 
 // ---------- the answer ----------
 
-const WEEKDAY_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+export const WEEKDAY_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const wordsIn = (text: string) => text.match(/[\p{L}\p{N}']+/gu) ?? [];
 const isName = (name: string | null, word: string) => name !== null && (ru.nameHas(name, word.replace(/'s$/u, '')) || inACase(name, word));
 /** Whether a word is a Russian name in one of its cases: «светы» and «свете» are Света, «соколова» is Соколов. */
@@ -726,7 +729,9 @@ export function aboutDay(question: string, life: LeadLife, marks: Marks, named: 
     // "When did I walk yesterday?": there is no hour here
     return reply?.kind === 'answer' && when_ && !most ? { ...reply, say: `${noHours(kind, russian)} ${reply.say}` } : reply;
   }
-  const out = every && (marks.gone.size || marks.quiet.size) ? (one: string) => outOfTouch(marks, one) : null;
+  // "What happened in April 2024?" asks for no one either: whom I wrote with then is said without those the app doesn't bring up by itself
+  const ofMonth = !!asked.loose && asks !== 'who' && asks !== 'met';
+  const out = (every || ofMonth) && (marks.gone.size || marks.quiet.size || marks.maybe?.size) ? (one: string) => (ofMonth ? notUnasked : outOfTouch)(marks, one) : null;
   const here = holding(life, open, hidden, out);
 
   if (every) {
@@ -1133,14 +1138,28 @@ function weekTold(held: Holds[], { start, from }: { start: Say; from: Say }, ask
   // where I was: what else the week had is no answer to that
   const all = post || (none && asks === 'where') ? '' : what || heldSaid(whole, life, russian, month ? life.homes?.get(month) : undefined);
   // a note of mine that is dated only by the month says more of it than a post from one of its days
-  const best = tells(whole);
+  const first = tells(whole);
+  const best = all && first && telling(first.text) < 0 ? null : first; // "who even knows" says nothing of a month
   const ofMonth = month && !/^my /u.test(best?.kind ?? '') ? life.found.find((entry) => entry.kind === 'my note' && entry.day === month && !hidden?.(entry)) : undefined;
   const line = post ?? (none && asks === 'where' ? null : asks === 'do' || !all ? ofMonth ?? best ?? (all ? null : whole.entries[0]) : null);
   // the dates aren't said twice
   const then = !none ? start : /^\p{Lu}/u.test(from.en) ? { en: 'In those days', ru: 'В те дни' } : null;
-  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && stop(upper(phrase(line, russian)))].filter(Boolean).join(' ');
+  const say = [none, all && (russian ? (then ? `${then.ru}: ${all}.` : `${upper(all)}.`) : `${then ? `${then.en} ` : ''}I ${all}.`), line && !holdsSecret(titled(line).text) && stop(upper(phrase(titled(line), russian)))].filter(Boolean).join(' ');
   const lines = linesOf(whole, line ?? null);
-  return { kind: 'answer', say: say || (russian ? `За ${from.ru} здесь есть только страницы дней.` : `The days of ${from.en} have their own pages here.`), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(month ? { see: month } : say ? {} : { day: whole.day }) };
+  return { kind: 'answer', say: say || (russian ? `За ${from.ru} здесь есть только страницы дней.` : from.en.startsWith('before ') ? `The days ${from.en} have their own pages here.` : `The days of ${from.en} have their own pages here.`), from: 'data', lines: lines.slice(0, 3), rest: lines.slice(3), sure: true, ...(month ? { see: month } : say ? {} : { day: whole.day }) };
+}
+
+/** "What was 2026 like?" when no line of mine is from then: whom I wrote with, where I was and how many photos there are, or that nothing
+ * is from then. `first` and `last` are its days, `label` how it is called after "from" and «за». */
+export function spanTold([first, last]: [string, string], label: Say, question: string, life: LeadLife, marks: Marks): Reply {
+  const russian = ru.isCyrillic(question);
+  const days: string[] = [];
+  for (let day = first; day <= last && day <= life.today && days.length < 20000; day = addDays(day, 1)) days.push(day);
+  const out = marks.gone.size || marks.quiet.size ? (one: string) => outOfTouch(marks, one) : null;
+  const held = holding(life, days, careHidden(marks, question, life.today), out);
+  const start = { en: label.en.startsWith('before ') ? `B${label.en.slice(1)}` : `${label.en.includes(' to ') ? 'From' : 'In'} ${label.en}`, ru: label.ru.startsWith('до ') ? `Д${label.ru.slice(1)}` : `За ${label.ru}` };
+  // a time before the first line of my data has no day here to look at
+  return weekTold(days.flatMap((day) => held.get(day) ?? []), { start, from: label }, 'do', days.length ? days : [`${last.slice(0, 7)}-01`], life, russian);
 }
 
 /** That some days have no photo, no place, no message or no post of mine; null when I asked about none of these. */
@@ -1265,7 +1284,7 @@ function withPerson(who: string, question: string, { groups, every, name, weeken
   if (all.length) {
     const [{ day, lines: [first, ...same] }, ...others] = all;
     const lines = [...same, ...others.map(({ lines: [top] }) => top)];
-    return { kind: 'answer', say: stop(phrase(first, russian)), from: first.kind === 'chat' ? 'chats' : 'data', lines: lines.slice(0, 3), rest: lines.slice(3, 30), sure: true, day };
+    return { kind: 'answer', say: stop(phrase(titled(first), russian)), from: first.kind === 'chat' ? 'chats' : 'data', lines: lines.slice(0, 3), rest: lines.slice(3, 30), sure: true, day };
   }
   const away = (one: string) => Math.abs(dayNumber(one) - dayNumber(near as string));
   const close = near ? withThem(life, who, asks, around).sort((a, b) => away(a.day) - away(b.day)) : [];
@@ -1357,13 +1376,13 @@ export function aboutDayToCome(question: string, life: LeadLife, marks: Marks, n
   const written = planned(life, null, { from: day, until: day, en: called, ru: called, month: null });
   const lines = person ? naming(life, person, written) : written;
   const sure = person ? '' : saidDates(life.coming?.(day, day) ?? [], russian);
-  if (lines.length) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? `Вот что записано на ${name ? forDay(name.ru) : dateSaid(day, true)}.` : `This is what I wrote down for ${called}.`}`, from: 'mine', lines, rest: [], sure: true };
 
   const open = asked.past.map((group) => group.filter((one) => !careOf(life.mine, one)));
   const here = holding(life, open.flat(), careHidden(marks, '', life.today), marks.gone.size || marks.quiet.size ? (one) => outOfTouch(marks, one) : null);
   const all = open.flatMap((group) => group.map((one) => here.get(one)).find(Boolean) ?? []);
   const asks = asksWhat(said);
   const before = name && all.length >= 3 ? (person ? together(all, person, life, name.en, russian) : usually(all, asks, life, marks, null, russian)) : null;
+  if (lines.length && !(before && WHO.test(said) && lines.every(fromMyList))) return { kind: 'answer', say: `${sure ? `${sure} ` : ''}${russian ? `Вот что записано на ${name ? forDay(name.ru) : dateSaid(day, true)}.` : `This is what I wrote down for ${called}.`}${before && lines.every(fromMyList) ? ` ${before}` : ''}`, from: 'mine', lines, rest: [], sure: true };
   if (before && person) return { kind: 'answer', say: before, from: 'counted', lines: [], rest: [], sure: true, plan: day };
   const none = russian ? `На ${name ? forDay(name.ru) : dateSaid(day, true)} пока ничего не записано.` : `I haven't written anything down for ${called}.`;
   if (before) return { kind: 'answer', say: `${sure || none} ${before}`, from: 'counted', lines: [], rest: [], sure: true, plan: day };

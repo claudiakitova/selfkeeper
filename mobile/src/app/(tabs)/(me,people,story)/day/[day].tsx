@@ -28,6 +28,7 @@ import { space, useColors, type Hue } from '../../../../ui/theme';
 import { Link } from '../../../../ui/today/Memory';
 import { NameMarks } from '../../../../ui/today/NameMarks';
 import { SectionLabel } from '../../../../ui/today/SectionLabel';
+import { dayClock } from '../../../../ui/usePhone';
 
 /** How a line of "What I did" looks, by its kind. */
 const DID: Record<string, { label: string; icon: IconName; tint: Hue }> = {
@@ -131,9 +132,9 @@ export default function DayScreen() {
 
       {view.calendar.length ? (
         <DaySection label="In my calendar">
-          {view.calendar.map((text, i) => (
-            <FileFact key={`${i}${text}`} label="calendar" icon="calendar" tint="calendar" line={{ kind: 'calendar', day, words: text }}>
-              {text}
+          {view.events.map(({ text, time, on }, i) => (
+            <FileFact key={`${i}${text}`} label="calendar" icon="calendar" tint="calendar" line={{ kind: 'calendar', day: on, words: text }}>
+              {time ? `${dayClock(time)} · ${text}` : text}
             </FileFact>
           ))}
         </DaySection>

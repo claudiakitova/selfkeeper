@@ -17,8 +17,8 @@ const towns = new Towns(gunzipSync(read('../assets/towns.tsv.gz')).toString('utf
 /** Photos and Gmail are read differently on the phone, so what they add is left out of the comparison. */
 const PHOTO_COUNTS = new Set(['photos', 'trips', 'photos without a date', 'unreadable photos', 'mailboxes inside zips (unzip them first)']);
 const PHONE_COUNTS = /^(photos in downloads|mailboxes)/;
-const SAME = ['me', 'visits', 'sent', 'talk', 'people', 'posts', 'notes', 'work', 'music', 'watched', 'books', 'calendar', 'kept',
-  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'replies', 'told_homes', 'told_trips', 'undated_books', 'undated_shows'];
+const SAME = ['me', 'visits', 'sent', 'talk', 'people', 'posts', 'notes', 'work', 'music', 'watched', 'videos', 'books', 'calendar', 'kept',
+  'searches', 'asked', 'hours', 'moods', 'diary', 'stories', 'comments', 'periods', 'replies', 'said', 'told_homes', 'told_trips', 'undated_books', 'undated_shows'];
 
 function compare(mine: Record<string, unknown>, python: Record<string, unknown>, where: string) {
   for (const key of SAME) assert.deepEqual(mine[key], python[key], `${where}: ${key}`);

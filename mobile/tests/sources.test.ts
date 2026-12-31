@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { SOURCES, byWait, copyStands, waitingLine, type Opener } from '../src/core/sources.ts';
+import { ALL_SOURCES, SOURCES, byWait, copyStands, waitingLine, type Opener } from '../src/core/sources.ts';
 
 const buttons = SOURCES.flatMap((source) =>
   [source.open, source.androidOpen]
@@ -113,9 +113,21 @@ test('the steps say what the readers need and what can be lost', () => {
 
 test('the steps speak as me, like the rest of the app', () => {
   for (const one of SOURCES) {
-    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? []), ...(one.notes ?? []), one.again.where, ...one.again.steps, ...(one.again.android?.steps ?? [])]) {
+    for (const words of [one.gives, one.wait, ...one.steps, ...(one.android ?? []), ...(one.notes ?? []), one.again.where, ...one.again.steps, ...(one.again.android?.steps ?? []), one.itself?.line ?? '', ...(one.itself?.steps ?? []), one.itself?.also ?? '']) {
       const mine = words.replace(/"[^"]*"/g, ''); // a button's own words stay as they are
       assert.ok(!/\b(you|your|yours)\b/i.test(mine), `${one.id}: ${words}`);
     }
   }
+});
+
+test('where a service can send new copies by itself, the steps end in Google Drive and choose what Selfkeeper reads', () => {
+  assert.deepEqual(ALL_SOURCES.filter(({ itself }) => itself).map(({ id }) => id), ['google', 'instagram', 'facebook']);
+  const [google, ...meta] = ['google', 'instagram', 'facebook'].map((id) => source(id).itself!);
+  assert.match(google.line, /^Every 2 months for a year, into my Google Drive$/);
+  assert.match(google.steps.join(' '), /"Add to Drive".*every 2 months for one year.*"Create export"/);
+  for (const { line, steps: own } of meta) {
+    assert.match(line, /into my Google Drive$/);
+    assert.match(own.join(' '), /"Export to external service".*Google Drive.*JSON.*"Start export"/);
+  }
+  for (const { line, steps: own } of [google, ...meta]) assert.ok(!/[\u2014]/.test([line, ...own].join('')) && !line.endsWith('.'));
 });

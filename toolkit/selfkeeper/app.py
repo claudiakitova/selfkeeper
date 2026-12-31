@@ -41,6 +41,7 @@ def page_path(folder):
 
 
 def make_page(folder, name):
+    selfkeeper.days_by_this_clock(folder)
     life = selfkeeper.build(folder, [name] if name.strip() else [])
     page = selfkeeper.render(life, "My life at a glance")
     if page is None:

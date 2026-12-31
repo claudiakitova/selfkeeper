@@ -18,6 +18,7 @@ import { chatName, findPeople } from '../../core/me.ts';
 import { NEW_NAME_TYPING } from '../../core/people.ts';
 import { firstName } from '../../core/person.ts';
 import { chatWhere, chatWith, groupsWith } from '../../core/said.ts';
+import { coveredTalk } from '../../core/secret.ts';
 import {
   alreadyNamed,
   betterName,
@@ -94,7 +95,7 @@ function Messages({ person }: { person: Person }) {
           <T kind="tiny" soft>
             {when(day)}
           </T>
-          {lines.map(({ by, text }, j) => (
+          {coveredTalk(...lines.map(({ text }) => text)).map((text, j) => ({ by: lines[j].by, text })).map(({ by, text }, j) => (
             <T key={j} kind="small" soft={!by}>
               {`${by ? (by === person.name ? them : by) : 'Me'}: ${text}`}
             </T>

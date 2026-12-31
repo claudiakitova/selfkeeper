@@ -24,7 +24,8 @@ import { hurts, isDark } from './gentle.ts';
 import type { Life, Note } from './life.ts';
 import { mineKey, thingsOf, type Mine } from './mine.ts';
 import { shortName } from './person.ts';
-import { REPLIES_KEPT, SAID_KEPT, type FileLife } from './readers.ts';
+import { REPLIES_KEPT, SAID_KEPT, wasCut, type FileLife } from './readers.ts';
+import { coveredTalk } from './secret.ts';
 import { mayMention, namesGone, speaksToday } from './thisday.ts';
 
 /** `apart`: I kept the name after the ways to get help had come first. */
@@ -102,7 +103,8 @@ export const onlyHere = (story: Story, times: Pick<Times, 'hard'>, apart: Apart)
 // ---------- the words of a name ----------
 
 /** Words a name has around the thing itself: "the canoe story", «та ночь с каноэ». They are asked for only when there is nothing else. */
-const AROUND = new Set(words('story stories tale time times day night evening morning trip thing moment once summer winter weekend история истории рассказ случай раз день ночь вечер утро поездка лето зима момент помнишь remember very own наш наша наше наши нас нам нами мой моя мое мои свой своя свое свои тот та те этот эта эти самый самая самое самые'));
+let around: Set<string> | null = null; // made when a name is first looked for: the search itself (ask.ts) needn't open for a name alone
+const isAround = (word: string): boolean => (around ??= new Set(words('story stories tale time times day night evening morning trip thing moment once summer winter weekend история истории рассказ случай раз день ночь вечер утро поездка лето зима момент помнишь remember very own наш наша наше наши нас нам нами мой моя мое мои свой своя свое свои тот та те этот эта эти самый самая самое самые'))).has(word);
 /** For each word of a name that has to be there, its base forms: any of them will do. Empty when the name has no word to look for. */
 export function lookFor(name: string): string[][] {
   let own: string[][] = [];
@@ -118,7 +120,7 @@ export function lookFor(name: string): string[][] {
   own = own.filter(([word]) => word.length > 1).map((some) => some.flatMap((word) => (/^[a-z]{3}$/.test(word) ? [word, `${word}s`] : /^[a-z]{3}s$/.test(word) ? [word, word.slice(0, 3)] : [word])));
   // «с гусем» is the goose too: words.ts leaves that ending alone, as it is a verb's as well («едем»)
   own = own.map((some) => [...new Set(some.flatMap((word) => (!/^[а-я]{3,}$/u.test(word) ? [word] : word.endsWith('ем') && word.length > 4 ? [word, word.slice(0, -2)] : [word, `${word}ем`])))]);
-  const itself = own.filter(([word]) => !AROUND.has(word));
+  const itself = own.filter(([word]) => !isAround(word));
   return itself.length ? itself : own;
 }
 
@@ -237,8 +239,10 @@ export function timesOf(story: Story, told: readonly Told[], mine: Mine, today: 
       dark ||= to === days;
       continue; // never put on a page; Ask answers it with help
     }
-    if (had) had.push(one);
-    else to.set(one.day, [one]);
+    const words = coveredTalk(...one.lines.map(({ text }) => text));
+    const shown = { ...one, lines: one.lines.map((line, i) => ({ ...line, text: words[i] })) };
+    if (had) had.push(shown);
+    else to.set(one.day, [shown]);
   }
   // a name we say often isn't a story, and its thousands of lines aren't read again
   const heavy = days.size > TOO_MANY ? 0 : [...days.values()].filter((all) => all.some(({ lines }) => lines.some(({ text }) => hard(text)))).length;
@@ -282,7 +286,7 @@ export function keptWords(files: Pick<FileLife, 'replies' | 'said'>): string {
   });
   if (!ends.length) return '';
   const last = ends.reduce((day, one) => (one.last > day ? one.last : day), '');
-  const cut = [files.replies.length >= REPLIES_KEPT, files.said.length >= SAID_KEPT];
+  const cut = [wasCut(files.replies.length, REPLIES_KEPT), wasCut(files.said.length, SAID_KEPT)];
   const full = ends.filter((_, i) => (files.replies.length ? cut[i] : cut[1]));
   // where both kinds are whole: from the later of the days the cut ones begin
   const from = (full.length ? full : ends).reduce((day, { first }) => (full.length ? (first > day ? first : day) : first < day || !day ? first : day), '');

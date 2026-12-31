@@ -38,7 +38,7 @@ const HURTS_RE = oneOf(HURTS);
 const WISH_RE = oneOf(WISH);
 
 /** Whether a line speaks of something hard. */
-export const hurts = (text: string): boolean => HURTS_RE.test(text.replace(/’/g, "'"));
+export const hurts = (text: string): boolean => HURTS_RE.test(text.replace(/’/g, "'").replace(/\u2002/g, ' ')); // the wide space stands between two messages in a row (ask.ts: NEXT)
 
 /** Whether a line tells of a wish not to live, or of any danger Ask answers with help (danger.ts). It never comes up by
  * itself, not even last. Slow: only for a line that is about to be shown. */

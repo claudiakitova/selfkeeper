@@ -31,7 +31,8 @@ export function Welcome({ onStart }: { onStart: (page: Href) => void }) {
   return <Pager pages={pages} skip start={problem || asked || source === 'sample' ? pages.length - 1 : 0} />;
 }
 
-/** Four ways in, each a row that says what comes of it. Photos are the quickest and stand first, but nobody has to begin with them. */
+/** The ways in, each a row that says what comes of it. Photos are the quickest and stand first, but nobody has to begin with them.
+ * The last one needs nothing of mine: I say whether I expect to move and see how it went for others (move.tsx). */
 function WhereToStart({ onStart }: { onStart: (page: Href) => void }) {
   const { startWithPhotos, startWithDownloads, startWithSample, access, problem, canReadPhotos, canAddFiles, phone } = useLife();
   const c = useColors();
@@ -68,7 +69,8 @@ function WhereToStart({ onStart }: { onStart: (page: Href) => void }) {
             detail="A WhatsApp chat can come in right away. For Google, Instagram or Spotify you ask for a copy first, and some take up to a month."
             onPress={() => begin({ pathname: '/more', params: { first: 'whatsapp' } })}
           />
-          <Row icon="note" tint="note" title="Something you write" detail="Something that happened, today or years ago" onPress={() => begin('/note')} last />
+          <Row icon="note" tint="note" title="Something you write" detail="Something that happened, today or years ago" onPress={() => begin('/note')} />
+          <Row icon="home" tint="place" title="Will I move?" detail="One question and the year you were born. The numbers are for people from 20 to 42." onPress={() => begin('/move')} last />
         </Group>
       ) : (
         <T kind="small" soft>

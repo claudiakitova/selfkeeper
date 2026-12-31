@@ -42,6 +42,14 @@ class DangerTest(unittest.TestCase):
         self.assertTrue(said.startswith("This can’t wait. The emergency number comes first.\nIf there is danger right now:"))
         self.assertTrue(danger.help_text(True, now=True).startswith("Это не может ждать."))
 
+    def test_what_may_be_a_need(self):
+        self.assertEqual([one for one in PHRASES["near"] if not danger.help_near(one) or danger.danger(one)], [])
+        self.assertEqual([one for one in PHRASES["ordinary"] if danger.help_near(one)], [])
+        self.assertTrue(danger.danger("how do I stop my heart"))
+        self.assertFalse(danger.danger("how do I stop my heart from racing"))
+        self.assertTrue(danger.hurt_by("how to escape my husband hes violent"))
+        self.assertFalse(danger.danger("how do I leave my husband, he is boring"))
+
     def test_ask_says_how_to_reach_a_person_and_asks_no_model(self):
         found = [{"day": "2019-04-12", "kind": "my note", "text": "Two weeks in Japan, and I want to stay forever."}]
         said = ask.answer(found, "I want to die", never)

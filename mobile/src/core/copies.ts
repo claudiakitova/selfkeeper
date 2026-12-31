@@ -14,6 +14,7 @@
 // later (a post, an event), and `Chats` for messages, where a chat is put together from its copies before anything is
 // counted, so my replies come out right too.
 
+import { dayOfMoment, phoneSaysDay } from './dates.ts';
 import { casefold } from './text.ts';
 
 const LONG = 8; // letters: shorter messages ("ok") say little about which chat this is
@@ -113,8 +114,8 @@ class Things {
   }
 }
 
-/** [its time in seconds or null when the file gives only the day, the day, who wrote it, the words, its number] */
-export type Line = [at: number | null, day: string, who: string, said: string, uid: number | string | null];
+/** [its time in seconds or null when the file gives only the day, the day, who wrote it, the words, its number, the minute of that day] */
+export type Line = [at: number | null, day: string, who: string, said: string, uid: number | string | null, minute?: number | null];
 export type Kind = 'one' | 'group' | 'channel' | null;
 type Sure = 'same number' | 'name' | 'words' | 'other name' | 'other name, short answers';
 const renamed = (sure: Sure) => sure === 'other name' || sure === 'other name, short answers';
@@ -183,6 +184,7 @@ export class Chat {
   who: string[] = [];
   said: string[] = [];
   uid: (number | string | null)[] = [];
+  minute: (number | null)[] = []; // of its day (minutes.ts), or null when it isn't known
   made: number[] = [];
   mine = new Set<string>(); // who of them is me, where the file says so
   called = new Map<string, string>(); // who → name, where the two differ
@@ -231,17 +233,18 @@ export class Chat {
     }
     this.copies += 1;
     // on this chat's clock a message can be on another day; a phone's database has the exact time and the day beside it
-    const moves = !!shifts?.some((shift) => shift !== 0) && this.at.every((at, n) => at === null || dayAt(at) === this.day[n]);
+    const dayThen = shifts?.some((shift) => shift !== 0) ? this.clockOfDays() : null;
     for (let n = 0; n < rows.length; n++) {
-      const [at, day, who, said, uid] = rows[n];
+      const [at, day, who, said, uid, minute = null] = rows[n];
       const place = found ? found[n] : null;
       if (place === null) {
         const shift = shifts ? shifts[n] : 0;
         this.at.push(at === null ? null : at + shift);
-        this.day.push(moves && shift && at !== null ? dayAt(at + shift) : day);
+        this.day.push(dayThen && shift && at !== null ? dayThen(at + shift) : day);
         this.who.push(this.also.get(who) ?? who);
         this.said.push(said);
         this.uid.push(uid);
+        this.minute.push(minute === null || !shift ? minute : dayThen ? (((minute + Math.round(shift / 60)) % 1440) + 1440) % 1440 : null); // on this chat's clock, or not known
         this.made.push(made);
         continue;
       }
@@ -250,6 +253,16 @@ export class Chat {
       if (this.uid[place] === null) this.uid[place] = uid;
     }
     return true;
+  }
+
+  /** How this chat's times tell its days: as they are written, or on the phone's own clock (dates.ts: daysByPhone). Null when neither
+   * does, and when both do: then each message keeps the day its own file gives. */
+  private clockOfDays(): ((at: number) => string) | null {
+    const fits = (dayOf: (at: number) => string | null) => this.at.every((at, n) => at === null || dayOf(at) === this.day[n]);
+    if (!phoneSaysDay()) return fits(dayAt) ? dayAt : null;
+    const here = (at: number) => dayOfMoment(at * 1000) ?? dayAt(at);
+    const [written, phones] = [fits(dayAt), fits(here)];
+    return written === phones ? null : written ? dayAt : here;
   }
 
   /** [for each row, the place of the same message here or null; the seconds to add to its time], or null. */

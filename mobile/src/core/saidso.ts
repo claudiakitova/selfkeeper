@@ -35,6 +35,9 @@ const THANKED = by(THANKS);
 const SORRY = by({ says: /(?<!\p{L})(?:sorry|прости(?:те)?|извини(?:те)?|сорри)(?!\p{L})/iu, en: 'sorry', ru: 'прости' });
 const PROUD = by({ says: /(?<!\p{L})(?:proud of (?:you|u|ya)(?!\p{L})|горжусь (?:тобой|вами)|тобой горжусь)/iu, en: 'proud of you', ru: 'горжусь тобой' });
 
+/** «В переписке с мамой от меня»; a Cyrillic name that has no cases here stands in brackets. */
+const inOurs = (them: string) => (ru.declines(them) ? `В переписке с ${ru.personRu(them, 2)} от меня` : `В моих сообщениях (${ru.personRu(them)})`);
+
 /** Letters and numbers only, for looking for words in a message. */
 export const bareOf = (text: string) => casefold(text).replace(/ё/gu, 'е').replace(/[’‘`´]/gu, "'").replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 const inText = (text: string, phrase: string) => ` ${bareOf(text)} `.includes(` ${phrase} `);
@@ -174,6 +177,7 @@ function inRussian(q: string, quoted: string | null, whoIs: WhoIs, typed: string
   if (!sorry && !words.some((word) => SAY_RU.test(word))) return null;
   let said: Said | null = sorry ? SORRY : quoted ? saying(quoted) : null;
   let who: 'me' | 'them' | null = words.includes('я') ? 'me' : null;
+  let told = false;
   const left: string[] = [];
   for (const word of words) {
     if (word === '@' || SAY_RU.test(word) || SORRY_RU.test(word) || re(`^(?:${START.slice(1)}|)$`).test(`${word} `)) continue;
@@ -183,6 +187,7 @@ function inRussian(q: string, quoted: string | null, whoIs: WhoIs, typed: string
         const mine = found[0].test(word);
         if ((said && said !== found[2]) || (!mine && found[3] && !found[3].test(q)) || (mine && /(?<!\p{L})меня(?!\p{L})/u.test(q))) return null;
         [said, who] = [found[2], mine ? 'me' : 'them'];
+        told = mine && !words.includes('я') && words.some((one) => one !== word && SAY_RU.test(one)); // «сколько раз дед сказал люблю»
         continue;
       }
     }
@@ -196,6 +201,7 @@ function inRussian(q: string, quoted: string | null, whoIs: WhoIs, typed: string
   if (left.length > 1 && new Set(left.map((word) => whoIs(word) ?? '')).size > 1) return null; // «что люблю кофе»
   if (name && (left.length > 2 || ANYBODY.test(name) || NOBODY.test(name))) return null;
   const end = at ? (/(?<!\p{L})последний(?!\p{L})/u.test(q) ? 'last' : /(?<!\p{L})(?:первый|впервые)(?!\p{L})/u.test(q) ? 'first' : null) : null;
+  if (told && name) who = null;
   if (who === null) {
     if (!name) return null;
     // «говорила маме» is what I said, «говорила мама» what she did
@@ -241,14 +247,14 @@ export function aboutWords(question: string, life: LeadLife, marks: Marks, whoIs
     if (one && !said.words && said !== THANKED) {
       // with none of these words, what is here of the kind, as "Does Mom love me?" tells it
       const near = said === LOVED || said === MISSED ? warm(one, mine, tools) : null;
-      const none = russian ? 'Такими словами здесь этого нет, но сообщения говорят не всё.' : 'Not here in those words, and messages don’t say everything.';
+      const none = russian ? 'Этих слов здесь нет, но сообщения говорят не всё.' : 'Not here in those words, and messages don’t say everything.';
       if (near?.kind === 'answer' && near.from === 'chats') return { ...near, say: `${none} ${near.say}` };
       const { messages } = life.people.find(({ name }) => name === one) as LeadLife['people'][number];
       return answered(russian ? `${none} У нас их ${ru.thousandsRu(messages)} (${them}).` : `${none} ${them} and I wrote ${count(messages, 'message')} to each other.`, 'counted');
     }
     if (!one && !mine && !said.words) {
       const near = closest(tools).map(({ name }) => tools.calls(name));
-      if (near.length) return answered(russian ? `Такими словами здесь этого никто не пишет. Больше всего сообщений: ${ru.inWords(near)}.` : `Nothing here says it in those words. The ${near.length === 1 ? 'one' : 'people'} I write with most ${near.length === 1 ? 'is' : 'are'} ${joined(near)}.`, 'counted');
+      if (near.length) return answered(russian ? `Этих слов здесь никто не пишет. Больше всего сообщений: ${ru.inWords(near)}.` : `Nothing here says it in those words. The ${near.length === 1 ? 'one' : 'people'} I write with most ${near.length === 1 ? 'is' : 'are'} ${joined(near)}.`, 'counted');
     }
     const why = russian
       ? mine ? `Слов ${words} в моих сообщениях${one ? ` (${ru.personRu(them)})` : ''} здесь нет.` : one ? (ru.declines(them) ? `Слов ${words} в сообщениях от ${ru.personRu(them, 1)} здесь нет.` : `Слов ${words} в этих сообщениях (${them}) здесь нет.`) : `Слов ${words} в сообщениях ко мне здесь нет.`
@@ -269,7 +275,7 @@ export function aboutWords(question: string, life: LeadLife, marks: Marks, whoIs
     if (!mine && !who) return null;
     const quote = that ? ` ${russian ? `«${clip(that.said.trim(), 24)}»` : `“${clip(that.said.trim(), 24)}”`}` : '';
     const say = russian
-      ? `${mine ? `В моих сообщениях${one ? ` (${ru.personRu(them)})` : ''}` : `${upper(ru.personRu(who as string))} мне`}: ${words}, ${end === 'last' ? 'последний раз' : 'первый раз здесь'} ${on(day)}.${quote}`
+      ? `${mine ? (one ? inOurs(them) : 'В моих сообщениях') : `${upper(ru.personRu(who as string))} мне`}: ${words}, ${end === 'last' ? 'последний раз' : 'первый раз здесь'} ${on(day)}.${quote}`
       : `${mine ? 'I' : who} ${end} wrote ${mine ? (one ? `${them} ` : '') : 'me '}${words}${end === 'first' ? ' here' : ''} on ${on(day)}${quote ? `:${quote}` : '.'}`;
     return answered(say, 'chats', { apart: undefined, day });
   }
@@ -285,7 +291,7 @@ export function aboutWords(question: string, life: LeadLife, marks: Marks, whoIs
     if (top && top[1] > 1 && top[1] !== second?.[1]) most = russian ? ` Чаще всего: ${tools.calls(top[0])}, ${times(top[1], true)}.` : ` Most often ${mine ? 'to' : 'from'} ${tools.calls(top[0])}, ${times(top[1], false)}.`;
   }
   const say = russian
-    ? `${mine ? `В моих сообщениях${one ? ` (${ru.personRu(them)})` : ''}` : one ? `${upper(ru.personRu(them))} мне` : 'В сообщениях ко мне'}: ${words} ${times(all.length, true)}${only}${span}.${most}`
+    ? `${mine ? (one ? inOurs(them) : 'В моих сообщениях') : one ? `${upper(ru.personRu(them))} мне` : 'В сообщениях ко мне'}: ${words} ${times(all.length, true)}${only}${span}.${most}`
     : mine || one ? `${mine ? 'I' : them} wrote ${mine ? (one ? `${them} ` : '') : 'me '}${words} ${timesOf(all.length, false)} here${only}${span}.${most}`
       : `People wrote me ${words} ${timesOf(all.length, false)} here${span}.${most}`;
   return answered(say, 'chats', { apart: undefined, lines: shown.filter(({ said: text }, i) => shown.findIndex((other) => other.said === text) === i).slice(0, 2).map(entry) });

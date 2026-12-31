@@ -5,6 +5,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import '../data/remind'; // opened at once: on an iPhone it says how a reminder shows while the app is open
 import { KeepReminders } from '../ui/KeepReminders';
 import { LifeProvider } from '../ui/LifeContext';
 import { Lock } from '../ui/Lock';

@@ -15,6 +15,7 @@ import { inCare } from './chapters.ts';
 import { addDays, when } from './dates.ts';
 import { realName } from './copies.ts';
 import { takesBack } from './gentle.ts';
+import { secret } from './secret.ts';
 import { isEx } from './kin.ts';
 import type { Life, Person } from './life.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
@@ -362,9 +363,30 @@ const HEARTS = /[❤♥💕💖💗💓💞💘💝😘🥰😍🤗]/u;
 /** «Люблю кофе», «Скучаю по Берлину»: said of something else, with no "you" in it. */
 const ABOUT_THINGS = /^(?!.*(?<!\p{L})(?:тебя|тебе|тобой|вас|вам|вами|ты)(?!\p{L})).*(?<!\p{L})(?:люблю|скучаю)\s+(?!(?:и|очень|сильно|безумно|ужасно|крепко|уже|всегда|всем|всей|мо(?:ю|я|й|его|их|и)|целую|обнимаю|скучаю|люблю)(?!\p{L}))\p{L}/su;
 
+/** "I am so proud of my laundry pile", «Горжусь горой белья»: proud of something, and not of me. */
+const OF_THEMSELVES = /^(?!.*(?<!\p{L})(?:you|your|yours|u|ur|тебя|тебе|тобой|вас|вами|ты)(?!\p{L})).*(?<!\p{L})(?:so proud of|горжусь (?!(?:и|очень)(?!\p{L}))\p{L})/su;
+
 /** How warm a message is: its warm phrases added up, a heart counted once; none when it takes them back (gentle.ts). A thank-you or a "well done" only add to a
  * message that is warm already ("thank you, my dear"): on their own, or together, they make 0. */
 export function warmth(text: string): number {
+  const known = WARMTHS.get(text);
+  if (known !== undefined) return known;
+  const its = warmthOf(text);
+  if (WARMTHS.size > 50000) WARMTHS.clear();
+  WARMTHS.set(text, its);
+  return its;
+}
+const WARMTHS = new Map<string, number>();
+/** The messages of those I write with most, read ahead of a question with stops (readahead.ts): "what did Mom say" looks for the warmest. */
+export function* readWarmth(found: Pair[], names: string[]): Generator<void, void> {
+  let n = 0;
+  for (const pair of found) {
+    if (!names.includes(pair.person)) continue;
+    warmth(pair.said.trim());
+    if (++n % 50 === 0) yield;
+  }
+}
+function warmthOf(text: string): number {
   const low = text.toLowerCase().replace(/ё/g, 'е');
   let score = HEARTS.test(text) ? 2 : 0;
   let strongest = score;
@@ -373,7 +395,7 @@ export function warmth(text: string): number {
     score += weight;
     if (weight > strongest) strongest = weight;
   }
-  return strongest >= 2 && !takesBack(text) && !ABOUT_THINGS.test(low) ? score : 0;
+  return strongest >= 2 && !takesBack(text) && !ABOUT_THINGS.test(low) && !OF_THEMSELVES.test(low) ? score : 0;
 }
 
 /** One warm thing they wrote me, with the day they wrote it (the newest time, when they wrote it more than once), or the
@@ -401,7 +423,7 @@ export function theirWords(found: Pair[], person: Pick<Person, 'name' | 'group'>
       continue;
     }
     const score = warmth(text);
-    if (score >= least) best.set(key, { ...at, said: text, score });
+    if (score >= least && !secret(text)) best.set(key, { ...at, said: text, score });
   }
   return [...best.values()]
     .sort((a, b) => b.score - a.score || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
@@ -460,7 +482,7 @@ export function howWeMet(life: Pick<Life, 'months'>, person: Named, mine: Mine =
       if (note.removed || inCare(mine, note.date)) continue;
       const text = note.note ? `${note.title}: ${note.note}` : note.title;
       if (found && note.date >= found.day) continue;
-      if (saysMet(text, words)) found = { day: note.date, words: text };
+      if (saysMet(text, words) && !secret(text)) found = { day: note.date, words: text };
     }
   }
   return found;

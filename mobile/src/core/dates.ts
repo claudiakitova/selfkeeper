@@ -24,6 +24,32 @@ export function addDays(day: string, n: number): string {
 }
 
 /** The day a moment fell on, by this phone's clock. */
+let byPhone = false;
+/** From now on a time that names no zone of mine ("Z", or a number of seconds) is on the day this phone's clock had then: what I
+ * wrote at nine in the evening in New York is not tomorrow's. Until then, and in the made-up life, it is London's day. */
+export function daysByPhone(on = true): void {
+  byPhone = on;
+}
+export const phoneSaysDay = (): boolean => byPhone;
+/** The day of a moment, on that clock; null for none that a calendar has. */
+export function dayOfMoment(ms: number): string | null {
+  const at = new Date(ms);
+  const year = byPhone ? at.getFullYear() : at.getUTCFullYear();
+  if (!(year >= 1 && year <= 9999)) return null; // no moment at all, too
+  const [month, day] = byPhone ? [at.getMonth(), at.getDate()] : [at.getUTCMonth(), at.getUTCDate()];
+  return `${String(year).padStart(4, '0')}-${pad(month + 1)}-${pad(day)}`;
+}
+
+/** The day of a moment at a place by its longitude: the phone's own, unless the sun there is hours away from its clock. A morning in
+ * Tokyo is not the evening before, though the phone lives in New York. */
+export function dayOfMomentAt(ms: number, lon: number | null): string | null {
+  const here = -new Date(ms).getTimezoneOffset() / 60;
+  const there = Math.round((lon ?? 0) / 15);
+  if (!byPhone || lon === null || Number.isNaN(here) || Math.abs(here - there) <= 3) return dayOfMoment(ms);
+  const at = new Date(ms + there * 3600000);
+  return `${String(at.getUTCFullYear()).padStart(4, '0')}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
+}
+
 export function localDay(ms: number): string {
   const t = new Date(ms);
   return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;

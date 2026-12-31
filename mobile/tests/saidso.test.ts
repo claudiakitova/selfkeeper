@@ -36,7 +36,7 @@ test('someone who has died, a thing, a place and nobody at all are not told abou
   await none(irene(), ['Does the cat love me?', 'does God love me?', 'Does she love me?', 'does work love me', 'Does Berlin love me?', 'Do I love coffee?', 'do i miss berlin', 'Does Dad love fishing?', 'Did Mom love Dad?', 'Did I say I love pizza?', 'Я люблю кофе?', 'папа любит рыбалку', 'Я говорила, что люблю кофе?', 'Does anyone love me?', 'Do people love me?', 'Скучаю ли я по морю?', 'Does Dad hate me?', 'Will Dad love me?'], /messages aren’t here|Сообщений/u);
   // Grandma has died, and nothing of hers is here: as before
   await none(irene({ 'person:Grandma:gone': 'yes' }), ['Did Grandma love me?', 'Бабушка меня любила?'], /aren’t here yet|пока нет/u);
-  await none(small({ notes: [['2019-02-03', 'Dad died'], ['2024-05-01', 'Bought a bike']], replies: [['2024-05-02', 'Leo', 'hi', 'hello']] }), ['Did Dad love me?', 'Does Dad love me?'], /aren’t here yet/u);
+  await none(small({ notes: [['2019-01-26', 'Dad died'], ['2024-05-01', 'Bought a bike']], replies: [['2024-05-02', 'Leo', 'hi', 'hello']] }), ['Did Dad love me?', 'Does Dad love me?'], /aren’t here yet/u);
   // a line that only has the word "love" in it is no answer
   await each(small({ notes: [['2024-05-01', 'Dad would love this bike']], people: ['Leo'] }), [['Does Dad love me?', AWAY]]);
 });
@@ -49,8 +49,8 @@ test('"she" is the one the question names, and the words are counted with the fi
     ['How often did Leo say he loves me?', 'Leo wrote me “love you” 16 times here, first on Apr 4, 2021 and last on May 12, 2026.'], ['Did Leo ever tell me he loves me?', /^Leo wrote me “love you” 16 times/], ['Did I ever tell Leo I love him?', /^I wrote Leo “love you” 16 times/],
     ['When did Leo last say I love you?', 'Leo last wrote me “love you” on May 12, 2026: “Love you”'], ['when was the last time i told grandpa i love him', 'I last wrote Grandpa “love you” on Nov 23, 2026: “Love you too, Grandpa”'],
     ['When did Grandpa first say he loves me?', 'Grandpa first wrote me “love you” here on Mar 18, 2020: “Love you too, sweetheart”'], ['Did Leo ever apologize?', /^Leo wrote me “sorry” 21 times here/],
-    ['Мама говорила, что любит меня?', 'Такими словами здесь этого нет, но сообщения говорят не всё. Мама мне: «скучаю» 30 раз.'], ['Когда я последний раз говорила маме, что люблю её?', /^Такими словами здесь этого нет/],
-    ['Как часто дедушка говорил, что любит меня?', 'Дедушка мне: «люблю» 83 раза, первый раз 18 марта 2020, последний 23 ноября 2026.'], ['Когда я последний раз писала Лео, что скучаю?', /^В моих сообщениях \(Leo\): «скучаю», последний раз 1 февраля 2025\./],
+    ['Мама говорила, что любит меня?', 'Этих слов здесь нет, но сообщения говорят не всё. Мама мне: «скучаю» 30 раз.'], ['Когда я последний раз говорила маме, что люблю её?', /^Этих слов здесь нет/],
+    ['Как часто дедушка говорил, что любит меня?', 'Дедушка мне: «люблю» 83 раза, первый раз 18 марта 2020, последний 23 ноября 2026.'], ['Когда я последний раз писала Лео, что скучаю?', /^В переписке с Leo от меня: «скучаю», последний раз 1 февраля 2025\./],
   ]);
   // "Does Leo love me?" and "How often did Leo say he loves me?" are one number
   await each(irene(), [['Does Leo love me?', /^Leo wrote me “love you” 16 times/], ['Does Grandpa love me?', 'Grandpa wrote me “love you” 83 times.'], ['How often did Grandpa write “love you”?', /^Grandpa wrote me “love you” 83 times here/]]);

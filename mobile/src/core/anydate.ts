@@ -5,6 +5,8 @@
 //
 // Phone-only.
 
+import { dayOfMoment } from './dates.ts';
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** The months in the languages services write in most: English, German, French, Spanish, Italian, Portuguese, Dutch, Russian. */
@@ -82,8 +84,8 @@ export function dayOfClock(value: string, last: number): string | null {
   const n = Number(wrapped);
   const seconds = n > 1e14 ? n / 1e6 : n > 1e11 ? n / 1000 : n;
   if (seconds < EARLY || seconds > LATE) return null;
-  const at = new Date(seconds * 1000);
-  return real(at.getUTCFullYear(), at.getUTCMonth() + 1, at.getUTCDate(), last);
+  const [year, month, day] = (dayOfMoment(seconds * 1000) ?? '0-0-0').split('-').map(Number);
+  return real(year, month, day, last);
 }
 
 /** How a whole column or page reads its numbers: the ones only one way can explain decide. Null when nothing does. */

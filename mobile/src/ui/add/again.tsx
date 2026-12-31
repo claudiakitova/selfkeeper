@@ -18,7 +18,7 @@ import { useLife } from '../LifeContext';
 import { Bar, useLargeText } from '../me/parts';
 import { hue, useColors, type Hue } from '../theme';
 import { Link, Memory } from '../today/Memory';
-import { Asking, DidIAsk, Help, LOOK, Notes, openerOf, Steps, Straight, useOpenSource } from './service';
+import { ByItself, Asking, DidIAsk, Help, LOOK, Notes, openerOf, Steps, Straight, useOpenSource } from './service';
 
 const look = (id: string): [IconName, Hue] => LOOK[id] ?? ['download', 'plain'];
 
@@ -178,6 +178,7 @@ function AgainSteps({ service, plain, add, last, onSkip, onStop }: { service: Se
       )}
       <Notes notes={source.notes?.slice(0, 1)} />
       <Help help={source.help} />
+      <ByItself source={source} />
       <View style={styles.links}>
         <Link title="Show every step" onPress={() => setEvery(true)} />
         {skip}

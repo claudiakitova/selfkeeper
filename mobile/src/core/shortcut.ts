@@ -9,6 +9,7 @@
 // No React Native here, so tests run it.
 
 import { localDay } from './dates.ts';
+import { minuteOfMoment } from './minutes.ts';
 import { handleKey, type FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 
@@ -302,8 +303,8 @@ export function withShortcuts(files: FileLife, { messages, notes }: FromShortcut
       out.hold(TEXTS, day, [person]);
       out.read.set(TEXTS, (out.read.get(TEXTS) ?? 0) + 1);
     }
-    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : isName(by) ? by : 'Someone', text, at / 1000]));
-    else out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000]));
+    if (chat.group) out.inGroup(person, rows.map(({ at, mine: my, text, by }) => [localDay(at), my ? '' : isName(by) ? by : 'Someone', text, at / 1000, minuteOfMoment(at)]));
+    else out.conversation(person, rows.map(({ at, mine: my, text }) => [localDay(at), my, text, at / 1000, minuteOfMoment(at)]));
   }
   for (const [day, title, note] of mine) {
     const month = day.slice(0, 7);

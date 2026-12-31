@@ -37,11 +37,11 @@ export const listChanged = (mine: Mine): boolean => saidUnder(mine, 'town:').len
 const tidy = (words: string) => words.replace(/\s+/gu, ' ').trim();
 /** Names are compared without case, accents and "the": "krakow" is Kraków, "Netherlands" is The Netherlands. */
 const fold = (words: string) => tidy(words).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/^the /u, '').replace(/[.’']/gu, '');
-const ALSO: Record<string, string> = {
+const ALSO = new Map<string, string>(Object.entries({
   usa: 'United States', us: 'United States', america: 'United States', 'united states of america': 'United States', uk: 'United Kingdom', 'great britain': 'United Kingdom', britain: 'United Kingdom', holland: 'The Netherlands',
   'czech republic': 'Czechia', turkiye: 'Turkey', uae: 'United Arab Emirates', burma: 'Myanmar', 'cape verde': 'Cabo Verde', swaziland: 'Eswatini', macedonia: 'North Macedonia', 'vatican city': 'Vatican', 'east timor': 'Timor Leste',
   'cote divoire': 'Ivory Coast', korea: 'South Korea', palestine: 'Palestinian Territory', великобритания: 'United Kingdom', америка: 'United States', голландия: 'The Netherlands', оаэ: 'United Arab Emirates', корея: 'South Korea',
-};
+}));
 /** The one of `known` I mean, in English or in Russian. */
 function among(typed: string, known: Iterable<string>): string | undefined {
   const words = fold(typed);
@@ -57,7 +57,7 @@ const landOfTown = (typed: string, places: Places): string => [capital(typed), .
 const capital = (words: string) => tidy(words).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 /** A country as I typed it: the one on my list, else as the town list has it, else my words. */
 const landNamed = (typed: string, mine: readonly string[], all: readonly string[]): string =>
-  among(typed, mine) ?? (ALSO[fold(typed)] ? among(ALSO[fold(typed)], [...mine, ...all]) ?? ALSO[fold(typed)] : among(typed, all)) ?? oneName(capital(typed));
+  among(typed, mine) ?? (ALSO.has(fold(typed)) ? among(ALSO.get(fold(typed)) as string, [...mine, ...all]) ?? ALSO.get(fold(typed)) : among(typed, all)) ?? oneName(capital(typed));
 
 // ---------- reading ----------
 
@@ -205,7 +205,7 @@ export function addBeen(given: BeenForm, places: Places, mine: Mine, today: stri
     form = { ...form, country: land };
   }
   const words = fold(form.country);
-  if (!sure && places.lands.length && !among(form.country, [...lands, ...places.lands]) && !ALSO[words] && !COUNTED.has(words)) {
+  if (!sure && places.lands.length && !among(form.country, [...lands, ...places.lands]) && !ALSO.has(words) && !COUNTED.has(words)) {
     const land = landOfTown(form.country, places);
     if (land && !tidy(form.town)) form = { ...form, country: land, town: form.country };
     else if (land) return { at: 'country', problem: `${capital(form.country)} is a town in ${land}. Write the country here.` };
@@ -333,7 +333,7 @@ export function saidBeen(question: string, life: BeenLife, mine: Mine): string |
   if (!asked) return null;
   const words = fold(russian ? asked[4] : asked[3]);
   const [when, first] = russian ? [asked[1], asked[2] ?? (/^(?:впервые|в первый раз)$/iu.test(asked[3] ?? '') ? asked[3] : '')] : [asked[1], asked[2] ?? asked[4]];
-  const is = (name: string) => fold(name) === words || fold(ALSO[words] ?? '') === fold(name) || (russian && cases(name).includes(words));
+  const is = (name: string) => fold(name) === words || fold(ALSO.get(words) ?? '') === fold(name) || (russian && cases(name).includes(words));
   const places = placesOf(life, mine);
   const list = myCountries(places, mine);
   const all = townsIn(places, mine).filter(({ off }) => !off);

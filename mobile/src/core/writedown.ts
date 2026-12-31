@@ -9,6 +9,7 @@ import { when } from './dates.ts';
 import { pastOf } from './direct.ts';
 import { FUTURE } from './future.ts';
 import { whoIsMeant } from './kin.ts';
+import { itAsks } from './itasks.ts';
 import type { Reply } from './lead.ts';
 import type { Person } from './life.ts';
 import type { Mine } from './mine.ts';
@@ -48,7 +49,7 @@ function happenedSo(title: string): string | null {
 export function noteFor(question: string, reply: Reply): string | null {
   if (reply.kind !== 'unknown' || reply.plan || reply.begin || reply.noteOn || reply.more || reply.birthdayOf) return null;
   const said = question.toLowerCase().replace(/[’‘]/g, "'");
-  if (danger(question) || tells(question) || [FUTURE, TO_COME, DEATH, NO_FACT].some((one) => one.test(said)) || NOT_MISSING.test(reply.why)) return null;
+  if (danger(question) || (tells(question) && !itAsks(question)) || [FUTURE, TO_COME, DEATH, NO_FACT].some((one) => one.test(said)) || NOT_MISSING.test(reply.why)) return null;
   const title = question.trim().replace(/[\s?!.…]+$/u, '');
   const so = asksWhen(question) ? happenedSo(title) : null;
   if (so) return so;
@@ -59,7 +60,7 @@ export function noteFor(question: string, reply: Reply): string | null {
  * (writtenDown). Without a name when the question is no thing to keep. */
 export function noteInstead(question: string): { title: string; asked: '1'; when?: '1' } | null {
   const title = question.trim().replace(/[\s?!.…]+$/u, '');
-  if (danger(question) || tells(question) || plain(title).split(' ').length < 3) return null;
+  if (danger(question) || (tells(question) && !itAsks(question)) || plain(title).split(' ').length < 3) return null;
   return { title: title.charAt(0).toUpperCase() + title.slice(1), asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) };
 }
 
@@ -71,16 +72,35 @@ export const asksWhen = (question: string): boolean => /^\s*(?:(?:and|so|but)\s+
 const plain = (text: string) =>
   text.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/\b(what|when|where|who|how)'s\b/gu, '$1 is').replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
 
+/** My notes by the first letters of their titles, worked out once: this is asked before every other rule. */
+const BEGINS = new WeakMap<Entry[], Map<string, Entry[]>>();
+function notesFrom(found: Entry[], begin: string): Entry[] {
+  let by = BEGINS.get(found);
+  if (!by) {
+    by = new Map();
+    for (const entry of found) {
+      if (entry.kind !== 'my note') continue;
+      const first = plain(entry.text.slice(0, 60)).slice(0, 5);
+      const same = by.get(first);
+      if (same) same.push(entry); else by.set(first, [entry]);
+    }
+    BEGINS.set(found, by);
+  }
+  return by.get(begin) ?? [];
+}
+
 /** What I wrote down under this very question, the newest: "A positive.", or for "When did I learn to swim?" its date,
  * "In 1994.", never my own question said back to me. */
 export function writtenDown(question: string, found: Entry[], marks: Marks, today: string): Reply | null {
   const asked = plain(question);
   if (asked.split(' ').length < 3) return null;
+  const notes = notesFrom(found, asked.slice(0, 5));
+  if (!notes.length) return null;
   const hide = careHidden(marks, question, today) as ((entry: Entry) => boolean) | null;
   let note: Entry | null = null;
   let words = '';
-  for (const entry of found) {
-    if (entry.kind !== 'my note' || hide?.(entry)) continue;
+  for (const entry of notes) {
+    if (hide?.(entry)) continue;
     const ends = [...entry.text.matchAll(/: |$/gu)].map(({ index }) => index).find((at) => plain(entry.text.slice(0, at)) === asked);
     if (ends === undefined) continue;
     note = entry;

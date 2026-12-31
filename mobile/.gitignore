@@ -36,6 +36,12 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# the small model and its engine, brought in when the native projects are made (plugins/small-model/files.js)
+/modules/small-model/ios/small-check.onnx
+/modules/small-model/ios/onnxruntime.xcframework/
+/modules/small-model/ios/ort/
+/modules/small-model/android/src/main/assets/
+
 # generated native folders
 /ios
 /android

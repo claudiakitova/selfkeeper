@@ -70,8 +70,10 @@ const PRIVATE_RE = new RegExp(`(?<!\\p{L})(?:${[...words, ...TOGETHER.map(ending
 /** An address, a phone number, a login: nothing with a link, an @ or a long number. */
 const EXACT = /@|https?:|www\.|\d{3,}(?<!(?:19|20)\d\d)|\d(?:[ -]?\d){6,}/u;
 
+/** Whether a text is of the body, money, love, the law or beliefs. */
+export const ofPrivate = (text: string): boolean => PRIVATE_RE.test(text.toLowerCase());
 /** Whether a line speaks of something I'd rather not have on a screen someone else can see. */
-export const isPrivate = (text: string): boolean => EXACT.test(text) || PRIVATE_RE.test(text.toLowerCase());
+export const isPrivate = (text: string): boolean => EXACT.test(text) || ofPrivate(text);
 
 /** Whether one of my lines may be shown on a page I didn't ask it from. */
 export const forAnyone = (mine: Mine, text: string): boolean => !!text.trim() && !isPrivate(text) && fine(mine, text) && !isDark(text);

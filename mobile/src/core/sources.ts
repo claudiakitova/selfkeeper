@@ -47,6 +47,8 @@ export type Source = {
   help?: Opener;
   /** the same for someone who has done it before (core/renew.ts) */
   again: Again;
+  /** how to have a new copy come by itself, where the service offers it: `line` says how often and where to, `also` what else to know */
+  itself?: { line: string; steps: string[]; also?: string };
   /** where the steps start */
   open?: Opener;
   /** the same on an Android phone, where it differs */
@@ -106,6 +108,18 @@ export const SOURCES: Source[] = [
         'Press "Next step", then "Create export".',
       ],
     },
+    // Google's help page (accounts/answer/3024190, read Dec 26, 2026): every 2 months for one year, the first one at once; not with
+    // Advanced Protection; what lies in Drive counts toward its storage
+    itself: {
+      line: 'Every 2 months for a year, into my Google Drive',
+      steps: [
+        'The same steps as above, up to "Next step".',
+        'For where it goes, choose "Add to Drive" instead of a link by email.',
+        'For how often, choose every 2 months for one year instead of "Export once". Then "Create export".',
+        'Google makes the first copy right away and writes to me each time a new one is there. After a year I set it up again.',
+      ],
+      also: 'It isn\'t there for accounts with Google\'s Advanced Protection.',
+    },
   },
   {
     id: 'instagram',
@@ -130,6 +144,18 @@ export const SOURCES: Source[] = [
         'My picture at the bottom right, then ☰ at the top, "Accounts Center" (or "Meta Account"), "Your information and permissions", "Export your information".',
         'Press "Create export", choose my profile, then "Export to device". Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
         'Under format choose JSON, then "Start export".',
+      ],
+    },
+    // Facebook's help page (help/212802592074644, read Dec 26, 2026) has these buttons in this order; Instagram uses the same pages.
+    // How often it can be differs by who tells it, so no list of it stands here
+    itself: {
+      line: 'Again and again, into my Google Drive',
+      steps: [
+        'The same steps as above, up to choosing my profile.',
+        'Then "Export to external service" instead of "Export to device", and Google Drive.',
+        'Choose how often. Once a month is plenty.',
+        'Press "Connect" and sign in to Google, if it asks. Instagram may ask for its own password too.',
+        'Choose all my information and JSON as the format, then "Start export".',
       ],
     },
   },
@@ -159,6 +185,16 @@ export const SOURCES: Source[] = [
         'The menu, then "Settings & privacy" and "Settings", "Accounts Center" (or "Meta Account"), "Your information and permissions", "Export your information".',
         'Press "Create export", choose my profile, then "Export to device". Under date range choose Custom, from {from} to today. That is a few days before my last copy ends.',
         'Under format choose JSON, then "Start export".',
+      ],
+    },
+    itself: {
+      line: 'Again and again, into my Google Drive',
+      steps: [
+        'The same steps as above, up to choosing my profile.',
+        'Then "Export to external service" instead of "Export to device", and Google Drive.',
+        'Choose how often. Once a month is plenty.',
+        'Press "Connect" and sign in to Google, if it asks. Facebook may ask for its own password too.',
+        'Choose all my information and JSON as the format, then "Start export".',
       ],
     },
   },

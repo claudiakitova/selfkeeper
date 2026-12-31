@@ -83,6 +83,8 @@ function onMyPages(mine: Mine, today: string): Entry[] {
   for (const { parts } of thingsOf(mine, 'chore')) {
     if (!parts.text || parts.gone || parts.apart || parts.from === 'reminders') continue;
     if (parts.done) put(`Done from my list: ${parts.text}`, parts.done);
+    // quiet until its day: it is written down for that day ("Do I have anything on December 31?")
+    else if (parts.back && TIME.test(parts.back) && parts.back > today) out.push({ day: parts.back, kind: OWN_KINDS.who, text: `On my list: ${parts.text}`, plan: true });
     else put(`On my list: ${parts.text}`);
   }
   for (const { parts } of thingsOf(mine, 'dread')) {

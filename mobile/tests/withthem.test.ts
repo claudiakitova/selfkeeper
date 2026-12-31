@@ -33,7 +33,7 @@ test('how long until something: from what I wrote down for later, the calendar, 
   await each(later(), [
     ['How long until I move?', '27 days until Monday, February 1, 2027: “Moving to the new flat”.'], ['how many days until my trip', '74 days until Saturday, March 20, 2027: “Trip to Rome”.'], ['how long till the dentist', '15 days until Wednesday, January 20, 2027: “Dentist”.'],
     ['When am I moving?', 'On Monday, February 1, 2027, in 27 days: “Moving to the new flat”.'], ['When is my trip?', 'On Saturday, March 20, 2027, in 74 days: “Trip to Rome”.'],
-    ['how long until summer', '147 days until Tuesday, June 1, 2027.'], ['How many days until 2028?', '361 days until Saturday, January 1, 2028.'], ['How long until the weekend?', '4 days until Saturday, January 9, 2027.'], ['Сколько дней до лета?', /^Осталось: 147 дней, до 1 июня 2027 года/],
+    ['how long until summer', '147 days until Tuesday, June 1, 2027.'], ['How many days until 2028?', '361 days until Saturday, January 1, 2028.'], ['How long until the weekend?', '4 days until Saturday, January 9, 2027.'], ['Сколько дней до лета?', /^До 1 июня 2027 года осталось 147 дней/],
   ]);
   await each(irene(), [
     ['how long until I move', NO_DATE], ['How many days until my trip?', NO_DATE], ['Сколько до переезда?', '? Впереди такой даты здесь нет.'], ['when am I moving?', /^I have no date ahead for it here\. On Apr 1, 2022/], ['Когда я переезжаю?', /^Впереди такой даты здесь нет\./],

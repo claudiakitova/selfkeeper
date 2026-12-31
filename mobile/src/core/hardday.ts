@@ -92,10 +92,10 @@ function namedElsewhere(note: string, people: Pick<Person, 'name' | 'group'>[], 
  * of Today unless my own note names them. First comes the person my note names, else one I chose, else the closest; of
  * two alike, the one whose number I typed, then the one whose number is in my contacts (`phones`). Someone who has died is
  * never the one to call: they are in `remembered`. Whoever a line of mine says hurts me isn't here at all, not even when I chose them or my
- * note names them. The note at the top is the newest one that names someone I can still
+ * note names them, and neither is a child of mine who goes to school (`young`), unless my note names them. The note at the top is the newest one that names someone I can still
  * call, else the newest; the rest wait below.
  */
-export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, drafts: Drafts, phones?: Phones): HardDay {
+export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine, today: string, drafts: Drafts, phones?: Phones, young?: (name: string) => boolean): HardDay {
   const everyone = myPeopleList(life, mine, today);
   const all = everyone.filter((person) => !hurtsMe(mine, person.name));
   const hurt = everyone.filter((person) => hurtsMe(mine, person.name));
@@ -123,7 +123,7 @@ export function hardDay(life: Pick<Life, 'months' | 'people'> | null, mine: Mine
   const typed = (person: HardDayPerson) => person.phone !== null && person.phone === phoneOf(mine, person.name);
   const rank = (person: HardDayPerson) => (person.name === named ? 0 : 6) + (person.chosen ? 0 : 3) + (typed(person) ? 0 : person.phone ? 1 : 2);
   const people = living
-    .filter((person) => person.name === named || !isQuiet(mine, person.name))
+    .filter((person) => person.name === named || (!isQuiet(mine, person.name) && !young?.(person.name)))
     .map((person): HardDayPerson => ({ ...person, phone: numberFor(mine, person.name, phones) }))
     .sort((a, b) => rank(a) - rank(b));
   const [first = null, ...others] = people;

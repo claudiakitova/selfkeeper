@@ -4,11 +4,13 @@
 // with no counts (the order says who was most); past five, "Show 3 more" opens the rest in place. A note, a diary line
 // or a post with its day opens that day.
 
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
 import { count, when, whole } from '../../core/dates.ts';
+import { eventsIn } from '../../core/events.ts';
 import { sleepLine, stepsLine, type MonthView } from '../../core/life.ts';
+import { covered, noSearch } from '../../core/secret.ts';
 import { moodSaid } from '../../core/story.ts';
 import { goTo } from '../go';
 import { useLife } from '../LifeContext';
@@ -16,11 +18,14 @@ import { Avatar, Icon, T } from '../kit';
 import { useColors } from '../theme';
 import { DayFolded, NoteOfMonth } from '../day/parts';
 import { Fact, Folded } from '../parts';
+import { dayClock } from '../usePhone';
 import { More } from './more';
 import { OwnRow } from './own';
 import { Section, TripRows } from './rows';
 
-const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
+const short = (text: string, length: number) => (text.length > length ? `${text.slice(0, length)}…` : text);
+/** Words of mine in a list, or a glimpse of them. */
+const cut = (text: string, length: number) => short(covered(text), length);
 
 /** My notes, my lines about its days and my diary: the words I wrote myself, at the top, with the add button where a note goes. Nothing at all
  * when the month has none of them: the screen shows a small link to add one instead. */
@@ -88,7 +93,7 @@ function Talked({ talk }: { talk: [string, number][] }) {
 
 /** `opened`: the time I handle with care that this month's page asked me about before it showed, if it did. */
 export function MonthParts({ month, opened }: { month: MonthView; opened?: string }) {
-  const { files } = useLife();
+  const { files, life } = useLife();
   const time = month.hours.filter(([, h]) => h >= 0.5).slice(0, 4);
   const captions = month.stories.filter(([, caption]) => caption);
   const where = month.places.length || month.visited.length;
@@ -100,7 +105,9 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
   const calls = month.did.filter(([, kind]) => kind === 'call');
   const ticked = month.did.filter(([, kind]) => kind === 'reminder');
   const others = [...new Set((month.other ?? []).map(([, from]) => from))]; // services no reader knows, each a list of its own
-  const lookedUp = month.calendar.length || month.searches.length || month.asked.length;
+  const events = life ? eventsIn(life.months, month.month) : [];
+  const searches = useMemo(() => month.searches.filter(([query]) => !noSearch(query)), [month]); // a key or a number I pasted is no search
+  const lookedUp = events.length || searches.length || month.asked.length;
   return (
     <>
       <TripRows trips={month.trips} label={month.trips.length === 1 ? 'Trip' : 'Trips'} opened={opened} />
@@ -281,7 +288,7 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               icon="heart"
               tint="people"
               noun={['workout', 'workouts']}
-              glimpse={cut(workouts[0][2], 70)}
+              glimpse={short(workouts[0][2], 70)}
               items={workouts.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text }))}
             />
           ) : null}
@@ -290,7 +297,7 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               icon="phone"
               tint="time"
               noun={['call', 'calls']}
-              glimpse={cut(calls[0][2], 70)}
+              glimpse={short(calls[0][2], 70)}
               items={calls.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text }))}
             />
           ) : null}
@@ -299,8 +306,8 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               icon="check"
               tint="book"
               noun={['reminder ticked off', 'reminders ticked off']}
-              glimpse={cut(ticked[0][2], 70)}
-              items={ticked.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text: cut(text, 200) }))}
+              glimpse={short(ticked[0][2], 70)}
+              items={ticked.map(([day, , text], i) => ({ key: `${day}${i}`, day, when: when(day), text: short(text, 200) }))}
             />
           ) : null}
         </Section>
@@ -308,22 +315,22 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
 
       {lookedUp ? (
         <Section label="My calendar and searches">
-          {month.calendar.length ? (
+          {events.length ? (
             <Folded
               icon="calendar"
               tint="calendar"
               noun={['event', 'events']}
-              glimpse={cut(month.calendar[0][1], 70)}
-              items={month.calendar.map(([day, text], i) => ({ key: `${day}${i}`, when: when(day), text: cut(text, 200) }))}
+              glimpse={short(events[0].text, 70)}
+              items={events.map(({ day, days, time, text }, i) => ({ key: `${day}${i}`, when: `${when(day)}${time ? ` · ${dayClock(time)}` : ''}${days > 1 ? ` · ${days} days this month` : ''}`, text: short(text, 200) }))}
             />
           ) : null}
-          {month.searches.length ? (
+          {searches.length ? (
             <Folded
               icon="search"
               tint="search"
               noun={['search', 'searches']}
-              glimpse={cut(month.searches[0][0], 70)}
-              items={month.searches.slice(0, 40).map(([query, n]) => ({ key: query, text: n > 1 ? `${query} (${n})` : query }))}
+              glimpse={short(searches[0][0], 70)}
+              items={searches.slice(0, 40).map(([query, n]) => ({ key: query, text: n > 1 ? `${query} (${n})` : query }))}
             />
           ) : null}
           {month.asked.length ? (
@@ -331,7 +338,7 @@ export function MonthParts({ month, opened }: { month: MonthView; opened?: strin
               icon="ai"
               tint="time"
               noun={['AI chat', 'AI chats']}
-              glimpse={cut(month.asked[0][1], 70)}
+              glimpse={short(month.asked[0][1], 70)}
               items={month.asked.map(([day, title], i) => ({ key: `${day}${i}`, when: when(day), text: title }))}
             />
           ) : null}

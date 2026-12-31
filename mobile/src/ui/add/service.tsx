@@ -124,6 +124,41 @@ export function Help({ help }: { help?: Opener }) {
   return help ? <Button title={help.title} kind="quiet" onPress={() => void openIt(help)} /> : null;
 }
 
+/** Folded: how to have new copies come by themselves, for a service that offers it. The file is picked from Google Drive then. */
+export function ByItself({ source }: { source: Source }) {
+  const [open, setOpen] = useState(false);
+  const { itself, name } = source;
+  if (!itself) return null;
+  return (
+    <>
+      <Button title={open ? 'Hide this' : 'Let new copies come by themselves'} label={open ? 'Hide how new copies come by themselves' : undefined} kind="quiet" onPress={() => setOpen(!open)} />
+      {open ? (
+        <View style={{ gap: 10 }}>
+          <T kind="subheading">{itself.line}</T>
+          {[...itself.steps, `When a new one is there, I tap "Add the file" and pick it from Google Drive${android ? '' : '. For that the Google Drive app has to be on this phone'}.`].map((step, i) => (
+            <Numbered key={step} n={i + 1} step={step} />
+          ))}
+          <Notes notes={[`What ${name} has about me is then in my Google Drive too, and takes up room there. Selfkeeper itself sends nothing there.${itself.also ? ` ${itself.also}` : ''}`]} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** One step with its number. */
+function Numbered({ n, step }: { n: number; step: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <T kind="small" soft style={{ minWidth: 18 }}>
+        {n}.
+      </T>
+      <T kind="small" style={{ flex: 1 }}>
+        {step}
+      </T>
+    </View>
+  );
+}
+
 /** What is being read, in place of the button that adds files. */
 export function ReadingNow() {
   const { importing } = useLife();
@@ -317,6 +352,7 @@ export function Steps({ source, read, add, last, noted }: { source: Source; read
       ))}
       {short || noted ? null : <Notes notes={source.notes} />}
       {short || noted ? null : <Help help={source.help} />}
+      {short ? null : <ByItself source={source} />}
       {short ? <Button title="How to ask again" kind="quiet" onPress={() => setAll(true)} /> : null}
       {importing && add ? <ReadingNow /> : <Button title="Add the file" onPress={add ?? (() => undefined)} disabled={!add} />}
       {state?.out ? <Button title="Bring it back" kind="plain" onPress={() => goTo('/out')} /> : null}

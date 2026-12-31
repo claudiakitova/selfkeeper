@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CANT_ANSWER } from '../src/core/noanswer.ts';
+import { CANT_ANSWER, TOLD_ME } from '../src/core/noanswer.ts';
 import { each, irene, none, say, small } from './small.ts';
 
 test('New Year is January 1, and its eve is December 31', async () => {
@@ -113,7 +113,7 @@ test('a gift is told by a line about a gift, and never by a message with the wor
     ['What did Leo give me for Christmas?', '? Nothing here says what Leo gave me for Christmas.'],
     ['What did I get for xmas?', '? Nothing here says what I got for Christmas.'],
     ['What presents did I get last year?', '? Nothing here says what gifts I got in 2026.'],
-    ['Что я подарила маме на Новый год?', '? О подарке на Новый год (мама) здесь ничего не написано.'],
+    ['Что я подарила маме на Новый год?', '? О таком подарке на Новый год здесь ничего нет.'],
     ['что мне мама подарила на новый год', '? О подарке на Новый год от мамы здесь ничего не написано.'],
     ['Что мне дарили на Новый год?', '? О подарках мне на Новый год здесь ничего не написано.'],
   ]);
@@ -145,7 +145,7 @@ test('"I\'m moving on" is held, and never answered with the day we moved in', as
   for (const question of ["I'm moving to Leipzig", "I'm moving on Friday", "I'm moving on March 3", 'When did I move?', 'When did Leo move in?', 'I got over the flu', "I can't get over Leo's joke", "Did I forget Mom's birthday?", 'Did I forget Mom?', 'I can’t forget Lisbon', 'We moved on from Berlin', 'Что было дальше?', 'Куда идти дальше?', 'let go']) {
     const reply = await ask(question);
     // told and not asked, it may get that my data can't answer it (noanswer.test.ts)
-    assert.ok((reply.kind !== 'held' || reply.say === CANT_ANSWER.en) && !/I can tick/.test(say(reply)), question);
+    assert.ok((reply.kind !== 'held' || reply.say === CANT_ANSWER.en || reply.say === TOLD_ME.en) && !/I can tick/.test(say(reply)), question);
   }
 });
 

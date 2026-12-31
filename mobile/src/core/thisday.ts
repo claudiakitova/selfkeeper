@@ -9,6 +9,7 @@
 //
 // Phone-only: it reads what I typed on the phone (core/mine.ts), so the toolkit has no twin of it.
 
+import { formsOf, joinForms, lastIsTheirs, wordIs, type Forms, type Verdict } from './allnames.ts';
 import { touchesCare } from './care.ts';
 import { inCare } from './chapters.ts';
 import { dayOff, upMarks } from './comesup.ts';
@@ -16,7 +17,7 @@ import { addDays, count, dayNumber, SHORT, when } from './dates.ts';
 import { agoWords } from './day.ts';
 import { hurts, isDark } from './gentle.ts';
 import { glad } from './good.ts';
-import { foldedWords, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
+import { foldWord, kinOf, kinWords, relationOf, whoIsMeant } from './kin.ts';
 import type { Life } from './life.ts';
 import { marked, mineKey, said, saidUnder, thingsOf, type Mine } from './mine.ts';
 import { allDays, momentsOn, type Moment, type Replied } from './moments.ts';
@@ -105,17 +106,17 @@ export function speaksToday(mine: Mine, person: string): boolean {
   return !marked(mine, mineKey.personGone(person)) && !marked(mine, mineKey.personQuiet(person)) && !maybeGone(mine, person);
 }
 
-/** What names the people I marked, for gone and for quiet: their names (whole, first, the ones I
- * joined to them and the other ones I call them),
- * and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they are to me.
- * Someone my own lines say I lost, whom I marked nowhere (over.ts: withDied), counts the same: who died as gone, and who
- * left, or may have, as someone I keep out of Today. */
-type Named = { words: string[]; kin: Set<string> };
+/** What names the people I marked, for gone and for quiet: every form of their names (allnames.ts: in small letters, in a
+ * Russian case, short and tender, in the other alphabet, the last name alone), of the ones I joined to them and the other
+ * ones I call them, and the family words they go by ("Grandpa", «дедушка»), from the name itself or from who I said they
+ * are to me. Someone my own lines say I lost, whom I marked nowhere (over.ts: withDied), counts the same: who died as
+ * gone, and who left, or may have, as someone I keep out of Today. */
+type Named = { forms: Forms; kin: Set<string>; none: boolean; /** what each word of my lines was read as: a life says the same words again and again */ read: Map<string, Verdict> };
 const namedOf = new WeakMap<Mine, { gone: Named; quiet: Named }>();
 function markedNames(mine: Mine): { gone: Named; quiet: Named } {
   let named = namedOf.get(mine);
   if (!named) {
-    named = { gone: { words: [], kin: new Set() }, quiet: { words: [], kin: new Set() } };
+    const all = { gone: { forms: [] as Forms[], kin: new Set<string>() }, quiet: { forms: [] as Forms[], kin: new Set<string>() } };
     let joined: [string, string][] | null = null;
     const marks: [string, 'gone' | 'quiet'][] = saidUnder(mine, MAYBE_GONE).map(([name, lost]) => [name, lost === 'over' ? 'quiet' : 'gone']);
     for (const [id] of saidUnder(mine, 'person:')) {
@@ -123,26 +124,36 @@ function markedNames(mine: Mine): { gone: Named; quiet: Named } {
       if (mark) marks.push([id.slice(0, -mark[0].length), mark[1] as 'gone' | 'quiet']);
     }
     for (const [name, mark] of marks) {
-      const to = named[mark];
+      const to = all[mark];
       joined ??= [...joins(mine)];
-      const all = [name, ...alsoCalled(mine, name), ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
-      const words = new Set(all.flatMap((n) => [n, wordOf(n)]).filter((word) => [...word].length >= 2));
-      to.words.push(...words);
-      const kin = new Set(all.map((n) => kinOf(wordOf(n))).filter((k): k is string => !!k));
+      const names = [name, ...alsoCalled(mine, name), ...joined.filter(([, kept]) => kept === name).map(([other]) => other)];
+      const kin = new Set(names.map((n) => kinOf(wordOf(n))).filter((k): k is string => !!k));
       const told = relationOf(said(mine, mineKey.personIs(name)) ?? '');
       if (told) kin.add(told.kin);
+      for (const n of [...names, ...(told?.names.slice(0, 1) ?? [])]) to.forms.push(formsOf(n));
       for (const k of kin) for (const word of kinWords(k)) to.kin.add(word);
     }
+    const made = ({ forms, kin }: { forms: Forms[]; kin: Set<string> }): Named => ({ forms: joinForms(forms), kin, none: !forms.length && !kin.size, read: new Map() });
+    named = { gone: made(all.gone), quiet: made(all.quiet) };
     namedOf.set(mine, named);
   }
   return named;
 }
 
-function namesAny(text: string, { words, kin }: Named): boolean {
-  if (!text) return false;
-  if (words.some((word) => names(text, word))) return true;
-  if (!kin.size) return false;
-  for (const word of foldedWords(text)) if (kin.has(word)) return true;
+const WORDS = /[\p{L}\p{N}]+/gu;
+function namesAny(text: string, { forms, kin, none, read }: Named): boolean {
+  if (!text || none) return false;
+  for (const whole of forms.whole) if (names(text, whole)) return true;
+  WORDS.lastIndex = 0;
+  for (let found = WORDS.exec(text); found; found = WORDS.exec(text)) {
+    const word = found[0];
+    let is = read.get(word);
+    if (is === undefined) {
+      if (read.size > 20000) read.clear();
+      read.set(word, (is = kin.has(foldWord(word)) ? 'them' : wordIs(word, forms)));
+    }
+    if (is === 'them' || (is === 'last' && lastIsTheirs(text, found.index))) return true;
+  }
   return false;
 }
 
@@ -158,7 +169,7 @@ export const namesGone = (mine: Mine, text: string): boolean => namesAny(text, m
  */
 export function mayMention(mine: Mine, mineWords: string, theirs = ''): boolean {
   const { gone, quiet } = markedNames(mine);
-  if (!gone.words.length && !quiet.words.length) return true;
+  if (gone.none && quiet.none) return true;
   if (namesAny(mineWords, quiet) || namesAny(theirs, quiet)) return false;
   return !namesAny(theirs, gone);
 }
@@ -387,8 +398,26 @@ function lowMonths(life: Life): Set<string> {
 /** Words of a hard time: a memory with one never leads when there is another. A note about a baby on the way is one of them,
  * because the app can't know how it ended ("Baby due", "12 week scan"). */
 export const HEAVY = /(?<!\p{L})(?:died|death|funeral|hospital|cancer|miscarr\p{L}*|stillb\p{L}+|ectopic|abortion\p{L}*|pregnan\p{L}*|ultrasound|baby(?: is)? due|due date|(?:\d{1,2}[- ]weeks?|dating|anatomy|baby) scan|lost (?:the|our|my|a) baby|hospice|ivf|chemo\p{L}*|divorce|suicid\p{L}*|выкидыш\p{L}*|беремен\p{L}*|аборт\p{L}*|узи|химиотерап\p{L}*|хоспис\p{L}*|умер(?:ла|ли)?|смерт\p{L}*|похорон\p{L}*|больниц\p{L}*|развод\p{L}*)(?!\p{L})/iu;
+/** «Он меня ударил», and not «Гром ударил»: with whom. */
+const WHOM_RU = '(?:меня|мне|нас|маму|папу|сестру|брата|сына|дочь|дочку|детей|реб[её]нка|жену|е[её]|его|их)';
+const BEAT_RU = '(?:(?:ударил|бил|побил|толкнул|душил|пнул)[аи]?|бь[её]т)(?!\\p{L})';
+/** What nobody wants to come upon, told in plain words: somebody passed away, somebody hit me, the test came back positive, I want to see nobody.
+ * One line too many that stays away costs nothing. */
+const HARDER = new RegExp(
+  [
+    "(?:pass(?:ed|ing) away|(?:we|i)(?:'ve| have| just| finally)* lost (?:him|her|them|the pregnancy)|(?:he|she|they)(?:'s|'re| is| are) gone(?= (?:now|forever|for good)|[.,!;…]|\\s*$)|left (?:me|us) for good|gone for good)",
+    "(?:diagnos\\p{L}*|biops\\p{L}+|tumou?rs?|terminal(?:ly)? ill\\p{L}*|heart attacks?|dementia|alzheimer\\p{L}*|hiv|seizures?|overdos\\p{L}*|(?:came|come|comes|is|was|tested|test) (?:back )?positive(?! (?:about|that|thing|side|energy|vibes))|threw up|throwing up|vomit\\p{L}*|bulimi\\p{L}*|anorexi\\p{L}*)",
+    "(?:hits?|slap(?:s|ped)|punche[sd]|kick(?:s|ed)|chok(?:es|ed)|beat|beats|shov(?:es|ed)|strangl(?:es|ed)|raped?|molest\\p{L}*|threaten(?:s|ed)) me(?! (?:up|at|to|like|that|hard that|with (?:a|an|the) (?:idea|thought|pillow|snowball|ball))(?!\\p{L}))|black eye|bruise[sd]?|rape[sd]?|abus(?:e|ed|es|ive)",
+    "(?:do not|don't|dont|did not|didn't) want to (?:see|talk to) (?:anyone|anybody)|(?:told|tell) (?:nobody|no one)|happier (?:if i was(?:n't| not)|without me)|(?:if|when) i (?:was|were|am)(?:n't| not) around",
+    "мы (?:его|е[её]|их) потеряли|потеряли (?:его|е[её]|их)|нас покинул\\p{L}*|уш(?:[её]л|ла|ли) (?:от нас|из жизни|навсегда)|(?:его|е[её]|их) больше нет|сердцебиени\\p{L}*",
+    `${WHOM_RU}(?: \\p{L}+){0,2} ${BEAT_RU}|${BEAT_RU}(?: \\p{L}+){0,2} (?:${WHOM_RU}|по лицу|по голове)|избил\\p{L}*|изнасил\\p{L}*|пощ[её]чин\\p{L}*|синяк\\p{L}*|насили\\p{L}*`,
+    "(?:тест\\p{L}*|анализ\\p{L}*) (?:\\p{L}+ )?положительн\\p{L}*|диагноз\\p{L}*|инфаркт\\p{L}*|деменци\\p{L}*|вырвало|стошнило|рвало|рвот\\p{L}*",
+    "не хочу никого видеть|никого не хочу видеть|вс[её] зря|никому не (?:сказал|рассказал)\\p{L}*",
+  ].map((one) => `(?<!\\p{L})(?:${one})(?!\\p{L})`).join('|'),
+  'iu',
+);
 /** Whether none of these words tells of something hard. */
-const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || hurts(text) || (/lost|pass|gone|sleep|slipped|put|moved out|left|split|broke|ушел|ушёл|ушла|съехал|расста|разве|потерял/iu.test(text) && LOST.test(text)));
+export const calm = (...words: string[]): boolean => !words.some((text) => HEAVY.test(text) || HARDER.test(text.replace(/[’‘]/gu, "'")) || hurts(text) || (/lost|pass|gone|sleep|slipped|put|moved out|left|split|broke|ушел|ушёл|ушла|съехал|расста|разве|потерял/iu.test(text) && LOST.test(text)));
 /** Someone by name or by a family word. */
 const SOMEONE =
   '(?:(?:[Mm]y |[Oo]ur )?(?:[Gg]rand(?:pa|ma|father|mother|dad|mom|son|daughter)|[Gg]ran|[Nn]ana|[Mm][ou]m|[Mm]other|[Dd]ad|[Ff]ather|[Bb]rother|[Ss]ister|[Uu]ncle|[Aa]unt|[Cc]ousin|[Hh]usband|[Ww]ife|[Ss]on|[Dd]aughter|[Bb]oyfriend|[Gg]irlfriend|[Pp]artner|[Bb]aby|[Dd]og|[Cc]at|[Ff]riend)(?!\\p{L})|(?!(?:I|We|It|The|This|That|Time|Today|Yesterday|Everyone|Everything|They|You)(?!\\p{L}))\\p{Lu}\\p{L}+)(?: \\p{Lu}\\p{L}+)?';
@@ -528,7 +557,7 @@ export function newMemories(life: Life, told: { replies: Replied; posts: readonl
   const found: { day: string; worth: number; moment: Moment }[] = [];
   const low = lowMonths(life);
   const may = (day: string, words: string, theirs = '') =>
-    !inCare(mine, day) && !low.has(day.slice(0, 7)) && !HEAVY.test(words) && !HEAVY.test(theirs) && !hurts(words) && !hurts(theirs) && !namesGone(mine, words) && mayMention(mine, words, theirs);
+    !inCare(mine, day) && !low.has(day.slice(0, 7)) && !secret(words) && !secret(theirs) && !HEAVY.test(words) && !HEAVY.test(theirs) && !hurts(words) && !hurts(theirs) && !namesGone(mine, words) && mayMention(mine, words, theirs);
   for (const [day, person, theirs, answer, wrote] of told.replies) {
     if (touchesCare((one) => inCare(mine, one) || low.has(one.slice(0, 7)), { day, wrote })) continue;
     const worth = talkWorth(theirs, answer);

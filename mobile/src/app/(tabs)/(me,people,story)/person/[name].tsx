@@ -62,6 +62,7 @@ import {
   stacked as isStacked,
 } from '../../../../core/person.ts';
 import { myMessages } from '../../../../core/said.ts';
+import { secret } from '../../../../core/secret.ts';
 import { lostBy, wroteTheyDied } from '../../../../core/over.ts';
 import { keptName } from '../../../../core/same.ts';
 import { whereWeStopped } from '../../../../core/silence.ts';
@@ -195,7 +196,7 @@ export default function PersonPage() {
   // newest first: the line I wrote yesterday is on top, not under twenty years of notes
   const ready =
     named?.who === person.name
-      ? outOfCare([...named.entries, ...myDays], mine).filter(({ day, text }) => day <= today || !/birthday|рожден/iu.test(text)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
+      ? outOfCare([...named.entries, ...myDays], mine).filter(({ day, text }) => !secret(text) && (day <= today || !/birthday|рожден/iu.test(text))).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
       : null;
   // someone who has died: the page goes quiet, no draft, no counts, no "last on" as if waiting
   const gone = isGone(mine, person.name);

@@ -1,6 +1,6 @@
 # Selfkeeper for iPhone and Android: privacy policy
 
-Last updated: Dec 26, 2026
+Last updated: Dec 29, 2026
 
 Selfkeeper doesn't collect any information about you. It keeps what it reads on your phone and sends it nowhere. If your phone's own backup is on, that backup includes it, like every app's data.
 
@@ -32,13 +32,15 @@ If you tap the microphone in Ask, Selfkeeper listens until you stop talking and 
 - the day and place of each photo
 - the text parts of the downloads you add (chats, posts, journals, lists and the like), never the photos or videos inside them
 - from a file of an app Selfkeeper doesn't know, only what you say yes to: its lines that have a date, the name you give them, and the file's name. Selfkeeper looks into the file on your phone, shows you a few lines and asks first. If you say no, or it finds nothing it can read, nothing from the file is kept
-- from your chats with one person at a time, each reply you wrote with the message before it (the latest 20,000), so it can draft a reply the way you write
-- the other messages in your chats and groups, with who wrote them (the latest 20,000), so Ask can find them
+- from your chats with one person at a time, each reply you wrote with the message before it (the latest 60,000), so it can draft a reply the way you write, and the time of both, so Ask can say when they were written
+- the other messages in your chats and groups, with who wrote them and at what time (the latest 60,000), so Ask can find them
+- from your YouTube history, when it is in a copy you add, the titles of the videos you watched (the latest 20,000), so Ask can find them
 - the health records in the downloads you add: nights of sleep, days of steps, mood diary days and period dates. They're shown only to you, on your phone
-- if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, name and calendar of each event in your calendar, the reminders you ticked off, and names, birthdays and phone numbers from your contacts. Reminders that are due or waiting are read again each time, and only the ones you do something with on your list are kept
+- if you turned them on: nights of sleep, days of steps, moods, period dates and workouts from Apple Health, the day, hour, name and calendar of each event in your calendar, with the other days of one that repeats, the reminders you ticked off, and names, birthdays and phone numbers from your contacts. Reminders that are due or waiting are read again each time, and only the ones you do something with on your list are kept
 - the messages and notes a shortcut handed over, if you added one
 - what you write or mark: notes, homes, plans, what you are worried about, what you want, letters to yourself, what is on your list and how long it took, stories you named, what you said about a place, a theme or a plan, whom you wrote to after a silence and whom you don't want to be asked to write to, countries and towns you add, rename or take off your list, the last questions you tapped, whether you expect to move, your year of birth, answers to its questions, a line about a day, phone numbers you type, people you add by hand, who people are to you, names you change, whom you take off People, which two names you don't want to be asked about, who has passed away, and times to handle with care
 - the reminders you chose: a mark of the date, how long before, and whether your phone may say what it is
+- a question in Ask when you said yes or no to "Is this it?", with the day you said so and which line it was: its kind, its day and how many letters it has. No word of the line is kept with it, and you can remove it in "Everything I wrote"
 - what you hide or turn off: a memory, a date, a question, a person, a good thing or a line, and a home, a trip or a change you said isn't so. For a memory, a date, a good thing or a line only a mark is kept, not the words from your chats or your calendar
 - a line from your files that you corrected or took out: its day and its words, as the file has them and as you put them. Workouts can't be corrected, so nothing from Apple Health is kept this way
 - the names of the chats and services you took out, so a newer copy doesn't bring them back

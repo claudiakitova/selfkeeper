@@ -7,12 +7,15 @@ import { placeAsked } from './again.ts';
 import type { Entry } from './ask.ts';
 import { dayNumber, joined } from './dates.ts';
 import type { Reply } from './lead.ts';
+import { A_NAMED_PLACE, A_PLACE } from './nearest.ts';
 import { inWords, isCyrillic, placeIn, placeRu, plural } from './words.ts';
 
 const cleaned = (question: string) => question.toLowerCase().replace(/[’‘`]/gu, "'").replace(/ё/gu, 'е').replace(/[^\p{L}\p{N}'\s]+/gu, ' ').replace(/\s+/gu, ' ').trim();
 
 const IN_FULL: [RegExp, string][] = [
   [/^(?:my )?(?:current |present )?(?:job|work|workplace|employer)$/u, 'Where do I work?'],
+  [/^what do i do(?: for (?:a living|work|a job|money))$|^what(?:'s| is) my (?:profession|occupation|line of work)$/u, 'Where do I work?'],
+  [/^(?:а )?(?:кем|где) (?:же )?(?:я )?(?:сейчас |теперь )?работаю$|^(?:а )?кто я по профессии$|^какая у меня (?:работа|профессия)$/u, 'Где я работаю?'],
   [/^(?:my )?(?:close |closest )?friends$/u, 'Who are my people?'],
   [/^(?:my )?best friend$/u, 'Who is my best friend?'],
   [/^(?:my )?moods?$/u, 'How do I feel?'],
@@ -68,7 +71,7 @@ export function tripsThere(question: string, reply: Reply): Reply {
 /** «Мой адрес» is not what somebody else wrote about theirs. */
 const MY_ADDRESS = /^(?:(?:какой|а|скажи|what is|what's|whats) )*(?:у меня|мой|наш|my|our) (?:(?:new|current|home|новый|домашний|точный) )*(?:address|phone number|number|адрес|номер телефона|номер|телефон)$/u;
 export function notMyAddress(question: string, reply: Reply): Reply | null {
-  if (reply.kind !== 'answer' || reply.from !== 'chats' || !MY_ADDRESS.test(cleaned(question)) || /(?<!\p{L})(?:I (?:wrote|answered)|мои слова|мой ответ|я пис)/iu.test(reply.say)) return null;
+  if (reply.kind !== 'answer' || reply.from !== 'chats' || !MY_ADDRESS.test(cleaned(question)) || (/(?<!\p{L})(?:I (?:wrote|answered)|мои слова|мой ответ|я пис)/iu.test(reply.say) && /\d/u.test(reply.say.replace(/^.*?(?=[“«])/su, '')))) return null; // mine, and with a number in it
   return { kind: 'unknown', why: isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true };
 }
 
@@ -110,9 +113,11 @@ export function withHoliday(question: string, reply: Reply, found: Entry[], tell
   const named = DAYS.find(([asks]) => asks.test(question))?.[1];
   if (!named) return reply;
   const at = dayNumber(reply.day);
-  const line = found.find((entry) => (entry.kind === 'my note' || entry.kind === 'my line' || entry.kind === 'diary') && entry.day.length === 10 && Math.abs(dayNumber(entry.day) - at) <= NEAR && named.test(entry.text) && may(entry));
+  // the nearest one: what I wrote that night, and not two days before it
+  const line = found.filter((entry) => (entry.kind === 'my note' || entry.kind === 'my line' || entry.kind === 'diary') && entry.day.length === 10 && Math.abs(dayNumber(entry.day) - at) <= NEAR && named.test(entry.text) && may(entry)).sort((a, b) => Math.abs(dayNumber(a.day) - at) - Math.abs(dayNumber(b.day) - at))[0] as Entry | undefined;
   if (!line || reply.say.includes(line.text.slice(0, 40))) return reply;
-  const none = /^(?:No photo|This phone keeps no|Ни одно фото|Моих сообщений)/u.test(reply.say);
+  // where I was is told by my home as well, when the line has no place in it
+  const none = /^(?:No photo|This phone keeps no|Ни одно фото|Моих сообщений)/u.test(reply.say) && (!/^(?:where|где)(?!\p{L})/iu.test(question) || A_PLACE.test(line.text) || A_NAMED_PLACE.test(line.text));
   const said = `${tell(line).replace(/(?<![.!?…”»])$/u, '.')}`;
   return { ...reply, say: none ? said : `${said} ${reply.say}`, lines: reply.lines.filter((entry) => entry !== line) };
 }
@@ -146,6 +151,10 @@ export function otherWords(question: string): string[] {
     if (kin && AS_WHO[kin]) out.push(`Кто ${/[ая]$|^дочь$/u.test(AS_WHO[kin]) ? 'моя' : 'мой'} ${AS_WHO[kin]}?`);
     if (/(?<!\p{L})поссорил/u.test(low)) out.push(q.replace(/поссорил/iu, 'поругал'));
     if (/(?<!\p{L})поругал/u.test(low)) out.push(q.replace(/поругал/iu, 'поссорил'));
+    const many = /^(?:(?:а|и|ну) )?сколько (?:всего )?(стран|городов) (?:(?:я|мы) )?(?:уже )?(?:за (?:всю )?(?:мою |свою )?жизнь|(?:по)?видел[аи]?|объездил[аи]?|объехал[аи]?|повидал[аи]?|посмотрел[аи]?)(?: (?:я|мы))?(?: (?:уже|всего|за (?:всю )?(?:мою |свою )?жизнь))?$/u.exec(low)?.[1];
+    if (many) out.push(many === 'стран' ? 'В скольких странах я была?' : 'В скольких городах я была?');
+    const days = /^сколько (?:всего )?времени ((?:я|мы) (?:провел|был)\p{L}* (?:в|на) .+)$/iu.exec(q)?.[1];
+    if (days) out.push(`Сколько дней ${days}?`);
     if (/^(?:у меня есть|есть ли у меня|какая у меня) аллерги/u.test(low)) out.push('На что у меня аллергия?');
     return out;
   }
@@ -167,6 +176,9 @@ export function otherWords(question: string): string[] {
   if (put) out.push(`Where is ${put[1]}?`);
   const paid = /^how much (?:did (?:i|we) (?:pay|spend) (?:for|on)|did) (.+?)(?: cost(?: me| us)?)?$/iu.exec(q);
   if (paid) out.push(`How much was ${paid[1]}?`);
+  if (/^(?:(?:what is|what's|whats|what are) )?my (?:most (?:played|listened(?: to)?|streamed)|top)(?: \d+)? (?:songs?|artists?|bands?|singers?|music|tracks?)$/iu.test(q)) out.push('What do I listen to the most?');
+  const days = /^how much time (?:did|have) (i|we) (?:spend|spent) (in .+)$/iu.exec(q);
+  if (days) out.push(`How many days did ${days[1].toLowerCase() === 'i' ? 'I' : 'we'} spend ${days[2]}?`);
   // "Did I find my wallet?": the day I did says so
   const once = /^did (i|we) (?:ever )?((?:find|buy|sell|get|send|pay|plant|finish|pass|lose|break|book|sign|return|fix|repair|paint|build|win)\b(?!.*\b(?:him|her|them|you)\b).*)$/iu.exec(q);
   if (once) {

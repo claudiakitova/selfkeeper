@@ -31,6 +31,21 @@ export function jobsOf(found: Entry[]): Job[] {
   return out;
 }
 
+/** A job of my list told in one line: "Harbor Lights: clerk, from Mar 2003 to 2008". */
+const LISTED = /^(.+?): (.+), from (?:(\p{L}{3}) )?(\d{4})(?: to (?:(\p{L}{3}) )?(\d{4}))?$/u;
+/** The jobs of LinkedIn's lines, and those my list has in one line each, by the month they began. */
+export function everyJob(found: Entry[]): Job[] {
+  const at = (name: string | undefined, year: string): string => (name ? `${year}-${String('JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(name) / 3 + 1).padStart(2, '0')}` : year);
+  const listed = found.flatMap((line): Job[] => {
+    const one = line.kind === 'LinkedIn' ? LISTED.exec(line.text) : null;
+    if (!one) return [];
+    const left = one[6] ? at(one[5], one[6]) : undefined;
+    // known by its year alone, it may have gone on to the end of that year
+    return [{ at: one[1], as: one[2], from: month(at(one[3], one[4])), until: left ? month(left) + (left.length === 4 ? 11 : 0) : null, ...(left ? { left } : {}), line }];
+  });
+  return listed.length ? [...jobsOf(found), ...listed].sort((a, b) => a.from - b.from) : jobsOf(found);
+}
+
 export function aboutWorkThen(question: string, life: LeadLife, marks: Marks): Reply | null {
   const russian = ru.isCyrillic(question);
   const time = (russian ? ASKED_RU : ASKED).exec(tidy(question))?.groups?.time;
@@ -40,7 +55,7 @@ export function aboutWorkThen(question: string, life: LeadLife, marks: Marks): R
   const [said, first, end] = times[0];
   const last = Math.min(end, month(life.today));
   if (first > last) return null;
-  const every = jobsOf(life.found.filter((entry) => entry.kind === 'LinkedIn' && entry.day <= life.today));
+  const every = everyJob(life.found.filter((entry) => entry.kind === 'LinkedIn' && entry.day <= life.today));
   const hide = careHidden(marks, question, life.today);
   const jobs = every.filter(({ line }) => !hide?.(line));
   if (!jobs.length) return null;
@@ -54,16 +69,17 @@ export function aboutWorkThen(question: string, life: LeadLife, marks: Marks): R
     return { kind: 'unknown', why, rest: jobs.map(({ line }) => line), sure: true };
   }
   const label = (n: number) => (russian ? ru.monthLabel(n) : monthTitle(key(n)));
+  const end_ = (job: Job) => (job.left?.length === 4 ? job.left : label(job.until as number));
   const ofMonth = (n: number) => `${ru.OF_MONTHS[n % 12]} ${Math.floor(n / 12)}`;
   const known = ({ line }: Job) => line.day.length >= 7; // a job known only by its year has no month to say
   const one = (job: Job, alone: boolean) => {
     const what = `${job.at}${job.as ? (russian ? `, ${job.as}` : ` as ${job.as}`) : ''}`;
     if (!known(job)) return what;
-    if (alone) return russian ? `${what} (${job.until === null ? `с ${ofMonth(job.from)}` : `${label(job.from)} – ${label(job.until)}`})` : `${what} (${job.until === null ? `since ${label(job.from)}` : `${label(job.from)} to ${label(job.until)}`})`;
+    if (alone) return russian ? `${what} (${job.until === null ? `с ${ofMonth(job.from)}` : `${label(job.from)} – ${end_(job)}`})` : `${what} (${job.until === null ? `since ${label(job.from)}` : `${label(job.from)} to ${end_(job)}`})`;
     const [began, ended] = [job.from > first, job.until !== null && job.until < last];
     if (!began && !ended) return what;
-    if (russian) return `${what} (${[began && `с ${ofMonth(job.from)}`, ended && `по ${label(job.until as number)}`].filter(Boolean).join(' ')})`;
-    return `${what} (${began ? `from ${label(job.from)}${ended ? ` to ${label(job.until as number)}` : ''}` : `until ${label(job.until as number)}`})`;
+    if (russian) return `${what} (${[began && `с ${ofMonth(job.from)}`, ended && `по ${end_(job)}`].filter(Boolean).join(' ')})`;
+    return `${what} (${began ? `from ${label(job.from)}${ended ? ` to ${end_(job)}` : ''}` : `until ${end_(job)}`})`;
   };
   const all = then.map((job) => one(job, then.length === 1));
   const cap = `${during[0].toUpperCase()}${during.slice(1)}`;

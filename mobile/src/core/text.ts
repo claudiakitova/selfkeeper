@@ -94,7 +94,8 @@ export function readable(text: string): string {
 
 /** str.casefold(), close enough for names: "Straße" and "STRASSE" match, and so do the two Greek sigmas. */
 export function casefold(text: string): string {
-  return text.toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ');
+  const low = text.toLowerCase();
+  return low.includes('ß') || low.includes('ς') ? low.replace(/ß/g, 'ss').replace(/ς/g, 'σ') : low;
 }
 
 /** str.splitlines(): every kind of line break Python knows. */
@@ -104,12 +105,16 @@ export function splitLines(text: string): string[] {
   return lines;
 }
 
-/** " ".join(text.split()): runs of whitespace become one space, none at the ends. */
+/** Whitespace that isn't one plain space between two words. */
+const ODD_SPACE = /[^\S ]| {2}|^ | $/;
+/** " ".join(text.split()): runs of whitespace become one space, none at the ends. Most lines have nothing to change, and a hundred thousand
+ * are read when Ask opens. */
 export function squash(text: string): string {
-  return text.split(/\s+/).filter(Boolean).join(' ');
+  if (!ODD_SPACE.test(text)) return text;
+  return text.replace(/\s{2,}|[^\S ]/g, ' ').trim();
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const ENTITIES = new Map<string, string>(Object.entries({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }));
 
 /** html.unescape for what posts contain: &amp; &lt; &gt; &quot; &apos; &nbsp; and numbers. */
 export function unescapeHtml(text: string): string {
@@ -118,7 +123,7 @@ export function unescapeHtml(text: string): string {
       const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
-    return ENTITIES[name] ?? whole;
+    return ENTITIES.get(name) ?? whole;
   });
 }
 
@@ -213,4 +218,10 @@ export function* xmlElements(text: string, tag: string): Generator<Record<string
 /** The last part of a path, whichever slashes it was made with. */
 export function baseName(name: string): string {
   return name.replace(/\\/g, '/').split('/').pop() ?? name;
+}
+
+/** "Mom is", "my parents are": who is asked about in plain English, with its verb. */
+export function theyAre(who: string): string {
+  const more = /^(?:(my|our|the|his|her|their) )?((?:grand|step)?(?:parents|kids|children|sons|daughters)|siblings|brothers|sisters|twins|friends|cousins|cats|dogs|pets|aunts|uncles)$/iu.exec(who.trim());
+  return more ? `${(more[1] ?? 'my').toLowerCase()} ${more[2].toLowerCase()} are` : `${who} is`;
 }

@@ -6,7 +6,7 @@
 // big city 15 km away beats a small suburb 3 km away, but a real town of its own isn't swallowed by a city 30 km off.
 
 import { addDays, dayNumber } from './dates.ts';
-import { townAmong, townSpellings } from './words.ts';
+import { placeRu, townAmong, townSpellings } from './words.ts';
 
 export const GAP_DAYS = 4; // more days than this between two days in one town starts a new visit
 export const SEARCH_KM = 60; // towns farther than this don't name a location ("near ..." up to NEAR_KM)
@@ -366,24 +366,86 @@ function guessHomes(daysByPlace: DaysByPlace, told: ToldHome[], through: string,
 }
 
 /** The places of one trip, in the order I came to them, and after them those I only passed through, like an airport on the way: one day,
- * a photo or three, in a country where I stopped nowhere else. A trip is named after its first places, and Doha isn't where I went. */
+ * a photo or three, in a country where I stopped nowhere else, or far from every place I stayed at. A trip is named after its first places,
+ * and Doha isn't where I went. */
 const PASSED = 3; // photos
-export function placesOf(journey: Visit[], countryOf: (place: string) => string): string[] {
+const FAR_KM = 500; // from the places I stayed at: a photo from the plane, or a town on the road
+export function placesOf(journey: Visit[], countryOf: (place: string) => string, where: (place: string) => [number, number] | null = () => null): string[] {
   const places = [...new Set(journey.map((visit) => visit.place))];
   const brief = new Set(places.filter((place) => journey.every((visit) => visit.place !== place || (visit.start === visit.end && visit.photos <= PASSED))));
   const passed = (place: string) => {
     const country = countryOf(place);
-    return brief.has(place) && !!country && places.every((other) => other === place || countryOf(other) !== country);
+    if (!brief.has(place) || !country) return false;
+    if (places.every((other) => other === place || countryOf(other) !== country)) return true;
+    const [at, long] = [where(place), places.filter((other) => !brief.has(other)).map(where)];
+    return !!at && long.length > 0 && long.every((one) => !!one && distanceKm(at[0], at[1], one[0], one[1]) > FAR_KM);
   };
   const stayed = places.filter((place) => !passed(place));
   // only when the rest is more than that
   return stayed.some((place) => !brief.has(place)) ? [...stayed, ...places.filter(passed)] : places;
 }
 
+/** Words a note about a trip has, when it doesn't name the place (places.py: OF_A_TRIP). */
+const OF_A_TRIP = new RegExp(
+  '(?<![\\p{L}\\p{N}_])(?:trips?|travel[\\p{L}\\p{N}_]*|vacation|holidays?|journey|abroad|flights?|flew|fly(?:ing)?|airport|trains?|road|hotel|hostel|airbnb' +
+    '|beach|sea|ocean|islands?|mountains?|hik(?:e|ed|ing)|camping|cruise|tour|festival|conference|wedding|honeymoon|visit[\\p{L}\\p{N}_]*' +
+    '|weekend|weeks?|days|city|town|home again|поездк[\\p{L}\\p{N}_]*|путешеств[\\p{L}\\p{N}_]*|отпуск[\\p{L}\\p{N}_]*|каникул[\\p{L}\\p{N}_]*|поезд[\\p{L}\\p{N}_]*|самол[\\p{L}\\p{N}_]*|отел[\\p{L}\\p{N}_]*|гостиниц[\\p{L}\\p{N}_]*' +
+    '|пляж[\\p{L}\\p{N}_]*|мор[еяю]|остров[\\p{L}\\p{N}_]*|гор[аыу]|горах|поход[\\p{L}\\p{N}_]*|выходны[\\p{L}\\p{N}_]*|недел[\\p{L}\\p{N}_]*|город[\\p{L}\\p{N}_]*|свадьб[\\p{L}\\p{N}_]*|съездил[\\p{L}\\p{N}_]*|прилетел[\\p{L}\\p{N}_]*|приехал[\\p{L}\\p{N}_]*)(?![\\p{L}\\p{N}_])',
+  'iu',
+);
+/** A note about something hard describes the trip too: then nothing brings that trip up by itself (places.py: GRAVE). */
+const GRAVE = new RegExp(
+  '(?<![\\p{L}\\p{N}_])(?:died|dead|death|dying|passed away|funeral|cemetery|grave|lost (?:my|our|the|him|her)|miscarr[\\p{L}\\p{N}_]*|hospital|surgery|operation|diagnos[\\p{L}\\p{N}_]*|cancer|accident|crash' +
+    '|broke up|break ?up|divorc[\\p{L}\\p{N}_]*|left me|fired|laid off|attack[\\p{L}\\p{N}_]*|assault[\\p{L}\\p{N}_]*|suicid[\\p{L}\\p{N}_]*|умер[\\p{L}\\p{N}_]*|умира[\\p{L}\\p{N}_]*|смерт[\\p{L}\\p{N}_]*|не стало|похорон[\\p{L}\\p{N}_]*' +
+    '|кладбищ[\\p{L}\\p{N}_]*|потерял[\\p{L}\\p{N}_]*|выкидыш[\\p{L}\\p{N}_]*|больниц[\\p{L}\\p{N}_]*|операци[\\p{L}\\p{N}_]*|диагноз[\\p{L}\\p{N}_]*|онколог[\\p{L}\\p{N}_]*|авари[\\p{L}\\p{N}_]*|расстал[\\p{L}\\p{N}_]*' +
+    '|разв(?:од[\\p{L}\\p{N}_]*|ел[\\p{L}\\p{N}_]*)|ушел от|ушёл от|уволили|суицид[\\p{L}\\p{N}_]*)(?![\\p{L}\\p{N}_])',
+  'iu',
+);
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Whether a note of those days is about the trip: it names one of its places or countries, in English or Russian, or has a word like trip
+ * or beach (places.py: of_the_trip). "I finished my long to-do list" names no trip. One about something hard always counts. */
+export function ofTheTrip(text: string, names: string[]): boolean {
+  if (OF_A_TRIP.test(text) || GRAVE.test(text)) return true;
+  const said = plain(text);
+  return names.some((name) => {
+    const russian = plain(placeRu(name));
+    return [plain(name), russian.length > 4 && /[аеиоуыьюя]$/u.test(russian) ? russian.slice(0, -1) : russian].some((one) => {
+      for (let at = one.length > 2 ? said.indexOf(one) : -1; at !== -1; at = said.indexOf(one, at + 1)) if (at === 0 || !/[\p{L}\p{N}_]/u.test(said[at - 1])) return true;
+      return false;
+    });
+  });
+}
+
+type Told = [from: string, until: string, note: string];
+const daysOf = (told: Told) => days(told[0], told[1]);
+
+/** The trip I told and named that a visit is part of: at least half of it lies in those days. Of two, the one with more of it, then the longer. */
+function namedTrip(visit: Visit, named: Told[]): Told | null {
+  const inside = (told: Told) => dayNumber(visit.end < told[1] ? visit.end : told[1]) - dayNumber(visit.start > told[0] ? visit.start : told[0]) + 1;
+  const its = named.filter((told) => inside(told) * 2 >= visit.days);
+  return its.length ? its.reduce((best, told) => (inside(told) - inside(best) || daysOf(told) - daysOf(best)) > 0 ? told : best) : null;
+}
+
+/** Two trips I named that follow each other in one town look like one visit: it is parted where the second begins. */
+function parted(visit: Visit, byDay: Map<string, number>, named: Told[]): Visit[] {
+  const here = named.filter(([start, end]) => start <= visit.end && end >= visit.start);
+  const starts = here.map(([start]) => start).filter((start) => start > visit.start && here.some(([, end]) => end < start) && !here.some((one) => one[0] < start && one[1] >= start));
+  if (!starts.length) return [visit];
+  const parts = new Map<number, [string, number][]>();
+  for (const one of [...byDay].filter(([day]) => visit.start <= day && day <= visit.end).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const at = starts.filter((start) => start <= one[0]).length;
+    parts.set(at, [...(parts.get(at) ?? []), one]);
+  }
+  return [...parts.values()].map((all) => {
+    const [start, end] = [all[0][0], all[all.length - 1][0]];
+    return { place: visit.place, start, end, photos: all.reduce((sum, [, n]) => sum + n, 0), days: days(start, end) };
+  });
+}
+
 /** Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.
- * notes: [day, text] of your own, sorted; one that falls inside a trip describes it.
+ * notes: [day, text] of your own, sorted; the first one inside a trip that is about it describes it.
  * toldTrips: [from, until, note] from my_trips.csv: visits within those days are one trip, however long the gaps
- * between them, and the note, if there is one, describes it. */
+ * between them, and the note, if there is one, describes it. A trip with a note is never joined to the one before or after it. */
 export function trips(
   daysByPlace: DaysByPlace,
   towns: { countryOf(place: string): string; where?(place: string): [number, number] | null },
@@ -397,26 +459,29 @@ export function trips(
   if (never.length) for (const [month, town] of guessHomes(daysByPlace, told, '')) if (!home.has(month)) home.set(month, town);
   // where a village I said lies isn't known: the town my photos show then is next to it, or all of life there would be trips
   const guess = told.some(({ place }) => !daysByPlace.has(place) && !towns.where?.(place)) ? homes(daysByPlace, [], '', never) : home;
-  const away = visits(daysByPlace).filter((visit) => {
+  const named = toldTrips.filter(([, , text]) => text);
+  const all = named.length > 1 ? visits(daysByPlace).flatMap((visit) => parted(visit, daysByPlace.get(visit.place) as Map<string, number>, named)).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)) : visits(daysByPlace);
+  const away = all.filter((visit) => {
     const [month, at] = [visit.start.slice(0, 7), home.get(visit.start.slice(0, 7))];
     return !nearHome(visit.place, at !== undefined && !daysByPlace.has(at) && !towns.where?.(at) ? guess.get(month) : at, towns);
   });
-  const journeys: { start: string; end: string; visits: Visit[] }[] = [];
+  const journeys: { start: string; end: string; visits: Visit[]; own: Told | null }[] = [];
   for (const visit of away) {
-    const last = journeys[journeys.length - 1];
+    const own = namedTrip(visit, named);
+    const last = own ? journeys.findLast((one) => one.own === own) : journeys[journeys.length - 1];
     const oneTrip = last && toldTrips.some(([start, end]) => start <= last.start && visit.end <= end);
-    if (last && (dayNumber(visit.start) - dayNumber(last.end) <= GAP_DAYS || oneTrip)) {
+    if (last && last.own === own && (own || dayNumber(visit.start) - dayNumber(last.end) <= GAP_DAYS || oneTrip)) {
       if (visit.end > last.end) last.end = visit.end;
       last.visits.push(visit);
     } else {
-      journeys.push({ start: visit.start, end: visit.end, visits: [visit] });
+      journeys.push({ start: visit.start, end: visit.end, visits: [visit], own });
     }
   }
-  return journeys.map((journey) => {
-    const places = placesOf(journey.visits, (place) => towns.countryOf(place));
+  return journeys.map(({ own, ...journey }) => {
+    const places = placesOf(journey.visits, (place) => towns.countryOf(place), (place) => towns.where?.(place) ?? null);
     const countries = [...new Set(places.map((place) => towns.countryOf(place)).filter(Boolean))];
-    const said = toldTrips.find(([start, end, text]) => text && start <= journey.start && journey.end <= end);
-    const note = notes.find(([day]) => day.length === 10 && journey.start <= day && day <= journey.end);
+    const said = toldTrips.find(([start, end, text]) => text && start <= journey.start && journey.end <= end) ?? own;
+    const note = notes.find(([day, text]) => day.length === 10 && journey.start <= day && day <= journey.end && ofTheTrip(text, [...places, ...countries]));
     return {
       ...journey,
       places,

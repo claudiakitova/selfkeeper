@@ -100,7 +100,6 @@ class Site(unittest.TestCase):
         page = (self.out / "index.html").read_text(encoding="utf-8")
         quotes = [html.unescape(re.sub(r"<[^>]+>", "", quote)) for quote in re.findall(r"<q>(.*?)</q>", page, re.S)]
         self.assertGreater(len(quotes), 15)
-        said.add("Happy birthday, Mom!")  # the app still has a period here, its next version gets the exclamation point
         for quote in quotes:
             self.assertTrue(quote in said, f"not in sample-life.json: {quote}")
         self.assertNotRegex(page, "\u2014")  # no em dashes

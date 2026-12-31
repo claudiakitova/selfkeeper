@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CANT_ANSWER, beyondData } from '../src/core/noanswer.ts';
+import { beyondData, CANT_ANSWER, TOLD_ME } from '../src/core/noanswer.ts';
 import { irene, small } from './small.ts';
 
 const NOTHING = 'Nothing here says so.';
@@ -39,10 +39,10 @@ const SEARCHED_RU = [
 test('what I tell, and what no data can answer, gets one neutral line and people to write to', async () => {
   assert.ok(TOLD.length >= 20 && TOLD_RU.length >= 20 && WORTH.length + WORTH_RU.length >= 20);
   for (const ask of [irene(), small({ notes: [['2025-07-12', 'A weekend by the lake']], people: ['Rosa', 'Max'] })])
-    for (const [all, line] of [[[...TOLD, ...WORTH], CANT_ANSWER.en], [[...TOLD_RU, ...WORTH_RU], CANT_ANSWER.ru]] as const)
+    for (const [all, line] of [[TOLD, TOLD_ME.en], [WORTH, CANT_ANSWER.en], [TOLD_RU, TOLD_ME.ru], [WORTH_RU, CANT_ANSWER.ru]] as const)
       for (const question of all) {
         const reply = await ask(question);
-        assert.ok(reply.kind === 'held' && reply.say === line && reply.writeTo.length && !reply.quote && !reply.note, `${question}: ${JSON.stringify(reply).slice(0, 200)}`);
+        assert.ok(reply.kind === 'held' && reply.say === line && Boolean(reply.write) === (line !== CANT_ANSWER.en && line !== CANT_ANSWER.ru) && reply.writeTo.length && !reply.quote && !reply.note, `${question}: ${JSON.stringify(reply).slice(0, 200)}`);
       }
 });
 

@@ -4,6 +4,7 @@
 
 import { count, joined, MONTH_NAMES, monthTitle, noteDate, span, when } from './dates.ts';
 import { hurts, isDark } from './gentle.ts';
+import { secret } from './secret.ts';
 import { moodWords, mostCommon, whereLines, type MonthView, type Own, type Person, type YearView } from './life.ts';
 import { wordOf } from './names.ts';
 import { type Trip } from './places.ts';
@@ -278,7 +279,7 @@ function yearParts(year: YearView, runs: Run[], hidden: (month: string) => boole
 }
 
 /** Whether a line of mine may stand for a year in the list I scroll through: nothing hard comes at me there. */
-export const mayStand = (text: string): boolean => !hurts(text) && !isDark(text);
+export const mayStand = (text: string): boolean => !secret(text) && !hurts(text) && !isDark(text);
 
 /** A year in one short line: the first part of yearLine that isn't about something hard, else where I lived. Its page tells
  * all of it. A move is never left out: when it isn't that first part, it is `moved`. */

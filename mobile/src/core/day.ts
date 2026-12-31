@@ -5,6 +5,7 @@
 import { daysOf } from './care.ts';
 import { careOf } from './chapters.ts';
 import { count, dayNumber, span, thousands } from './dates.ts';
+import { eventsOn, type DayEvent } from './events.ts';
 import { tripPlaces, type Life, type Note } from './life.ts';
 import type { Trip } from './places.ts';
 import { saidUnder, type Mine } from './mine.ts';
@@ -12,7 +13,7 @@ import { firstName } from './person.ts';
 import type { FileLife } from './readers.ts';
 import { dateLabel, howSoon } from './today.ts';
 import { wroteOn } from './theirday.ts';
-import { pairs } from './twin.ts';
+import { asPair } from './twin.ts';
 
 /** Something I wrote that day, with where it is from: "my note", "my Facebook post", "my diary". */
 export type Wrote = { key: string; from: string; text: string; title: string; note: Note | null; /** a line of a file: its kind and words as Ask has them (fixes.ts) */ kind?: string; words?: string };
@@ -33,7 +34,9 @@ export type DayView = {
   tripLine: string;
   photoIds: string[];
   wrote: Wrote[];
+  /** what my calendar has, a repeating event too: `events` has the same with the hour (events.ts) */
   calendar: string[];
+  events: DayEvent[];
   /** workouts, calls, and reminders I ticked off */
   did: { key: string; kind: string; text: string }[];
   /** a first message with someone, a book I finished */
@@ -114,7 +117,8 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
 
   for (const [d, from, text] of month?.other ?? []) if (d === day) wrote.push({ key: `other${wrote.length}`, from: `from ${from}`, title: '', text, note: null, kind: `from ${from}` });
 
-  const calendar = (month?.calendar ?? []).filter(([d]) => d === day).map(([, text]) => text);
+  const events = eventsOn(life.months, day);
+  const calendar = events.map(({ text }) => text);
   const did = (month?.did ?? []).filter(([d]) => d === day).map(([, kind, text], i) => ({ key: `did${i}`, kind, text }));
   const also: DayView['also'] = [];
   for (const person of life.people) {
@@ -124,8 +128,8 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
     if (d === day) also.push({ key: `book${title}`, text: `Finished ${title}${author ? ` by ${author}` : ''}`, person: null });
   }
 
-  const replies = pairs(files)
-    .filter((pair) => pair.day === day || pair.wrote === day)
+  // of twenty thousand replies only this day's: a question may look at hundreds of days
+  const replies = files.replies.filter((one) => one[0] === day || one[4] === day).map(asPair)
     .map((pair, i) => ({
       key: `reply${i}`,
       name: firstName({ name: pair.person, group: false }),
@@ -146,6 +150,7 @@ export function dayView(life: Life, files: Files, day: string, today: string, pl
     photoIds,
     wrote,
     calendar,
+    events,
     did,
     also,
     replies,

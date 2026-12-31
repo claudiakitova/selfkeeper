@@ -61,6 +61,9 @@ test('an airport on the way names no trip', () => {
   assert.deepEqual(there({ Doha: new Map([['2021-04-05', 9]]), Phuket: stay }), [['Doha', 'Phuket']]);
   assert.deepEqual(there({ Lisbon: new Map([['2021-04-05', 1]]), Porto: stay }), [['Lisbon', 'Porto']]);
   assert.deepEqual(there({ Doha: new Map([['2021-04-05', 1]]), Vienna: new Map([['2021-04-06', 2]]) }), [['Doha', 'Vienna']]);
+  // a photo from the plane, in the same country but far from where I stayed; a town I looked around in keeps its place
+  assert.deepEqual(there({ Pittsburgh: new Map([['2021-04-05', 2]]), 'Las Vegas': stay }), [['Las Vegas', 'Pittsburgh']]);
+  assert.deepEqual(there({ Pittsburgh: new Map([['2021-04-05', 9]]), 'Las Vegas': stay }), [['Pittsburgh', 'Las Vegas']]);
 });
 
 test('a home I said counts for every month of its time, with photos or without', () => {

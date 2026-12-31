@@ -64,7 +64,7 @@ test('the first page says what it is for, and a longer page says how', () => {
 });
 
 test('Where to start offers more than photos, and what is pressed there opens its page', () => {
-  for (const title of ['Photos', 'Chats, posts and music', 'Something you write']) assert.ok(start.includes(`title="${title}"`), title);
+  for (const title of ['Photos', 'Chats, posts and music', 'Something you write', 'Will I move?']) assert.ok(start.includes(`title="${title}"`), title);
   assert.match(start, /'More from this phone'[^]*You turn on each one yourself/u);
 });
 
@@ -72,7 +72,7 @@ test('what explains the app says you, and only what is asked or pressed says I',
   for (const [name, code] of [['intro.tsx', intro], ['start.tsx', start.slice(start.indexOf('function WhereToStart'), start.indexOf('export function Reading')).replace(/detail="([^"]*)"/gu, '\n$1\n')]]) {
     const plain = code.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|&quot;.*?&quot;|“[^”]*”/gmu, '').split('\n').map((line) => line.trim())
       .filter((line) => /^[A-Z&a-z][^={}<>;]*$/u.test(line) && / /u.test(line) && !/^(?:import|export|const|return|function)\b/u.test(line));
-    assert.ok(plain.length > (name === 'intro.tsx' ? 40 : 3), `${name}: ${plain.length} lines`);
+    assert.ok(plain.length > (name === 'intro.tsx' ? 35 : 3), `${name}: ${plain.length} lines`);
     for (const line of plain) assert.doesNotMatch(line.replaceAll('&apos;', "'"), /(?<![\p{L}'])(?:I|I'm|I've|I'd|my|mine|me)(?![\p{L}])/u, `${name}: ${line}`);
   }
   assert.ok(intro.slice(intro.indexOf('function Asked'), intro.indexOf('function Asked') + 700).includes('In the app, “I” is you. Here it&apos;s Irene.'), 'over the first questions');

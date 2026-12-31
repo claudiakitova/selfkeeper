@@ -8,10 +8,11 @@
 import { sameName } from './again.ts';
 import { outOfTouch, timesIn, type Entry, type Marks } from './ask.ts';
 import { careOf } from './chapters.ts';
-import { count, joined, MONTH_NAMES, thousands } from './dates.ts';
+import { count, dayNumber, joined, MONTH_NAMES, thousands } from './dates.ts';
 import { hurts } from './gentle.ts';
 import { glad } from './good.ts';
 import { asLine, comfort, OWN, type LeadLife, type Reply } from './lead.ts';
+import { kindLine, saysKind } from './kindline.ts';
 import type { Person } from './life.ts';
 import { isEveryday } from './meant.ts';
 import type { Mine } from './mine.ts';
@@ -19,6 +20,7 @@ import { moodNumber } from './moods.ts';
 import { marksOf } from './mywords.ts';
 import { shortName } from './person.ts';
 import { byYear, plainAsked, START, tripsOf } from './plan.ts';
+import { regrets, regretsAsked } from './regrets.ts';
 import { theirDay } from './theirday.ts';
 import { upper } from './theday.ts';
 import { HEAVY, mayMention } from './thisday.ts';
@@ -153,13 +155,19 @@ const DISLIKES_RU = [re(`${START}(?:что|чего) (?:я не люблю|мн�
 
 const PROUD = [re(`${START}what (?:am i|have i been|was i) (?:(?:most|really) )*proud of$`), re(`${START}what (?:did i|have i) (?:achieved?|accomplish(?:ed)?)(?: (?:so far|in (?:my )?life))?$`), re(`${START}what (?:are|were) my (?:(?:biggest|greatest|main) )?(?:achievements|accomplishments|wins|successes)$`)];
 const PROUD_RU = [re(`${START}(?:чем я (?:(?:больше всего|могу) )*(?:горжусь|гордиться)|чего я (?:доби\\p{L}+|достиг\\p{L}*)|(?:какие )?(?:у меня |мои )?(?:главные )?(?:достижения|победы|успехи))$`)];
-// What I'm afraid of and what I regret: my own lines that say so, and when there are none, that in so many words.
-const FEARS = [re(`${START}what (?:am i|was i) (?:(?:most|really|so|always) )*(?:afraid|scared|frightened|terrified|worried|anxious|nervous)(?: (?:of|about))?(?: most| the most)?$`), re(`${START}what (?:are|is|were|was|'s|'re) my (?:(?:biggest|greatest|worst|deepest|main) )?(?:fears?|worr(?:y|ies))$`), re(`${START}what (?:scares|frightens|terrifies|worries) me(?: (?:the )?most)?$`), re(`${START}what do i (?:fear|worry about)(?: (?:the )?most)?$`)];
+// What I'm afraid of: my own lines that say so, and when there are none, that in so many words. What I regret is read in regrets.ts.
+const FEARS = [re(`${START}what (?:am i|was i) (?:(?:most|really|so|always) )*(?:afraid|scared|frightened|terrified|worried|anxious|nervous)(?: (?:of|about))?(?: most| the most)?$`), re(`${START}what(?: (?:are|is|were|was)|'s|'re) my (?:(?:biggest|greatest|worst|deepest|main) )?(?:fears?|worr(?:y|ies))$`), re(`${START}what (?:scares|frightens|terrifies|worries) me(?: (?:the )?most)?$`), re(`${START}what do i (?:fear|worry about)(?: (?:the )?most)?$`)];
 const FEARS_RU = [re(`${START}(?:чего|кого) я (?:больше всего )?(?:боюсь|боялась|боялся)(?: больше всего)?$`), re(`${START}(?:что меня (?:больше всего )?(?:пугает|беспокоит|тревожит)|о чем я (?:больше всего )?(?:беспокоюсь|переживаю|тревожусь))$`), re(`${START}какие (?:у меня |мои )?(?:главные )?(?:страхи|тревоги)$`)];
-const REGRETS = [re(`${START}what (?:do|did) i (?:(?:really|most) )?regret(?: (?:the )?most)?$`), re(`${START}what (?:are|is|were|was|'s|'re) my (?:(?:biggest|greatest|worst|main) )?(?:regrets?|mistakes?)(?: in life)?$`), re(`${START}do i have (?:any )?regrets$`)];
-const REGRETS_RU = [re(`${START}о чем я (?:больше всего )?(?:жалею|сожалею)$`), re(`${START}какая (?:у меня |моя )?(?:(?:самая )?(?:большая|главная) )?ошибка$`), re(`${START}какие (?:у меня |мои )?(?:главные )?(?:ошибки|сожаления)$`)];
+/** What annoys me and what makes me cry. */
+const FELT = [
+  { asks: re(`${START}(?:what (?:(?:most|really|always|usually) )?(?:annoys|irritates|bothers|angers|upsets|infuriates|bugs|drives) me(?: crazy| mad)?(?: (?:the )?most)?|what makes me (?:(?:so|really) )?(?:angry|mad|furious|upset|annoyed|irritated)|what (?:am i|do i get) (?:(?:usually|often) )?(?:angry|annoyed|upset|mad) (?:about|at)|what do i (?:(?:usually|always|often) )?complain about|(?:что|кто) меня (?:(?:больше всего|обычно|часто) )?(?:бесит|злит|раздражает|расстраивает|огорчает|выводит из себя)(?: больше всего)?|на что я (?:(?:обычно|часто) )?(?:жалуюсь|злюсь)|из-за чего я (?:(?:обычно|часто) )?(?:злюсь|расстраиваюсь))$`),
+    says: /(?<!\p{L})(?:(?:annoy|irritat|bother|anger|infuriat|upset|bug)(?:s|es|ed|ing)? me|(?:makes|made|making) me (?:so |really )?(?:angry|mad|furious|upset)|(?:drives|drove) me (?:crazy|mad|nuts)|i(?:'m| am| was) (?:so |really |still )?(?:angry|furious|annoyed|irritated|upset)|i(?: (?:just|really))? can't stand|меня (?:\p{L}+ )?(?:бес(?:ит|ят|ил\p{L}?)|раздража\p{L}+|зл(?:ит|ят|ил\p{L}?)|расстраива\p{L}+|расстроил\p{L}*|огорч\p{L}+)|я (?:\p{L}+ )?(?:злюсь|злилась|злился|расстроилась|расстроился|расстроен\p{L}?))(?!\p{L})/iu,
+    en: 'I haven’t written here what annoys me.', inRussian: 'Здесь не записано, что меня раздражает.' },
+  { asks: re(`${START}(?:what (?:makes|made) me (?:cry|sad)|why (?:did|do) i cry|что (?:заставляет меня плакать|меня печалит)|из-за чего я (?:плачу|плакал[аи]?|грущу)|почему я плакал[аи]?)$`),
+    says: /(?<!\p{L})(?:(?:makes|made) me (?:cry|sad)|i (?:\p{L}+ )?(?:cried|was crying|sobbed)(?! with (?:relief|joy|laughter))|(?<!не )(?:я )(?:(?!не )\p{L}+ )?(?:плакала|плакал|рыдала|рыдал|реву|ревела))(?!\p{L})/iu,
+    en: 'I haven’t written here what makes me cry.', inRussian: 'Здесь об этом ничего не записано.' },
+];
 const I_FEAR = /(?<!\p{L})(?:i(?:'m| am| was|'ve been) (?:(?:so|really|very|still|always|a bit|a little|kind of) )*(?:afraid|scared|terrified|worried|anxious|nervous)|i (?:fear|dread|worry)|(?:scares|worries|frightens|terrifies) me|my (?:(?:biggest|greatest) )?fear|(?:я |мне )(?:(?:очень|так|немного|всегда) )*(?:боюсь|боялась|боялся|страшно|волнуюсь|переживаю|тревожно)|меня пугает)(?!\p{L})/iu;
-const I_REGRET = /(?<!\p{L})(?:i (?:(?:really|still|deeply) )?regret|i wish i (?:had|hadn't|could have)|i should(?:n't)? have|my (?:(?:biggest|greatest|worst) )?(?:regret|mistake)|if only i|я (?:(?:очень|так) )?(?:жалею|сожалею)|жаль,? что я|зря я|моя ошибка)(?!\p{L})/iu;
 
 const GRATEFUL = [re(`${START}what (?:am i|should i be|can i be|do i have to be) (?:(?:most|really) )*(?:grateful|thankful|happy|glad) (?:for|about)$`)];
 const GRATEFUL_RU = [re(`${START}(?:за что|чему) я (?:(?:больше всего|могу быть) )*(?:благодар\\p{L}+|рад\\p{L}*)$`)];
@@ -223,7 +231,7 @@ function share(said: string, tools: Tools, named: () => string | null): Reply | 
     const both = theirsBeside(my, them, other);
     if (year) return answered(`В ${year} году у нас ${all} ${ru.plural(messages, 'сообщение', 'сообщения', 'сообщений')}: ${both}.`, 'counted');
     if (mineAsked) return answered(ru.declines(them) ? `Моих сообщений ${my}. Всего у нас ${all}, остальные ${other} от ${ru.personRu(them, 1)}.` : `Моих сообщений ${my}, ${them}: ${other}. Всего у нас ${all}.`, 'counted');
-    if (theirsAsked) return answered(`${them}: ${other} ${ru.plural(theirs, 'сообщение', 'сообщения', 'сообщений')}. Всего у нас ${all}, моих ${my}.`, 'counted');
+    if (theirsAsked) return answered(`${ru.declines(them) ? `От ${ru.personRu(them, 1)}` : `${them}:`} ${other} ${ru.plural(theirs, 'сообщение', 'сообщения', 'сообщений')}, от меня ${my}. Всего у нас ${all}.`, 'counted');
     if (Math.abs(mine - theirs) <= messages * 0.04) return answered(`Почти поровну: из ${all} сообщений ${both}.`, 'counted');
     return answered(mine > theirs ? `Чаще пишу я: из ${all} сообщений ${both}.` : `Чаще пишет ${them}: ${other} из ${all} сообщений, а моих ${my}.`, 'counted');
   }
@@ -254,7 +262,7 @@ type Tally = { name: string; n: number; last: Pair };
 function tally(all: Pair[], says: RegExp, { life, fine }: Tools, year: string | null = null): Tally[] {
   const out = new Map<string, Tally>();
   for (const pair of all) {
-    if ((year && !(pair.wrote ?? pair.day).startsWith(year)) || !says.test(pair.said) || !fine(pair.person)) continue;
+    if ((year && !(pair.wrote ?? pair.day).startsWith(year)) || !saysKind(pair.said, says) || !fine(pair.person)) continue;
     const had = out.get(pair.person);
     if (!had) out.set(pair.person, { name: pair.person, n: 1, last: pair });
     else { had.n++; if ((pair.wrote ?? pair.day) >= (had.last.wrote ?? had.last.day) && !careOf(life.mine, pair.day)) had.last = pair; }
@@ -285,9 +293,9 @@ function saidTo(said: string, tools: Tools): Reply | null {
     const near = found.says === THANKS.says ? [] : closest(tools);
     if (!near.length) return null;
     const names = near.map(({ name }) => calls(name));
-    return answered(russian ? `Такими словами здесь этого никто не пишет. Больше всего сообщений: ${ru.inWords(names)}.` : `Nothing here says it in those words. The ${near.length === 1 ? 'one' : 'people'} I write with most ${near.length === 1 ? 'is' : 'are'} ${joined(names)}.`, 'counted');
+    return answered(russian ? `Этих слов здесь никто не пишет. Больше всего сообщений: ${ru.inWords(names)}.` : `Nothing here says it in those words. The ${near.length === 1 ? 'one' : 'people'} I write with most ${near.length === 1 ? 'is' : 'are'} ${joined(names)}.`, 'counted');
   }
-  const lines = top.filter(({ last }) => !careOf(life.mine, last.day) && !hurts(last.said)).map(({ last }) => (found.mine ? mineTo(last) : theirsTo(last, russian)));
+  const lines = top.flatMap(({ name }) => { const from = all.filter(({ person, day, wrote }) => person === name && (!year || (wrote ?? day).startsWith(year)) && !careOf(life.mine, day)); return kindLine(from.filter(({ said }) => found.says.test(said)), from, found.says) ?? []; }).map((pair) => (found.mine ? mineTo(pair) : theirsTo(pair, russian)));
   const each = top.map(({ name, n }, i) => (russian ? `${calls(name)} (${i ? ru.thousandsRu(n) : times(n, true)})` : `${calls(name)} (${i ? thousands(n) : times(n, false)})`));
   if (russian) return answered(`${year ? `В ${year} году ` : ''}«${found.ru}» в ${found.mine ? 'моих сообщениях' : 'сообщениях мне'}: ${ru.inWords(each)}.`, 'chats', { lines, ...open });
   const only = top.length === 1;
@@ -297,18 +305,18 @@ function saidTo(said: string, tools: Tools): Reply | null {
 
 /** "Does Leo love me?", "Did Grandpa miss me?", "Do I love Leo?": how often it was written in so many words. Asked by name, someone who
  * has died answers too. With no such words here I'm told that, and that a chat doesn't say everything. */
-export function warm(one: string, mine: boolean, tools: Tools): Reply {
+export function warm(one: string, mine: boolean, tools: Tools, /** asked whether they are grateful or kind, and not of love */ thanks = false): Reply {
   const { life, russian, calls } = tools;
   const from = (mine ? (life.toThem?.() ?? []) : (life.theirs ?? life.pairs)).filter(({ person }) => person === one);
   const them = calls(one);
-  const found = [LOVE, MISS, THANKS].map((words) => ({ words, all: from.filter(({ said }) => words.says.test(said)) })).filter(({ all, words }) => all.length && (words !== THANKS || all.length > 2));
+  const found = [LOVE, MISS, ...(thanks ? [THANKS] : [])].map((words) => ({ words, all: from.filter(({ said }) => (words === THANKS ? words.says.test(said) : saysKind(said, words.says))) })).filter(({ all, words }) => all.length && (words !== THANKS || all.length > 2));
   if (!found.some(({ words }) => words !== THANKS)) {
     const { messages = 0 } = life.people.find(({ name }) => name === one) ?? {};
     if (!messages) return nothing(russian);
-    return answered(russian ? `Такими словами здесь этого нет, но сообщения говорят не всё. У нас их ${ru.thousandsRu(messages)} (${them}).` : `Not here in those words, and messages don’t say everything. ${them} and I wrote ${count(messages, 'message')} to each other.`, 'counted');
+    return answered(russian ? `Этих слов здесь нет, но сообщения говорят не всё. У нас их ${ru.thousandsRu(messages)} (${them}).` : `Not here in those words, and messages don’t say everything. ${them} and I wrote ${count(messages, 'message')} to each other.`, 'counted');
   }
   const each = found.map(({ words, all }) => (russian ? `«${words.ru}» ${times(all.length, true)}` : `“${words.en}” ${times(all.length, false)}`));
-  const lines = found.flatMap(({ all }) => all.filter(({ day, said }) => !careOf(life.mine, day) && !hurts(said)).slice(-1)).sort((a, b) => (a.day < b.day ? 1 : -1)).map((pair) => (mine ? mineTo(pair) : theirsTo(pair, russian)));
+  const lines = found.filter(({ words }) => words !== THANKS).flatMap(({ all, words }) => kindLine(all.filter(({ day }) => !careOf(life.mine, day)), from, words.says) ?? []).sort((a, b) => (a.day < b.day ? 1 : -1)).map((pair) => (mine ? mineTo(pair) : theirsTo(pair, russian)));
   const say = russian ? (mine ? `В моих сообщениях (${them}): ${ru.inWords(each)}.` : `${upper(them)} мне: ${ru.inWords(each)}.`) : mine ? `I wrote ${them} ${joined(each)}.` : `${them} wrote me ${joined(each)}.`;
   return answered(say, 'chats', { lines: lines.filter((line, i) => lines.findIndex(({ text }) => text === line.text) === i) });
 }
@@ -389,7 +397,7 @@ function aboutMe(said: string, typed: string, tools: Tools, named: () => string 
   const one = likes?.groups?.who || likes?.groups?.who2 ? named() : null;
   if ((likes?.groups?.who || likes?.groups?.who2) && !one) return null;
   // "Does Leo love me?" is answered by the words themselves
-  if (one && /^(?:(?:do(?:es)?|did) |.+ (?:меня|по мне) .*(?:люб|цен|скуча)|(?:люб|цен|скуча)\p{L}+ ли )/u.test(likes![0])) return warm(one, false, tools);
+  if (one && /^(?:(?:do(?:es)?|did) |.+ (?:меня|по мне) .*(?:люб|цен|скуча)|(?:люб|цен|скуча)\p{L}+ ли )/u.test(likes![0])) return warm(one, false, tools, /appreciate|value|respect|цен/u.test(likes![0]));
   const good = (pair: Pair, says: RegExp) => (one ? pair.person === one : tools.fine(pair.person)) && saysOfMe(pair, says, life.mine);
   const all = life.theirs ?? life.pairs;
   const gather = (says: RegExp) => {
@@ -402,7 +410,7 @@ function aboutMe(said: string, typed: string, tools: Tools, named: () => string 
   const fits = like ? about.filter(({ said: theirs }) => like.test(theirs)) : [];
   const from = praise ? [...praised, ...about.filter((pair) => !praised.includes(pair))] : fits.length ? fits : about;
   if (!from.length) {
-    if (one) return warm(one, false, tools);
+    if (one) return warm(one, false, tools, true);
     return comfort(life, marks);
   }
   // one line of each person first, the latest of theirs
@@ -425,15 +433,29 @@ const I_DISLIKE = /(?<!\p{L})(?:i (?:(?:really|still|just) )*(?:hate|can't stand
 const I_DID = /(?<!\p{L})(?:proud of (?!you)|proud|promot(?:ed|ion)|finally (?!friday|weekend|home)|graduat\p{L}+|passed (?:my|the) |i (?:did|made|built|finished|won|got) (?:it|the job|in)|got the job|(?:my|the) first (?!day|time)|can't believe (?:it|i)|горжусь (?!тобой)|наконец-?то|повысили|повышение|диплом|получилось|сдала?(?!\p{L}))/iu;
 const I_THANK = /(?<!\p{L})(?:grateful|thankful|blessed|lucky|благодар\p{L}+|повезло|счастье)/iu;
 
-/** "What am I afraid of?", "What do I regret?": my own lines that say so, as I wrote them. */
+/** "What am I afraid of?", "What do I regret?", "What annoys me?": my own lines that say so, as I wrote them. */
 function fears(said: string, tools: Tools): Reply | null {
   const { russian } = tools;
-  const afraid = !!some(russian ? FEARS_RU : FEARS, said);
-  if (!afraid && !some(russian ? REGRETS_RU : REGRETS, said)) return null;
-  const lines = ownLines(tools, afraid ? I_FEAR : I_REGRET);
+  for (const { asks, says, en, inRussian } of FELT) {
+    if (!asks.test(said)) continue;
+    const lines = ownLines(tools, says);
+    if (lines.length) return answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.', 'mine', { lines: lines.slice(0, 3), rest: lines.slice(3, 8) });
+    return { kind: 'unknown', why: russian ? inRussian : en, rest: [], sure: true, settled: true };
+  }
+  if (!some(russian ? FEARS_RU : FEARS, said)) return sorryFor(said, tools);
+  const lines = ownLines(tools, I_FEAR);
   if (lines.length) return answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.', 'mine', { lines: lines.slice(0, 3), rest: lines.slice(3, 8) });
-  const why = russian ? (afraid ? 'Мои страхи здесь не записаны.' : 'Здесь не записано ничего, о чём я жалею.') : afraid ? 'I haven’t written here what I’m afraid of.' : 'I haven’t written here about anything I regret.';
-  return { kind: 'unknown', why, rest: [], sure: true, begin: russian ? (afraid ? 'Я боюсь ' : 'Я жалею, что ') : afraid ? "I'm afraid of " : 'I regret ' };
+  return { kind: 'unknown', why: russian ? 'Мои страхи здесь не записаны.' : 'I haven’t written here what I’m afraid of.', rest: [], sure: true, begin: russian ? 'Я боюсь ' : "I'm afraid of " };
+}
+/** "What do I regret?", "my regrets for 2026": my own words, those of that time alone when one is named, and nothing in their place. */
+function sorryFor(said: string, { life, russian }: Tools): Reply | null {
+  const asked = regretsAsked(said, life.today);
+  if (!asked) return null;
+  const { own, toOthers } = regrets(life, asked.when);
+  const lines = own.length ? own : toOthers;
+  if (lines.length) return answered(russian ? 'Вот мои слова об этом, сначала последние.' : 'This is what I wrote about it, the latest first.', 'mine', { lines: lines.slice(0, 3), rest: [...lines.slice(3), ...(own.length ? toOthers : [])].slice(0, 5) });
+  if (asked.when) return { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true, settled: true };
+  return { kind: 'unknown', why: russian ? 'Здесь не записано ничего, о чём я жалею.' : 'I haven’t written here about anything I regret.', rest: [], sure: true, settled: true, begin: russian ? 'Я жалею, что ' : 'I regret ' };
 }
 
 /** "What am I proud of?", "What am I grateful for?": my own lines that say so, and for the second the glad ones too. */
@@ -495,8 +517,8 @@ function likes(said: string, tools: Tools): Reply | null {
 function favorite(said: string, tools: Tools): Reply | null {
   const { life, russian, calls } = tools;
   const what = (russian ? FAVORITE_RU : FAVORITE).exec(said)?.groups?.what;
-  // a line of mine that says so is the answer, and the search finds it
-  if (!what || ownLines(tools, russian ? /любим\p{L}+/iu : /(?<!\p{L})favou?rite/iu).some(({ text }) => text.toLowerCase().includes(what.slice(0, 5)))) return null;
+  // a line of mine that says so has been told already (favorites.ts)
+  if (!what) return null;
   const unsaid = (kin: string) => (russian ? `${kin} здесь не названо.` : 'I haven’t said which is my favorite.');
   if (/place|city|town|country|destination|trip|vacation|мест|город|стран|поездк|путешеств/u.test(what)) {
     const back = again(tools);
@@ -580,6 +602,13 @@ function newPeople(said: string, tools: Tools): Reply | null {
   const known = talked.filter(({ name }) => { const from = life.chatsFrom!(name); return from === '' || from < `${year}-01-01`; });
   if (!known.length) return null;
   const fresh = known.filter(({ first }) => first.startsWith(String(year))).sort((a, b) => b.messages - a.messages).slice(0, 3);
+  // a chat that begins in that year, long after my others do: maybe we met then, and maybe only its older part isn't here
+  const start = life.people.reduce((had, { first }) => (first.length === 10 && (!had || first < had) ? first : had), '');
+  const begun = fresh.length || !start ? [] : talked.filter(({ name, first }) => first.startsWith(String(year)) && !known.some((one) => one.name === name) && dayNumber(first) - dayNumber(start) > 60).sort((a, b) => b.messages - a.messages).slice(0, 3);
+  if (begun.length) {
+    const from = begun.map(({ name, first }, i) => (russian ? `${calls(name)} (${ru.MONTHS[Number(first.slice(5, 7)) - 1]} ${year})` : `${calls(name)} ${i ? '' : 'here '}is from ${MONTH_NAMES[Number(first.slice(5, 7)) - 1]}${i === begun.length - 1 ? ` ${year}` : ''}`));
+    return answered(russian ? `Первые сообщения здесь: ${ru.inWords(from)}. Возможно, знакомство было раньше.` : `My first message with ${from.length > 1 ? from.join(', with ').replace(/, with ([^,]*)$/u, ' and with $1') : from[0]}. We may have known each other before.`, 'counted');
+  }
   if (!fresh.length) return answered(russian ? `Если судить по сообщениям, в ${year} году никого нового. Со всеми, кому я много пишу, переписка началась раньше.` : `Going by my messages, nobody new in ${year}. The people I write with most were there before.`, 'counted');
   const each = fresh.map(({ name, first }) => `${calls(name)} (${russian ? `первое сообщение в ${ru.IN_MONTHS[Number(first.slice(5, 7)) - 1]}` : `first message in ${MONTH_NAMES[Number(first.slice(5, 7)) - 1]}`})`);
   return answered(russian ? `Если судить по сообщениям, в ${year} году: ${ru.inWords(each)}.` : `Going by my messages, new in ${year}: ${joined(each)}.`, 'counted');

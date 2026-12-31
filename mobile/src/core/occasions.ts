@@ -20,11 +20,12 @@ const CELEBRATE = /\b(?:what|anything|something|which)\b.*\bcelebrat(?:e|ing)\b|
 const REMEMBER = /\b(?:dates?|birthdays|anniversaries)\b.*\b(?:remember|forget|miss)\b|(?<![а-яё])(?:дат[аыу]|дни рождения|дней рождения)(?![а-яё]).*(?:помнить|запомнить|забыть|забывать|пропустить)/u;
 const BIRTHDAYS = /\bbirthdays?\b|(?<![а-яё])(?:дни|дней|день|дня) рождени/u;
 /** What was, what to give or do, and how: other questions. */
-const ANOTHER = /\b(?:did|was|were|last|ago|yesterday|give|gift|gifts|present|presents|buy|do|how|why|who|text|write|wrote)\b(?! (?:i|we) have\b)|(?<![а-яё])(?:как|почему|кто|кому|подар[а-яё]+|делать|сделать|прошл[а-яё]+|вчера|был[аио]?|отмечал[аи]?|праздновал[аи]?|написать)(?![а-яё])/u;
+const ANOTHER = /\b(?:did|was|were|last|ago|yesterday|give|gift|gifts|present|presents|buy|do|how|why|who|text|write|wrote|where|how long)\b(?! (?:i|we) have\b)|(?<![а-яё])(?:где|куда|как|почему|кто|кому|подар[а-яё]+|делать|сделать|прошл[а-яё]+|вчера|был[аио]?|отмечал[аи]?|праздновал[аи]?|написать)(?![а-яё])/u;
 /** Of two people: "our anniversary", "my anniversary with Leo". */
 const OURS = /\b(?:our|my)\b(?: \p{L}+)? anniversary\b|\banniversary\b.*\bwith\b|(?<![а-яё])(?:наш[ау]|мо[яю]) (?:\p{L}+ )?годовщин[ау](?![а-яё])|годовщин[ау] с(?:о)? /u;
 const TOGETHER = /(?<!\p{L})(?:married|engaged|together|moved in|wedding|anniversary|first (?:date|kiss)|замуж|женил|поженил|расписал|свадьб|съехал|годовщин)/iu;
 const MET = /(?<!\p{L})(?:met|познаком|встретил)/iu;
+const OF_A_PLACE = /(?<!(?:our|my) )(?<!\p{L})(?:\p{Lu}\p{L}+['’]s |the )?\d{2,}(?:st|nd|rd|th) anniversary|(?<!\p{L})\d{2,}-?(?:я|ю|й|ей)? годовщин\p{L}+ (?:со дня|город|стран|побед)/u;
 
 /** The names in a line of mine: words with a capital letter that don't begin it. */
 const names = (text: string) => [...text.matchAll(/(?<=[\p{L}\p{N}]\s)\p{Lu}\p{L}+/gu)].map(([word]) => casefold(word));
@@ -32,7 +33,8 @@ const names = (text: string) => [...text.matchAll(/(?<=[\p{L}\p{N}]\s)\p{Lu}\p{L
 /** The dates two people keep: how they met, moved in, married. With someone when a name is given, else with the one I share a
  * home or a wedding with. */
 function ofUs(dates: Sure[], person: string | null): Sure[] {
-  const all = dates.filter(({ kind, text }) => kind === 'yearly' ? TOGETHER.test(text) : kind === 'since' && (TOGETHER.test(text) || MET.test(text)));
+  // the 100th anniversary of a town is no date of ours
+  const all = dates.filter(({ text }) => !OF_A_PLACE.test(text)).filter(({ kind, text }) => kind === 'yearly' ? TOGETHER.test(text) : kind === 'since' && (TOGETHER.test(text) || MET.test(text)));
   const first = person ? [casefold(firstOf(person))] : all.filter(({ text }) => TOGETHER.test(text)).flatMap(({ text }) => names(text));
   if (!first.length) return person ? [] : all.filter(({ text }) => TOGETHER.test(text));
   return all.filter(({ text }) => names(text).some((name) => first.includes(name)) || (!person && TOGETHER.test(text)));
@@ -63,7 +65,7 @@ export function aboutOccasions(question: string, life: LeadLife, named: () => st
   const yearly = ANNIVERSARY.test(q);
   const party = !yearly && CELEBRATE.test(q);
   const keep = !yearly && !party && REMEMBER.test(q);
-  const birthdays = !yearly && !party && BIRTHDAYS.test(q);
+  const birthdays = !yearly && !party && BIRTHDAYS.test(q) && !/(?<!\p{L})(?:делал\p{L}*|отме(?:тил|чал)\p{L}*|праздновал\p{L}*|отпраздновал\p{L}*|был[аи]?|прош[её]л|did i|was i|were we|did we)(?!\p{L}).*|я (?:делал|отме|празд)/u.test(q.replace(/(?:чьи|у кого|кто) .*(?:был|были)/u, ''));
   if (!life.coming || (!yearly && !party && !keep && !birthdays) || ANOTHER.test(q.replace(/\bdo (?:i|we) have\b|\bwho(?: all)? (?:has|have|(?:is )?(?:having|celebrating))(?= (?:a |an |their |his |her )?(?:birthday|b-?day))/u, ''))) return null;
   const now = Number(life.today.slice(0, 4));
   const soon = soonAsked(q, life.today);

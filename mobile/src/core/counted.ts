@@ -7,6 +7,7 @@ import { inCare } from './chapters.ts';
 import { count, when } from './dates.ts';
 import type { Life, Note } from './life.ts';
 import type { Mine } from './mine.ts';
+import { covered, coveredNote } from './secret.ts';
 import { shorten } from './story.ts';
 
 export const COUNTED = ['photos', 'posts', 'notes'] as const;
@@ -27,12 +28,12 @@ function posts(life: Life, year: string, mine: Mine): Counted[] {
   const all = [...life.months.values()].filter(({ month }) => month.startsWith(year)).flatMap((month) => month.posts.map((post) => ({ post, month: month.month })));
   return newest(all, ({ post: [day], month }) => day || month).map(({ post: [day, from, text], month }, i) => {
     const at = day || month;
-    return { id: `${at} ${i}`, words: inCare(mine, at) ? WITH_CARE : shorten(text, LONG) || from, under: [when(at), from].filter(Boolean).join(', '), to: pageOf(at) };
+    return { id: `${at} ${i}`, words: inCare(mine, at) ? WITH_CARE : shorten(covered(text), LONG) || from, under: [when(at), from].filter(Boolean).join(', '), to: pageOf(at) };
   });
 }
 
 function notes(all: Note[], mine: Mine): Counted[] {
-  return newest(all, ({ date }) => date).map((note) => ({ id: note.id, words: inCare(mine, note.date) ? WITH_CARE : shorten(note.title || note.note, LONG), under: when(note.date), to: `/note?id=${encodeURIComponent(note.id)}` }));
+  return newest(all, ({ date }) => date).map((note) => ({ id: note.id, words: inCare(mine, note.date) ? WITH_CARE : shorten(coveredNote(note.title, note.note).find(Boolean) ?? '', LONG), under: when(note.date), to: `/note?id=${encodeURIComponent(note.id)}` }));
 }
 
 /** The years that have some of them, the newest first. */

@@ -11,6 +11,8 @@ import csv
 import gzip
 import io
 import math
+import re
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from pathlib import Path
@@ -261,50 +263,125 @@ def homes(days_by_place, told=(), through=""):
 
 
 PASSED = 3  # photos
+FAR_KM = 500  # from the places I stayed at: a photo from the plane, or a town on the road
 
 
 def places_of(visits, mine=None):
     """The places of one trip, in the order I came to them, and after them those I only passed through, like an airport on
-    the way: one day, a photo or three, in a country where I stopped nowhere else. A trip is named after its first places,
-    and Doha isn't where I went."""
+    the way: one day, a photo or three, in a country where I stopped nowhere else, or far from every place I stayed at. A trip
+    is named after its first places, and Doha isn't where I went."""
     places = list(dict.fromkeys(visit["place"] for visit in visits))
     brief = {place for place in places
              if all(visit["start"] == visit["end"] and visit["photos"] <= PASSED for visit in visits if visit["place"] == place)}
     country = {place: country_of(place, mine) for place in places}
+    long = [where(place, mine) for place in places if place not in brief]
+
+    def far(place):
+        at = where(place, mine)
+        return at is not None and long and all(one is not None and distance_km(at[0], at[1], one[0], one[1]) > FAR_KM for one in long)
+
     passed = [place for place in places if place in brief and country[place]
-              and all(country[other] != country[place] for other in places if other != place)]
+              and (all(country[other] != country[place] for other in places if other != place) or far(place))]
     stayed = [place for place in places if place not in passed]
     return stayed + passed if any(place not in brief for place in stayed) else places  # only when the rest is more than that
 
 
+# words a note about a trip has, when it doesn't name the place (mobile/src/core/places.ts: OF_A_TRIP)
+OF_A_TRIP = re.compile(r"\b(?:trips?|travel\w*|vacation|holidays?|journey|abroad|flights?|flew|fly(?:ing)?|airport|trains?|road|hotel|hostel|airbnb"
+                       r"|beach|sea|ocean|islands?|mountains?|hik(?:e|ed|ing)|camping|cruise|tour|festival|conference|wedding|honeymoon|visit\w*"
+                       r"|weekend|weeks?|days|city|town|home again|поездк\w*|путешеств\w*|отпуск\w*|каникул\w*|поезд\w*|самол\w*|отел\w*|гостиниц\w*"
+                       r"|пляж\w*|мор[еяю]|остров\w*|гор[аыу]|горах|поход\w*|выходны\w*|недел\w*|город\w*|свадьб\w*|съездил\w*|прилетел\w*|приехал\w*)\b", re.I)
+
+
+# a note about something hard describes the trip too: then nothing brings that trip up by itself (places.ts: GRAVE)
+GRAVE = re.compile(r"\b(?:died|dead|death|dying|passed away|funeral|cemetery|grave|lost (?:my|our|the|him|her)|miscarr\w*|hospital|surgery|operation|diagnos\w*|cancer|accident|crash"
+                   r"|broke up|break ?up|divorc\w*|left me|fired|laid off|attack\w*|assault\w*|suicid\w*|умер\w*|умира\w*|смерт\w*|не стало|похорон\w*|кладбищ\w*|потерял\w*|выкидыш\w*"
+                   r"|больниц\w*|операци\w*|диагноз\w*|онколог\w*|авари\w*|расстал\w*|разв(?:од\w*|ел\w*)|ушел от|ушёл от|уволили|суицид\w*)\b", re.I)
+
+
+def _plain(text):
+    return "".join(letter for letter in unicodedata.normalize("NFD", text) if not unicodedata.combining(letter)).casefold()
+
+
+def of_the_trip(text, names):
+    """Whether a note of those days is about the trip: it names one of its places or countries, in English or Russian, or
+    has a word like trip or beach. "I finished my long to-do list" names no trip. One about something hard always counts."""
+    if OF_A_TRIP.search(text) or GRAVE.search(text):
+        return True
+    said = _plain(text)
+    for name in names:
+        russian = _plain(words.place_ru(name))
+        for one in {_plain(name), russian[:-1] if len(russian) > 4 and re.search(r"[аеиоуыьюя]$", russian) else russian}:
+            if len(one) > 2 and re.search(r"(?<!\w)" + re.escape(one), said):
+                return True
+    return False
+
+
+def _length(start, end):
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+
+
+def _named_trip(visit, named):
+    """The trip I told and named that a visit is part of: at least half of it lies in those days. Of two, the one with more
+    of it, then the longer."""
+    def inside(told):
+        return _length(max(visit["start"], told[0]), min(visit["end"], told[1]))
+    its = [told for told in named if inside(told) * 2 >= visit["days"]]
+    return max(its, key=lambda told: (inside(told), _length(told[0], told[1]))) if its else None
+
+
+def _parted(visit, by_day, named):
+    """Two trips I named that follow each other in one town look like one visit: it is parted where the second begins."""
+    here = [told for told in named if told[0] <= visit["end"] and told[1] >= visit["start"]]
+    starts = [start for start, _, _ in here if start > visit["start"] and any(end < start for _, end, _ in here)
+              and not any(one[0] < start <= one[1] for one in here)]
+    if not starts:
+        return [visit]
+    parts = {}
+    for day in sorted(day for day in by_day if visit["start"] <= day <= visit["end"]):
+        parts.setdefault(sum(start <= day for start in starts), []).append(day)
+    return [{"place": visit["place"], "start": of[0], "end": of[-1], "photos": sum(by_day[day] for day in of), "days": _length(of[0], of[-1])}
+            for of in parts.values()]
+
+
 def trips(days_by_place, told_homes=(), notes=(), told_trips=(), mine=None):
     """Visits away from home, joined into trips when one starts within GAP_DAYS of the last one's end.
-    notes: (day, text) of your own; one that falls inside a trip describes it.
+    notes: (day, text) of your own; the first one inside a trip that is about it describes it.
     told_trips: (from, until, note) from my_trips.csv: visits within those days are one trip, however long the gaps
-    between them, and the note, if there is one, describes it.
+    between them, and the note, if there is one, describes it. A trip with a note is never joined to the one before or
+    after it.
     mine: which town a name means in this life (meant)."""
     home = homes(days_by_place, told_homes)
     # where a village I said lies isn't known: the town my photos show then is next to it, or all of life there would be trips
     lost = {place for place in home.values() if place not in days_by_place and where(place, mine) is None}
     guess = homes(days_by_place) if lost else home
-    away = [visit for visit in visits(days_by_place) for month in [visit["start"][:7]]
+    named = [tuple(told) for told in told_trips if told[2]]
+    every = visits(days_by_place)
+    if len(named) > 1:
+        every = sorted((part for visit in every for part in _parted(visit, days_by_place[visit["place"]], named)), key=lambda visit: visit["start"])
+    away = [visit for visit in every for month in [visit["start"][:7]]
             if not near_home(visit["place"], (guess if home.get(month) in lost else home).get(month), mine)]
     journeys = []
     for visit in away:
-        if journeys and ((date.fromisoformat(visit["start"]) - date.fromisoformat(journeys[-1]["end"])).days <= GAP_DAYS
-                         or any(start <= journeys[-1]["start"] and visit["end"] <= end for start, end, _ in told_trips)):
-            journey = journeys[-1]
+        own = _named_trip(visit, named)
+        journey = next((one for one in reversed(journeys) if one["own"] == own), None) if own else journeys[-1] if journeys else None
+        if journey and journey["own"] == own and (
+                own or (date.fromisoformat(visit["start"]) - date.fromisoformat(journey["end"])).days <= GAP_DAYS
+                or any(start <= journey["start"] and visit["end"] <= end for start, end, _ in told_trips)):
             journey["end"] = max(journey["end"], visit["end"])
             journey["visits"].append(visit)
         else:
-            journeys.append({"start": visit["start"], "end": visit["end"], "visits": [visit]})
+            journeys.append({"start": visit["start"], "end": visit["end"], "visits": [visit], "own": own})
     for journey in journeys:
+        own = journey.pop("own")
         places = places_of(journey["visits"], mine)
         countries = list(dict.fromkeys(filter(None, (country_of(place, mine) for place in places))))
         journey.update(places=places, countries=countries, photos=sum(visit["photos"] for visit in journey["visits"]),
                        days=(date.fromisoformat(journey["end"]) - date.fromisoformat(journey["start"])).days + 1,
                        note=next((note for start, end, note in told_trips if note and start <= journey["start"] and journey["end"] <= end),
-                                 next((text for day, text in notes if len(day) == 10 and journey["start"] <= day <= journey["end"]), "")))
+                                 own[2] if own else
+                                 next((text for day, text in notes if len(day) == 10 and journey["start"] <= day <= journey["end"]
+                                       and of_the_trip(text, places + countries)), "")))
     return journeys
 
 

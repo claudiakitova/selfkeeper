@@ -78,7 +78,9 @@ test('where to go: the places I went back to and the ones I saw once, or the tri
 test('how a year can be better: what my good and my lowest months had, and what did me good', async () => {
   const ask = irene();
   const counted = 'Months I walked less were more often among my lowest months: 8 of 17, against 4 of 18 for months I walked more. On Apr 3, 2024 I wrote: Long day. Drew for an hour and felt better.';
-  for (const question of ['How can I be happier?', 'How can I have a better year?', 'How do I make 2027 better?', 'What should I do differently next year?', 'What should I do more of?', 'What makes me happy?', 'What made me well?']) assert.equal(await ask(question), counted, question);
+  for (const question of ['How can I be happier?', 'How can I have a better year?', 'How do I make 2027 better?', 'What should I do differently next year?', 'What should I do more of?', 'What made me well?']) assert.equal(await ask(question), counted, question);
+  // what my hard months had beside them isn't what makes me happy
+  assert.match(await ask('What makes me happy?'), /among my best months.*Drew for an hour and felt better/u);
   const reply = await ask.ask('How can I be happier?');
   assert.equal(reply.kind === 'answer' && reply.open, 'well');
   const low = await ask.ask('What helps me when I’m sad?');

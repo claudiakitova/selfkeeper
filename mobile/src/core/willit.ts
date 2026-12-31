@@ -12,7 +12,7 @@ import { hard } from './ahead-me.ts';
 import { tidy } from './again.ts';
 import { joined, MONTH_NAMES } from './dates.ts';
 import { better, betterWords } from './dread.ts';
-import type { LeadLife, Page, Reply } from './lead.ts';
+import type { From, LeadLife, Page, Reply } from './lead.ts';
 import { askWords, hasNumbers, saidWords, study, thenWords, waiting } from './move.ts';
 import { stayOrGo } from './stayorgo.ts';
 import type { WantedPlace } from './wanted.ts';
@@ -42,7 +42,7 @@ const BACK = [
   re(`${ANYONE_RU} (?:мне )?(?:ответ(?:ит|ят)|напиш(?:ет|ут) в ответ)(?: ли)?(?: мне)?${IF_RU}|ответ(?:ит|ят)(?: ли)?(?: мне)? ${ANYONE_RU}${IF_RU}`),
 ];
 
-const answered = (say: string, open: Page): Reply => ({ kind: 'answer', say, from: 'mine', lines: [], rest: [], sure: true, apart: true, open });
+const answered = (say: string, open: Page, from: From = 'mine'): Reply => ({ kind: 'answer', say, from, lines: [], rest: [], sure: true, apart: true, open });
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** Whether a question asks if I'll move: a day I wrote down for it comes first (asked.ts). */
@@ -74,13 +74,13 @@ export function foretold(question: string, life: LeadLife): Reply | null {
     const open = waiting(all);
     if (open) {
       const found = study(born, open.said, today);
-      if (russian) return answered(`Мой ответ на это уже есть.${found ? ` Из ста человек моего возраста, которые ответили так же, новый адрес появился у ${found.count.yes}.` : ''}`, 'move');
-      return answered(`${saidWords(open, today)}. ${found ? found.words : askWords(open, today)}`, 'move');
+      if (russian) return answered(`Мой ответ на это уже есть.${found ? ` Из ста человек моего возраста, которые ответили так же, новый адрес появился у ${found.count.yes}.` : ''}`, 'move', found ? 'others' : 'mine');
+      return answered(`${saidWords(open, today)}. ${found ? found.words : askWords(open, today)}`, 'move', found ? 'others' : 'mine');
     }
     const [last] = all;
-    if (russian) return answered('Этого пока нельзя знать. Сначала отвечаю я, а потом видно, как вышло у людей, которые ответили так же.', 'move');
+    if (russian) return answered('Этого пока нельзя знать. Сначала отвечаю я, а потом видно, как вышло у людей, которые ответили так же.', 'move', 'app');
     const then = hasNumbers(born, today) === false ? 'I say what I expect, and in a year it asks me how it went.' : 'I say what I expect first. Then I see how many of the people who said the same moved.';
-    return answered(`Nobody can know that yet. ${then}${last ? ` The last time ${small(thenWords(last)).replace(/^i /u, 'I ')}.` : ''}`, 'move');
+    return answered(`Nobody can know that yet. ${then}${last ? ` The last time ${small(thenWords(last)).replace(/^i /u, 'I ')}.` : ''}`, 'move', last ? 'mine' : 'app');
   }
   if (asks(BACK)) {
     const words = pages.wroteFirst();

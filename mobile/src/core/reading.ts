@@ -105,6 +105,16 @@ export function readsAtStart(state: Reading, list: Added[], readers: number | nu
   return readers !== now || some.some((one) => state.fresh.includes(one.id));
 }
 
+/**
+ * Whether the files here are read once more before a newer file from my computer takes the place of the old one. What was kept by an older
+ * Selfkeeper doesn't say who each chat is with by its number, only the old file does, and what I wrote about somebody, or a chat I took out,
+ * follows by that number (same.ts: carryOver, stillOut). After an update the start reads them anyway; this is for a file that comes first.
+ */
+export function readsBefore(state: Reading, list: Added[], readers: number | null, now: number): boolean {
+  return readers !== null && readers !== now && state.inARow < STOPS && !state.stopped.some((one) => one.shown)
+    && open(state, list).some((one) => isLifeFile(one.label) && !state.fresh.includes(one.id));
+}
+
 /** "Try again": the file is read with the rest, and is the one left alone if the app closes once more. Without a file,
  * the ones that waited are read. */
 export function again(state: Reading, id?: string): Reading {

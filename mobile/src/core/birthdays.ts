@@ -9,6 +9,7 @@
 // A line that has none of the few words a birthday needs, and doesn't begin as my own does, is passed over at once: a life
 // of 45,000 lines is read in one cheap pass.
 
+import { kindsOf } from './kinds.ts';
 import { casefold } from './text.ts';
 
 /** A line that may tell a birthday. `kind` is the kind of record ("calendar", "my note", "Keep note", "diary", "Facebook
@@ -39,8 +40,15 @@ export const FAMILY = new Map<string, string>([
 
 /** The family word a word is, or null: "mom" and «маме» are "Mom". */
 export function family(word: string): string | null {
-  return FAMILY.get(casefold(word).replace(/ё/g, 'е')) ?? FAMILY.get(casefold(word)) ?? null;
+  let is = FAMILY_WORDS.get(word);
+  if (is === undefined) {
+    if (FAMILY_WORDS.size > 20000) FAMILY_WORDS.clear();
+    FAMILY_WORDS.set(word, (is = FAMILY.get(casefold(word).replace(/ё/g, 'е')) ?? FAMILY.get(casefold(word)) ?? null));
+  }
+  return is;
 }
+/** Words looked up already: a long life asks for the same ones a hundred thousand times. */
+const FAMILY_WORDS = new Map<string, string | null>();
 
 /** Words after "Happy birthday," that aren't anyone's name: never a birthday from these. */
 const NOT_A_NAME = new Set(['me', 'to', 'you', 'everyone', 'all', 'guys', 'dear', 'my', 'love', 'darling', 'friend', 'friends', 'мне', 'тебя', 'всех', 'дорогой', 'дорогая']);
@@ -215,7 +223,7 @@ export function maybeBirthday(text: string): boolean {
 export const CONTACT = "'s birthday";
 
 /** The kinds of line that tell a birthday: my contacts (on the phone only), my calendar, my notes and diary, my posts, and my own words in a chat. */
-const KINDS = new Set(['contact', 'calendar', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'chat']);
+const KINDS = kindsOf(['contact', 'calendar', 'my note', 'Keep note', 'diary', 'Facebook post', 'Instagram post', 'X post', 'chat']);
 
 /**
  * Whose birthday one line tells, and how; null when it tells none. `known` says whether a name is a person I talk to:
@@ -259,7 +267,7 @@ export function birthdayIn(line: BirthdayLine, known: (name: string) => boolean)
     const who = said ? titleName(said, known) : null;
     if (who) return { who, how: 'named' };
   }
-  if (/^\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|was\s+born|родил(?:ась|ся))|мне\s+исполнилось\s+\d+)(?![\p{L}\p{N}_])/iu.test(text)) return { who: 'me', how: 'turned' };
+  if (/^\s*(?:(?:i|today i|я)\s+(?:turned\s+\d+|(?:was\s+born|родил(?:ась|ся))(?=\s*(?:$|[^\p{L}\p{N}\s]|\d|(?:today|tonight|here|on|at|in|this|exactly|сегодня|в|во|на|здесь|ровно)(?![\p{L}\p{N}_]))))|мне\s+исполнилось\s+\d+)(?![\p{L}\p{N}_])/iu.test(text)) return { who: 'me', how: 'turned' };
   const ru = NAMED_RU.exec(text);
   if (ru) {
     const relation = family(ru[1]);

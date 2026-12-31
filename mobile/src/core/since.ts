@@ -10,14 +10,16 @@
 // Phone-only.
 
 import { askedOf, jobs, moves, pets, placeAsked, sameName, tellable, tidy, TRIP_STEMS, trips, wrote } from './again.ts';
-import { asking, careHidden, words, type Entry, type Marks } from './ask.ts';
+import { asking, careHidden, linesWith, words, type Entry, type Marks } from './ask.ts';
 import { sinceWhat } from './coming.ts';
 import { addDays, dayNumber, MONTH_NAMES, thousands } from './dates.ts';
+import { neverGot } from './didnot.ts';
 import { firstOf } from './names.ts';
 import { namesIt } from './jobday.ts';
 import { phrase, type LeadLife, type Reply } from './lead.ts';
 import { asksEnding, iDid, NOT_DONE } from './mydoing.ts';
 import { doingAsked, doneLines } from './oncemore.ts';
+import { begunByAnother } from './whodid.ts';
 import { saysMet, them } from './whose.ts';
 import * as ru from './words.ts';
 
@@ -92,6 +94,9 @@ function read(q: string): Asked | null {
   if (m && !/^(?:мной|нами|лео|ним|ней)(?!\p{L})/u.test(m[3])) return { kind: 'since', about: m[3], unit: unitOf(m[1] ?? m[2]) };
   if (OF_THINGS.test(q) || (SHARED.test(q) && !IS_TIME.test(q))) return null;
   m = at(new RegExp(`^(?:сколько|как долго|как давно)(?: ${UNIT_RU}| времени)? (?:уже )?(.+)$`, 'u'));
+  // what stands after «когда» says when it was, and not what is asked
+  const itself = m?.[2].split(/,? (?:когда|пока|после того,? как) /u)[0] ?? '';
+  if (m && itself !== m[2] && !/(?<!\p{L})(?:жил|прожил|работа|проработа|знаком|вместе|был|пробыл)\p{L}*/u.test(itself)) return null;
   if (m) return { kind: /(?<!\p{L})(?:перееха|съеха|въеха|познакоми|встрети|завел|взял|купил|устрои|поженил)\p{L}*/u.test(m[2]) ? 'since' : /(?<!\p{L})(?:прожил|проработал|жил|работал|пробыл|был|прослужил|учил)\p{L}*/u.test(m[2]) ? 'span' : 'state', about: m[2], unit: unitOf(m[1]) };
   return null;
 }
@@ -118,10 +123,12 @@ const HERE = /^(?:(?:in|at) )?(?:here|this (?:flat|apartment|house|home|place)|m
 /** Nothing of these is counted: they are felt, or somebody else's to say. */
 const NOT_COUNTED = /(?<!\p{L})(?:sad|happy|unhappy|depress\p{L}*|lonely|alone|sick|ill|sober|clean|single|pregnant|therapy|treatment|medicat\p{L}*|pills?|pain|angry|tired|stressed|anxious|dead|died|death|gone|passed|broke up|divorc\p{L}*|separat\p{L}*|dumped|left me|unemployed|jobless|груст\p{L}*|болею|болен|больна|болит|трезв\p{L}*|одинок\p{L}*|терапи\p{L}*|лечен\p{L}*|лечусь|умер\p{L}*|смерт\p{L}*|похорон\p{L}*|расста\p{L}*|развел\p{L}*|развод\p{L}*|депресс\p{L}*)(?!\p{L})/u;
 
+/** «Сколько у меня комнат» counts rooms, and «сколько у меня Пиксель» years. */
+const HOW_MANY_THINGS = /^(?:а )?сколько (?:у (?:меня|нас) )(?:комнат|детей|друзей|подруг|братьев|сест[её]р|двоюродных|племянников|внуков|машин|кошек|котов|собак|книг|денег|работ|квартир|зубов|окон|этажей|подписчиков|рубашек|платьев)$/u;
 export function aboutHowLong(question: string, meant: string, all: LeadLife, marks: Marks): Reply | null {
   const q = tidy(question);
   const asked = read(q);
-  if (!asked || NOT_COUNTED.test(asked.about)) return null;
+  if (!asked || NOT_COUNTED.test(asked.about) || HOW_MANY_THINGS.test(q)) return null;
   const russian = ru.isCyrillic(question);
   const hide = careHidden(marks, question, all.today) as ((entry: Entry) => boolean) | null;
   const names = [...new Set(asking(all.found, meant, all.today).names.flat())];
@@ -207,7 +214,7 @@ export async function ageWhen(question: string, all: LeadLife, marks: Marks, bor
     const first = life.people.find(({ name }) => name === who)?.first ?? '';
     const short = firstOf(who);
     const since = first.length === 10 ? (russian ? ` Первое сообщение: ${full(first, true)}.` : ` Our first message here is from ${full(first, false)}.`) : '';
-    return nothing(russian ? `О знакомстве здесь ничего не записано.${since}` : `Nothing here says when I met ${short}.${since}`);
+    return { ...nothing(russian ? `О знакомстве здесь ничего не записано.${since}` : `Nothing here says when I met ${short}.${since}`), settled: true } as Reply;
   }
   // a line of mine with every word of it, and no other
   const stems = [...new Set(words(about))].filter((stem) => !LITTLE.has(stem));
@@ -230,11 +237,23 @@ function oursWith({ about }: Asked, life: LeadLife, open: (entry: Entry) => bool
   return all.size === 1 ? [...all][0] : null;
 }
 
+const CAPITALS = new WeakMap<Entry, string[]>();
+/** The words of a line that begin with a capital letter, read once for each line: every count of days looks for a name in all of mine. */
+function capitals(entry: Entry): string[] {
+  let its = CAPITALS.get(entry);
+  if (!its) CAPITALS.set(entry, (its = entry.text.match(/(?<!\p{L})\p{Lu}\p{L}+/gu) ?? []));
+  return its;
+}
+
 type Look = { asked: Asked; life: LeadLife; open: (entry: Entry) => boolean; who: string | null; namesThem: (text: string) => boolean; question: string; /** only a line that says it began, or has every word of it */ whole?: true };
 
 function find({ asked, life, open, who, namesThem, question, whole }: Look): Start | null {
   const { about, kind } = asked;
-  const mine = lines(life, open);
+  // whether a line may be told is asked last, and only of the few that say it
+  const every = lines(life, () => true);
+  const mine = { filter: (says: (entry: Entry) => boolean): Entry[] => every.filter((entry) => says(entry) && open(entry)) };
+  // "Omar bought a boat" and "dreamed I bought a boat" are no beginning of mine
+  const theirsIs = ({ kind: of, text }: Entry): boolean => of !== 'chat' && (neverGot(text) || begunByAnother(question, text, (first) => life.people.some(({ name, group }) => !group && sameName(firstOf(name), first))));
   const line = (one: Entry | undefined, more: Partial<Start> = {}): Start | null => (one ? { day: one.day, line: one, ...more } : null);
   const moved = moves(life).filter(({ day, lines: all }) => all.every((entry) => open(entry)) && day.length >= 7);
   const newestMove = moved[0] ? { day: moved[0].day, line: moved[0].lines.find(({ day }) => day === moved[0].day) } : null;
@@ -247,11 +266,10 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   if (/(?<!\p{L})(?:married|женат\p{L}*|замужем|в браке)(?!\p{L})/u.test(about)) return line(first(mine.filter(({ text }) => MARRIED.test(text) && (who === null || namesThem(text)))));
   if (kind === 'state' && who !== null && (asked.round || (asked.unit !== null && asked.unit !== 'year')) && /(?<!\p{L})(?:known|знаю|знаком\p{L}*)(?!\p{L})/u.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && withThem && !living) {
-    const all = mine.filter(({ text }) => who === null || namesThem(text));
-    const began = first(all.filter(({ text }) => TOGETHER.test(text)));
+    const began = first(mine.filter(({ text }) => TOGETHER.test(text) && (who === null || namesThem(text))));
     if (began) return line(began);
     if (who === null) return null;
-    const met = first(all.filter(({ text }) => saysMet(text, them([who]))));
+    const met = first(mine.filter(({ text }) => namesThem(text) && saysMet(text, them([who]))));
     const short = firstOf(who);
     return line(met, { note: ru.isCyrillic(about) ? `Столько прошло со знакомства: когда мы стали вместе, здесь не записано.` : `That is since I met ${short}: when we got together isn't written here.` });
   }
@@ -312,7 +330,7 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   const only = [...new Set(words(about))].every((stem) => place.stems.has(stem) || TRIP_STEMS.includes(stem));
   if (kind === 'since' && (only || /(?<!\p{L})(?:trip|vacation|holiday|travel\p{L}*|visit\p{L}*|been|was|were|went|go|in|поездк\p{L}*|отпуск\p{L}*|ездил\p{L}*|был\p{L}*|лета\p{L}*|в)(?!\p{L})/u.test(about))) {
     const all = trips(life).filter((trip) => open(trip.entry) && open({ ...trip.entry, day: trip.end }));
-    const alone = /^(?:(?:my|our|the|мо\p{L}+|наш\p{L}+) )?(?:last|latest|последн\p{L}+|прошл\p{L}+) (?:trip|vacation|holiday|поездк\p{L}*|отпуск\p{L}*)$/u.test(about);
+    const alone = /^(?:(?:my|our|the|мо\p{L}+|наш(?![её]?л)\p{L}+) )?(?:last|latest|последн\p{L}+|прошл\p{L}+) (?:trip|vacation|holiday|поездк\p{L}*|отпуск\p{L}*)$/u.test(about);
     const there = all.filter((one) => [...one.places, one.country].some((name) => name && place.is(name)));
     const trip = alone ? all[0] : FIRST_TIME.test(about) ? there[there.length - 1] : there[0];
     // time since a trip is counted from its last day
@@ -322,27 +340,37 @@ function find({ asked, life, open, who, namesThem, question, whole }: Look): Sta
   // ---------- a pet, and anything else that began
   const pet = kind === 'state' && /(?<!\p{L})(?:cat|kitten|dog|puppy|pet|кошк\p{L}*|кот\p{L}{0,2}|собак\p{L}*|пес|щен\p{L}*)(?!\p{L})/u.test(about)
     ? pets(life, /(?<!\p{L})(?:cat|kitten|кошк\p{L}*|кот\p{L}{0,2})(?!\p{L})/u.test(about) ? 'cat' : /(?<!\p{L})pet(?!\p{L})/u.test(about) ? null : 'dog')[0] : null;
-  if (pet && pet.lines.every(open)) return { day: pet.day, line: pet.lines[0] };
+  if (pet && pet.lines.every(open) && !theirsIs(pet.lines[0])) return { day: pet.day, line: pet.lines[0] };
   if (who !== null && MET.test(about)) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
   if (kind === 'state' && !GOES_ON.test(about)) return null; // "How long have I waited?"
   // "since I last ate sushi": the newest line that says I did, and never "Didn't eat sushi, sold out"
   const again = kind === 'since' ? LAST_DID.exec(about)?.groups : undefined;
   const doing = again ? doingAsked(again.ru ? `когда я последний раз ${again.ru}` : `when did i last ${again.en}`) : null;
-  if (doing) return line(doneLines(doing, mine, life.today)[0]);
+  if (doing) return line(doneLines(doing, mine.filter(() => true), life.today)[0]);
   const stems = [...new Set(words(about))].filter((stem) => !HELPS.has(stem) && !(whole && GETS.test(stem)));
   if (!stems.length || stems.length > 4) return null;
   // a pet or a friend typed in Russian is in my notes in English: «у меня Пиксель»
-  const has = (text: string) => {
-    const said = new Set(words(text));
-    const named = [...text.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].map(([word]) => word);
-    return stems.every((stem) => said.has(stem) || named.some((word) => sameName(word, stem)));
+  // the index says which lines have a word; a line without it still may have a name like it, and each name is compared once
+  const having = stems.map((stem) => new Set(linesWith(life.found, [stem])));
+  const alike = stems.map(() => new Map<string, boolean>());
+  const has = (entry: Entry) => {
+    const lacks = stems.filter((_, i) => !having[i].has(entry));
+    if (lacks.length) {
+      const named = capitals(entry);
+      const like = (stem: string) => { const known = alike[stems.indexOf(stem)]; return named.some((word) => { let is = known.get(word); if (is === undefined) known.set(word, (is = sameName(word, stem))); return is; }); };
+      if (!lacks.every(like)) return false;
+      if (lacks.length === stems.length) return true;
+    }
+    const said = new Set(words(entry.text)); // the index counts the kind of a line, "my note", among its words
+    return stems.every((stem) => said.has(stem) || capitals(entry).some((word) => sameName(word, stem)));
   };
   // "since Leo", "between Lisbon and Anna": the day we met, and no line that only has the name in it
   if (kind === 'since' && who !== null && stems.every((stem) => sameName(who, stem))) return line(first(mine.filter(({ text }) => saysMet(text, them([who])))));
-  const all = mine.filter(({ text }) => has(text) && (!asksEnding(about) || iDid(text)));
+  const all_ = mine.filter((entry) => has(entry) && !theirsIs(entry));
+  const all = asksEnding(about) ? all_.filter(({ text }) => iDid(text)) : all_;
   const began = all.filter(({ kind: of, text }) => of !== 'calendar' && (sinceWhat(text) !== null || BEGAN.test(text)));
   // "when I got the cello" is no "First whole song on the cello": the line says that I got it, and is about little else
-  const got = mine.filter(({ kind: of, text }) => of !== 'calendar' && has(text) && GOT.test(text) && (text.split(/[:.!]\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
+  const got = all_.filter(({ kind: of, text }) => of !== 'calendar' && GOT.test(text) && (text.split(/[:.!]\s/u)[0].match(/\p{L}+/gu) ?? []).filter((word) => !GOT.test(word) && words(word).some((stem) => !HELPS.has(stem)) && !stems.some((stem) => words(word).includes(stem) || sameName(word, stem))).length <= 1);
   const sure = BUYS.test(about) ? got.filter(({ text }) => !RENTED.test(text)) : got;
   if (!sure.length && got.length) return null;
   if (whole) return GETS.test(about) ? line(first(sure)) : null;

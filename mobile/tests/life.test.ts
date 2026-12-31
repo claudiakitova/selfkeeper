@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 
+import { addDays } from '../src/core/dates.ts';
 import { buildLife, findNote, homeRuns, noteKey, shownNotes, withoutChanged } from '../src/core/life.ts';
 import { Towns } from '../src/core/places.ts';
 import { sampleFromJson } from '../src/core/sample.ts';
@@ -39,6 +40,15 @@ test('the year line and summary', () => {
 test('what someone says about home wins', () => {
   const life = buildLife(demo.photos, notes, [{ id: 'h', place: 'Lisbon', from: '2021-08', until: '2021-08' }], towns);
   assert.ok(!life.trips.some((trip) => trip.start === '2021-08-13'), 'August 2021 in Lisbon is home, not a trip');
+});
+
+test('a trip I said was none stays so when its days are told by another clock, and no other one goes with it', () => {
+  const [first, ...others] = buildLife(demo.photos, notes, [], towns).trips;
+  const left = (day: string) => buildLife(demo.photos, notes, [], towns, undefined, { trips: [day] }).trips.map(({ start }) => start);
+  assert.deepEqual(left(first.start), others.map(({ start }) => start));
+  assert.deepEqual(left(addDays(first.start, -1)), others.map(({ start }) => start));
+  assert.equal(left(addDays(first.start, -2)).length, others.length + 1);
+  assert.equal(left(addDays(first.end, 1)).length, others.length + (first.start === first.end ? 0 : 1));
 });
 
 test('the made-up sample life is her whole demo, and up to date', async () => {

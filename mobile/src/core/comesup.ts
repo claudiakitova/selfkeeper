@@ -4,9 +4,10 @@
 //
 // Phone only: these are marks I make on the phone (mine.ts), so there is no Python twin.
 
-import { when } from './dates.ts';
+import { addDays, when } from './dates.ts';
 import { markOf } from './markof.ts';
 import { marked, mineKey, said, saidUnder, type Mine } from './mine.ts';
+import type { FileLife } from './readers.ts';
 
 /** In the order the page has them. */
 export const COMES_UP = ['memories', 'dates', 'people', 'card', 'questions'] as const;
@@ -34,6 +35,28 @@ export const dayOff = (mine: Mine, day: string): boolean => marked(mine, mineKey
 export const setDayOff = (day: string, off: boolean): [key: string, words: string | null] => [mineKey.upNot('memory', day), off ? 'yes' : null];
 /** Those days, the newest first. */
 export const daysOff = (mine: Mine): string[] => saidUnder(mine, 'up:not:memory:').map(([day]) => day).sort().reverse();
+
+/** A memory I hid is told by its day. When my files are read by another clock (dates.ts: daysByPhone), a line of that day can stand on
+ * the one before or after: that day is hidden too. `was`: my life as it was read before. */
+export function hiddenAlong(mine: Mine, was: Lines, now: Lines): [key: string, words: string][] {
+  const out = new Map<string, string>();
+  const off = daysOff(mine);
+  if (!off.length) return [];
+  const beside = new Map<string, Set<string>>(); // the days around → what stands there now
+  for (const day of off) for (const at of [day, addDays(day, -1), addDays(day, 1)]) beside.set(at, new Set());
+  for (const [day, words] of linesOf(now)) beside.get(day)?.add(words);
+  for (const [day, words] of linesOf(was)) {
+    if (!words || !dayOff(mine, day) || beside.get(day)!.has(words)) continue;
+    for (const at of [addDays(day, -1), addDays(day, 1)]) if (beside.get(at)!.has(words)) for (const [key, value] of [setDayOff(at, true)]) out.set(key, value!);
+  }
+  return [...out].filter(([key]) => !marked(mine, key));
+}
+type Lines = Pick<FileLife, 'posts' | 'stories' | 'comments' | 'kept' | 'replies' | 'said'>;
+function* linesOf(files: Lines): Generator<[day: string, words: string]> {
+  for (const list of [files.posts, files.stories, files.comments, files.kept]) for (const rows of list.values()) for (const [day, ...rest] of rows) yield [day, rest.join('\n')];
+  for (const [day, person, said, reply] of files.replies) yield [day, [person, said, reply].join('\n')];
+  for (const [day, ...rest] of files.said) yield [day, rest.slice(0, 3).join('\n')];
+}
 
 // ---------- one date ----------
 

@@ -135,7 +135,7 @@ test("a tester's everyday questions about Irene, as on the computer", async () =
   // a question that names a person: their record first, the monthly counts of messages after what names them
   const anna = best('how did I end up being friends with Anna?', 5);
   assert.equal(line(anna[0]), 'Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages');
-  assert.deepEqual(anna.map((entry) => entry.kind), ['person', 'my note', 'calendar', 'calendar', 'messages']);
+  assert.deepEqual(anna.map((entry) => entry.kind), ['person', 'my note', 'Keep note', 'calendar', 'calendar']);
   assert.match(line(best('When did I meet Leo?', 1)[0]), /^Mar 14, 2021 · my note · Met Leo/);
   assert.match(line(best('Who did I talk to in March 2021?', 1)[0]), /^Mar 2021 · messages · Messages with Leo Hart/);
 });
@@ -316,6 +316,14 @@ test('a first name means the chat called just that, else the one I wrote with fa
   assert.deepEqual(meant('What did Mom write?'), ['Mom']);
   assert.deepEqual(meant('When did I last talk to Anna?'), ['Anna Berg', 'Anna Cole'], 'an Anna before an Аня');
   assert.deepEqual(meant('Когда я писала Ане?'), ['Аня Верес']);
+  // the service before a name is no part of it, and neither are the words beside it
+  const from = [person('Instagram · Vera Novak', '90'), person('Vera Stone (yoga)', '80'), person('Instagram · Egor Lind', '50'), person('Egor Lind', '40')];
+  const who = (question: string) => [...new Set(asking(from, question).names.flat())].sort();
+  assert.deepEqual(who('Who is Vera Novak?'), ['Instagram · Vera Novak']);
+  assert.deepEqual(who('Who is Vera Stone?'), ['Vera Stone (yoga)']);
+  assert.deepEqual(who('Who is Vera?'), ['Instagram · Vera Novak', 'Vera Stone (yoga)']);
+  assert.deepEqual(who('Who is Egor?'), ['Egor Lind']);
+  assert.deepEqual(who('What did Egor write to me on Instagram?'), ['Instagram · Egor Lind']);
 });
 
 // "whose birthday is coming up" had no answer: "coming" was 23 addresses at .com, and "last time" was about Tim (Dec 24, 2026)

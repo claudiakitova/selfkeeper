@@ -261,8 +261,8 @@ class Ask(unittest.TestCase):
         anna = best("how did I end up being friends with Anna?", 10)
         self.assertEqual(ask.line(anna[0]),
                          "Jan 7, 2019 · person · Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages")
-        # Irene's note and two calendar days name Anna: all three before the first monthly count
-        self.assertEqual([record["kind"] for record in anna[:5]], ["person", "my note", "calendar", "calendar", "messages"])
+        # two notes of Irene's and two calendar days name Anna: all four before the first monthly count
+        self.assertEqual([record["kind"] for record in anna[:6]], ["person", "my note", "Keep note", "calendar", "calendar", "messages"])
         entry = lambda day, kind, text: {"day": day, "kind": kind, "text": text}  # noqa: E731
         few = [entry(f"2020-{month:02d}", "messages", f"Messages with Anna Berg ({month}), Mom (3)") for month in range(1, 7)]
         few += [entry("2019-01-07", "person", "Anna Berg: first message Jan 7, 2019, last message Aug 28, 2025, 1,240 messages"),
@@ -285,7 +285,7 @@ class Ask(unittest.TestCase):
             "Jul 2, 2022 · trip · Trip to Lisbon, Cascais (Portugal), Jul 2–7, 2022, 6 days, 12 photos"])
         japan = best("when was I in Japan", 5)
         self.assertEqual(japan[0], tokyo)  # the trip, not the note that only says "Japan"
-        self.assertEqual(japan[-1], "Mar 28, 2025 · Keep note · Japan")
+        self.assertEqual(japan[-1], "Mar 28, 2025 · Keep note · Japan: rail pass, Kyoto day trip, the teahouse Anna recommended")
         self.assertTrue(best("Where was I in summer 2021?")[0].startswith("Aug 13, 2021 · trip · Trip to Lisbon, Sintra"))
         self.assertTrue(best("When did I go to Lisbon?")[0].startswith("Aug 13, 2021 · trip"))
         self.assertTrue(best("What did I watch last year?")[0].startswith("Feb 2025 · watched"))
@@ -348,6 +348,13 @@ class Ask(unittest.TestCase):
         self.assertEqual(named("What did Mom write?"), ["Mom"])
         self.assertEqual(named("When did I last talk to Anna?"), ["Anna Berg", "Anna Cole"])  # an Anna before an Аня
         self.assertEqual(named("Когда я писала Ане?"), ["Аня Верес"])
+        # the service before a name is no part of it, and neither are the words beside it
+        found = [person("Instagram · Vera Novak", "90"), person("Vera Stone (yoga)", "80"), person("Instagram · Egor Lind", "50"), person("Egor Lind", "40")]
+        self.assertEqual(named("Who is Vera Novak?"), ["Instagram · Vera Novak"])
+        self.assertEqual(named("Who is Vera Stone?"), ["Vera Stone (yoga)"])
+        self.assertEqual(named("Who is Vera?"), ["Instagram · Vera Novak", "Vera Stone (yoga)"])
+        self.assertEqual(named("Who is Egor?"), ["Egor Lind"])
+        self.assertEqual(named("What did Egor write to me on Instagram?"), ["Instagram · Egor Lind"])
 
     def test_an_everyday_word_is_nobody_by_itself(self):
         """Nor is a place, unless it is a first name or the whole name is there (as in ask.test.ts)."""

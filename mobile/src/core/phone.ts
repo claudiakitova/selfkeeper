@@ -3,10 +3,10 @@
 // beside what was read before, and join what my downloads say, so a night, a day of steps or an event that is in both
 // counts once. Also Today's lines about it: what is next today, and last night. No React Native here, so tests run it.
 
-import { addDays, dayNumber, localDay } from './dates.ts';
+import { addDays, dayNumber, localDay, pad } from './dates.ts';
 import { BIRTHDAYS, PHONE_EVENTS, PHONE_MOODS, PHONE_PERIODS, REMINDERS, SLEEP, STEPS, WORKOUTS, type Itself } from './itself.ts';
 import type { Mine } from './mine.ts';
-import type { Counter, FileLife } from './readers.ts';
+import type { CalendarRow, Counter, FileLife } from './readers.ts';
 import { casefold, squash } from './text.ts';
 import { mayMention, namesGone } from './thisday.ts';
 import { yearly } from './today.ts';
@@ -21,8 +21,8 @@ export type Health = {
 };
 /** One workout: its day, what it was in a word, how long and how far (0: it doesn't say). */
 export type Workout = [day: string, what: string, minutes: number, meters: number];
-/** One event of my calendar: a repeating one is here once. */
-export type PhoneEvent = [day: string, title: string, calendar: string, repeats: boolean];
+/** One event of my calendar: a repeating one is here once, with its other days one after another (readers.ts: CalendarRow). */
+export type PhoneEvent = [day: string, title: string, calendar: string, repeats: boolean, time?: string, days?: string];
 /** A calendar on the phone. `mine`: I can write in it; the ones I only follow (holidays, sports) stay out until I say. */
 export type PhoneCalendar = { id: string; title: string; mine: boolean };
 
@@ -263,20 +263,43 @@ export function contactsKept(raw: RawContact[], today: string): PhoneContact[] {
   });
 }
 
-/** One event as the module gives it. A repeating one comes twice at most: the first time it was, and the last. */
+/** One event as the module gives it: every time a repeating one comes, or its first time alone with `last`, the last one. */
 export type RawEvent = { calendar: string; title: string; from: number; until: number; allDay: boolean; repeats: boolean; last?: number; reminder?: boolean };
 
-/** My calendar up to today. A repeating event is there once, on its first day, as in a calendar file; a birthday or an
- * anniversary on the last day it came around, since its first can be the year someone was born. */
+/** My calendar up to today. A repeating event is there once, on its first day with the others beside it, as in a calendar file; a
+ * birthday or an anniversary on the last day it came around, since its first can be the year someone was born. */
 export function calendarDays(raw: RawEvent[], today: string): PhoneEvent[] {
   const out: PhoneEvent[] = [];
+  const repeating = new Map<string, { title: string; calendar: string; days: Set<string>; time: string }>();
   for (const event of raw) {
     const title = squash(event.title) || '(no title)';
     const day = localDay(event.repeats && yearly(title) ? (event.last ?? event.from) : event.from);
-    if (day <= today) out.push([day, title, event.calendar, event.repeats]);
+    if (day > today) continue;
+    const time = event.allDay ? '' : hourAt(event.from);
+    if (!event.repeats) {
+      out.push(time ? [day, title, event.calendar, false, time] : [day, title, event.calendar, false]);
+      continue;
+    }
+    const key = `${event.calendar} ${casefold(title)}`;
+    const its = repeating.get(key);
+    if (its) {
+      its.days.add(day);
+      its.time = time; // the hour it has now
+    } else repeating.set(key, { title, calendar: event.calendar, days: new Set([day]), time });
+  }
+  for (const { title, calendar, days, time } of repeating.values()) {
+    const all = [...days].sort();
+    out.push(yearly(title) ? [all[all.length - 1], title, calendar, true, ...hourAnd(time, [])] : [all[0], title, calendar, true, ...hourAnd(time, all.slice(1))]);
   }
   return byDay(out);
 }
+
+const hourAt = (at: number): string => { const time = new Date(at); return `${pad(time.getHours())}:${pad(time.getMinutes())}`; };
+/** The end of a row: its hour and its other days, without what is empty. */
+const hourAnd = (time: string, days: string[]): [time?: string, days?: string] => (days.length ? [time, days.join(' ')] : time ? [time] : []);
+/** The days of a repeating event after `first`, out of two lists of it. */
+const daysOfBoth = (first: string, ...rows: (readonly [day: string, days: string | undefined])[]): string[] =>
+  [...new Set(rows.flatMap(([day, days]) => [day, ...(days ? days.split(' ') : [])]))].filter((day) => day > first).sort();
 
 /** What my calendar has after today, for My 2027: each event once, on its first day. One that comes back every week says nothing
  * about a year; a birthday or an anniversary is told with the others (coming.ts). */
@@ -294,13 +317,18 @@ export function eventsAhead(raw: RawEvent[], today: string): [day: string, title
 }
 
 /** What was kept with what the calendar has now. An iPhone can be set to show only the last months of a calendar: what is
- * from before its first event now stays. A repeating event is known by its name, and keeps the first day I had. */
+ * from before its first event now stays. A repeating event is known by its name, and keeps the days I had. */
 export function calendarTogether(had: PhoneEvent[], now: PhoneEvent[]): PhoneEvent[] {
   const begin = now.find(([, , , repeats]) => !repeats)?.[0] ?? now[0]?.[0] ?? '9999';
   const older = had.filter(([day]) => day < begin);
   const known = new Set(older.flatMap(([, title, , repeats]) => (repeats && !yearly(title) ? [casefold(title)] : [])));
+  const again = new Map(now.filter(([, title, , repeats]) => repeats && known.has(casefold(title))).map((one) => [casefold(one[1]), one]));
   return byDay([
-    ...older.filter(([, title, , repeats]) => !(repeats && yearly(title) && now.some((one) => one[3] && one[1] === title))),
+    ...older.filter(([, title, , repeats]) => !(repeats && yearly(title) && now.some((one) => one[3] && one[1] === title)))
+      .map((one): PhoneEvent => {
+        const its = one[3] ? again.get(casefold(one[1])) : undefined;
+        return its ? [one[0], one[1], one[2], true, ...hourAnd(its[4] ?? one[4] ?? '', daysOfBoth(one[0], [one[0], one[5]], [its[0], its[5]]))] : one;
+      }),
     ...now.filter(([, title, , repeats]) => !(repeats && known.has(casefold(title)))),
   ]);
 }
@@ -386,15 +414,18 @@ export function withPhone(files: FileLife, { health, events, done = [], contacts
     const all = lists(calendar);
     const had: Counter = new Map(); // how many times my files have an event on a day
     const titles = new Set<string>();
+    const whole = new Map<string, CalendarRow>(); // a repeating event of my files, by its title
     for (const list of calendar.values()) {
-      for (const [day, title] of list) {
+      for (const row of list) {
+        const [day, title] = row;
         const key = `${day} ${casefold(squash(title))}`;
         had.set(key, (had.get(key) ?? 0) + 1);
         titles.add(casefold(squash(title)));
+        if (row[3]) whole.set(casefold(squash(title)), row);
       }
     }
     const seen = new Map<string, string>(); // an event → the calendar it was in first
-    for (const [day, title, from, repeats] of events) {
+    for (const [day, title, from, repeats, time, days] of events) {
       const key = `${day} ${casefold(title)}`;
       const first = seen.get(key);
       if (first !== undefined && first !== from) continue; // the same event in another calendar: an invitation, or a shared one
@@ -402,7 +433,15 @@ export function withPhone(files: FileLife, { health, events, done = [], contacts
       const left = had.get(key) ?? 0;
       if (left) had.set(key, left - 1);
       const isNew = !left && !(repeats && titles.has(casefold(title)));
-      if (isNew) put(all, day, [day, title]);
+      if (isNew) put(all, day, [day, title, ...hourAnd(time ?? '', days ? days.split(' ') : [])]);
+      const row = !isNew && days ? whole.get(casefold(title)) : undefined;
+      if (row) {
+        // my copy of the calendar ends one day, and the phone knows the days since
+        const month = row[0].slice(0, 7);
+        const now: CalendarRow = [row[0], row[1], ...hourAnd(row[2] ?? time ?? '', daysOfBoth(row[0], [row[0], row[3]], [day, days]))];
+        all.set(month, all.get(month)!.map((one) => (one === row ? now : one)));
+        whole.set(casefold(title), now);
+      }
       came(PHONE_EVENTS, day, isNew);
     }
     calendar = all;

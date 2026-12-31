@@ -75,10 +75,10 @@ test('one person asked about by name: how often they wrote it, and that messages
   const ask = irene();
   assert.equal(await ask('Does Leo love me?'), 'Leo wrote me “love you” 16 times and “miss you” 64 times.');
   assert.equal(await ask('Does Mom love me?'), 'Mom wrote me “miss you” 30 times.');
-  assert.equal(await ask('Do I love Leo?'), 'I wrote Leo “love you” 16 times, “miss you” 21 times and “thank you” 66 times.');
+  assert.equal(await ask('Do I love Leo?'), 'I wrote Leo “love you” 16 times and “miss you” 21 times.');
   assert.equal(await ask('Does Sofia love me?'), 'Not here in those words, and messages don’t say everything. Sofia and I wrote 188 messages to each other.');
   assert.equal(await ask('Мама меня любит?'), 'Мама мне: «скучаю» 30 раз.');
-  assert.equal(await ask('Скучаю ли я по Анне?'), 'В моих сообщениях (Anna): «скучаю» 26 раз и «спасибо» 97 раз.');
+  assert.equal(await ask('Скучаю ли я по Анне?'), 'В моих сообщениях (Anna): «скучаю» 26 раз.');
   // someone who has died answers when I ask about them by name
   assert.equal(await irene('2026-12-24', { 'person:Grandpa:gone': 'yes' })('Did Grandpa love me?'), 'Grandpa wrote me “love you” 83 times.');
   // how it is now is held, not counted

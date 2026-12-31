@@ -16,7 +16,7 @@ import { holdings } from '../../../core/newer.ts';
 import { canWaitLine, ending, isAgain, itsIn, putOffUntil, round, stoppedLine, waitingFor, worthLook } from '../../../core/renew.ts';
 import { ALL_SOURCES, MORE_SOURCES, SOURCES, type Source, type SourceState } from '../../../core/sources.ts';
 import { ItsIn, NothingNow, ReadingCard, ReadyCard, ServiceCard, ServiceRows, StartCard, StoppedNow, StoppedRows, WaitingRows } from '../../../ui/add/again';
-import { askToRemove, CameIn, StoppedFiles } from '../../../ui/add/cards';
+import { askToRemove, CameIn, FunnyLine, StoppedFiles } from '../../../ui/add/cards';
 import { FromThisPhone } from '../../../ui/add/phone';
 import { StrangeFiles } from '../../../ui/add/unknown';
 import { Asking, Steps, InRow, LOOK, PhotosCard, ReadingNow, SourceCard, useAsking } from '../../../ui/add/service';
@@ -90,6 +90,7 @@ export default function More() {
   const top = (
     <>
       {result.adding ? said && result.adding.newer ? <ItsIn said={said} newer={result.adding.newer} problems={result.adding.problems} /> : <CameIn adding={result.adding} /> : null}
+      {result.adding ? <FunnyLine key={`funny${result.n}`} adding={result.adding} /> : null}
       {result.adding ? <StrangeFiles key={result.n} adding={result.adding} onAnswered={(adding) => setResult(({ n }) => ({ n: n + 1, adding }))} /> : null}
       {sample ? null : <StoppedFiles />}
       {justStopped ? <StoppedNow name={justStopped.source.name} onUndo={() => takeBack(justStopped.source.id, stopped.was)} /> : null}

@@ -22,10 +22,22 @@ const RU = [
   new RegExp(`${B}(\\d{1,2}(?:-?го)?\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\\s+)(\\d\\d)${OF_YEAR}`, 'giu'),
 ];
 
+/** «Что я делала в 23», «в конце 24», «на новый год в 23», «перед новым 24»: a year, when it was long ago and nothing is counted by it. An hour is
+ * said with a day or a word of the clock, an age with «лет», and a day of a month with its month. */
+const NOT_A_YEAR = /(?<!\p{L})(?:завтра|сегодня|вчера|послезавтра|утром|вечером|ночью|днем|днём|час\p{L}*|минут\p{L}*|во сколько|встреч\p{L}*|при[её]м\p{L}*|рейс\p{L}*|будильник\p{L}*|возраст\p{L}*|лет|градус\p{L}*)(?!\p{L})/iu;
+const COUNTS = "(?!\\s*(?:[:.]\\d|%|[-–]\\d|\\d)|\\s+(?:час|минут|лет|раз|руб|евро|доллар|тыс|дн|недел|месяц|числ|км|килом|метр|размер|градус|процент|человек|квартир|комнат|дом|этаж|кабинет|школ|январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр|по \\d|\\p{L}+(?:ах|ях|ов|ев)(?!\\p{L})))";
+const LOOSE = [
+  new RegExp(`${B}((?:в|до|после|к|с)\\s+(?:(?:самом\\s+)?(?:конце|начале|середине|конца|начала|середины|концу|началу|течение)\\s+)?)(\\d\\d)(?:\\s*-?\\s*(?:го|м|ом))?(?![\\p{L}\\p{N}_])${COUNTS}`, 'giu'),
+  new RegExp(`${B}(нов(?:ый|ым|ого|ому|ом)\\s+(?:год\\p{L}*\\s+)?)(\\d\\d)(?![\\p{L}\\p{N}_])${COUNTS}`, 'giu'),
+];
 /** The question with its short years written out: '24 is 2024 and '85 is 1985. The same question when it has none. */
 export function fullYears(question: string, today: string): string {
   if (!/(?<!\d)\d\d(?!\d)/u.test(question)) return question;
   const latest = Number(today.slice(2, 4)) + 10;
   const full = (two: string) => `${Number(two) <= latest ? 20 : 19}${two}`;
-  return [...EN, ...RU].reduce((text, pattern) => text.replace(pattern, (_, before: string, two: string) => before + full(two)), question);
+  const now = Number(today.slice(2, 4));
+  const loose = NOT_A_YEAR.test(question) ? [] : LOOSE;
+  const said = [...EN, ...RU].reduce((text, pattern) => text.replace(pattern, (_, before: string, two: string) => before + full(two)), question);
+  // only the years of a life with a phone in it: «в 11» is more often an hour, «в 16» an age
+  return loose.reduce((text, pattern) => text.replace(pattern, (all, before: string, two: string) => (Number(two) >= 19 && Number(two) <= now + 1 ? `${before}20${two}` : all)), said);
 }

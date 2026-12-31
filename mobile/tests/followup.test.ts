@@ -61,7 +61,7 @@ test('the next trip: that none is written down, and never an old line with "next
   await each(irene(), [
     ['what is my next trip', none], ['When is my next trip?', none], ['next trip', none], ['Where am I going next?', none], ['How many trips are planned?', none],
     ['Какая у меня следующая поездка?', /^Поездка пока не записана\. /u], ['когда следующая поездка', /^Поездка пока не записана\. /u], ['Куда я еду дальше?', /^Поездка пока не записана\. /u],
-    ['When is the next holiday?', '? I have no date ahead for it here.'],
+    ['When is the next holiday?', /^Valentine’s Day: February 14, 2027/u],
     ['What did I do on my last trip?', /^My last trip was to Kraków/u],
   ]);
 });

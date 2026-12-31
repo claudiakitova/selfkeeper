@@ -16,16 +16,18 @@ import type { Home, Note } from './life.ts';
 import { mineKey, said, saidUnder, thingsOf, type KindOfMine, type Mine } from './mine.ts';
 import { askKey, toldSoFar, type AskLife, type Told } from './questions.ts';
 import type { FileLife } from './readers.ts';
+import { allIsIt } from './saidyes.ts';
+import { covered } from './secret.ts';
 import { casefold } from './text.ts';
 import { saidItems } from './undated.ts';
 import { whenSaid } from './when.ts';
 
 /** The parts of the page, in its order. */
-export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'letters', 'wish', 'chore', 'story', 'move', 'when', 'fix'] as const;
+export const PARTS = ['notes', 'days', 'answers', 'self', 'people', 'about', 'homes', 'places', 'times', 'dread', 'letters', 'wish', 'chore', 'story', 'move', 'when', 'isit', 'fix'] as const;
 export type PartOfMine = (typeof PARTS)[number];
 export const PART_TITLES: Record<PartOfMine, string> = {
   notes: 'My notes and plans', days: 'A line about a day', answers: 'What I was asked, and answered', self: 'Notes to myself', people: 'About my people', about: 'About me', homes: 'Where I lived',
-  places: 'Countries and towns', times: 'Times of my life', dread: 'What I was worried about', letters: 'Letters to myself', wish: 'Big things I want', chore: 'On my list', story: 'Stories I tell', move: 'Do I expect to move?', when: 'When I watched or read it', fix: 'What I corrected',
+  places: 'Countries and towns', times: 'Times of my life', dread: 'What I was worried about', letters: 'Letters to myself', wish: 'Big things I want', chore: 'On my list', story: 'Stories I tell', move: 'Do I expect to move?', when: 'When I watched or read it', isit: 'Questions I said yes or no to', fix: 'What I corrected',
 };
 
 /** One thing I wrote. */
@@ -142,6 +144,9 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
     put('when', key, item.title, { more: [told_.line ?? ''], under: `I ${item.kind === 'book' ? 'read' : 'watched'} it: ${whenSaid(told_)}`, at: told_.from, gone: [[key, null]], page: { to: `/undated?find=${encodeURIComponent(item.title)}`, title: 'Change when' } });
   }
 
+  // by the question alone, so it can be taken back also when its line is gone
+  for (const { key, which, question, on, day } of allIsIt(mine)) put('isit', key, question, { under: [`I said ${which} to a line${at(day) ? ` from ${when(day)}` : ''}`, at(on) ? `on ${when(on)}` : ''].filter(Boolean).join(', '), at: at(on), gone: [[key, null]] });
+
   for (const fix of fixesOf(mine)) {
     const { day, words } = asISay(fix);
     if (files.lostFixes.has(fix.key)) {
@@ -161,7 +166,7 @@ export function wroteHere({ mine, notes, homes, files, asks, today }: WrittenIn)
 }
 
 /** What stands on its row: my words, or what is said instead of them. */
-export const rowWords = (own: Own, mine: Mine): string => own.instead ?? (inDanger([own.words, ...own.more].join('\n'), 'other', mine) ? 'Something hard I wrote' : own.words);
+export const rowWords = (own: Own, mine: Mine): string => own.instead ?? (inDanger([own.words, ...own.more].join('\n'), 'other', mine) ? 'Something hard I wrote' : covered(own.words));
 
 /** The ones a search finds: every word I typed is in my words, in what stands under them or in the title of their part. What is still
  * closed is found by its date only, so a search never opens it. */

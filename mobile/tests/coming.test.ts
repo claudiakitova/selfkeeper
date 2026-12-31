@@ -182,7 +182,7 @@ test('in sentences: the ones that matter most, no more than two of a kind, and h
   assert.equal(saidDates(all.slice(0, 3), false), "On March 9 it's three years since I adopted Pixel the cat. Anna's birthday is on March 13. On March 14 it's six years since I met Leo.");
   assert.equal(saidDates([], false), '');
   assert.equal(saidDates(all, true), '14 марта будет 6 лет: «Met Leo». 1 апреля будет 5 лет: «Moved in with Leo». 9 мая день рождения: мама. 18 июня день рождения: дедушка, 94 года. И ещё 8 дат.');
-  assert.equal(saidDates([all[7], all[4], all[10]], true), '3 июня будет 3 года с начала работы: Lumen Studio. 5 апреля будет 2 года поездке: Япония. 22 сентября будет 2 000 дней: «Moved in with Leo».'.replace('2 000', all[10].ru.match(/\d+.\d+/u)![0]));
+  assert.equal(saidDates([all[7], all[4], all[10]], true), '3 июня будет 3 года с начала работы: Lumen Studio. 5 апреля будет 2 года с поездки: Япония. 22 сентября будет 2 000 дней: «Moved in with Leo».'.replace('2 000', all[10].ru.match(/\d+.\d+/u)![0]));
 });
 
 test('the words of the page', () => {

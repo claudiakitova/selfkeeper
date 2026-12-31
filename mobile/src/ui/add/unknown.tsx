@@ -7,6 +7,7 @@ import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 import { cleanName, either as canTurn, otherWay, staysOut, type AnyPart, type Looked } from '../../core/anyfile.ts';
 import type { AnyLine } from '../../core/anytable.ts';
 import { count, when } from '../../core/dates.ts';
+import { covered } from '../../core/secret.ts';
 import { Button, Card, Chip, IconTile, T } from '../kit';
 import { useLife, type Adding } from '../LifeContext';
 import { useColors } from '../theme';
@@ -65,7 +66,7 @@ function Unknown({ looked, onAnswered }: { looked: Looked; onAnswered: (next: Ad
                 {when(day)}
               </T>
               <T kind="body" lines={2}>
-                {text}
+                {covered(text)}
               </T>
             </View>
           ))}

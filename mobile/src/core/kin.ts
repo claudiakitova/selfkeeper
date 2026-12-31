@@ -11,18 +11,20 @@ import { joins } from './same.ts';
 import { casefold } from './text.ts';
 
 const fold = (word: string) => casefold(word).replace(/ё/g, 'е');
+/** A word as the family words are kept (kinWords). */
+export const foldWord = fold;
 
 /** More forms than a birthday line needs (birthdays.ts: FAMILY, which the computer shares): how people name a contact,
  * and the other cases of the Russian words. */
 const MORE = new Map<string, string>(
   (
     [
-      ['Mom', 'mama mamma momma mummy маму мамой мамочку мамочки мамочке мамули мамуле'],
-      ['Dad', 'papa pops папу папой папочку папочки папочке папули отец отца отцу отцом'],
-      ['Grandma', 'nana gran gramma grannie babushka oma бабушку бабушкой бабули бабуле бабулю бабуся'],
-      ['Grandpa', 'granddad grandad gramps grandpapa grampa grampy dedushka opa дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
-      ['Sister', 'сестру сестрой сестрёнки сестрёнке сестрёнку сестричка'],
-      ['Brother', 'братом братишка братик'],
+      ['Mom', 'mama mamma momma mummy mami mamá mamita mutti maman mamãe мамуся маму мамой мамочку мамочки мамочке мамули мамуле'],
+      ['Dad', 'papa pops papi papá papito papai babbo vati тато папу папой папочку папочки папочке папули отец отца отцу отцом'],
+      ['Grandma', 'nana gran gramma grannie babushka oma omi abue abuela abuelita nonna mamie babcia yiayia vovó бабушку бабушкой бабули бабуле бабулю бабуся'],
+      ['Grandpa', 'granddad grandad gramps grandpapa grampa grampy dedushka opa abuelo abuelito nonno dziadek vovô дед деду дедом дедушку дедушкой дедули дедуле дедулю'],
+      ['Sister', 'hermana hermanita sorella schwester сестру сестрой сестрёнки сестрёнке сестрёнку сестричка'],
+      ['Brother', 'hermano hermanito fratello bruder братом братишка братик'],
     ] as [string, string][]
   ).flatMap(([kin, words]) => words.split(' ').map((word) => [fold(word), kin] as [string, string])),
 );
@@ -31,8 +33,15 @@ const ONLY_NAMES = new Map<string, string>([['баба', 'Grandma'], ['мать'
 
 /** The family word a word is, or null: "Mama", «маме» and "mother" are "Mom". */
 export function kinOf(word: string): string | null {
-  return family(word) ?? MORE.get(fold(word)) ?? ONLY_NAMES.get(fold(word)) ?? null;
+  let is = KIN_WORDS.get(word);
+  if (is === undefined) {
+    if (KIN_WORDS.size > 20000) KIN_WORDS.clear();
+    KIN_WORDS.set(word, (is = family(word) ?? MORE.get(fold(word)) ?? ONLY_NAMES.get(fold(word)) ?? null));
+  }
+  return is;
 }
+/** Words looked up already. */
+const KIN_WORDS = new Map<string, string | null>();
 
 /** Every way to write one family word in a sentence, folded: "Grandpa" → grandpa, grandfather, дедушка, дедушке... */
 export function kinWords(kin: string): string[] {
@@ -42,8 +51,6 @@ export function kinWords(kin: string): string[] {
 }
 
 const wordsOf = (text: string) => text.split(/[^\p{L}\p{N}'’-]+/u).filter(Boolean);
-/** The words of a text, folded, each once: for looking up many words in it with one pass. */
-export const foldedWords = (text: string) => new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(fold));
 
 /** Words that may stand before the family word without changing whose it is. */
 const BEFORE = new Set('my our the dear beloved late older elder younger big little мой моя мои наш наша дорогой дорогая любимый любимая родной родная старший старшая младший младшая'.split(' '));

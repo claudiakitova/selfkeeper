@@ -5,6 +5,7 @@
 
 import type { Entry } from './ask.ts';
 import { CONTACT } from './birthdays.ts';
+import { SHORT } from './dates.ts';
 import { readSaid } from './said.ts';
 import * as ru from './words.ts';
 
@@ -36,8 +37,11 @@ const OF_MINE: [RegExp, string][] = [
 ];
 const BOTH = /^([^“]+): “(.*)” Me: “(.*)”$/su;
 
+/** "Jan 2019": «января 2019» */
+const sinceRu = (month: string) => `${ru.OF_MONTHS[SHORT.indexOf(month.slice(0, 3))]} ${month.slice(4)}`;
+
 /** The words of a line in Russian, without its day. */
-export function lineRu({ kind, text, by }: Pick<Entry, 'kind' | 'text' | 'by'>): string {
+export function lineRu({ kind, text, by, still }: Pick<Entry, 'kind' | 'text' | 'by' | 'still'>): string {
   let found: RegExpExecArray | null = null;
   const is = (pattern: RegExp) => (found = pattern.exec(text));
   const at = (n: number) => found?.[n] ?? '';
@@ -52,7 +56,7 @@ export function lineRu({ kind, text, by }: Pick<Entry, 'kind' | 'text' | 'by'>):
     case 'location history': return text.startsWith('Visited ') ? `Места: ${placesRu(text.slice(8))}` : text;
     case 'sleep': return is(SLEPT) ? `Сон: ${at(1)} ч ${at(2)} мин за ночь в среднем (${many(at(3), 'ночь', 'ночи', 'ночей')})` : text;
     case 'steps': return is(STEPS) ? `${many(at(1), 'шаг', 'шага', 'шагов')} в день в среднем (${many(at(2), 'день', 'дня', 'дней')})` : text;
-    case 'home': return is(HOME) ? `Дом: ${ru.placeRu(at(1))}, ${ru.date(at(2))} – ${ru.date(at(3))}` : text;
+    case 'home': return is(HOME) ? `Дом: ${ru.placeRu(at(1))}, ${still ? `с ${sinceRu(at(2))}` : `${ru.date(at(2))} – ${ru.date(at(3))}`}` : text;
     case 'trip': return is(TRIP) ? `Поездка: ${ru.inWords(at(1).split(', ').map(ru.placeRu))}${at(2) ? ` (${ru.inWords(at(2).split(', ').map(ru.placeRu))})` : ''}, ${ru.date(at(3))}${at(4) ? `, ${many(at(4), 'день', 'дня', 'дней')}` : ''}${at(5) ? `, ${many(at(5), 'фото', 'фото', 'фото')}` : ''}${at(6).replace(/^:/u, '.')}` : text;
     case 'LinkedIn': return is(JOB) ? `Начало работы: ${at(1) ? `${at(1)}, ` : ''}${at(2)}` : text.replace(/^Left /u, 'Конец работы: ');
     case 'contact': return text.endsWith(CONTACT) ? `День рождения: ${text.slice(0, -CONTACT.length)}` : text;

@@ -55,8 +55,16 @@ export const SERVICES: Service[] = [
 const BY_ID = new Map(SERVICES.map((service) => [service.id, service]));
 export const serviceBy = (id: string): Service | null => BY_ID.get(id) ?? null;
 
-/** What the readers leave out: kinds of a service, and names of chats. */
-export type Leave = { kinds: Set<string>; chats: Set<string> };
+/** What the readers leave out: kinds of a service, names of chats, and the services' own numbers for those chats, since the next copy may call
+ * them something else. */
+export type Leave = { kinds: Set<string>; chats: Set<string>; numbers?: Set<string> };
+
+/** The same with the number of every chat I took out by its name. `numbers`: who each chat is with, as my files said it so far. */
+export function withNumbers(leave: Leave | null, numbers: ReadonlyMap<string, string>): Leave | null {
+  if (!leave?.chats.size) return leave;
+  const out = new Set([...numbers].filter(([, name]) => leave.chats.has(name)).map(([number]) => number));
+  return out.size ? { ...leave, numbers: out } : leave;
+}
 
 /** What I took out, the latest first. */
 export type Out = { key: string; what: 'chat' | 'service'; id: string; name: string; on: string };
@@ -106,7 +114,8 @@ export function without(files: FileLife, leave: Leave | null): FileLife {
   const has = (what: string) => files.held.has(what) || (files.read.get(what) ?? 0) > 0;
   const kinds = [...leave.kinds].filter(has);
   const elsewhere = (name: string) => [...files.held].some(([what, card]) => isChats(what) && !leave.kinds.has(what) && card.people.has(name));
-  const names = new Set([...files.people.keys()].filter((name) => leave.chats.has(name)));
+  const called = new Set([...(leave.numbers ?? [])].flatMap((number) => files.numbers.get(number) ?? [])); // what this file calls the chats I took out
+  const names = new Set([...files.people.keys()].filter((name) => leave.chats.has(name) || called.has(name)));
   for (const what of kinds) if (isChats(what)) for (const name of files.held.get(what)?.people.keys() ?? []) if (!elsewhere(name)) names.add(name);
   if (!kinds.length && !names.size) return files;
 
@@ -118,6 +127,7 @@ export function without(files: FileLife, leave: Leave | null): FileLife {
     for (const [name, has_] of out.gave) if (has_.has(what)) out.gave.set(name, new Map([...has_].filter(([one]) => one !== what)));
   };
   for (const what of kinds) {
+    if (what === 'YouTube videos watched') out.videos = new Map(); // nothing else has these
     if (isChats(what)) {
       if (!out.held.get(what)?.people.size && files.held.has(what)) gone(what);
     } else if (what.endsWith(' posts')) {

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { each, ireneWithPages, none, say, small } from './small.ts';
 
-const JOB = 'Nobody can know that yet. I’ve been at Lumen Studio for two years and seven months, since June 3, 2024. Before that I stayed three years and five months at Studio Kran and one year and eight months at Corner Books.';
+const JOB = 'Nobody can know that yet. I’ve been at Lumen Studio for two years and seven months, since June 3, 2024. Before that I stayed three years and six months at Studio Kran and one year and nine months at Corner Books.';
 const NOTHING = '? That hasn’t happened yet. Nothing here can tell.';
 const HABIT = 'I took a trip in 6 of the last 8 years, the latest to Kraków in May 2026.';
 
@@ -14,7 +14,7 @@ test('will I stay at my job, asked in many ways', async () => {
   const ask = ireneWithPages();
   const asked = ['Will I stay at my job?', 'will i still work at lumen studio next year', 'Will I still be at my job in a year?', 'How long will I stay at my job?', 'Will I leave my job?', 'Will I quit?', 'Will I quit my job this year?', 'Will I change jobs?', 'Will I get a new job?', 'Will I find a new job in 2027?', 'Am I going to stay at Lumen?', 'When will I change jobs?', 'Will I keep my job?', 'Will I have the same job next year?'];
   await each(ask, asked.map((question) => [question, JOB]));
-  const russian = 'Этого пока никто не знает. Я работаю в Lumen Studio два года и семь месяцев, с 3 июня 2024. До этого: в Studio Kran три года и пять месяцев, в Corner Books один год и восемь месяцев.';
+  const russian = 'Этого пока никто не знает. Я работаю в Lumen Studio два года и семь месяцев, с 3 июня 2024. До этого: в Studio Kran три года и шесть месяцев, в Corner Books один год и девять месяцев.';
   await each(ask, ['Останусь ли я на этой работе?', 'Я останусь на работе?', 'Я уволюсь?', 'Сменю ли я работу?', 'Найду ли я новую работу?', 'Уволюсь ли я в этом году?'].map((question) => [question, russian]));
 });
 
@@ -26,7 +26,7 @@ test('no count for being fired, for what is mine to decide, and for other things
 
 test('a job I lost, a new one, one in care and one known only by its year', async () => {
   const work: [string, string][] = [['2019-03', 'Started as Cook at Harbor Kitchen'], ['2021-03', 'Left Harbor Kitchen'], ['2021-04', 'Started as Cook at Mill Bakery']];
-  await each(small({ work }), [['Will I stay at my job?', 'Nobody can know that yet. I’ve been at Mill Bakery for five years and nine months, since April 2021. Before that I stayed two years at Harbor Kitchen.']]);
+  await each(small({ work }), [['Will I stay at my job?', 'Nobody can know that yet. I’ve been at Mill Bakery for five years and nine months, since April 2021. Before that I stayed two years and one month at Harbor Kitchen.']]);
   // the one before is in a time I handle with care
   await each(small({ work, mine: { 'care:2020': 'yes' } }), [['Will I stay at my job?', 'Nobody can know that yet. I’ve been at Mill Bakery for five years and nine months, since April 2021.']]);
   await each(small({ work, notes: [['2026-11-20', 'I lost my job']] }), [['Will I stay at my job?', /^\? /u]]);

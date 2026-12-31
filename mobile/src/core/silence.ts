@@ -19,7 +19,7 @@ import { ofParting } from './over.ts';
 import { nobody, stillInTouch, whoIs } from './people.ts';
 import { shortName } from './person.ts';
 import { quarrel } from './quarrel.ts';
-import { REPLIES_KEPT, SAID_KEPT, type FileLife } from './readers.ts';
+import { REPLIES_KEPT, SAID_KEPT, wasCut, type FileLife } from './readers.ts';
 import { HEAVY } from './thisday.ts';
 import { addMonths, cutOff, endWith, quiet, STALE, type ChatEnds } from './today.ts';
 
@@ -58,7 +58,7 @@ export function kept(files: Files): Kept {
   for (const all of turns.values()) all.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const months = new Map<string, number>();
   for (const who of files.talk.values()) for (const name of who.keys()) months.set(name, (months.get(name) ?? 0) + 1);
-  const from = [files.said.length >= SAID_KEPT ? firstDay(files.said) : '', files.replies.length >= REPLIES_KEPT ? firstDay(files.replies) : ''];
+  const from = [wasCut(files.said.length, SAID_KEPT) ? firstDay(files.said) : '', wasCut(files.replies.length, REPLIES_KEPT) ? firstDay(files.replies) : ''];
   keptOf.set(files, (out = { turns, months, since: from[0] > from[1] ? from[0] : from[1], unsure }));
   return out;
 }
@@ -96,7 +96,7 @@ export function business(mine: Mine, name: string, turns: readonly Turn[] = []):
 // ---------- how it ended ----------
 
 /** "We broke up": what we ended, not a friend's news. */
-const OURS = /(?<!\p{L})(?:we|we're|us|our|you|me|мы|нас|нам|нами|наш\p{L}*|ты|тебя|меня)(?!\p{L})/iu;
+const OURS = /(?<!\p{L})(?:we|we're|us|our|you|me|мы|нас|нам|нами|наш(?![её]?л)\p{L}*|ты|тебя|меня)(?!\p{L})/iu;
 
 const TAIL = 60; // days: the last words of a chat
 const FAR_BACK = 400; // bursts read for a parting further back
@@ -208,7 +208,7 @@ const topics: [is: RegExp, en: string, ru: string, formal: string][] = [
   [word(['recipes?(?! for (?:disaster|success|trouble))', '(?:i|we|you) (?:just |really |always )?(?:cooked|baked)', '(?:love|like|enjoy) (?:cooking|baking)', 'bak(?:e|ed|ing) (?:a |the |some |my |your )?(?:\\p{L}+ )?(?:bread|cakes?|cookies|pies?|buns|rolls)', '(?:пирог|торт|суп|борщ|соус|хлеб|салат|печень|блин|плов|варень)\\p{L}*[^.!?\\n]{0,30} рецепт(?:а|у|ом|е|ы|ов)?', 'рецепт(?:а|у|ом|е|ы|ов)? [^.!?\\n]{0,20}?(?<!\\p{L})(?:пирог|торт|суп|борщ|соус|хлеб|салат|печень|блин|плов|варень)\\p{L}*', 'готовлю (?:\\p{L}+ )?(?:ужин|обед|завтрак|суп|борщ|плов|пирог|торт|мясо|рыбу)', 'испекл[аи]', 'исп[её]к']), 'What do you cook these days?', 'Что сейчас готовишь?', 'Что сейчас готовите?'],
   [word(['(?:my|your|our) (?:\\p{L}+ )?garden(?! (?:party|center|city|table|chairs?))', 'gardening', '(?:plant(?:ed|ing)?|grow(?:ing|n)?|grew) (?:\\p{L}+ ){0,2}(?:tomatoes|cucumbers|herbs|basil|flowers|roses|tulips|vegetables|seeds)', '(?:tomatoes|cucumbers|roses|tulips|flowers|seedlings) (?:\\p{L}+ ){0,2}(?:growing|grow|grew|came up|are ripe)', 'seedlings', '(?:в|на) (?:\\p{L}+ )?огород(?:е|у)', 'грядк(?:а|у|и|е|ах|ам)', 'теплиц(?:а|у|ы|е)', 'рассад(?:а|у|ы|е|ой)', 'посадил[аи]? (?:\\p{L}+ ){0,2}(?:помидор|огур|цвет|роз|тюльпан|клубник|зелень|кабач)\\p{L}*', '(?:помидор|огур|роз|тюльпан|клубник|кабач)\\p{L}* (?:\\p{L}+ ){0,2}(?:раст\\p{L}+|вырос\\p{L}*|взошл\\p{L}+|поспел\\p{L}*|зацвел\\p{L}*|зацвёл)']), 'What is growing at your place now?', 'Что у тебя сейчас растёт?', 'Что у вас сейчас растёт?'],
   [word(['(?:your|our|my|the|this|next|last|weekend|road|long|short|whole) (?:\\p{L}+ )?trip(?! (?:to the (?:doctor|dentist|store|shop|vet|bank|office|er|clinic|supermarket|dump)|over|up)(?!\\p{L}))', 'flights? (?:to|from|home)', '(?:plane|train) tickets?', '(?:love|like|been|are|were|go|went) travel(?:l?ing)', 'travel(?:l?ed)? (?:to|through|around|across)', '(?:on|from|for|our|your|my|a) vacation',
-    '(?:наш\\p{L}+|тво\\p{L}+|ваш\\p{L}+|эт\\p{L}+|после|из|про|в) поездк(?:а|у|и|е|ой|ах)(?! (?:к врачу|на работу|в офис|в банк))', 'авиабилет\\p{L}*', 'билет(?:ы|а|ов)? на (?:самол[её]т|поезд|автобус|паром)', '(?:в|из|после|про|мой|твой|наш|был\\p{L}*) отпуск(?:а|е|у)?(?! по)', 'путешеств(?:ие|ия|ии|ий|иях|овать|уем|уешь|уете|овали)']), 'Have you been anywhere lately?', 'Ездишь куда-нибудь?', 'Ездите куда-нибудь?'],
+    '(?:наш(?![её]?л)\\p{L}+|тво\\p{L}+|ваш\\p{L}+|эт\\p{L}+|после|из|про|в) поездк(?:а|у|и|е|ой|ах)(?! (?:к врачу|на работу|в офис|в банк))', 'авиабилет\\p{L}*', 'билет(?:ы|а|ов)? на (?:самол[её]т|поезд|автобус|паром)', '(?:в|из|после|про|мой|твой|наш|был\\p{L}*) отпуск(?:а|е|у)?(?! по)', 'путешеств(?:ие|ия|ии|ий|иях|овать|уем|уешь|уете|овали)']), 'Have you been anywhere lately?', 'Ездишь куда-нибудь?', 'Ездите куда-нибудь?'],
   [word(['(?:at|after|from) work(?! for)', '(?:my|your|a new|the new) (?:new )?job(?! (?:is to|as (?:a )?(?:mom|dad|friend|sister|brother)))', '(?:my|your|our|a new|the new|this|big) (?:\\p{L}+ )?project', '(?:in|at) the office', 'на работе', '(?:нов\\p{L}+|твоя|твоей|твою|моя|моей|мою|ваша|вашей) работ(?:а|у|е|ой)', 'работаю', '(?:мой|моего|мо[её]м|твой|твоего|тво[её]м|новый|нового|новом|наш|нашего|нашем|ваш|вашем|этот|этим|над) (?:\\p{L}+ )?проект(?:а|у|ом|е)?']), 'What are you working on these days?', 'Над чем сейчас работаешь?', 'Над чем сейчас работаете?'],
 ];
 /** What went wrong, what isn't so, what isn't done any more: no way to begin. */

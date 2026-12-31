@@ -8,6 +8,9 @@ export type Mine = Record<string, string>;
 
 /** The keys, so two features never pick the same one. `id`s are whatever names the thing: a person's name as People
  * lists it, a chapter's first month, a year, a month or a day as dates are written. */
+/** What the keys of my yeses and nos to "Is this it?" begin with. */
+export const IS_IT = 'isit:';
+
 export const mineKey = {
   /** a line about me on Me that I wrote or corrected; `slot` is which line ("home", "people", "work", "matters", or my own) */
   about: (slot: string) => `about:${slot}`,
@@ -49,6 +52,9 @@ export const mineKey = {
   self: (id: string) => `self:${id}`,
   /** my answer to a question the app asked; `id` is the question's id */
   answer: (id: string) => `answer:${id}`,
+  /** "Is this it?" under a question in Ask, and what I said: yes or no, the day and the question as I typed it (core/saidyes.ts); `line` is
+   * which line it was, without a word of it */
+  isIt: (question: string, line: string) => `${IS_IT}${question}\n${line}`,
   /** one line about a day, written on that day */
   day: (day: string) => `day:${day}`,
   /** when I watched or read something no file has a date for: a year, a month or a day; `kind` is "show" or "book" */

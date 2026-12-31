@@ -20,6 +20,8 @@ const light = {
   danger: '#B3261E',
   onDanger: '#FFFFFF',
   note: '#FBF0D9',
+  /** behind a word of a line that the question has too (ui/ask/lines.tsx) */
+  mark: '#F7E4DA',
   /** a soft shadow under cards; none in the dark, where cards are lighter than the page instead */
   shadow: '0px 1px 2px rgba(33, 28, 23, 0.05), 0px 8px 24px rgba(33, 28, 23, 0.07)',
   border: 'transparent',
@@ -40,6 +42,7 @@ const dark: typeof light = {
   danger: '#B3261E',
   onDanger: '#FFFFFF',
   note: '#2C2519',
+  mark: '#56352A',
   shadow: 'none',
   border: '#2E2822',
 };

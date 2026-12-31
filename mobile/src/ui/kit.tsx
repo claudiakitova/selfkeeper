@@ -281,6 +281,7 @@ export function Button({
   kind = 'primary',
   disabled,
   icon,
+  open,
 }: {
   title: string;
   /** what a screen reader says instead, when two buttons on a page have the same words: "Remove The dentist" */
@@ -290,6 +291,8 @@ export function Button({
   kind?: 'primary' | 'plain' | 'outline' | 'quiet';
   disabled?: boolean;
   icon?: IconName;
+  /** a button that opens something under it: whether it is open, for a screen reader */
+  open?: boolean;
 }) {
   const c = useColors();
   const primary = kind === 'primary';
@@ -305,7 +308,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded: open }}
+      aria-expanded={open}
       disabled={disabled}
       onPress={() => {
         if (Date.now() - since.current >= JUST_HERE) onPress();

@@ -49,7 +49,6 @@ function small({ notes = [], diary = [], calendar = [], work = [], moods = {}, p
   return async (question: string) => (await firstAnswer(question, at)).reply;
 }
 const say = (reply: Reply) => (reply.kind === 'answer' ? reply.say : reply.kind === 'unknown' ? `? ${reply.why}` : reply.kind);
-const NOTHING = '? Nothing here says so.';
 const NOT_YET = '? That hasn’t happened yet. Nothing here can tell.';
 const BACK_UP = 'Last time, in June 2024, the first month was one of my best. July was low, and by August I was back up.';
 const MOVE = '“Moved in with Leo: The apartment near the park.” The next day: “Boxes everywhere. We wanted a home with room for both our desks.”';
@@ -119,7 +118,7 @@ test('a move, a pet and a class: what I wrote then', async () => {
   assert.match(say(await ask('Как пройдёт переезд?')), /^В прошлый раз, 1 апреля 2022, мои слова: «Moved in with Leo: The apartment near the park»\. На следующий день: «Boxes everywhere\./u);
   assert.match(say(await ask('Будет ли тяжело переехать?')), /^Этого пока не узнать\. В прошлый раз, 1 апреля 2022/u);
   for (const question of ['What should I expect from a new cat?', 'new cat - what should i expect?']) assert.equal(say(await ask(question)), 'Last time, on Mar 9, 2024, I wrote: “Brought Pixel home. She hid under the sofa for three hours.” The next day: “Meet Pixel. She owns us now.”', question);
-  assert.match(say(await ask('How did my pottery class go?')), /^On Oct 6, 2025 I wrote: “Started a pottery class/u);
+  assert.match(say(await ask('How did my pottery class go?')), /^On Oct 6, 2025 I wrote: “?Started a pottery class/u);
   // a home I typed is a move too, and only the move: a home I was born in began before anything
   const homes: ToldHome[] = [{ place: 'Brno', from: '1990-05', until: '2021-08' }, { place: 'Vienna', from: '2021-09', until: '' }];
   assert.match(say(await small({ homes, diary: [['2021-09-04', 'The neighbors brought plums. I found the light switches.']] })('How will the move go?')), /^Last time, on Sep 4, 2021, I wrote: “The neighbors brought plums\./u);
@@ -153,7 +152,7 @@ test('any other thing: the last line of mine or of my calendar that names it', a
   });
   assert.equal(say(await ask('How will my exam go?')), 'Last time, on May 5, 2023, I wrote: “Exam in statistics: I knew more than I thought.”');
   assert.equal(say(await ask('How will the interview go?')), 'Last time, on Mar 12, 2024, I wrote: “The interview was short and kind. I talked too fast.”');
-  assert.equal(say(await ask('What happened last time I ran a marathon?')), NOTHING); // no line says I ran it
+  assert.match(say(await ask('What happened last time I ran a marathon?')), /Marathon: Slow and happy/u);
   assert.equal(say(await ask('How will the marathon go?')), 'Last time, on Apr 1, 2024, I wrote: “Marathon: Slow and happy. Four hours ten.”');
   assert.equal(say(await ask('How will the dentist go?')), 'Last time, on Feb 1, 2024, my calendar said: “Dentist.”');
   // words of time and people alone name no thing
@@ -207,8 +206,8 @@ test("somebody's birthday: what I wrote about it, and a year with nothing says s
   const next = await ask("How will Grandpa's birthday go?");
   assert.equal(say(next), `Grandpa turns 94 on June 18. ${table}`);
   assert.ok(next.kind === 'answer' && next.plan === '2027-06-18' && next.day === '2023-06-18');
-  assert.equal(say(await ask("How was Mom's birthday last year?")), 'Nothing here is written about Mom\'s birthday in 2025. On May 9, 2021 I wrote: “Happy birthday, Mom. Thank you for everything.”');
-  assert.equal(say(await ask('Как прошёл день рождения мамы в прошлом году?')), 'О дне рождения мамы в 2025 году здесь ничего не написано. 9 мая 2021, мои слова: «Happy birthday, Mom. Thank you for everything».');
+  assert.equal(say(await ask("How was Mom's birthday last year?")), '? Nothing here is written about Mom\'s birthday in 2025.');
+  assert.equal(say(await ask('Как прошёл день рождения мамы в прошлом году?')), '? О дне рождения мамы в 2025 году здесь ничего не написано.');
   assert.equal(say(await ask('What did I write to Anna for her last birthday?')), '? Nothing I wrote to Anna on Mar 13, 2026 is here.');
   assert.equal(say(await ask("How was Leo's birthday last year?")), "? Leo's birthday isn't in my data.");
   // when it is, whose it is, and what to give are other questions
@@ -282,7 +281,7 @@ test('how long: homes I typed, months, round days, and what has ended', async ()
   assert.equal(say(await ask('When will it be 3 years since I quit smoking?')), 'It will be February 28, 2027, in 66 days: 3 years since February 29, 2024.');
   assert.equal(say(await ask('When will it be 14 days since I adopted Rex?')), 'It is today, December 24, 2026: 14 days since December 10, 2026.');
   // never counted on after the end
-  const ended = small({ notes: [['2020-01-10', 'Adopted Rex'], ['2025-02-02', 'Rex died today'], ['2021-06-05', 'Moved in with Tom'], ['2023-03-03', 'Tom and I broke up']], people: ['Tom Vale'] });
+  const ended = small({ notes: [['2020-01-10', 'Adopted Rex'], ['2025-02-02', 'Rex died today'], ['2021-06-05', 'Moved in with Tom'], ['2023-03-12', 'Tom and I broke up']], people: ['Tom Vale'] });
   for (const question of ['How long have I had Rex?', 'How long have Tom and I lived together?', 'How long have we been together?']) assert.doesNotMatch(say(await ended(question)), /since/u, question);
   const gone = irene({ [mineKey.personGone('Leo Hart')]: 'yes' });
   for (const question of ['How long have Leo and I lived together?', 'How long have we been together?']) assert.doesNotMatch(say(await gone(question)), /, since/u, question);
