@@ -16,7 +16,9 @@ import type { Entry } from '../../core/ask.ts';
 import { helpWords } from '../../core/danger.ts';
 import { when } from '../../core/dates.ts';
 import { fromWords, type Page, type Quote, type Reply } from '../../core/lead.ts';
-import { closest, overLines, saidOver, unsure, withoutLines } from '../../core/nearsaid.ts';
+import { TOLD_ME } from '../../core/noanswer.ts';
+import { seenToAsk } from '../../core/onlyasked.ts';
+import { closest, notFound, overLines, saidOver, saidWithout, unsure } from '../../core/nearsaid.ts';
 import { saidOf, type YesOrNo } from '../../core/saidyes.ts';
 import { underAnswer, withTalk } from '../../core/thatday.ts';
 import { date } from '../../core/words.ts';
@@ -56,12 +58,13 @@ export function ReplyCard({ question, reply, lang, tell, ask, change }: { questi
   const noneThen = reply.kind === 'unknown' && !!reply.otherTime && near.length > 0;
   const over = reply.kind === 'unknown' && !noneThen ? overLines(reply.why, near.length, lang === 'ru') : null;
   const notSure = reply.kind === 'unknown' && !noneThen ? unsure(reply.why, near.length, lang === 'ru') : null;
+  const none = reply.kind === 'unknown' && !noneThen ? notFound(reply.why, lang === 'ru', question) : null;
   if (reply.kind === 'unknown' && reply.maybe?.answer.kind === 'answer' && isIt !== 'no') {
     const { answer, line } = reply.maybe;
     if (isIt === 'yes') return <ReplyCard question={question} reply={answer} lang={lang} ask={ask} />;
     const answered = (which: YesOrNo) => () => {
       setIsIt(which);
-      about?.announce(which === 'yes' ? answer.say : saidOver(reply.why, near.length, lang === 'ru') ?? `${say.unknown}. ${withoutLines(reply.why)}`);
+      about?.announce(which === 'yes' ? answer.say : saidOver(reply.why, near.length, lang === 'ru') ?? saidWithout(reply.why, lang === 'ru', question));
       about?.keep(question, about.meant, line, which);
     };
     return <IsThisIt line={reply.rest[0]} lang={lang} yes={answered('yes')} no={answered('no')} />;
@@ -91,16 +94,17 @@ export function ReplyCard({ question, reply, lang, tell, ask, change }: { questi
           ) : (
             <>
               <T kind="heading" header>
-                {noneThen ? reply.why.replace(/\.$/u, '') : say.unknown}
+                {noneThen ? reply.why.replace(/\.$/u, '') : (none?.title ?? say.unknown)}
               </T>
-              {noneThen ? null : (
+              {/* with a field for the answer right under it, there are no other words to try */}
+              {noneThen || (none && tell) ? null : (
                 <T kind="small" soft>
-                  {asLine(near.length ? reply.why : withoutLines(reply.why))}
+                  {none?.line ?? asLine(reply.why)}
                 </T>
               )}
             </>
           )}
-          {tell && over && !kept ? <T kind="subheading">{tell.words}</T> : null}
+          {tell && (over || none) && !kept ? <T kind="subheading">{tell.words}</T> : null}
           {tell ? <TellField tell={tell} lang={lang} kept={kept} onKept={() => setKept(true)} /> : written ? <Kept lang={lang} again={() => ask(question)} /> : null}
           {reply.more ? <Button title={say.add} icon="download" kind="quiet" onPress={() => goTo('/more')} /> : null}
           {reply.plan ? <Button title={say.plan} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { date: reply.plan } })} /> : null}
@@ -328,6 +332,8 @@ function TellField({ tell, lang, kept, onKept }: { tell: Tell; lang: Lang; kept:
 function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: Lang }) {
   const say = replyWords(lang);
   const [open, setOpen] = useState(Boolean(reply.open));
+  // words that can be seen to ask are no note alone: the page asks for what goes under them, but never under a feeling
+  const plainlyTold = Object.values(TOLD_ME).includes(reply.say ?? '');
   // two buttons alone are a cold answer to "will I ever be happy": a few words go first when nothing of mine does
   const bare = !reply.past && !reply.say && !reply.quote && !reply.note && !reply.person && !reply.who && !reply.write && !reply.open && !reply.silent;
   return (
@@ -349,7 +355,7 @@ function Held({ reply, lang }: { reply: Extract<Reply, { kind: 'held' }>; lang: 
       ) : null}
       {reply.quote ? <QuoteCard quote={reply.quote} lang={lang} /> : null}
       {reply.person ? <Button title={say.openTheirs(reply.person)} icon="person" kind="quiet" onPress={() => goTo({ pathname: '/person/[name]', params: { name: reply.person! } })} /> : null}
-      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write } })} /> : null}
+      {reply.write ? <Button title={say.writeDown} icon="note" kind="quiet" onPress={() => goTo({ pathname: '/note', params: { title: reply.write, ...(plainlyTold && seenToAsk(reply.write!) ? { asked: '1' } : {}) } })} /> : null}
       {reply.note ? (
         <Card>
           <Label>{say.myNote}</Label>

@@ -8,17 +8,11 @@ import { Card, T } from '../kit';
 import { Text } from '../text';
 import { space, type, useColors } from '../theme';
 
+type Shows = { turns: { id: number; node: ReactNode }[]; before?: ReactNode; after?: ReactNode };
+
 /** The turns, oldest first, with what comes before the first one and after the last. A new turn scrolls into view: its
  * start at the top when it's long, the end otherwise, and it stays followed while it grows until I scroll myself. */
-export function Thread({
-  turns,
-  before,
-  after,
-}: {
-  turns: { id: number; node: ReactNode }[];
-  before?: ReactNode;
-  after?: ReactNode;
-}) {
+function Turns({ turns, before, after }: Shows) {
   const scroller = useRef<ScrollViewInstance>(null);
   const follow = useRef(true);
   const followed = useRef(0); // the turn being followed
@@ -74,6 +68,22 @@ export function Thread({
       ))}
       {after}
     </ScrollView>
+  );
+}
+
+/** The thread. `cover`: the turns to be seen while the app is on its way out (core/leaving.ts); they lie over it, so that it stands where I
+ * was reading when I'm back. */
+export function Thread({ cover, ...page }: Shows & { cover?: Shows['turns'] | null }) {
+  const c = useColors();
+  return (
+    <View style={{ flex: 1 }}>
+      <Turns {...page} before={cover ? null : page.before} />
+      {cover ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}>
+          <Turns {...page} turns={cover} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

@@ -33,6 +33,8 @@ const RU: [Kin, string[][]][] = [
 const FORMS = new Map<string, { kin: Kin; at: Set<number> }>();
 for (const [kin, words] of RU) for (const word of words) word.forEach((form, at) => { const had = FORMS.get(form); if (had) had.at.add(at); else FORMS.set(form, { kin, at: new Set([at]) }); });
 const EN = new Map<string, Kin>(Object.entries({ son: 'son', daughter: 'daughter', child: 'child', kid: 'child', sister: 'sister', sis: 'sister', brother: 'brother', bro: 'brother', mom: 'mom', mum: 'mom', mother: 'mom', dad: 'dad', father: 'dad', husband: 'husband', wife: 'wife', grandma: 'grandma', grandmother: 'grandma', grandpa: 'grandpa', grandfather: 'grandpa', niece: 'niece', nephew: 'nephew', aunt: 'aunt', uncle: 'uncle', granddaughter: 'granddaughter', grandson: 'grandson' }));
+/** Which of my family a word is, in any of its cases: "aunt", «дяде». */
+export const kinWord = (word: string): Kin | null => { const its = low(word); return FORMS.get(its)?.kin ?? EN.get(its) ?? null; };
 
 /** "Mami", "Abue", "Oma": what the rest of the app takes as one of my family. */
 const BY_NAME: Record<string, Kin | undefined> = { Mom: 'mom', Dad: 'dad', Grandma: 'grandma', Grandpa: 'grandpa', Sister: 'sister', Brother: 'brother' };

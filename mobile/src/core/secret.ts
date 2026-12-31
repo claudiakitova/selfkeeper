@@ -3,6 +3,8 @@
 //
 // Phone only, so there is no Python twin.
 
+import { maySecret } from './maysecret.ts';
+
 export const LINK = /https?:\/\/|www\./i;
 export const wordCount = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
@@ -61,7 +63,8 @@ const SAID = new RegExp([
 const IN_LINK = /[?&#](?:pwd|passwd|password|pass)=[^\s&]{4,}|[?&](?:access_)?token=[^\s&]{12,}/iu;
 /** Two messages sent in a row stand in one line with a wider space between them (ask.ts: NEXT), and a number typed in four of them is one number. */
 const evenly = (text: string): string => (text.includes('\u2002') ? text.replace(/\u2002/gu, ' ') : text);
-export function secret(text_: string): boolean {
+export const secret = (text: string): boolean => maySecret(text) && isSecret(text);
+function isSecret(text_: string): boolean {
   const text = evenly(text_);
   const words = withoutLinks(text);
   if (SECRET.test(words) || TYPED.test(words) || (words !== text && IN_LINK.test(text)) || (/:\/\/|=/.test(text) && VPN.test(text)) || (/[\w-]{10}/.test(words) && (KEY.test(words) || LOOKS_A_KEY.test(words)))) return true;
@@ -79,7 +82,7 @@ export const coveredNote = (title: string, note: string): [title: string, note: 
 /** The same for a message and the answer to it. */
 export const coveredTalk = <T extends readonly string[]>(...said: T): string[] => (secret(said.join('\n')) ? said.map(() => HELD) : [...said]);
 /** What opens a door or an account: a password, a PIN, the code of a gate. In Ask it comes up only when it is asked for. */
-export const holdsSecret = (text: string): boolean => secret(text) || /(?<!\p{L})(?:(?:gate|door|alarm|entry|lock(?:er|box)?|garage|security) code|wi-?fi|код (?:от|домофона|двери|подъезда|сейфа)|вай-?фа\p{L}+)(?!\p{L})/iu.test(text);
+export const holdsSecret = (text: string): boolean => maySecret(text) && (isSecret(text) || /(?<!\p{L})(?:(?:gate|door|alarm|entry|lock(?:er|box)?|garage|security) code|wi-?fi|код (?:от|домофона|двери|подъезда|сейфа)|вай-?фа\p{L}+)(?!\p{L})/iu.test(text));
 /** The same, and any other code beside its number: "Garage: code 4410", «код 1234». */
 export const hasCode = (text: string): boolean => holdsSecret(text) || (/(?<!\p{L})(?:codes?|pin|combination|код\p{L}{0,3}|пин)(?!\p{L})/iu.test(text) && /\d{3}/u.test(text));
 /** The word for a secret, which says nothing of the secret itself. */

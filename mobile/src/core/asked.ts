@@ -5,7 +5,7 @@
 import { aboutLines, bornYear, draftAbout, fileNotes, myPeopleList, newsAbout, wroteOf, type AboutLine, type Slot } from './about.ts';
 import { afterToday, answer, asking, CARE_IS_IN, careHidden, outOfTouch, timesIn, words as wordsIn, type Answer, type Entry, type Marks, askedThen, monthNumber } from './ask.ts';
 import { birthdayTold } from './answers.ts';
-import { aboutAgain, placeAsked, quote, tellable, trips, sameName } from './again.ts';
+import { aboutAgain, isSomeones, placeAsked, quote, tellable, trips, sameName } from './again.ts';
 import { ageFromBirth, ageOnTrip, died, theirAge } from './ages.ts';
 import { lookAhead, lookAtMonth, monthly, type Ahead, type Ends, type Guess } from './ahead.ts';
 import { whatChanged } from './changed.ts';
@@ -16,6 +16,7 @@ import { isByHand, noChatWith } from './byhand.ts';
 import { byTitle } from './bytitle.ts';
 import { bothWays } from './bothways.ts';
 import { soundsAlike } from './soundsalike.ts';
+import { fromTalk, keepTalk, leaning, mayGoOn, talkOf } from './leans.ts';
 import { namingThem, withTheirs } from './theirlines.ts';
 import { aboutContinents } from './continents.ts';
 import { aboutMyMessages } from './mymessages.ts';
@@ -23,12 +24,16 @@ import { aboutOldest } from './oldest.ts';
 import { aboutTripTimes } from './triptimes.ts';
 import { byWhat } from './bywhat.ts';
 import { inCare } from './chapters.ts';
+import { matchedWords } from './askedwords.ts';
+import { questionsIn } from './inlong.ts';
+import { toldAround } from './nearest.ts';
+import { toldOf } from './told.ts';
 import { aboutMyCountries, countriesOf, withHome } from './countries.ts';
 import { whatTime } from './clock.ts';
 import { whenWritten } from './whattime.ts';
 import { danger, tells } from './danger.ts';
 import { afterTheEnd } from './afterend.ts';
-import { addDays, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
+import { addDays, dayNumber, joined, MONTH_NAMES, monthTitle, when } from './dates.ts';
 import { aboutDark, unnamed, whoIsHe } from './dark.ts';
 import { daysWithSomething, dayView, longDate } from './day.ts';
 import { daysOld } from './daysold.ts';
@@ -51,7 +56,7 @@ import { notMyDoing, OF_ME } from './mydoing.ts';
 import { aroundFuneral, howToLive, inFirstDays, movedOut, wantsThem } from './loss.ts';
 import { nobodyHere, reaching, theirPage } from './callthem.ts';
 import { toldHeavy } from './heavy.ts';
-import { hardNews, heavyDay, help, helpWith, lead, leadAtOnce, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
+import { hardNews, heavyDay, isFeeling, help, helpWith, lead, leadAtOnce, OWN, dateOf, phrase, type LeadLife, type Reply } from './lead.ts';
 import { homeRuns, type Life, type Note } from './life.ts';
 import { letGo, movesOn, partsFrom } from './letgo.ts';
 import { aboutLately, saysNoPlace } from './lately.ts';
@@ -70,6 +75,7 @@ import { aboutMoodDay } from './moodday.ts';
 import { aboutMyJobs } from './myjobs.ts';
 import { aboutMyPages, myPages } from './mypages.ts';
 import { onlyMine } from './onlyme.ts';
+import { withoutAsked } from './onlyasked.ts';
 import { marksOf, ownRecords, withOwn } from './mywords.ts';
 import { askLife } from './questions.ts';
 import { chatStarts } from './newer.ts';
@@ -88,6 +94,7 @@ import { lostBy, over, readOver, wroteTheyDied } from './over.ts';
 import { aboutBirthday } from './party.ts';
 import { mentions, shortName } from './person.ts';
 import { aboutPlans } from './plan.ts';
+import { endsIt, quarrel } from './quarrel.ts';
 import { beyondData, CANT_ANSWER, everydayTold, isTold, TOLD_ME } from './noanswer.ts';
 import { plansThen } from './dayfirst.ts';
 import { inOrder, sameWords } from './samewords.ts';
@@ -112,7 +119,7 @@ import { aboutMostPhotos } from './mostphotos.ts';
 import { aboutWatchedMost } from './watchmost.ts';
 import { begins, goingOn, typedOut } from './hasty.ts';
 import { aboutDivorce } from './divorce.ts';
-import { howAreThey, howIsKin, howIsMember, ofMyOwn, withThatNumber } from './kinlines.ts';
+import { toldIn, howAreThey, howIsKin, howIsMember, ofMyOwn, withThatNumber } from './kinlines.ts';
 import { eventHour, onCalendar } from './eventtime.ts';
 import { howManyDays } from './howmany.ts';
 import { ofThem } from './ofthem.ts';
@@ -123,6 +130,7 @@ import { askedOnce } from './whoknown.ts';
 import { roleAsked, saysWho } from './whatrole.ts';
 import { byMyFamily, kinAsked } from './whokin.ts';
 import { byContact, contactAsked } from './contacts.ts';
+import { saidWho } from './saidwho.ts';
 import { saidPlainly } from './saidplainly.ts';
 import { whyLeft } from './whyleft.ts';
 import { saysDone, wholeEnglish } from './wholeenglish.ts';
@@ -148,6 +156,8 @@ import { birthdayInCalendar, whenITold } from './whentold.ts';
 import { theLatest } from './thelatest.ts';
 import { introduced, PATRONYMIC, theirKin } from './introduced.ts';
 import { aboutDoing, asksHave, didAsked, doingAsked, doneLines, endedLine, everAsked, firstOfAll, stillLine, timesAsked, undone, type Doing } from './oncemore.ts';
+import { askedInFull } from './bareask.ts';
+import { codeAsked, onlyAsksCode } from './codeasked.ts';
 import { atMyAge, inFull, livedThere, movesTold, notMyAddress, notMyWedding, otherWords, tripsThere, withHoliday } from './inshort.ts';
 import { stillPlanned } from './stayorgo.ts';
 import { asksMove, foretold } from './willit.ts';
@@ -158,13 +168,14 @@ import { quotesAside, unaskedSecret, withoutAsides } from './aside.ts';
 import { asksSecret, holdsSecret } from './secret.ts';
 import { writtenRight } from './lookedfor.ts';
 import { unasked } from './unasked.ts';
-import { held as holdTo, isMade, lastLook, lineOf, newest, orNearest, shownWhere, unheard } from './holds.ts';
+import { held as holdTo, isMade, lastLook, lineOf, newest, orNearest, shownWhere, toldOfAnother, unheard } from './holds.ts';
 import { rightKind } from './rightkind.ts';
 import { bestOfThen, ofThatTime } from './thattime.ts';
 import { byFamily } from './families.ts';
 import { asWritten, otherRussian, straight } from './russianasks.ts';
 import { byClosest, hardlyAbout, noAddress, noPrice, onlyATitle, onlyMyHome, onlyMyTrip, onlyTheirs, secondLine } from './closest.ts';
 import { postedThen } from './posted.ts';
+import { appAsked } from './appasked.ts';
 import { appTopic } from './apptopic.ts';
 import { jobTold } from './jobwords.ts';
 import { gladNews, myNews, toldBefore } from './mynews.ts';
@@ -173,13 +184,15 @@ import { respelled } from './respell.ts';
 import { notMineEvent } from './somebodys.ts';
 import { mostTelling, telling } from './telling.ts';
 import { aheadAsked } from './whenahead.ts';
+import { movedSince } from './newestword.ts';
+import { enoughSaid } from './saysenough.ts';
 import { BEEN_THERE, inCalendar, otherWays, plainly, whoWhat, asMostAsk } from './whowhat.ts';
 import { aboutChildhood, aboutLived, bigLetters, firstBefore } from './lived.ts';
 import { aboutMyLanguages } from './mytongues.ts';
 import { whichBirthday } from './whichbirthday.ts';
 import { whoseKin } from './whosekin.ts';
 import { aboutTopic } from './tellabout.ts';
-import { aboutTogether, wereTogether } from './wewere.ts';
+import { aboutTogether, linesTogether } from './wewere.ts';
 import { aboutAiChats, aboutFirstWritten } from './wroteabout.ts';
 import { aboutLatest, asLast } from './latest.ts';
 import { withYear } from './whichyear.ts';
@@ -571,6 +584,25 @@ const SOMEBODY = /^(?:him|her|them|you|someone|somebody|ним|нему|ней|�
 /** "Why did Anna stop writing to me?", "Is Anna mad at me?", «Почему Аня не пишет?»: my chats know when, not why. */
 const STOPPED = /^(?:(?:so|and|but|well)\s+)*(?:why\s+(?:did|has|does|is|do|doesn['’]?t|didn['’]?t|hasn['’]?t|won['’]?t|isn['’]?t)\s+(.+?)\s+(?:(?:suddenly|just|never|not|ever)\s+)*(?:stop(?:ped)?\s+)?(?:writ(?:e|ing|ten)|text(?:ing|ed)?|talk(?:ing|ed)?|call(?:ing|ed)?|messag(?:e|ing|ed)|answer(?:ing|ed)?|repl(?:y|ying|ied)|respond(?:ing|ed)?|reach(?:ing|ed)?\s+out)(?:\s+(?:to|with))?(?:\s+me)?(?:\s+(?:back|anymore|any\s+more|again|lately|now))*|why\s+did\s+(?:me\s+and\s+(.+?)|(.+?)\s+and\s+(?:me|i))\s+(?:stop\s+(?:talking|writing|texting)|drift\s+apart|lose\s+touch|grow\s+apart)|(?:why\s+)?is\s+(.+?)\s+(?:(?:so|still|really)\s+)*(?:mad|angry|upset|annoyed|disappointed)\s+(?:at|with|in)\s+me)[\s?!.]*$/iu;
 const STOPPED_RU = /^(?:(?:а|и|ну)\s+)*(?:почему\s+(\p{L}[\p{L} -]*?)\s+(?:(?:мне|со\s+мной|больше|давно|уже|вдруг)\s+)*(?:перестал[аи]?\s+(?:(?:мне|со\s+мной)\s+)?(?:писать|звонить|отвечать|общаться|разговаривать)|не\s+(?:пишет|звонит|отвечает|общается|разговаривает))(?:\s+(?:мне|со\s+мной|больше))*|почему\s+мы\s+с\s+(\p{L}[\p{L} -]*?)\s+(?:перестали\s+(?:общаться|переписываться|разговаривать)|больше\s+не\s+(?:общаемся|переписываемся)|отдалились)|(?:почему\s+)?(\p{L}[\p{L} -]*?)\s+(?:(?:на\s+меня|ещ[её]|сильно)\s+)*(?:злится|сердится|обижен[аы]?|обиделась|обиделся|обижается)(?:\s+на\s+меня)?)[\s?!.]*$/iu;
+/** Somebody who wrote in the last weeks hasn't stopped. What may be meant is a silence of 45 days or more that began with a quarrel: when
+ * it was, and the words just before it. Any other long silence is chance, and isn't told. */
+function longSilence(who: string, at: LeadLife, russian: boolean): Reply | null {
+  const hide = careHidden(marksOf(at.mine), who, at.today);
+  const lines = at.found.flatMap((entry) => { const told = entry.kind === 'chat' && entry.day.length === 10 && entry.day <= at.today ? toldIn(entry.text) : null; return told && !told.group && (told.by === who || told.to === who) ? [{ entry, told, day: entry.day }] : []; }).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const theirs = lines.filter(({ told }) => told.by === who);
+  const last = theirs[theirs.length - 1];
+  if (!last || last.day < addDays(at.today, -30)) return null;
+  for (let i = theirs.length - 1; i > 0; i--) {
+    const [from, until] = [theirs[i - 1], theirs[i]];
+    if (dayNumber(until.day) - dayNumber(from.day) < 45) continue;
+    const hard = lines.filter(({ day }) => day <= until.day && day > addDays(from.day, -3) && day < addDays(from.day, 4)).filter(({ entry, told }) => !hide?.(entry) && [told.words, told.mine].some((words) => quarrel(words) || endsIt(words)));
+    const [one] = hard.filter(({ told }) => told.by === who).reverse();
+    if (!one) continue;
+    const say = russian ? `По переписке видно, когда, но не видно, почему. С ${dateOf(from.day, true)} по ${dateOf(until.day, true)} сообщений не было. До этого: ${phrase(one.entry, true)}` : `My chats know when, not why. There was nothing from ${dateOf(from.day, false)} to ${dateOf(until.day, false)}. Before that: ${phrase(one.entry, false)}`;
+    return { kind: 'answer', say, from: 'chats', sure: true, ruled: true, apart: true, lines: lines.filter(({ day, entry }) => day <= from.day && day > addDays(from.day, -3) && entry !== one.entry).slice(-2).map(({ entry }) => entry), rest: [] } as Reply;
+  }
+  return null;
+}
 async function whenNotWhy(question: string, at: LeadLife): Promise<Awaited<ReturnType<typeof answerTo>> | null> {
   const found = STOPPED.exec(question) ?? STOPPED_RU.exec(question);
   const who = found?.slice(1).find(Boolean);
@@ -581,6 +613,9 @@ async function whenNotWhy(question: string, at: LeadLife): Promise<Awaited<Retur
   const russian = ru.isCyrillic(question);
   const last = await answerTo(russian ? `Последнее сообщение от ${who}` : `What did ${who} write last?`, at);
   const angry = /(?<!\p{L})(?:mad|angry|upset|annoyed|disappointed|злится|сердится|обижен[аы]?|обиделась|обиделся|обижается)(?!\p{L})/iu.test(question);
+  // they still write: then it may be of a silence that a quarrel began
+  const silence = angry ? null : longSilence(them, at, russian);
+  if (silence) return { ...last, matches: { kind: 'nothing' }, reply: silence };
   const first = russian ? (angry ? 'Переписка этого не говорит.' : 'По переписке видно, когда, но не видно, почему.') : angry ? 'My chats don’t say.' : 'My chats know when, not why.';
   return last.reply.kind === 'answer' ? { ...last, reply: { ...last.reply, say: `${first} ${last.reply.say}`, sure: true, apart: true } } : null;
 }
@@ -924,8 +959,73 @@ function onlyWho(asked: string, reply: Reply, at: LeadLife): Reply {
   return quoted && !saysWho(asked, quoted) && !namesRole(asked, quoted, at) ? { kind: 'unknown', why: ru.isCyrillic(asked) ? 'Прямо об этом здесь не сказано.' : 'Nothing here says so outright.', rest: [quoted], sure: true } : reply;
 }
 
-/** What is told, after one last look at it, whichever rule it came from. */
-export async function firstAnswer(asked: string, at: LeadLife, before?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
+/** What is told, and where nothing was found for a question that leans on the one before it, what the talk they are in has (leans.ts). */
+export async function firstAnswer(asked: string, at: LeadLife, before_?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
+  const marks = marksOf(at.mine);
+  const talk = talkOf(at, before_);
+  const before = before_ && (MORE.test(asked) || mayGoOn(asked, before_, at, marks)) ? before_ : undefined;
+  const alone = await insideIt(asked, at, before);
+  const had = talk && fromTalk(asked, alone.reply, talk, at, marks);
+  // what isn't brought up unasked stays back here too
+  const whole = had ? `${talk.topic} ${asked}` : '';
+  const reply = had && noHeavyNear(whole, unaskedSecret(whole, unasked(whole, had, at, marks)), at, marks);
+  const found = reply ? { ...alone, ...(reply.kind === 'answer' ? { meant: whole, heard: whole } : {}), matches: { kind: 'nothing' as const }, reply } : alone;
+  keepTalk(asked, found.meant, found.reply, talk && leaning(asked, at, marks) ? talk : null, at);
+  return found;
+}
+/** The answer to what was typed, by itself. Of a message longer than a question it is asked what the message means to ask (inlong.ts), once the
+ * whole of it was heard: a feeling, bad news or a danger in it is answered as such. `meant` and `heard` are the question read out of it. */
+async function insideIt(asked: string, at: LeadLife, before?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
+  // the same question typed by itself after a long message is a plain one again
+  toldAround(asked, '');
+  const inside = danger(asked) ? [] : questionsIn(asked, at, marksOf(at.mine), before !== undefined);
+  const whole = await withoutNotes(asked, at, before);
+  if (!inside.length || !readsOn(whole.reply)) return whole;
+  // "Mom died on Friday. When is the lease up": only a plain answer comes after such words, and never lines that are merely near
+  const heavy = saysHeavy(asked, at);
+  let first: typeof whole | null = null;
+  for (const question of inside) {
+    if (heavy && put(question, asked)) continue;
+    toldAround(question, asked);
+    const found = await withoutNotes(question, at, before);
+    const its = { ...found, reply: twoWords(found.heard, found.reply, at) };
+    if (its.reply.kind === 'answer') return its;
+    if (its.reply.kind === 'unknown') first ??= its;
+  }
+  return whole.reply.kind === 'answer' || heavy ? whole : (first ?? whole);
+}
+/** Whether one of its sentences, read alone, tells of a death, of hard news or of how low I feel. */
+const saysHeavy = (asked: string, at: LeadLife): boolean => asked.split(/(?<=[.!?…])\s+|\n+/u).some((one) => tellsALoss(one, knowsOf(at)) || isFeeling(one) || myNews(one) === 'hard');
+/** Whether a question was put together from the message, and doesn't stand in it as it is. */
+const put = (question: string, asked: string): boolean => !asked.replace(/[’‘`]/gu, "'").replace(/\s+/gu, ' ').toLowerCase().includes(question.toLowerCase());
+/** The question read out of a message may be the wrong one, and what "it" stood for too: a line answers it only with two of its words in it. With one it is shown. */
+function twoWords(question: string, reply: Reply, at: LeadLife): Reply {
+  const line = reply.kind === 'answer' && !reply.ruled && FROM_A_LINE.has(reply.from) ? lineOf(reply, at) : undefined;
+  if (!line || reply.kind !== 'answer') return reply;
+  const told = toldOf(line);
+  if (matchedWords(question, told ? `${told.words} ${told.mine}` : line.text, at, marksOf(at.mine)).length > 1) return reply;
+  return { kind: 'unknown', why: ru.isCyrillic(question) ? 'Прямо об этом здесь не сказано.' : 'Nothing here says so outright.', rest: [line, ...reply.lines.filter((one) => one !== line)].slice(0, 3), sure: true };
+}
+/** Whether a reply to a whole message leaves its question open: what holds me, or helps, does not. */
+const readsOn = (reply: Reply): boolean => reply.kind === 'answer' || reply.kind === 'unknown' || (reply.kind === 'held' && !reply.urgent && !reply.past && [TOLD_ME.en, TOLD_ME.ru].includes(reply.say ?? ''));
+/** What is told to a question. A note of mine that only asks is no answer: then once more without such notes (onlyasked.ts). */
+async function withoutNotes(asked: string, at: LeadLife, before?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
+  const first = await firstFound(asked, at, before);
+  const without = danger(asked) ? null : withoutAsked(asked, first.reply, at);
+  if (!without) return first;
+  const again = await firstFound(asked, without.life, before);
+  return without.maybe && again.reply.kind !== 'answer' ? first : again;
+}
+/** What is told, after one last look at it, whichever rule it came from; where nothing is, a bare ask ("wifi pw") once more in full (bareask.ts). */
+async function firstFound(asked: string, at: LeadLife, before?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
+  const first = await lookedAt(asked, at, before);
+  const { reply } = first;
+  const open = (reply.kind === 'unknown' && !reply.settled && !reply.everyday && reply.plan === undefined) || (reply.kind === 'held' && !reply.urgent && !reply.past && [TOLD_ME.en, TOLD_ME.ru].includes(reply.say ?? ''));
+  const full = open && !danger(asked) ? askedInFull(asked) : null;
+  const again = full ? await lookedAt(full, at) : null;
+  return again?.reply.kind === 'answer' && again.reply.from !== 'app' ? { ...again, meant: first.meant } : first;
+}
+async function lookedAt(asked: string, at: LeadLife, before?: string): Promise<Awaited<ReturnType<typeof foundFor>>> {
   const { read, ...found } = await foundNaming(asked, at, before);
   // once more at the end: a Russian question is also asked in other words, and what that finds hasn't been looked at
   const last = danger(asked) ? found.reply
@@ -933,10 +1033,15 @@ export async function firstAnswer(asked: string, at: LeadLife, before?: string):
   // "when was I looking for a sofa": where none of my lines says so, a search of mine does
   const nothing = last.kind === 'unknown' && !danger(asked) && (NOTHING_SAID.test(last.why) || NOT_OUTRIGHT.test(last.why));
   const marks = marksOf(at.mine);
-  const inTime = last.kind === 'answer' && !danger(asked) ? ofThatTime(found.heard, last, lineOf(last, at), at, marks) : last;
+  const timely = last.kind === 'answer' && !danger(asked) ? ofThatTime(found.heard, last, lineOf(last, at), at, marks) : last;
+  // a day that a newer message moved (newestword.ts), and a line that has the words and not what was asked for (saysenough.ts)
+  const inTime = danger(asked) ? timely : movedSince(found.heard, timely, at, marks) ?? enoughSaid(found.heard, timely, at, marks);
   const said = (nothing && (soughtFor(found.heard, at, marks) ?? aboutVideo(found.heard, at, marks))) || inTime;
   // a death that is told, and not asked, is held, whatever my lines have of it
   const held = !danger(asked) && (said.kind === 'unknown' || said.kind === 'answer') && tellsALoss(asked, knowsOf(at)) ? heavyDay(asked, at, marks, about(asked, at).person) : null;
+  // a line was found and left out again, because it was the app that was asked ("is somebody gonna answer me")
+  const app = nothing && said === last && !held ? appAsked(asked, at.android, at.today) : null;
+  if (app) return { ...found, matches: { kind: 'nothing' }, reply: app };
   // what is only shown is the best three of what the rules and the search have, once secrets and heavy lines are out of both (bestthree.ts)
   const wide = danger(asked) || held ? said : withTheirs(found.heard, withSearch(found.heard, said, at, marks), at, marks, before);
   const open = unaskedSecret(asked, wide === said ? said : unasked(found.heard, wide, at, marks));
@@ -972,6 +1077,9 @@ async function foundFor(asked_: string, at: LeadLife, before?: string): Promise<
   // a phone number or an address is told by the line that says whose it is, and by no other rule
   const contact = contactAsked(asked) ? byContact(asked, about(asked, at).person, at, marksOf(at.mine)) : null;
   if (contact) return { meant: asked, heard: asked, matches: { kind: 'nothing' }, reply: contact };
+  // the newest line that has the code itself (codeasked.ts)
+  const code = danger(asked) ? null : codeAsked(askedInFull(asked) ?? asked, at, marksOf(at.mine));
+  if (code) return { meant: asked, heard: asked, matches: { kind: 'nothing' }, reply: plainNames(code, at) };
   // the hour of a message stands beside its line, and only this question says it
   const hour = danger(asked) ? null : whenWritten(asked_, at, marksOf(at.mine), () => about(asked, at).person);
   if (hour) return { meant: asked, heard: asked, matches: { kind: 'nothing' }, reply: plainNames(hour, at) };
@@ -983,6 +1091,8 @@ async function foundFor(asked_: string, at: LeadLife, before?: string): Promise<
   if (WEATHER.test(plainly(asked))) return { meant: asked, heard: asked, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why: ru.isCyrillic(asked) ? 'Погоды в моих данных нет.' : 'The weather isn’t in my data.', rest: [], sure: true, settled: true } as Reply };
   const marks = marksOf(at.mine);
   let once = await heldAnswer(asked, at, marks, before);
+  // "what's the gate code again?" is no answer to itself
+  if (onlyAsksCode(asked, once.reply)) once = { ...once, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why: ru.isCyrillic(asked) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
   if (once.reply.kind === 'answer' && !isMade(once.reply)) once = { ...once, reply: onlyWho(asked, once.reply, at) };
   // "when did I last swim": by the line that says I did, when nothing sure was found
   const did = once.reply.kind === 'unknown' || (once.reply.kind === 'answer' && !once.reply.ruled && FROM_A_LINE.has(once.reply.from)) ? lastDone(asked, at, marks) ?? whenItsNote(asked, at, marks, once.reply.kind === 'answer' ? once.reply.say : '') : null;
@@ -1007,6 +1117,7 @@ async function foundFor(asked_: string, at: LeadLife, before?: string): Promise<
   // the same in other words, when nothing sure was found (russianasks.ts)
   for (const way of otherRussian(once.heard, at, marks).slice(0, 2)) {
     const again = await heldAnswer(way, at, marks, before);
+    if (toldOfAnother(once.heard, again.reply, at, marks)) continue;
     if (again.reply.kind !== 'unknown' && (once.reply.kind === 'unknown' || (again.reply.kind === 'answer' && again.reply.sure))) return again;
   }
   return once;
@@ -1054,7 +1165,7 @@ async function asTyped(asked: string, at: LeadLife, before?: string): Promise<{ 
   const beside = trip ?? noPrice(asked, then, at) ?? noAddress(asked, then, at) ?? onlyATitle(asked, then, at);
   if (beside) return { meant: first.meant, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why: ru.isCyrillic(asked) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: beside.kind === 'book read' || beside.kind === 'watched' || /(?<!\p{L})(?:save[ds]?|накопил\p{L}*)(?!\p{L})/iu.test(asked) ? [] : [beside], sure: true } };
   // about the app, in other words than theapp.ts has
-  const app = first.reply.kind === 'unknown' || (first.reply.kind === 'answer' && first.reply.from === 'chats') || (first.reply.kind === 'held' && [TOLD_ME, CANT_ANSWER].some(({ en, ru: said }) => first.reply.kind === 'held' && [en, said].includes(first.reply.say ?? ''))) ? appTopic(asked, at.android, at.today) : null;
+  const app = first.reply.kind === 'unknown' || (first.reply.kind === 'answer' && first.reply.from === 'chats') || (first.reply.kind === 'held' && [TOLD_ME, CANT_ANSWER].some(({ en, ru: said }) => first.reply.kind === 'held' && [en, said].includes(first.reply.say ?? ''))) ? appAsked(asked, at.android, at.today, first.reply.kind === 'answer' && first.reply.sure) ?? appTopic(asked, at.android, at.today) : null;
   if (app) return { meant: asked, matches: { kind: 'nothing' }, reply: app };
   // "im pregnant": told, not asked
   const onlyTold = then.kind === 'held' && [TOLD_ME.en, TOLD_ME.ru].includes(then.say ?? '');
@@ -1065,6 +1176,11 @@ async function asTyped(asked: string, at: LeadLife, before?: string): Promise<{ 
   const kept = (lines: Entry[]) => (then.kind === 'answer' && lines.some(({ text }) => holdsSecret(text)) && !asksSecret(asked) ? lines.filter(({ text }) => !holdsSecret(text) || then.say.includes(text.slice(0, 40))) : lines);
   const reply = then.kind === 'answer' ? { ...then, lines: kept(then.lines), rest: kept(then.rest) } : then;
   return reply === first.reply ? first : { ...first, ...(then === first.reply ? {} : { matches: { kind: 'nothing' as const } }), reply };
+}
+/** Asked of the app and of nothing else (appasked.ts), before my life is looked through. A dark thought keeps its own answer. */
+function ofTheApp(question: string, at: LeadLife, marks: Marks): Reply | null {
+  const app = appAsked(question, at.android, at.today, true);
+  return app && !aboutDark(question, at, marks) ? app : null;
 }
 /** "What was 2021 like?" with a line from 2024 for an answer: a question for nothing but a time is told by that time, or by there being nothing. */
 function onlyThen(question: string, reply: Reply, at: LeadLife): Reply | null {
@@ -1228,7 +1344,7 @@ function lastSeen(question: string, reply: Reply, at: LeadLife): Reply | null {
   const who = unsaid ? about(question, at).person : null;
   if (!who || marksOf(at.mine).gone.has(who) || lostBy(at.mine, who) !== null) return null;
   const hide = careHidden(marksOf(at.mine), question, at.today);
-  const lines = at.found.filter((entry) => OWN.has(entry.kind) && entry.day.length === 10 && entry.day <= at.today && wereTogether(entry.text, who) && !hide?.(entry) && !at.over?.(entry.day, entry.text)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : Number(b.kind === 'my note') - Number(a.kind === 'my note')));
+  const lines = linesTogether(at.found, who, OWN).filter((entry) => entry.day.length === 10 && entry.day <= at.today && !hide?.(entry) && !at.over?.(entry.day, entry.text)).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : Number(b.kind === 'my note') - Number(a.kind === 'my note')));
   if (!lines.length) return null;
   // an old line is no proof that we haven't met since: what it is, and when we last wrote
   const russian = ru.isCyrillic(question);
@@ -1239,13 +1355,26 @@ function lastSeen(question: string, reply: Reply, at: LeadLife): Reply | null {
 }
 
 const SOMEONE_LOST = /(?<!\p{L})(?:bab(?:y|ies)|child\p{L}*|kids?|twins?|pregnan\p{L}*|friends?|pet|puppy|kitten|реб[её]н\p{L}*|малыш\p{L}*|беременн\p{L}*|друг\p{L}*|подруг\p{L}*)(?!\p{L})/iu;
+/** The lines of my own, and those of them that say what I do: a question asks for them in each of its wordings, and they are picked once for a life. */
+function ownLines(found: Entry[]): Entry[] {
+  let its = MINE_IN.get(found);
+  if (!its) MINE_IN.set(found, (its = found.filter((entry) => OWN.has(entry.kind))));
+  return its;
+}
+function whatIDo(found: Entry[]): Entry[] {
+  let its = DOES_IN.get(found);
+  if (!its) DOES_IN.set(found, (its = ownLines(found).filter(({ text }) => !/^(?:A wish of mine|A worry of mine|On my list)/u.test(text))));
+  return its;
+}
+const MINE_IN = new WeakMap<Entry[], Entry[]>();
+const DOES_IN = new WeakMap<Entry[], Entry[]>();
 /** "When did I last lose my keys?" by the newest line of mine that says I did; and after the first time, the last one (oncemore.ts). */
 function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>>, at: LeadLife): Awaited<ReturnType<typeof foundFirst>> {
   const { reply } = found;
   if (reply.kind !== 'unknown' && !(reply.kind === 'answer' && FROM_A_LINE.has(reply.from))) return found;
   const hide = careHidden(marksOf(at.mine), question, at.today);
   const russian = ru.isCyrillic(question);
-  const did = (doing: Doing) => doneLines(doing, at.found.filter((entry) => OWN.has(entry.kind)), at.today, !doing.last).filter((entry) => !at.over?.(entry.day, entry.text));
+  const did = (doing: Doing) => doneLines(doing, ownLines(at.found), at.today, !doing.last).filter((entry) => !at.over?.(entry.day, entry.text));
   // the line it was told by; whether that says I didn't do it, or somebody else did
   const by = reply.kind === 'answer' ? (reply.lines.find(({ text }) => reply.say.includes(text)) ?? at.found.find(({ kind, text }) => OWN.has(kind) && text.length > 5 && reply.say.includes(text))) : undefined;
   const wrong = by !== undefined && (undone(by.text) || saysOfOthers(by.text, at));
@@ -1270,12 +1399,12 @@ function onceMore(question: string, found: Awaited<ReturnType<typeof foundFirst>
   }
   if (by || reply.kind === 'unknown') {
     const open = (entry: Entry) => !hide?.(entry) && !at.over?.(entry.day, entry.text) && (tellable(at, entry.text) || /^\W*(?:i )?gave up (?:the|my|our) /iu.test(entry.text));
-    const mine = at.found.filter((entry) => OWN.has(entry.kind));
+    const mine = ownLines(at.found);
     // "Got a cat, Pixel", and Pixel has died since: not told as if they were here
     if (by && asksHave(question) && [...by.text.matchAll(/(?<=[\s,(])\p{Lu}\p{L}+/gu)].some(([name]) => died(at, name, by.day))) return { ...found, reply: { kind: 'unknown', why: russian ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
     // the newest line about it is one that is held back: the one before it would say that it goes on
     // a wish, a worry and my list say what I want to do, and not what I do
-    const does = mine.filter(({ text }) => !/^(?:A wish of mine|A worry of mine|On my list)/u.test(text));
+    const does = whatIDo(at.found);
     const still = stillLine(question, does, at.today) ?? endedLine(question, mine, at.today);
     const one = still && (!by || still.day > by.day) ? (open(still) ? still : null) : by ? firstOfAll(question, mine, open) : null;
     if (one && one !== by) return { ...found, reply: { kind: 'answer', say: phrase(one, russian), from: 'note', lines: by && one === still ? [by] : [], rest: [], sure: true } };
@@ -1442,7 +1571,7 @@ async function foundFirst(question: string, at: LeadLife, before?: string): Prom
     if (title) return { meant: question, matches: { kind: 'nothing' }, reply: title };
     const same = otherWords(typedOut(question, at.people));
     const plainly = /^(?:Nothing here says so|Здесь об этом ничего не сказано|(?:In |Nothing in )?(?:the )?messages? from .+|В сообщениях от .+ этого нет)\.?$/iu.test(asked.reply.why);
-    const alike = plainly ? soundsAlike(question, at.found, (word) => !!kinOf(word) || at.people.some(({ name, group }) => !group && sameName(name, word))) : null;
+    const alike = plainly ? soundsAlike(question, at.found, (word) => !!kinOf(word) || isSomeones(word, at.people)) : null;
     for (const other of [...same, ...(plainly ? bothWays(question) : []), ...(alike ? [alike, ...bothWays(alike)] : [])]) {
       const found = await searched(other, at);
       if (found.reply.kind !== 'answer' || notMySleep(question, found.reply)) continue;
@@ -1718,9 +1847,9 @@ async function searched(question: string, at: LeadLife, before?: string): Promis
     const known = family.kins.filter((kin) => !/^(?:uncle|aunt|cousin|nephew|niece)$/u.test(kin)).map((kin) => whoIsMy(kin, at, OWN, hidden)).find((name) => name !== null);
     const its = known ? null : byMyFamily(question, at, marksOf(at.mine));
     if (known) return answerTo(ru.isCyrillic(question) ? `Кто такой ${known}?` : `Who is ${known}?`, at);
-    if (its && (its.kind === 'answer' || !(guessed || nothing) || !unnamed(found.meant, at.mine, namesOne(question, at)))) return { meant: question, matches: { kind: 'nothing' }, reply: its };
+    if (its && (its.kind === 'answer' || !(guessed || nothing) || !unnamed(found.meant, at.mine, namesOne(question, at) || saidWho(question)))) return { meant: question, matches: { kind: 'nothing' }, reply: its };
   }
-  const why = (guessed || nothing) && !tells(question) ? unnamed(found.meant, at.mine, namesOne(question, at)) : null;
+  const why = (guessed || nothing) && !tells(question) ? unnamed(found.meant, at.mine, namesOne(question, at) || saidWho(question)) : null;
   const away = (nothing || love) && !why ? await notHere(question, at) : null;
   if (away) return { ...found, reply: away };
   if (love && !why) return { meant: question, matches: { kind: 'nothing' }, reply: { kind: 'unknown', why: ru.isCyrillic(question) ? 'Здесь об этом ничего не сказано.' : 'Nothing here says so.', rest: [], sure: true } };
@@ -1788,7 +1917,7 @@ async function answerTo(question: string, at: LeadLife, before?: string): Promis
   if (aged) return { meant, matches: { kind: 'nothing' }, reply: aged };
   if (asksForecast(meant, at.today)) await at.pages?.reckon();
   // the note is called what I typed, not by the names in my chats
-  const reply = whatTime(question, at) ?? aboutOldest(question, at, marks) ?? fromApp(question, at) ?? aboutMyMessages(question, at) ?? aboutContinents(question, at, marks, at.countries) ?? aboutTwoThings(question, at) ?? aboutMostPhotos(question, at) ?? aboutWatchedMost(question, at) ?? aboutTripTimes(question, at, marks) ?? aboutDivorce(question, at, marks) ?? howIsKin(question, at, marks) ?? howIsMember(question, at, marks) ?? byWhat(question, at, marks) ?? aboutMoodDay(question, at, marks) ?? aboutLived(question, at) ?? aboutChildhood(question, at) ?? aboutTopic(question, at, marks, person) ?? aboutMyLanguages(question, at) ?? beenThere(question, at, marks) ?? daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutHours(meant, at, marks) ?? (/^\W*how long since/iu.test(question) ? null : aboutMyJobs(meant, at, marks)) ?? byTitle(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? aboutMyCountries(meant, at.countries) ?? aboutMyCountries(question, at.countries) ?? homeNow(meant, at) ?? talkedLast(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? hadBirthday(meant, at, person, (name) => marks.gone.has(name) || outOfTouch(marks, name) || maybeGone(at.mine, name)) ?? aboutOccasions(meant, at, person) ?? aboutGifts(meant, at, marks, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutThread(meant, at, marks) ?? aboutTogether(meant, at, marks, person) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? ageFromBirth(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
+  const reply = whatTime(question, at) ?? aboutOldest(question, at, marks) ?? fromApp(question, at) ?? aboutMyMessages(question, at) ?? aboutContinents(question, at, marks, at.countries) ?? aboutTwoThings(question, at) ?? aboutMostPhotos(question, at) ?? aboutWatchedMost(question, at) ?? aboutTripTimes(question, at, marks) ?? aboutDivorce(question, at, marks) ?? howIsKin(question, at, marks) ?? howIsMember(question, at, marks) ?? byWhat(question, at, marks) ?? aboutMoodDay(question, at, marks) ?? aboutLived(question, at) ?? aboutChildhood(question, at) ?? aboutTopic(question, at, marks, person) ?? aboutMyLanguages(question, at) ?? beenThere(question, at, marks) ?? daysOld(meant, at, marks, person) ?? leadAtOnce(meant, at, marks) ?? writtenDown(question, at.found, marks, at.today) ?? ofTheApp(question, at, marks) ?? aboutMyPages(meant, at, () => aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person)) ?? (TOGETHER.test(meant) ? aboutHowLong(HOW_LONG_WE[+ru.isCyrillic(meant)], HOW_LONG_WE[+ru.isCyrillic(meant)], at, marks) : null) ?? aboutWords(meant, at, marks, (name) => about(name, at).person) ?? aboutFirstLast(meant, at, marks, person, typed) ?? aboutAiChats(meant, at, marks) ?? aboutFirstWritten(meant, at, marks, person) ?? aboutLatest(meant, at, marks) ?? aboutSearches(meant, at, marks) ?? aboutLately(meant, at, marks) ?? aboutWorkedMost(meant, at, marks) ?? aboutHours(meant, at, marks) ?? (/^\W*how long since/iu.test(question) ? null : aboutMyJobs(meant, at, marks)) ?? byTitle(meant, at, marks) ?? aboutWorkThen(meant, at, marks) ?? aboutJobStart(meant, at, marks) ?? aboutMyCountries(meant, at.countries) ?? aboutMyCountries(question, at.countries) ?? homeNow(meant, at) ?? talkedLast(meant, at) ?? myPeople(meant, at) ?? myPeriod(meant, at) ?? aboutHowLong(plain, meant, at, marks) ?? comingWith(meant, at, marks, person) ?? hadBirthday(meant, at, person, (name) => marks.gone.has(name) || outOfTouch(marks, name) || maybeGone(at.mine, name)) ?? aboutOccasions(meant, at, person) ?? aboutGifts(meant, at, marks, person) ?? aboutBirthday(meant, at, marks, person) ?? aboutAgain(meant, at, marks) ?? howItBegan(meant, at, marks) ?? aboutThread(meant, at, marks) ?? aboutTogether(meant, at, marks, person) ?? aboutPlans(meant, at, marks, person) ?? aboutSelf(meant, at, marks, person) ?? onlyMine(meant, at, marks) ?? aboutDark(meant, at, marks) ?? (person() ? null : whoIsHe(meant)) ?? aboutUsual(meant, at, marks) ?? reminder(question, at.today) ?? aboutSurprises(meant, at) ?? whatChanged(meant, at, marks) ?? ageOnTrip(meant, at, marks, person) ?? theirAge(meant, at, marks, person) ?? ageFromBirth(meant, at, marks, person) ?? aboutDayToCome(meant, at, marks, person) ?? ahead() ?? untilThat(meant, at) ?? nextTrip(meant, at, marks) ?? onTrip(meant, at, marks, person) ?? daysOver(meant, at) ?? aboutDay(meant, at, marks, person);
   if (reply?.kind === 'answer' && reply.ruled) return { meant, matches: { kind: 'nothing' }, reply };
   if (reply) return { meant, matches: { kind: 'nothing' }, reply: withHoliday(meant, reply, at.found, (entry) => phrase(entry, ru.isCyrillic(meant)), (entry) => !inCare(at.mine, entry.day) && !careHidden(marks, meant, at.today)?.(entry)) };
   const matches = await answer(at.found, meant, undefined, Infinity, 30, at.today, marks);

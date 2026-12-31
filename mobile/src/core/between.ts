@@ -17,6 +17,7 @@ import { asksAhead } from './future.ts';
 import { voiceOf } from './greeting.ts';
 import { kinOf } from './kin.ts';
 import { atOnce, eachOf, inStepsBy } from './insteps.ts';
+import { mayEndWith } from './lastword.ts';
 import { clip, dateOf, fromOf, OWN, phrase, quoted, type LeadLife, type Reply } from './lead.ts';
 import { firstOf } from './names.ts';
 import { around, keptOut, timeAskedOf, toldOf } from './nearest.ts';
@@ -1265,13 +1266,17 @@ function calls(t: Tools): Told | null {
   for (const side of both ? [true, false] : [!theirs]) for (const { call, as, n } of besideGreetings(chats, side, who, life)) if (n > 2 && low(as) !== low(who.first ?? '') && !who.said.split(' ').includes(low(as)) && !ALL_SWEET.test(low(as))) own.set(call, low(as));
   const ownCalled = own.size ? new RegExp(`(?:^|(?<!\\p{L})(?:${HAILS}) |, |\\p{L} )(?<it>${[...own.keys()].sort((x, y) => y.length - x.length).map((name) => name.replace(/\p{L}/gu, '$&+')).join('|')})(?= ?$| ,)`, 'u') : null;
   const once = (name: string) => name.replace(/(\p{L})\1+/gu, '$1');
+  const may = mayEndWith([...SWEET_WORDS.split(' '), ...own.keys()], ['mi', ...(theirs ? mine : [])]);
   for (const entry of inChats(chats, life, `${SWEET_WORDS} ${mine.join(' ')} ${[...own.values()].join(' ')}`)) {
-    if (!open(entry)) continue;
+    if (!may(entry.text)) continue;
     for (const clause of clausesOf(entry)) {
       if ((clause.by !== null) !== theirs && !both) continue;
       const its = ownCalled?.exec(clause.low)?.groups?.it;
       const it = (its && own.get(once(its))) ?? CALLED.exec(clause.low)?.groups?.it ?? mySweet(clause.low) ?? (theirs && clause.by !== null ? clause.words.find((word) => mine.includes(word)) : undefined);
-      if (it) by.set(it, [...(by.get(it) ?? []), entry]);
+      // whether it may be told is asked last: that reads the whole message once more, and few have a name in them
+      if (!it || !open(entry)) continue;
+      const had = by.get(it);
+      if (had) had.push(entry); else by.set(it, [entry]);
     }
   }
   const often = [...by].sort((x, y) => y[1].length - x[1].length);

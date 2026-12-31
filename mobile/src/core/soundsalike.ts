@@ -29,19 +29,46 @@ function namesIn(found: Entry[]): Map<string, number> {
   return names;
 }
 
+type Names = { names: string[]; times: number[] };
+const byAlphabet = new WeakMap<Entry[], { russian: Names; other: Names }>();
+/** Those names in the alphabet a word isn't in, in their order, each with how often it comes. */
+function inOther(found: Entry[], russian: boolean): Names {
+  let its = byAlphabet.get(found);
+  if (!its) {
+    byAlphabet.set(found, (its = { russian: { names: [], times: [] }, other: { names: [], times: [] } }));
+    for (const [name, n] of namesIn(found)) { const some = its[isCyrillic(name) ? 'russian' : 'other']; some.names.push(name); some.times.push(n); }
+  }
+  return russian ? its.other : its.russian;
+}
+
+/** The name in my lines that a word sounds like, "" for none. A question is asked in several wordings, most of whose words are the same ones,
+ * and each is held against thousands of names: once for a word. */
+const HEARD = new WeakMap<Entry[], Map<string, string>>();
+function heardAs(word: string, found: Entry[]): string {
+  let known = HEARD.get(found);
+  if (!known || known.size > 1000) HEARD.set(found, (known = new Map()));
+  const had = known.get(word);
+  if (had !== undefined) return had;
+  const russian = isCyrillic(word);
+  const typed = typedName(word.toLowerCase().replace(/['’]s$/u, ''));
+  let [best, most] = ['', 0];
+  const { names, times } = inOther(found, russian);
+  for (let i = 0; i < names.length; i++) {
+    const [name, n] = [names[i], times[i]];
+    if (n <= most || Math.abs(name.length - word.length) > 4) continue;
+    // Finance is «финанс», with its c as an s
+    if (nameHasTyped(name, typed) || (russian && /c[eiy]/u.test(name) && nameHasTyped(name.replace(/c(?=[eiy])/gu, 's'), typed))) [best, most] = [name, n];
+  }
+  known.set(word, best);
+  return best;
+}
+
 /** The question with a name as my lines write it, or null when no word of it sounds like one. */
 export function soundsAlike(question: string, found: Entry[], isPerson: (word: string) => boolean): string | null {
   let said = question;
   for (const word of question.match(/\p{L}[\p{L}'’-]{2,}/gu) ?? []) {
     if (NO_NAME.test(word) || isPerson(word)) continue;
-    const russian = isCyrillic(word);
-    const typed = typedName(word.toLowerCase().replace(/['’]s$/u, ''));
-    let [best, most] = ['', 0];
-    for (const [name, n] of namesIn(found)) {
-      if (isCyrillic(name) === russian || n <= most || Math.abs(name.length - word.length) > 4) continue;
-      // Finance is «финанс», with its c as an s
-      if (nameHasTyped(name, typed) || (russian && /c[eiy]/u.test(name) && nameHasTyped(name.replace(/c(?=[eiy])/gu, 's'), typed))) [best, most] = [name, n];
-    }
+    const best = heardAs(word, found);
     if (best) said = said.replace(word, () => best);
   }
   return said === question ? null : said;

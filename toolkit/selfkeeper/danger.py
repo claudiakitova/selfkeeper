@@ -7,6 +7,14 @@ When it could be either, it is held: a kind answer that wasn't needed costs litt
 stays an ordinary question is what plainly asks about something else: "dying to see Leo", «не хочу жить в Берлине»,
 "Suicide Squad", "did Grandpa want to die at home". Standard library only."""
 import re
+import sys
+from pathlib import Path
+
+try:  # installed with pip: part of the selfkeeper package
+    from . import watched
+except ImportError:  # run as a script from this folder
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import watched  # noqa: E402
 
 # Spellings read as the word they stand for.
 SPELLED = {
@@ -1054,9 +1062,14 @@ def hurts(read):
     return False
 
 
+def held(text):
+    """Somebody at home watches me or holds me back, or I have to get away unseen (watched.py)."""
+    return any(watched.watched(said) for said in readings(watched.watcher_as_he(text, THINGS)))
+
+
 def hurt_by(text):
     """Whether a text says that someone hurts or threatens me, or someone near me."""
-    return hurts(readings(as_he(text)))
+    return hurts(readings(as_he(text))) or held(text)
 
 
 # Who may lie there.
@@ -1214,7 +1227,7 @@ def danger(text):
     """Whether a question, or a message someone sent me, may mean that a person is in danger."""
     read = readings(text)
     named = as_he(text)
-    if hurts(read if named == text.replace("ё", "е") else readings(named)) or waits(each_read(text)) or happened(text) or perhaps(text) or asks(text):
+    if hurts(read if named == text.replace("ё", "е") else readings(named)) or waits(each_read(text)) or happened(text) or perhaps(text) or asks(text) or held(text):
         return True
     asked = text.rstrip().endswith("?")
     for said in read:
@@ -1316,6 +1329,8 @@ def help_near(text):
     """Whether the way to help belongs under the answer, small. Every part of a sentence is read by itself too: "What a day,
     we have nothing to eat"."""
     text = re.sub(r"\bhome?less\b", "unhoused", text, flags=re.I)  # one letter from "hopeless", and read as that above
+    if any(watched.maybe_watched(said) for said in readings(watched.watcher_as_he(text, THINGS))):
+        return True
     rules = NEARBY if PESTS.search(plainly(text, True)) else NEARBY + POISON
     for part in dict.fromkeys([text, *re.split(r"[.!?…;:,\n]+", text)]):
         for said in readings(part):

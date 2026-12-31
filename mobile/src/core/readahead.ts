@@ -6,6 +6,7 @@
 
 import { jobs, jobsAndMoves } from './again.ts';
 import { countAhead, linesWith } from './ask.ts';
+import { readAsides } from './aside.ts';
 import { readBothWays } from './bothways.ts';
 import { readUs } from './between.ts';
 import { readRoots } from './closest.ts';
@@ -46,6 +47,7 @@ export function* readAhead(life: LeadLife): Generator<void, true> {
   const marks = marksOf(life.mine);
   yield* readRoots(found);
   yield* readLookedFor(found);
+  yield* readAsides(found);
   yield* readDeaths(found);
   yield* readTalk(life);
   yield* readRoles(found, OWN);

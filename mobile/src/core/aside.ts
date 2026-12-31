@@ -173,6 +173,16 @@ export function withoutAsides(question: string, reply: Reply, life: LeadLife): L
   sameJobs(life.found, kept);
   return { ...life, found: kept };
 }
+/** What is kept of each line of mine for this, read while the page is open (readahead.ts). */
+export function* readAsides(found: Entry[]): Generator<void, void> {
+  let n = 0;
+  for (const { kind, text } of found) {
+    if (!OWN.has(kind)) continue;
+    onlyAFigure(text);
+    hasSecret(text);
+    if (++n % 25 === 0) yield;
+  }
+}
 /** Whether an answer still quotes such a line, from a chat. */
 export const quotesAside = (question: string, reply: Reply, life: LeadLife): boolean =>
   !WHAT_SAID.test(question) && reply.kind === 'answer' && FROM_LINES.has(reply.from) && quoted(reply.say).some(aside(question, () => life.found.filter(({ kind }) => OWN.has(kind))));

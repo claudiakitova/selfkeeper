@@ -9,6 +9,7 @@ import { when } from './dates.ts';
 import { pastOf } from './direct.ts';
 import { FUTURE } from './future.ts';
 import { whoIsMeant } from './kin.ts';
+import { itAsks } from './itasks.ts';
 import type { Reply } from './lead.ts';
 import type { Person } from './life.ts';
 import type { Mine } from './mine.ts';
@@ -48,7 +49,7 @@ function happenedSo(title: string): string | null {
 export function noteFor(question: string, reply: Reply): string | null {
   if (reply.kind !== 'unknown' || reply.plan || reply.begin || reply.noteOn || reply.more || reply.birthdayOf) return null;
   const said = question.toLowerCase().replace(/[’‘]/g, "'");
-  if (danger(question) || tells(question) || [FUTURE, TO_COME, DEATH, NO_FACT].some((one) => one.test(said)) || NOT_MISSING.test(reply.why)) return null;
+  if (danger(question) || (tells(question) && !itAsks(question)) || [FUTURE, TO_COME, DEATH, NO_FACT].some((one) => one.test(said)) || NOT_MISSING.test(reply.why)) return null;
   const title = question.trim().replace(/[\s?!.…]+$/u, '');
   const so = asksWhen(question) ? happenedSo(title) : null;
   if (so) return so;
@@ -59,7 +60,7 @@ export function noteFor(question: string, reply: Reply): string | null {
  * (writtenDown). Without a name when the question is no thing to keep. */
 export function noteInstead(question: string): { title: string; asked: '1'; when?: '1' } | null {
   const title = question.trim().replace(/[\s?!.…]+$/u, '');
-  if (danger(question) || tells(question) || plain(title).split(' ').length < 3) return null;
+  if (danger(question) || (tells(question) && !itAsks(question)) || plain(title).split(' ').length < 3) return null;
   return { title: title.charAt(0).toUpperCase() + title.slice(1), asked: '1', ...(asksWhen(question) ? { when: '1' } : {}) };
 }
 

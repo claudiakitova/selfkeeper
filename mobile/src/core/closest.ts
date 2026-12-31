@@ -5,7 +5,7 @@
 //
 // In English and Russian. Phone-only.
 
-import { careHidden, linesWith, wordsIn, words as stemsOf, type Entry, type Marks } from './ask.ts';
+import { careHidden, inWordOrder, linesWith, wordsIn, words as stemsOf, wordsOnce, type Entry, type Marks } from './ask.ts';
 import { MONTH_NAMES } from './dates.ts';
 import { asksAhead } from './future.ts';
 import { sameName } from './again.ts';
@@ -18,6 +18,8 @@ import { dayAsked } from './theday.ts';
 import { BEEN_THERE, dayIn, plainly } from './whowhat.ts';
 import { onlyAFigure, quotesAside } from './aside.ts';
 import { MORE_GROUPS } from './moregroups.ts';
+import { anotherDid, knowing } from './whosedeed.ts';
+import { mayBeLike, vocabularyOf } from './vocabulary.ts';
 import * as ru from './words.ts';
 
 // ---------- the same word, and the same thing ----------
@@ -142,8 +144,8 @@ export function inGroup(stem: string, group: string[]): boolean {
 /** Whether a word is in any of these groups. A life has sixty thousand words, and each is held against them: only those that begin
  * with the same letter are looked at. */
 const ANY = new WeakMap<string[][], Map<string, { whole: Set<string>; starts: string[] }>>();
-function inAny(stem: string, groups: string[][]): boolean {
-  if (!groups.length || !stem) return false;
+/** What the words of these groups are, by their first letter. */
+export function byLetter(groups: string[][]): Map<string, { whole: Set<string>; starts: string[] }> {
   let by = ANY.get(groups);
   if (!by) {
     ANY.set(groups, (by = new Map()));
@@ -155,7 +157,11 @@ function inAny(stem: string, groups: string[][]): boolean {
       for (const one of made.starts) at(one[0]).starts.push(one);
     }
   }
-  const its = by.get(stem[0]);
+  return by;
+}
+function inAny(stem: string, groups: string[][]): boolean {
+  if (!groups.length || !stem) return false;
+  const its = byLetter(groups).get(stem[0]);
   return !!its && (its.whole.has(stem) || its.starts.some((one) => stem.startsWith(one)));
 }
 
@@ -340,7 +346,7 @@ export function linesOfThings(things: Thing[], found: Entry[]): Map<Entry, numbe
     known.set(key, lines);
     for (const chats of [false, true]) {
       const by = new Map<number, string[]>();
-      if (!thing.number) for (const stem of wordsIn(found, chats)) { const how = alike(thing.stem, thing.root, thing.groups, stem); if (how) { const had_ = by.get(how); if (had_) had_.push(stem); else by.set(how, [stem]); } }
+      if (!thing.number) for (const stem of inWordOrder(found, chats, mayBeLike(thing.stem, thing.root, thing.groups, vocabularyOf(found)))) { const how = alike(thing.stem, thing.root, thing.groups, stem); if (how) { const had_ = by.get(how); if (had_) had_.push(stem); else by.set(how, [stem]); } }
       for (const [how, stems] of by) for (const entry of linesWith(found, stems, chats)) if ((lines.get(entry) ?? 0) < how) lines.set(entry, how);
     }
     return lines;
@@ -411,7 +417,7 @@ function closestOf(question: string, life: LeadLife, marks: Marks): Closest | nu
     if (inTime && !inTime(entry.day)) continue;
     const text = told ? `${told.words} ${told.mine}` : entry.text;
     const digits = /\d/u.test(text);
-    const stems = stemsOf(text); // the index has the name of the chat and the kind of the line too
+    const stems = wordsOnce(text); // the index has the name of the chat and the kind of the line too
     let score = 0;
     let missing = 0;
     let strong = 0;
@@ -452,18 +458,19 @@ function closestOf(question: string, life: LeadLife, marks: Marks): Closest | nu
   // one word that many lines have says nothing by itself
   // (asked about somebody only what is said by them or of them counts, and a figure of speech never does)
   const theirs = others.length ? new Set(scored.filter(({ named }) => named).map(({ entry }) => entry)) : null;
-  const fewest = Math.min(...at.flatMap((lines, i) => {
+  // (counted only for a line that has all of it: nothing else asks how many there are)
+  const fewest = (): number => Math.min(...at.flatMap((lines) => {
     const every = [...lines].filter(([entry]) => !theirs || theirs.has(entry));
     const figures = number ? every.filter(([{ text }]) => /\d/u.test(text)) : [];
     const some = figures.length ? figures : every; // "how much is my rent" isn't lost to the rent of an umbrella
     const n = some.filter(([{ text }, how]) => how >= 0.8 && !onlyAFigure(text)).length || some.length;
     return n ? [n] : [];
   }));
-  const asks: Asks = { q, others, things: things.map((thing) => ({ light: false, has: (text) => saysIt(text, [thing]) })) };
-  return { asks, all: new Set(scored.filter(({ whole }) => whole).map(({ entry }) => entry)), same: new Set(scored.filter(({ whole, same }) => whole && same).map(({ entry }) => entry)), whole: best.whole && fewest <= (things.length > 1 || others.length > 0 ? Math.max(4, total / 19) : Math.max(2, total / 147)), lines: scored.filter(({ whole, part }) => whole === best.whole && part > best.part * 0.7).slice(0, 6).map(({ entry }) => entry) };
+  const asks: Asks = { q, others, knows: knowing(life), things: things.map((thing) => ({ light: false, has: (text) => saysIt(text, [thing]) })) };
+  return { asks, all: new Set(scored.filter(({ whole }) => whole).map(({ entry }) => entry)), same: new Set(scored.filter(({ whole, same }) => whole && same).map(({ entry }) => entry)), whole: best.whole && fewest() <= (things.length > 1 || others.length > 0 ? Math.max(4, total / 19) : Math.max(2, total / 147)), lines: scored.filter(({ whole, part }) => whole === best.whole && part > best.part * 0.7).slice(0, 6).map(({ entry }) => entry) };
 }
 export function saysIt(mine: string, things: Thing[]): boolean {
-  const stems = stemsOf(mine);
+  const stems = wordsOnce(mine);
   const has = things.filter((thing) => (thing.number ? new RegExp(`(?<!\\d)${thing.number}(?!\\d)`, 'u').test(mine) : stems.some((stem) => alike(thing.stem, thing.root, thing.groups, stem) > 0))).length;
   return has >= Math.ceil(things.length / 2);
 }
@@ -479,7 +486,7 @@ export function byClosest(question: string, reply: Extract<Reply, { kind: 'unkno
   if (found.whole) {
     // a figure of speech stands back for the next line that has all of it
     const all = [...found.all].slice(0, 12);
-    const apart = new Set(all.filter((line) => elsewhere(found, line)));
+    const apart = new Set(all.filter((line) => elsewhere(found, line) || anotherDid(found.asks, line)));
     // what isn't told may still stand under the answer, when it is no turn of speech and nobody's private matter
     const shown = all.filter((line) => !apart.has(line) || !(onlyAFigureOf(found.asks, line.text) || bringsUp(question, line.text)));
     for (const line of all) {

@@ -10,6 +10,8 @@
 // A text is first read as plain words (`plainly`): small letters, no apostrophes, typos in the words that matter put
 // right, and words like "just" and "really" left out. The patterns then run on those words with a space on each side.
 
+import { maybeWatched, watched, watcherAsHe } from './watched.ts';
+
 /** Spellings read as the word they stand for. */
 const SPELLED = new Map<string, string>(
   Object.entries({
@@ -1097,8 +1099,11 @@ function hurts(read: string[]): boolean {
   });
 }
 
+/** Somebody at home watches me or holds me back, or I have to get away unseen (watched.ts). */
+const held = (text: string): boolean => readings(watcherAsHe(text, THINGS)).some(watched);
+
 /** Whether a text says that someone hurts or threatens me, or someone near me. */
-export const hurtBy = (text: string): boolean => hurts(readings(asHe(text)));
+export const hurtBy = (text: string): boolean => hurts(readings(asHe(text))) || held(text);
 
 // ---------- what can't wait ----------
 //
@@ -1249,9 +1254,16 @@ const asks = (text: string): boolean => [...new Set([text, ...text.split(/[.!?�
 
 /** Whether a question, or a message someone sent me, may mean that a person is in danger. */
 export function danger(text: string): boolean {
+  // it is asked at every step of an answer, about the same few texts: the whole of a text is heard, and once
+  let is = HEARD.get(text);
+  if (is === undefined) { is = heardIn(text); if (HEARD.size > 300) HEARD.clear(); HEARD.set(text, is); }
+  return is;
+}
+const HEARD = new Map<string, boolean>();
+function heardIn(text: string): boolean {
   const read = readings(text);
   const named = asHe(text);
-  if (hurts(named === text.replace(/ё/g, 'е') ? read : readings(named)) || waits(eachRead(text)) || happened(text) || perhaps(text) || asks(text)) return true;
+  if (hurts(named === text.replace(/ё/g, 'е') ? read : readings(named)) || waits(eachRead(text)) || happened(text) || perhaps(text) || asks(text) || held(text)) return true;
   return read.some((one) => {
     let said = one;
     for (const { one: ordinary } of forText(said, [...HARMLESS, ...ORDINARY])) said = said.replace(ordinary, ' x ');
@@ -1354,6 +1366,7 @@ const WAS = [
 /** Whether the way to help belongs under the answer, small. Every part of a sentence is read by itself too: "What a day, we have nothing to eat". */
 export function helpNear(typed: string): boolean {
   const text = typed.replace(/\bhome?less\b/gi, 'unhoused'); // one letter from "hopeless", and read as that above
+  if (readings(watcherAsHe(text, THINGS)).some(maybeWatched)) return true;
   const rules = PESTS.test(plainly(text, true)) ? NEARBY : [...NEARBY, ...POISON];
   return [...new Set([text, ...text.split(/[.!?…;:,\n]+/)])].flatMap(readings).some((said) =>
     forText(said, rules).some(({ one }) => {

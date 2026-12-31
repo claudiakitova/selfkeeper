@@ -25,8 +25,15 @@ const wordsOf = (text: string): string[] => plain(text).match(/[\p{L}\p{N}]+/gu)
 /** "tomatoes" and "tomato", «помидоры» and «помидоров»: the beginning of a word is enough. */
 const stem = (word: string) => (word.length > 5 ? word.slice(0, word.length - 2) : word.replace(/s$/u, ''));
 
+/** The apps my lines are from, once for a life. */
+const APPS = new WeakMap<LeadLife['found'], string[]>();
 export function fromApp(question: string, at: Pick<LeadLife, 'found' | 'mine' | 'today'>): Reply | null {
-  const apps = [...new Set(at.found.flatMap(({ kind }) => (kind.startsWith(FROM) ? [kind] : [])))];
+  let apps = APPS.get(at.found);
+  if (!apps) {
+    const kinds = new Set<string>();
+    for (const { kind } of at.found) kinds.add(kind);
+    APPS.set(at.found, (apps = [...kinds].filter((kind) => kind.startsWith(FROM))));
+  }
   if (!apps.length) return null;
   const said = wordsOf(question);
   const app = apps.map((kind) => ({ kind, name: kind.slice(FROM.length), words: wordsOf(kind.slice(FROM.length)) }))

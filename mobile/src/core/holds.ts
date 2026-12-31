@@ -27,10 +27,11 @@ import { partWith } from './theirlines.ts';
 import { ofAnotherTime } from './timeasked.ts';
 import { dayIn, plainly } from './whowhat.ts';
 import { firstOf } from './names.ts';
+import { anotherDid, knowing, type Knows } from './whosedeed.ts';
 import * as ru from './words.ts';
 
 type Answered = Extract<Reply, { kind: 'answer' }>;
-type Asked = { q: string; today: string; /** the year I turned fourteen, when the question is about my childhood */ kid: string | null; things: Wanted[]; others: Who[]; /** a name in the question that nobody here was found by: «Веру» */ lost: string[]; hidden: (entry: Entry) => boolean };
+type Asked = { q: string; today: string; /** the year I turned fourteen, when the question is about my childhood */ kid: string | null; things: Wanted[]; others: Who[]; /** a name in the question that nobody here was found by: «Веру» */ lost: string[]; hidden: (entry: Entry) => boolean; knows: Knows };
 /** A thing that is asked for, and what the search looks for it by (lookedfor.ts): a line is held against the question in the same words it was found by. */
 type Wanted = Thing & { part?: Part };
 /** "What did Priya find": enough to look for, and too little to tell a line by. */
@@ -64,19 +65,24 @@ function readQuestion(question: string, life: LeadLife, marks: Marks): Asked {
   const lost = (question.match(/(?<=\p{L},? )\p{Lu}\p{Ll}{2,}/gu) ?? []).map((word) => word.toLowerCase().replace(/ё/gu, 'е')).filter((word) => words.includes(word) && !names.has(word) && !A_MONTH.test(word) && !A_WEEKDAY.test(word) && !EMPTY.has(word) && !stemsOf(word).some((stem) => names.has(stem) || things.some((thing) => thing.stem === stem || thing.stem.startsWith(stem) || stem.startsWith(thing.stem))));
   const asKid = AS_A_CHILD.test(q);
   const kid = asKid ? (life.me?.born ? String(Number(life.me.born) + 14) : '0000') : null;
-  return { q, today: life.today, kid, things: things.filter(({ stem }) => !(asKid && OF_A_CHILD.has(stem)) && !(others.length > 0 && OF_HABIT.has(stem))), others, lost, hidden: keptOut(question, life, marks, new Set(others.map(({ name }) => name))) };
+  return { q, today: life.today, kid, things: things.filter(({ stem }) => !(asKid && OF_A_CHILD.has(stem)) && !(others.length > 0 && OF_HABIT.has(stem))), others, lost, hidden: keptOut(question, life, marks, new Set(others.map(({ name }) => name))), knows: knowing(life) };
 }
 /** What is asked, as apart.ts holds it against a line: once for a question. */
 const ASKS_OF = new WeakMap<Asked, Asks>();
 export function asksOf(asked: Asked): Asks {
   let its = ASKS_OF.get(asked);
-  if (!its) ASKS_OF.set(asked, (its = { q: asked.q, others: asked.others, things: asked.things.map((thing) => ({ light: ASKING.has(thing.stem) || LIGHT.has(thing.stem), has: (text) => isIn(thing, text, stemsOf(text)) })) }));
+  if (!its) ASKS_OF.set(asked, (its = { q: asked.q, others: asked.others, knows: asked.knows, things: asked.things.map((thing) => ({ light: ASKING.has(thing.stem) || LIGHT.has(thing.stem), has: (text) => isIn(thing, text, stemsOf(text)) })) }));
   return its;
 }
 /** Whether a text has a name in any of its cases (its beginning, and up to three letters more) or in the other alphabet. */
 const saysName = (word: string, text: string): boolean => new RegExp(`(?<!\\p{L})${word.slice(0, Math.max(2, word.length - (ru.isCyrillic(word) ? 1 : 0)))}\\p{L}{0,3}(?!\\p{L})`, 'iu').test(text.replace(/ё/gu, 'е')) || (text.match(/\p{Lu}\p{Ll}+/gu) ?? []).some((name) => sameName(name, word));
 /** Whether a line has the words of the question, and not together, of somebody else, or as a turn of speech (apart.ts). */
-const elsewhere = (asked: Asked, entry: Entry): boolean => asked.lost.some((word) => !saysName(word, entry.text)) || onlyAFigureOf(asksOf(asked), entry.text) || apartIn(asksOf(asked), entry, entry.kind === 'chat' ? '' : headOf(entry.text)) !== null;
+const elsewhere = (asked: Asked, entry: Entry): boolean => asked.lost.some((word) => !saysName(word, entry.text)) || onlyAFigureOf(asksOf(asked), entry.text) || apartIn(asksOf(asked), entry, entry.kind === 'chat' ? '' : headOf(entry.text)) !== null || anotherDid(asksOf(asked), entry);
+/** Whether what was found in other words than I asked in is a line where somebody else did it: the other words may have left out who, or what was done. */
+export function toldOfAnother(question: string, reply: Reply, life: LeadLife, marks: Marks): boolean {
+  const its = reply.kind === 'answer' && !isMade(reply) ? lineOf(reply, life) : undefined;
+  return !!its && anotherDid(asksOf(askedIn(question, life, marks)), its);
+}
 /** What isn't shown as near either: a turn of speech, and what is nobody's business and has only a part of the question. */
 const unfit = (question: string, asked: Asked, entry: Entry): boolean => onlyAFigureOf(asksOf(asked), entry.text) || (bringsUp(question, entry.text) && elsewhere(asked, entry));
 const OF_COLOR = /^(?:colou?r|цвет)$/u;
@@ -148,9 +154,9 @@ const OF_CURRENCY = /[$€£₽]\s?\d|\d\s?(?:[$€£₽]|k(?!\p{L})|dollars|buc
 /** Every sum of money in a text. */
 const A_SUM_ALL = /[$€£₽]\s?\d[\d,.]*|\d[\d,. ]*(?:[$€£₽]|k(?!\p{L})|dollars|bucks|euros?|pounds|grand|бакс\p{L}*|руб\p{L}*|лар\p{L}*|тыс\p{L}*|евро|долл\p{L}*)/giu;
 /** "What's the code for the gate": the line has the code itself, "gate is 4410 now", and not that word. */
-const OF_A_CODE = /^(?:code?|pin|combo|код|пинкод)$|^(?:passcod|passwor|combin|парол)/u;
-const ASKS_CODE = /(?<!\p{L})(?:codes?|pin|passcodes?|passwords?|combo|combination|numbers? (?:for|to|of) (?:the |my |our )?(?:\p{L}+ )?(?:safe|lock|locker|gate|door|alarm|suitcase)|парол\p{L}|код\p{L}?|пин-?код\p{L}?)(?!\p{L})/u;
-const A_CODE = /(?<![\p{L}\d$€£₽.,:+/-])(?!(?:19|20)\d\d(?!\d))[#*]?\d{4,8}[#*]?(?![\p{L}\d]|[.,:/-]\d)|(?<![\p{L}\d@/.])(?=\p{L}*\d)(?=\d*\p{L})(?!\d+(?:st|nd|rd|th|am|pm|k|kg|km|cm|mm|m|h|x|s|g|lb|lbs|oz|ml|l|min|й|я|го|е|х|р|кг|км|см|м|ч)(?![\p{L}\d]))[\p{L}\d_!-]{6,}|(?<!\d)\d{1,2}(?:[ ,-]+(?:then |and |потом )?\d{1,2}){2}(?!\d)/u;
+export const OF_A_CODE = /^(?:code?|pin|combo|код|пинкод)$|^(?:passcod|passwor|combin|парол)/u;
+export const ASKS_CODE = /(?<!\p{L})(?:codes?|pin|passcodes?|passwords?|combo|combination|numbers? (?:for|to|of) (?:the |my |our )?(?:\p{L}+ )?(?:safe|lock|locker|gate|door|alarm|suitcase)|парол\p{L}|код\p{L}?|пин-?код\p{L}?)(?!\p{L})/u;
+export const A_CODE = /(?<![\p{L}\d$€£₽.,:+/-])(?!(?:19|20)\d\d(?!\d))[#*]?\d{4,8}[#*]?(?![\p{L}\d]|[.,:/-]\d)|(?<![\p{L}\d@/.])(?=\p{L}*\d)(?=\d*\p{L})(?!\d+(?:st|nd|rd|th|am|pm|k|kg|km|cm|mm|m|h|x|s|g|lb|lbs|oz|ml|l|min|й|я|го|е|х|р|кг|км|см|м|ч)(?![\p{L}\d]))[\p{L}\d_!-]{6,}|(?<!\d)\d{1,2}(?:[ ,-]+(?:then |and |потом )?\d{1,2}){2}(?!\d)/u;
 const A_NUMBER = /\d|(?<!\p{L})(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|half|hundred|once|twice|один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|\p{L}+надцать|двадцать|тридцать|сорок|пол\p{L}*|сто|раз)(?!\p{L})/iu;
 const ASKS_SUM = /(?<!\p{L})(?:how much (?:is|was|are|were|did|do|does|money|have i saved|has)|сколько (?:стоил|стоит|заплат|плат|долж|денег|зараб|получа))/u;
 const A_PRICE = /[$€£₽]|\d\s?k(?!\p{L})|(?<!\p{L})(?:dollars?|bucks|euros?|pounds?|grand|pa(?:y|id|ying)|cost\p{L}*|price\p{L}*|for|sold|bought|spen[dt]\p{L}*|charg\p{L}*|ow(?:e|es|ed)|rent|want\p{L}*|ask(?:ing|ed)?|free|sav(?:e|ed|ings)|made|make|earn\p{L}*|salary|sent|send|venmo\p{L}*|zelle\p{L}*|total|deposit|bill|fee|лар|руб\p{L}*|тыс\p{L}*|евро|долл\p{L}*|сто(?:ит|ил|ила|ило|или|ят)|заплат\p{L}*|плат\p{L}+|отдал\p{L}*|куп\p{L}+|за|цен\p{L}+|прода\p{L}+|вышло|обош\p{L}+|взял\p{L}*|бакс\p{L}*|бесплатн\p{L}+|накоп\p{L}+|долж\p{L}+|долг\p{L}*|зарплат\p{L}*|перев\p{L}+|скин\p{L}+|аренд\p{L}+)(?!\p{L})/iu;

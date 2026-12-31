@@ -98,6 +98,8 @@ export type LeadLife = {
   coming?: (from: string, until: string) => Sure[];
   /** whether our last words were a quarrel, and who may come up after a long silence (lastwords.ts): for whom to see and write to */
   parted?: (name: string) => boolean;
+  /** whether the last words between us are mine, from a later day than theirs (lastwords.ts) */
+  mineLast?: (name: string) => boolean;
   /** a child of mine who still goes to school (young.ts): never offered as the one to call when I can't go on */
   young?: (name: string) => boolean;
   /** a child of mine of any age (young.ts): "Dad" in their messages is nobody's but theirs */

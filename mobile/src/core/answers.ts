@@ -2827,6 +2827,8 @@ const work: Shape = (found, reading) => {
   const there = russian
     ? hasR(`${RB}(?:(?:когда|с\\s+какого\\s+года|в\\s+как(?:ом\\s+году|их\\s+годах)|кем)\\s+(?:я\\s+)?работа(?:л|ла|ю)|как(?:ая|ой)\\s+у\\s+меня\\s+(?:была\\s+)?(?:работа|должность))\\s+(?:во?|на)\\s+(?!\\d)`, asked)
     : has('\\b(?:when|(?:what|which)\\s+years?)\\s+(?:did|have)\\s+i\\s+(?:work|worked)\\s+(?:at|for)\\b|\\bwhat(?:[\'’]?s|\\s+is|\\s+was)\\s+my\\s+(?:job|role|position|title)\\s+at\\b', asked);
+  // «когда брат уволился»: his work isn't on my list
+  if (russian && (moved || gone) && !hasR(`${RB}(?:я|мне|меня)(?!${L})`, asked) && asked.split(/[^\p{L}]+/u).some((word) => word.length > 2 && (family(word) !== null || /^(?:муж|жена|сын|дочь|дочка|тетя|дядя|племянник|племянница|внук|внучка)$/u.test(word)))) return null;
   if (!(there || (asks && !reading.times.length) || moved || gone) || reading.people.length) return null;
   const lines = found.filter((entry) => entry.kind === 'LinkedIn' && (STARTED.test(entry.text) || LEFT.test(entry.text)));
   const jobs: { role: string; at: string; entry: Entry; left: Entry | null }[] = [];

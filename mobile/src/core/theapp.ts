@@ -221,7 +221,7 @@ const READS = whole(
   `(?:what about|how about|and|is there|do you have) (?:my |support for )?(?:${UNREAD_NAMES}|${READ_TOO.filter((name) => !/^(?:snap|journal|journey|claude)$/.test(name)).join('|')})${WHAT_OF}`,
   `(?:а )?(?:ты |оно |приложение |selfkeeper )?(?:читаешь|читает|поддерживаешь|поддерживает|умеешь читать|понимает|видит|берет)(?: ли)?(?: (?:ты|оно|приложение|selfkeeper|мой|мои|переписку|сообщения|из|в|данные))* (?:${UNREAD_NAMES}|${READ_NAMES}|телеграм|вотсап|ватсап|инстаграм|фейсбук)`,
 );
-const unreadIn = (q: string) => UNREAD.find(([typed]) => new RegExp(`(?<![\\p{L}])(?:${typed})(?:'?s)?(?![\\p{L}])`, 'u').test(q))?.[1] ?? null;
+export const unreadIn = (q: string) => UNREAD.find(([typed]) => new RegExp(`(?<![\\p{L}])(?:${typed})(?:'?s)?(?![\\p{L}])`, 'u').test(q))?.[1] ?? null;
 const EMAIL = /(?<!\p{L})(?:gmail|e ?mails?|mailbox|outlook|yahoo|почт[ауеы]|письма)(?!\p{L})/u;
 /** What it is that I want to add, for the words of the answer: my iPhone's own messages and notes come in another way. */
 const OF_THE_PHONE = /\b(?:imessages?|messages?|texts?|sms|notes)\b|сообщени|смс|заметк/u;

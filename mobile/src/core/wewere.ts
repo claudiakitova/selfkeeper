@@ -17,12 +17,20 @@ const TOGETHER = '(?:lunch|dinner|breakfast|brunch|coffee|tea|drinks?|beers?|win
 const TOGETHER_RU = '(?:обед\\p{L}*|пообед\\p{L}*|ужин\\p{L}*|поужин\\p{L}*|завтрак\\p{L}*|кофе|чай|гуля\\p{L}*|погуля\\p{L}*|прогулк\\p{L}*|кино|театр\\p{L}*|концерт\\p{L}*|встре[тч]\\p{L}*|видел(?:ись|ась|ся)|ездил\\p{L}*|ходил\\p{L}*|был[аи]?|катал\\p{L}*|вечер\\p{L}*|день|выходные|ел[аи]?|праздновал\\p{L}*)';
 const APART = /(?<!\p{L})(?:call\p{L}*|phone\p{L}*|zoom\p{L}*|video|text(?:ed|ing)|messag\p{L}+|chat\p{L}*|email\p{L}*|dream\p{L}*|dreamt|funeral|grave|tomorrow|next|will|going to|звон\p{L}*|созвон\p{L}*|переписыв\p{L}*|приснил\p{L}*|снил\p{L}*|похорон\p{L}*|завтра|буд\p{L}+)(?!\p{L})/iu;
 
+/** sameName for one person, asked of every word with a capital letter in my lines: once for each. */
+let theirs: { name: string; words: Map<string, boolean> } = { name: '', words: new Map() };
+function isTheirs(name: string, word: string): boolean {
+  if (theirs.name !== name || theirs.words.size > 20000) theirs = { name, words: new Map() };
+  let is = theirs.words.get(word);
+  if (is === undefined) theirs.words.set(word, (is = sameName(name, word)));
+  return is;
+}
 /** Whether this line has us together. `name` is as my chats have it. */
 export function wereTogether(text: string, name: string): boolean {
   const kin = kinOf(name.split(' ')[0]);
   return text.split(/(?<=[.!?…;])\s+/u).some((part) => {
     // «была у мамы», "tea with mom": family is written small too
-    const called = [...new Set([...part.matchAll(/(?<!\p{L})\p{L}[\p{L}-]+/gu)].map(([word]) => word).filter((word) => (/^\p{Lu}/u.test(word) && sameName(name, word)) || (kin !== null && kinOf(word) === kin)))];
+    const called = [...new Set([...part.matchAll(/(?<!\p{L})\p{L}[\p{L}-]+/gu)].map(([word]) => word).filter((word) => (/^\p{Lu}/u.test(word) && isTheirs(name, word)) || (kin !== null && kinOf(word) === kin)))];
     if (!called.length || APART.test(part) || undone(part)) return false;
     const them = `(?:${called.map((word) => word.replace(/[^\p{L}-]/gu, '')).join('|')})`;
     // "Krakow with Grandpa", «Краков с дедушкой»: a town, and who was there with me
@@ -36,6 +44,16 @@ export function wereTogether(text: string, name: string): boolean {
       `^\\W*${them} (?:прилетал|прилетел|приезжал|приходил|заходил|заезжал|приехал|пришл|приш[её]л|был|гостил)\\p{L}*`, `^\\W*мы с ${them} (?!расстал|поссорил|разошл)\\p{L}`,
     ].join('|'), 'iu').test(part);
   });
+}
+
+const LINES = new WeakMap<Entry[], { name: string; kinds: ReadonlySet<string>; lines: Entry[] }>();
+/** The lines of these kinds that have me together with somebody, in their order: a question asks it in each of its wordings, of the same one. */
+export function linesTogether(found: Entry[], name: string, kinds: ReadonlySet<string>): Entry[] {
+  const had = LINES.get(found);
+  if (had && had.name === name && had.kinds === kinds) return had.lines;
+  const lines = found.filter((entry) => kinds.has(entry.kind) && wereTogether(entry.text, name));
+  LINES.set(found, { name, kinds, lines });
+  return lines;
 }
 
 const WITH = /^(?:(?:what (?:did|have) (?:i|we) (?:ever )?(?:do|done)|where (?:did|have) (?:i|we) (?:ever )?(?:go|gone|been|travel(?:l?ed)?)|where (?:was i|were we)|(?:the )?(?:things|places) (?:i|we) (?:did|went(?: to)?|have done))(?: together)? with (?:my )?(?<who>.+?)|(?:what|where) (?:did|have) (?:me and (?<who2>.+?)|(?<who3>.+?) and (?:i|me)) (?:do|done|go|gone|been)(?: together)?)(?: (?:together|lately|recently|last|before))*$/u;
@@ -66,7 +84,7 @@ export function aboutTogether(question: string, life: LeadLife, marks: Marks, pe
   };
   const hide = careHidden(marks, question, life.today) as ((entry: Entry) => boolean) | null;
   const days = new Set<string>();
-  const lines = life.found.filter((entry) => OWN.has(entry.kind) && entry.day.length === 10 && entry.day <= life.today && wereTogether(entry.text, who) && asked(entry) && !hide?.(entry) && tellable(life, entry.text))
+  const lines = linesTogether(life.found, who, OWN).filter((entry) => entry.day.length === 10 && entry.day <= life.today && asked(entry) && !hide?.(entry) && tellable(life, entry.text))
     .sort((a, b) => (a.day < b.day ? 1 : -1)).filter(({ day }) => !days.has(day) && days.add(day));
   if (!lines.length) return null;
   const some = lines.slice(0, 3);

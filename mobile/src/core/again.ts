@@ -574,6 +574,15 @@ export function sameName(name: string, typed: string): boolean {
   }
   return known.all.has(word) || (word.length > 2 && known.parts.some((part) => ru.isCyrillic(part) !== ru.isCyrillic(word) && ru.mayBeSame(part, word) && ru.nameHasTyped(part, typedOnce(word))));
 }
+/** Whether a word is a name of any of my people: asked of each word of a question in each of its wordings, and answered once for a word. */
+export function isSomeones(word: string, people: LeadLife['people']): boolean {
+  let known = SOMEONES.get(people);
+  if (!known || known.size > 3000) SOMEONES.set(people, (known = new Map()));
+  let is = known.get(word);
+  if (is === undefined) known.set(word, (is = people.some(({ name, group }) => !group && sameName(name, word))));
+  return is;
+}
+const SOMEONES = new WeakMap<LeadLife['people'], Map<string, boolean>>();
 /** What a typed word is compared by: made once, and not for each of a thousand names. */
 function typedOnce(word: string): ru.TypedName {
   let typed = typedWords.get(word);

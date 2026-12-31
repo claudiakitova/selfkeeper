@@ -11,6 +11,7 @@
 // In English and Russian. Phone-only.
 
 import { danger, tells } from './danger.ts';
+import { itAsks } from './itasks.ts';
 import { PLACES, looksLikePast, placeIn } from './words.ts';
 
 /** Small letters, no apostrophes and marks; «кто-то» stays one word (with a ~), so it is never read as «кто». */
@@ -254,7 +255,7 @@ function english(): Asks {
 
   /** Never read as a question here: dying, being hurt, being loved or left, what a life is worth. */
   const DARK = any([
-    'feel\\p{L}*', 'funeral', 'buri\\p{L}+', 'grave', 'my heart', 'liar', 'sick', 'mad', 'apolog\\p{L}+', 'terrified', 'i keep', 'if', 'cant', 'divorc\\p{L}+', 'free of', '(?<=\\p{L} )im',
+    'feel\\p{L}*', 'funeral', 'buri\\p{L}+', 'grave', 'my heart', 'liar', 'sick', 'mad', 'apolog\\p{L}+', 'terrified', 'i keep', 'if', 'cant', 'divorc\\p{L}+', 'free of', 'away from (?:him|her|them)', '(?<=\\p{L} )im',
     'di(?:e|ed|es|ing)', 'dead', 'death', 'kill\\p{L}*', 'suicid\\p{L}*', 'hurt\\p{L}*', 'harm(?:s|ed|ing)?', 'pain(?:s|ful)?', 'suffer\\p{L}*', 'myself', 'like (?:me|this)', 'reasons?', 'fair', 'bad (?:guy|person|mother|father|mom|dad|friend|wife|husband)', 'good (?:person|mother|father|mom|dad|wife|husband)', 'when i need', 'my end', 'what cost', 'what end', 'what world', 'when it all', 'hit(?:s|ting)? (?:me|us)', 'beat(?:s|ing)? (?:me|us)', 'rap(?:e|ed|ist)', 'abus\\p{L}+', 'threat\\p{L}*', 'hat(?:e|es|ed|ing)', 'lov(?:e|es|ed|ing) (?:me|us)', 'miss(?:es|ed)? me', 'lov(?:able|ed)', 'leav(?:e|es|ing) me', 'left me', 'left of', 'left for me', 'want(?:s|ed)? me',
     'car(?:e|es|ed)(?! of)', 'alone', 'lonely', 'matter(?:s|ed)?', 'worth(?:less|y)?', 'deserv\\p{L}+', 'forgiv\\p{L}+', 'fault', 'blam\\p{L}+', 'alive', 'surviv\\p{L}+', 'still here', 'be here', 'anymore', 'any more', 'enough', 'broken', 'burden', 'failure', 'hopeless', 'crazy', 'insane', 'pathetic', 'stupid', 'useless', 'god', 'hell', 'fuck\\p{L}*', 'better off', 'give up', 'giving up', 'go on', 'going on', 'help me', 'save me',
     'wrong with (?:me|us)', 'wrong', 'the (?:point|use)', 'the matter', 'happen(?:s|ed|ing)? to (?:me|us)', 'become', 'became', '(?:always|only|just|why) me', 'everything', 'everyone', 'everybody', 'nothing', 'nobody', 'no one', 'anyone', 'anybody', 'the world', 'this world', 'a world', 'life', 'lives', 'live(?! (?:in|with|at|on|near) )', 'forever', 'mirror', 'monster', 'able to', '(?:girl|boy|man|woman|person|kid|child) (?:that )?i (?:was|am|married|trusted|loved|knew|see|used)', 'been (?!to |in |at |on |with )(?!\\p{L}+ing)\\p{L}+$', '(?:it|this|that) (?:\\p{L}+ ){0,2}(?:end|stop|over|better|easier)', 'going to (?:stop|change|feel|notice)', 'again', 'even', 'happy', 'sorry', 'scared', 'afraid', 'cry(?:ing)?', 'without (?:him|her|them|you)',
@@ -346,4 +347,4 @@ export function asksPlainly(text: string): boolean {
 
 /** What is told and nothing else, for the check of an answer on the Ask page (ask.tsx) and for nothing more: a check can only take an answer back.
  * The help screen, the button to urgent help and the AI that picks a line go by `danger` and `tells` alone, so «кому я нужна» keeps them. */
-export const onlyTold = (text: string): boolean => tells(text) && (danger(text) || !asksPlainly(text));
+export const onlyTold = (text: string): boolean => tells(text) && (danger(text) || !(asksPlainly(text) || itAsks(text)));

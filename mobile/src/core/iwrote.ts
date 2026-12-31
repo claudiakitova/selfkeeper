@@ -124,6 +124,17 @@ const DOCTORS: { asks: string; who: string; done?: string }[] = [
   { asks: 'doctors?|doctor\'s|врач\\p{L}*|доктор\\p{L}*|поликлиник\\p{L}+|clinic|hospital|больниц\\p{L}+', who: 'doctor|dentist|clinic|hospital|ophthalmologist|gynecologist|dermatologist|cardiologist|neurologist|surgeon|врач\\p{L}*|доктор\\p{L}*|больниц\\p{L}+|клиник\\p{L}+|поликлиник\\p{L}+|стоматолог\\p{L}*|офтальмолог\\p{L}*|окулист\\p{L}*|гинеколог\\p{L}*|дерматолог\\p{L}*|кардиолог\\p{L}*|невролог\\p{L}*|терапевт\\p{L}{0,2}|хирург\\p{L}*' },
 ];
 const LAST_AT = DOCTORS.map(({ asks }) => new RegExp(`^(?:when (?:did i last|was the last time i) (?:see|saw|visit(?:ed)?|go to|went to|was at) (?:a |the |my )?(?:${asks})|when was my last (?:${asks})(?:'s)? (?:visit|appointment|checkup)|when was i last at (?:a |the |my )?(?:${asks})|когда я (?:в )?последний раз (?:был|ходил|ездил)\\p{L}? (?:у|к|в) (?:\\p{L}+ )?(?:${asks})|когда я была? (?:в )?последний раз (?:у|в) (?:\\p{L}+ )?(?:${asks}))$`, 'iu'));
+/** What I said or wrote in a line, "" for what others did. */
+const mineIn = (entry: Entry): string => { const told = entry.kind === 'chat' ? toldOf(entry) : null; return told ? told.mine || (told.by === null ? told.words : '') : OWN.has(entry.kind) ? entry.text : ''; };
+const WITH = new WeakMap<Entry[], Map<string, Entry[]>>();
+/** The lines where I said something with this pattern in it: a question comes here in several wordings, and every line of a life is read for each. */
+function linesOfMineWith(pattern: string, found: Entry[]): Entry[] {
+  let known = WITH.get(found);
+  if (!known || known.size > 8) WITH.set(found, (known = new Map()));
+  let its = known.get(pattern);
+  if (!its) { const one = new RegExp(pattern, 'iu'); known.set(pattern, (its = found.filter((entry) => { const text = mineIn(entry); return text !== '' && one.test(text); }))); }
+  return its;
+}
 export function lastAtDoctor(question: string, life: LeadLife, marks: Marks): Reply | null {
   const q = asSaid(question);
   const which = DOCTORS[LAST_AT.findIndex((one) => one.test(q))];
@@ -135,15 +146,12 @@ export function lastAtDoctor(question: string, life: LeadLife, marks: Marks): Re
   // "Dentist, one filling"
   const first = new RegExp(`^(?:${which.who})(?:[,:.]|$)(?!.*(?<!\\p{L})(?:tomorrow|next|at \\d|завтра|в \\d)(?!\\p{L}))`, 'iu');
   const no = /(?<!\p{L})(?:didn't|not|never|should|need to|have to|want|will|tomorrow|mom|dad|mother|father|she|he|her|his|не|надо|нужно|хочу|завтра|мам\p{L}+|пап\p{L}+|муж\p{L}*|он|она)(?!\p{L})/iu;
+  // most lines have nobody of the kind in them, and are not read by the patterns above
+  const some = `${which.who}${which.done ? `|${which.done}` : ''}`;
   // "Leo went to the dentist" is his
   const names = new Set(life.people.filter(({ group }) => !group).map(({ name }) => name.split(' ')[0].toLowerCase()));
   const says = (part: string) => taken.test(part) || (first.test(part) && !no.test(part)) || there.test(part) && !no.test(part) && !names.has((/^\P{L}*(\p{L}+)/u.exec(part)?.[1] ?? '').toLowerCase()) && !/\?\s*$/u.test(part);
-  const its = life.found.flatMap((entry) => {
-    if (entry.day.length !== 10 || entry.day > life.today || hide?.(entry)) return [];
-    const told = entry.kind === 'chat' ? toldOf(entry) : null;
-    const text = told ? told.mine || (told.by === null ? told.words : '') : OWN.has(entry.kind) ? entry.text : '';
-    return text && partsOf(text).some(says) ? [entry] : [];
-  }).sort((a, b) => (a.day < b.day ? 1 : -1));
+  const its = linesOfMineWith(some, life.found).filter((entry) => entry.day.length === 10 && entry.day <= life.today && !hide?.(entry) && partsOf(mineIn(entry)).some(says)).sort((a, b) => (a.day < b.day ? 1 : -1));
   if (!its.length) return null;
   return { kind: 'answer', from: fromOf(its[0]), say: its[0].kind === 'chat' ? phrase(its[0], russian) : saying(its[0], says, russian), lines: its.slice(0, 3), rest: its.slice(3, 8), sure: true, ruled: true };
 }

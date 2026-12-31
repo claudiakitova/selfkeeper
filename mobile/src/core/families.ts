@@ -15,7 +15,7 @@ import { keptOut } from './nearest.ts';
 import { byOpinion, opinionOf } from './opinion.ts';
 import { whosIn } from './relatives.ts';
 import { ofAnotherOne, onlySounds } from './sounds.ts';
-import { bySaying } from './saying.ts';
+import { asksGreeting, bySaying } from './saying.ts';
 import { byWhenCount } from './whencount.ts';
 import { lacks, stepsBack, withAge } from './wholeasked.ts';
 import { byWorkHome } from './workhome.ts';
@@ -46,7 +46,7 @@ const OF_MONEY = /(?<!\p{L})(?:how much|cost|saved|сколько (?:стои|я
 function mayEmpty(question: string, found: Reply, life: LeadLife, marks: Marks): boolean {
   if (found.kind === 'unknown') return PLAIN_NOTHING.test(found.why);
   if (found.kind !== 'answer') return false;
-  if (SAYS_SO.test(found.say)) return false;
+  if (SAYS_SO.test(found.say)) return asksGreeting(question);
   // "when did I get my tattoo" and a line about a tattooed man
   const got = GOT_MINE.exec(question)?.[1].toLowerCase();
   if (got && !new RegExp(`(?<!\\p{L})${got}(?:e?s|'s)?(?!\\p{L})`, 'iu').test([found.say, ...found.lines.map(({ text }) => text)].join(' '))) return true;

@@ -5,6 +5,7 @@
 // Phone-only.
 
 import { tells } from './danger.ts';
+import { itAsks } from './itasks.ts';
 import * as ru from './words.ts';
 
 /** For what I only told, and didn't ask. */
@@ -91,7 +92,7 @@ export function isTold(question: string, russian: boolean): boolean {
   const said = plain(question);
   if (/\?\s*$/u.test(question) || said.split(' ').length < 3 || QUESTION.test(said) || DAY_THEN_QUESTION.test(said) || asksForSomething(said, russian) || ((russian ? ASKS_INSIDE_RU : ASKS_INSIDE).test(said) && !ASKS_NOTHING.test(said))) return false;
   if (russian ? SEARCH_RU.test(said) || (NOUN_FIRST_RU.test(said) && !SAYS_RU.test(said)) : SEARCH.test(said) || (NOUN_FIRST.test(said) && !SAYS.test(said))) return false;
-  return tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said);
+  return (tells(question) || (russian ? OF_SOMEBODY_RU : OF_SOMEBODY).test(said)) && !itAsks(question);
 }
 
 /** Blame, worth, being forgiven, whether it gets better: asked of somebody, and never of data. */

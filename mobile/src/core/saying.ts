@@ -10,11 +10,13 @@ import { linesWith, words as stemsOf, wordsIn, type Entry, type Marks } from './
 import { alike, asWords, EMPTY, isNamed, lineSaid, linesOfThings, NOT_DONE, thingsIn, type Thing } from './closest.ts';
 import { addDays, dayNumber, when } from './dates.ts';
 import type { FromLines } from './families.ts';
-import { DEAR, DEARS, greetAsked, greets, NO_NAME, voiceOf, waysOf, type Kind } from './greeting.ts';
+import { asksWords, bothAsked, tellsHow } from './eachother.ts';
+import { DEAR, DEARS, greetAsked, greets, NO_NAME, voiceOf, waysOf, type GreetAsked, type Kind } from './greeting.ts';
 import { inSteps } from './insteps.ts';
 import { kinOf, kinWords } from './kin.ts';
 import type { Told } from './kinlines.ts';
 import { fromOf, kindWords, OWN, phrase, type LeadLife, type Reply } from './lead.ts';
+import { asMeant } from './meant.ts';
 import { firstOf } from './names.ts';
 import { ASKING, around, headOf, keptOut, timeAskedOf, toldOf } from './nearest.ts';
 import { cases, isPetOf } from './pets.ts';
@@ -715,45 +717,88 @@ const GREETS: Record<Kind, { i: string; did: string; they: string; to: string; m
   night: { i: 'say good night', did: 'said good night', they: 'says good night', to: ' to', mineRu: (whom) => `Мои слова ${whom} на ночь в сообщениях`, theirsRu: (whom) => `Слова ${whom} на ночь в сообщениях` },
 };
 /** "In our messages I greet Vera with “hey, Vera” (31 times), “good morning” (8 times)", with the newest of them. */
-function howGreeted({ question, q, russian, found, life, marks }: Task): FromLines | null {
-  const asked = greetAsked(q, russian);
-  if (!asked) return null;
-  // «с мамой», "Mom", "my brother Theo", and nothing more: "Mom in Japanese" and "a dying friend" ask for something else
-  const typed = asked.who.replace(/^(?:my|our|мо\p{L}{1,3}|наш(?![её]?л)\p{L}{0,3}) /u, '').split(' ');
-  const speaker = typed.length < 4 ? speakerIn(asked.who, life, marks) : null;
-  if (!speaker?.names.length) return null;
-  const name = speaker.names[0];
-  const its = low(name).match(/\p{L}+/gu) ?? [];
-  const forms = new Set([...its, ...its.flatMap(cases)]);
-  if (!typed.every((word) => kinOf(word) !== null || forms.has(word) || (speaker.who && speaker.who.said.split(' ').includes(word)) || its.some((one) => sameName(one, word) || isPetOf(one, word)))) return null;
+function howGreeted(task: Task): FromLines | null {
+  const { q, russian, found, life, marks } = task;
+  // "how do Omar and I say hi" first: to the question about one of us "Omar and I" would be a name
+  const both = bothAsked(q, russian);
+  const asked = both ? null : greetAsked(q, russian);
+  const its = both ?? asked;
+  if (!its) return null;
+  const speaker = greetedOne(its.who, life, marks, russian, asksWords(its, q));
+  if (!speaker) return null;
   // of somebody who has passed away, and of one time, "how did I say goodbye" asks for the last one
+  if (its.kind === 'bye' && !its.habit && (speaker.names.some((one) => marks.gone.has(one)) || its.past)) return null;
+  if (asked) {
+    const one = wayOf(asked, speaker, task);
+    // a post with a greeting in it says nothing of us two
+    if (!one) return found.kind === 'answer' ? nowhere(russian) : null;
+    return answered(`${one.lead ? `${one.lead} ` : ''}${phrase(one.newest, russian)}`, one.rest, [one.newest], 'chats', one.newest.day);
+  }
+  // both of us, one after the other, and only what is said in that sense: a goodbye is no "good night" here
+  const ways = [true, false].flatMap((mine) => wayOf({ ...its, mine }, speaker, task, true) ?? []);
+  if (!ways.length) {
+    // a line that tells how we do it stays: "Theo and I say good night by flashing our porch lights"
+    const line = found.kind === 'answer' ? lineIn(found, life) ?? found.lines[0] : null;
+    const them = speaker.who ?? { at: new Set<number>(), said: its.who, from: 0, to: 0, name: speaker.names[0] };
+    return line && tellsHow(its.kind, bodyOf(line)) && (namesThem(them, bodyOf(line)) || speaker.names.includes(toldOf(line)?.by ?? toldOf(line)?.to ?? '')) ? null : nowhere(russian);
+  }
+  const lines = [...new Set(ways.map(({ newest }) => newest))];
+  // the same line may show both: "good morning", and my "morning, ma" to it
+  const parts = ways.flatMap(({ lead, newest }, i) => [...(lead ? [lead] : []), ...(ways[i + 1]?.newest === newest ? [] : [phrase(newest, russian)])]);
+  const say = parts.map((part, i) => (russian && i < parts.length - 1 ? part.replace(/\.?$/u, '.') : part)).join(' ');
+  return answered(say, [...new Set(ways.flatMap(({ rest }) => rest))].filter((line) => !lines.includes(line)), lines, 'chats', lines[0].day);
+}
+/** «С мамой», "Mom", "my brother Theo", and nothing more: "Mom in Japanese" and "a dying friend" ask for something else. */
+function greetedOne(asked: string, life: LeadLife, marks: Marks, russian: boolean, byPage: boolean): Speaker | null {
+  const one = (said: string): Speaker | null => {
+    const typed = said.replace(/^(?:my|our|мо\p{L}{1,3}|наш(?![её]?л)\p{L}{0,3}) /u, '').split(' ');
+    const speaker = typed.length < 4 ? speakerIn(said, life, marks) : null;
+    if (!speaker?.names.length) return null;
+    const its = low(speaker.names[0]).match(/\p{L}+/gu) ?? [];
+    const forms = new Set([...its, ...its.flatMap(cases)]);
+    return typed.every((word) => kinOf(word) !== null || forms.has(word) || (speaker.who && speaker.who.said.split(' ').includes(word)) || its.some((one) => sameName(one, word) || isPetOf(one, word))) ? speaker : null;
+  };
+  const speaker = one(asked);
+  if (speaker || !byPage) return speaker;
+  // "my daughter" by the page that says who she is
+  const mine = /^(?:my|our|мо\p{L}{1,3}|наш(?![её]?л)\p{L}{0,3}) /u.test(asked) ? asked : `${russian ? 'моя' : 'my'} ${asked}`;
+  const named = asMeant(mine, life.people, life.mine);
+  return named === mine ? null : one(asWords(named).replace(/^(?:my|моя) /u, ''));
+}
+/** How one of us greets the other: the words with their count, the newest line with them, and more of them. One or two are no habit, and then the
+ * line says it itself. `only`: nothing that is merely near to it. */
+function wayOf(asked: GreetAsked, speaker: Speaker, { question, russian, life, marks }: Task, only = false): { lead: string; newest: Entry; rest: Entry[] } | null {
+  const name = speaker.names[0];
   const gone = speaker.names.some((one) => marks.gone.has(one));
-  if (asked.kind === 'bye' && !asked.habit && (gone || asked.past)) return null;
   const { by, mine } = talkOf(life.found);
   const lines = () => (speaker.names.length > 1 ? speaker.names.flatMap((one) => [...((asked.mine ? mine : by).get(one) ?? [])]).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)) : (asked.mine ? mine : by).get(name) ?? []);
   const hidden = keptOut(question, life, marks, new Set(speaker.names));
   const open = voiceOf(life.found, speaker.names, asked.mine, asked.mine ? firstOf(name) : firstOf(life.me?.name ?? ''), lines).hits.filter(({ entry }) => entry.day <= life.today && !hidden(entry));
   let kind = asked.kind;
   let hits = open.filter((one) => (kind === 'bye' ? one.kind !== 'hi' : one.kind === kind));
-  if (asked.morning) { const early = hits.filter(({ core }) => /morn|gm|утр|dias|dia$|morgen/u.test(core)); if (early.length >= FEW) hits = early; }
+  if (asked.morning) { const early = hits.filter(({ core }) => /morn|gm|утр|dias|dia$|morgen/u.test(core) || (only && core === 'доброе')); if (only || early.length >= FEW) hits = early; }
   // no "good night" between us, and still a word that closes the day
-  if (kind === 'night' && hits.length < FEW) { const all = open.filter((one) => one.kind !== 'hi'); if (all.length >= FEW) [kind, hits] = ['bye', all]; }
-  // a post with a greeting in it says nothing of us two
-  if (!hits.length) return found.kind === 'answer' ? nowhere(russian) : null;
+  if (!only && kind === 'night' && hits.length < FEW) { const all = open.filter((one) => one.kind !== 'hi'); if (all.length >= FEW) [kind, hits] = ['bye', all]; }
+  if (!hits.length) return null;
   const ways = waysOf(hits).slice(0, 3);
   const brief = ways[0].entries.filter((line) => wordCount(bodyOf(line)) < 14);
   const newest = (brief.length ? brief : ways[0].entries).slice(-1)[0];
   const rest = [...new Set(ways.flatMap(({ entries }) => entries.slice(-3).reverse()))].filter((line) => line !== newest);
-  // one or two of them are no habit: the line itself
-  if (hits.length < FEW) return answered(phrase(newest, russian), rest, [newest], 'chats', newest.day);
+  if (hits.length < FEW) return { lead: '', newest, rest };
   const words = ways.map(({ said, n }) => (russian ? `«${said}»${n > 1 ? ` (${n} ${ru.plural(n, 'раз', 'раза', 'раз')})` : ''}` : `“${said}”${n > 1 ? ` (${n} times)` : ''}`)).join(', ');
   const say = GREETS[kind];
   const whom = (at: number) => (speaker.who ? saidOf(speaker.who, at, russian) : name);
   const past = gone || asked.past;
   const lead = russian ? (asked.mine ? say.mineRu(whom(2)) : say.theirsRu(whom(1))) + ':' : `In our messages ${asked.mine ? `I ${past ? say.did : say.i}${say.to} ${whom(0)}` : `${whom(0).replace(/^\p{L}/u, (letter) => letter.toUpperCase())} ${past ? say.did : say.they}${say.to} me`} with`;
-  return answered(`${lead} ${words}. ${phrase(newest, russian)}`, rest, [newest], 'chats', newest.day);
+  return { lead: `${lead} ${words}.`, newest, rest };
 }
 const FEW = 3;
+/** Whether a question asks for the words of a greeting: when our first message came is no answer to it (families.ts). */
+export function asksGreeting(question: string): boolean {
+  const russian = ru.isCyrillic(question);
+  const q = asWords(question).replace(LEAD_IN, '');
+  return asksWords(bothAsked(q, russian) ?? greetAsked(q, russian), q);
+}
 /** What people call me after "hi" and "hello", three of them at least: my name in the other alphabet, and the short ones. */
 const MY_NAMES = new WeakMap<Entry[], Set<string>>();
 function myNames(life: LeadLife): Set<string> {
@@ -801,8 +846,10 @@ function howCalled({ q, russian, found, life, marks, hidden }: Task): FromLines 
   const some = new Set([...callingLines(life, names, first), ...linesWith(life.found, new Set([...beside.values()].flatMap((as) => stemsOf(as))), true)]);
   for (const name of speaker.names) for (const entry of theirs.get(name) ?? []) {
     const told = toldOf(entry) as Told;
-    if (told.group || !some.has(entry) || entry.day > life.today || hidden(entry)) continue;
-    for (const word of new Set(unitsOf(told.words).flatMap((unit) => callsIn(unit, isName)).filter((name_) => !greets(name_)))) {
+    if (told.group || !some.has(entry) || entry.day > life.today) continue;
+    const calls = new Set(unitsOf(told.words).flatMap((unit) => callsIn(unit, isName)).filter((name_) => !greets(name_)));
+    if (!calls.size || hidden(entry)) continue; // asked last: few have a name in them
+    for (const word of calls) {
       const had = said.get(bare(word)) ?? { n: 0, as: new Map<string, number>(), lines: [] as Entry[] };
       had.n += 1;
       const as = DEAR.test(word) && !isName(word) ? low(word) : word;

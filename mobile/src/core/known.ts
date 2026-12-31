@@ -302,7 +302,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
   // "how was Mom when Grandpa died" tells nothing of Mom's death
   const clause = deathClause(text);
   const died = clause && name && !isWho(clause, name, life.mine) ? null : caught(russian ? DIED_RU : DIED, text);
-  const lost = died && !name && DID_I_LOSE.test(text) && !livesAndDies(died) ? null : died;
+  // "is everything in here gone" asks after no one
+  const lost = died && !name && ((DID_I_LOSE.test(text) && !livesAndDies(died)) || /^(?:(?:every|any|some|no)(?:thing|one|body)|all|it|this|that)(?!\p{L})/iu.test(died)) ? null : died;
   if (lost && tools.people < 2) {
     const goneName = name && marks.gone.has(name) ? name : [...marks.gone.keys()].find((one) => casefold(one) === casefold(lost.replace(/^my\s+/i, ''))) ?? null;
     if (goneName) {
@@ -344,7 +345,8 @@ export function known(q: Asking, given: string, life: LeadLife, marks: Marks, re
     if (theirs) return unknown(`Nothing here says that ${lost} passed away.`);
     const announced = onlyTells(given, life) ? null : lossTold(lost, name, life, russian, clause !== null);
     if (announced) return announced;
-    const last = name ? life.people.find((person) => person.name === name)?.last : null;
+    // the day I wrote to them last, after their own last words, is no day of ours: it may be long after they passed away
+    const last = name && !life.mineLast?.(name) ? life.people.find((person) => person.name === name)?.last : null;
     if (russian) {
       const who = name && ru.declines(name) ? ru.personRu(name, 1) : null;
       return unknown(`${who ? `Здесь нигде не сказано, что ${who} больше нет.` : name ? `${name}: о смерти здесь нигде не сказано.` : 'Здесь нигде об этом не сказано.'}${last ? ` Последнее сообщение: ${dayRu(last)}.` : ''}`);

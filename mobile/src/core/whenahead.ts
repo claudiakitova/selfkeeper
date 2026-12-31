@@ -6,6 +6,7 @@
 
 import { careHidden, words as stemsOf, type Entry, type Marks } from './ask.ts';
 import { addDays, count, dayNumber, MONTH_NAMES } from './dates.ts';
+import { daysSaid } from './dayssaid.ts';
 import { longDate } from './day.ts';
 import { ahead } from './future.ts';
 import { toldIn } from './kinlines.ts';
@@ -13,6 +14,7 @@ import { clip, phrase, type LeadLife, type Reply } from './lead.ts';
 import { namesThem, saidOf, whosIn, type Who } from './relatives.ts';
 import { sameName } from './again.ts';
 import { lostBy } from './over.ts';
+import { onlyToThem, whenTheyMove } from './newestword.ts';
 import { plainly, type Over } from './whowhat.ts';
 import * as ru from './words.ts';
 
@@ -28,10 +30,26 @@ const DATE_EN = new RegExp(`(?<!\\p{L})(?:(?:on|for|in|at|by|this|over|during) )
 const DATE_RU = new RegExp(`(?<!\\p{L})(?:(?:на|в|во|по) )?(?:(?<day>\\d{1,2})(?: ?го| ?е)? (?<month>${ru.OF_MONTHS.join('|')})|(?<nth>\\d{1,2})(?: ?го| ?е)? числ\\p{L}+|(?<nth2>\\d{1,2}) ?го|(?<span>(?:эт\\p{L}+ |следующ\\p{L}+ )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье|выходны\\p{L}+|недел\\p{L}+)|завтра|послезавтра|ближайш\\p{L}+ (?:\\p{L}+ )?(?:дн\\p{L}+|недел\\p{L}+|месяц\\p{L}*|время))|(?<only>${[...ru.IN_MONTHS, ...ru.MONTHS].map(low).join('|')}))(?: месяц\\p{L}*)?(?!\\p{L}|\\d)`, 'u');
 /** Everything else a question about plans is made of. */
 const PLAIN_EN = new Set("what whats what's anything something any do does i i'm im am we we're are have got is there my our me us plans plan planned planning on happening happen going goin up for the a calendar in scheduled schedule agenda free busy work working have to time already doing d got lined".split(' '));
-const PLAIN_RU = new Set('что че какие какой есть ли у меня нас мне я мы план планы дела дело дел стоит запланировано записано намечено назначено намечается в календаре календарь на по будет там расписание занята занят свободна свободен свободны заняты работаю работа работать'.split(' '));
+const PLAIN_RU = new Set('что че какие какой есть ли у меня нас мне я мы план планы дела дело дел стоит запланировано записано намечено назначено намечается в календаре календарь на по будет там расписание занята занят свободна свободен свободны заняты работаю работа работать делаю делаем делать буду будем'.split(' '));
 const ASKS_PLAN = /(?<!\p{L})(?:what|whats|what's|anything|something|any|free|busy|plans?|scheduled?|work|working|что|какие|есть|планы?|дела|дел|календар\p{L}+|запланировано|свобод\p{L}+|занят\p{L}*|расписание|работаю)(?!\p{L})/u;
 
-function planOf(q: string, today: string, russian: boolean): string | null {
+/** The holidays that have one day of the year, as a question names them. */
+const HOLIDAYS: [RegExp, string][] = [
+  [/new year'?s? eve|nye|канун нового года|31 декабря/u, '12-31'], [/new year'?s?(?: day)?|нов(?:ый|ого) год(?:а)?|1 января/u, '01-01'], [/christmas eve|xmas eve/u, '12-24'], [/christmas(?: day)?|xmas/u, '12-25'],
+  [/valentine'?s?(?: day)?|14 февраля/u, '02-14'], [/halloween/u, '10-31'], [/рождеств\p{L}+/u, '01-07'], [/8 марта/u, '03-08'],
+];
+/** The one day still to come that a question names: "new years day", "the 12th", «7 января». Null for any other time. */
+export function dayAhead(q: string, today: string): string | null {
+  const holiday = HOLIDAYS.find(([is]) => new RegExp(`(?<!\\p{L})(?:${is.source})(?!\\p{L})`, 'u').test(q))?.[1];
+  if (holiday) return `${today.slice(5) <= holiday ? today.slice(0, 4) : Number(today.slice(0, 4)) + 1}-${holiday}`;
+  const [one, ...more] = daysSaid(q, today);
+  return one && !more.length && one.day >= today ? one.day : null;
+}
+function planOf(q_: string, today: string, russian: boolean): string | null {
+  // a holiday by its date, or it's told by what I did on it in other years
+  const [is, day] = HOLIDAYS.find(([one]) => new RegExp(`(?<!\\p{L})(?:${one.source})(?!\\p{L})`, 'u').test(q_)) ?? [];
+  const dated = day && (russian ? `${Number(day.slice(3))} ${ru.OF_MONTHS[Number(day.slice(0, 2)) - 1]}` : `${MONTHS_EN[Number(day.slice(0, 2)) - 1]} ${Number(day.slice(3))}`);
+  const q = is && dated ? q_.replace(is, dated) : q_;
   const found = (russian ? DATE_RU : DATE_EN).exec(q);
   const at = found?.groups;
   if (!found || !at || !ASKS_PLAN.test(q)) return null;
@@ -110,7 +128,9 @@ function visit(q: string, words: string[], life: LeadLife, marks: Marks, questio
   if (!who || (who.of && !who.first) || (who.name && (marks.gone.has(who.name) || marks.quiet.has(who.name) || lostBy(life.mine, who.name) !== null || life.parted?.(who.name)))) return null;
   const { today } = life;
   const hide = careHidden(marks, question, today);
-  const lines = ahead(life).filter((line) => line.day.length === 10 && namesThem(who, line.text) && !NOT_A_VISIT.test(line.text) && !hide?.(line));
+  // my flight to them is the day we see each other, and not the day they come
+  const sees = russian ? SEE_RU.test(q) : SEE_EN.test(q);
+  const lines = ahead(life).filter((line) => line.day.length === 10 && namesThem(who, line.text) && !NOT_A_VISIT.test(line.text) && !hide?.(line) && (sees || !onlyToThem(line.text, who)));
   const comes = lines.filter(({ text }) => VISIT.test(text) && !HOME.test(text));
   const goes = lines.filter(({ text }) => HOME.test(text) || LEAVES_RU.test(low(text)));
   // what they or I wrote in the last months
@@ -147,9 +167,9 @@ function flight(q: string, life: LeadLife, marks: Marks, question: string, russi
   const back = BACK.test(to);
   const hide = careHidden(marks, question, life.today);
   const all = ahead(life).filter((line) => line.day.length === 10 && !hide?.(line));
-  // "mami flies home" is her flight, and not mine
+  // "mami flies home" is her flight, and not mine; "flight to mami" is mine
   const any = all.filter(({ text }) => IS_FLIGHT.test(text) || /обратно из|back from/iu.test(text));
-  const flights = any.filter(({ text }) => !whosIn(low(text).split(/[^\p{L}']+/u).filter(Boolean), life, marks).some(({ me }) => !me));
+  const flights = any.filter(({ text }) => !whosIn(low(text).split(/[^\p{L}']+/u).filter(Boolean), life, marks).some((who) => !who.me && !IS_FLIGHT.test(who.said) && !onlyToThem(text, who)));
   if (!flights.length) return any.length ? told(russian ? 'Моего перелёта в планах впереди нет.' : 'No flight of mine is written down ahead.', any.slice(0, 3)) : null;
   if (back) {
     const line = flights.find(({ text }) => BACK.test(text)) ?? flights[1];
@@ -202,6 +222,9 @@ export function aheadAsked(question: string, life: LeadLife, marks: Marks): Foun
   if (words.length > 12) return null;
   const ask = planOf(q, life.today, russian);
   if (ask) return low(ask) === `${q}?` ? null : { ask, over: 'all' };
+  // the newest word on it comes before the first line that has the words (newestword.ts)
+  const moves = whenTheyMove(question, life, marks);
+  if (moves) return { reply: moves, over: 'all' };
   const reply = toBirthday(q, life, marks, russian) ?? visit(q, words, life, marks, question, russian);
   if (reply) return { reply };
   const mine = flight(q, life, marks, question, russian) ?? work(q, life, marks, question, russian);

@@ -5,15 +5,16 @@
 //
 // Phone-only.
 
-import { linesWith, wordsIn, words as stemsOf, type Entry, type Marks } from './ask.ts';
+import { linesWith, words as stemsOf, type Entry, type Marks } from './ask.ts';
 import { placeAsked } from './again.ts';
-import { alike, EMPTY, GROUPS, inGroup, isNamed, rootOf, thingsIn, whomIn, type Thing } from './closest.ts';
+import { alike, byLetter, EMPTY, GROUPS, inGroup, isNamed, rootOf, thingsIn, whomIn, type Thing } from './closest.ts';
 import type { LeadLife } from './lead.ts';
 import { readNamed } from './nameslip.ts';
 import { firstOf } from './names.ts';
 import { cases } from './pets.ts';
 import type { Who } from './relatives.ts';
 import { formsNear, isShortWord, otherTongue, readTable, rowsOf, saysIt, soundOf, stemsIn } from './twotongues.ts';
+import { inTheirOrder, mayBeHeard, mayBeLike, more, readSounds, readVocabulary, vocabularyOf, whole } from './vocabulary.ts';
 import * as ru from './words.ts';
 
 export type Part = Thing & {
@@ -189,7 +190,7 @@ function alikeIn(part: Part, stem: string): number {
   return how;
 }
 /** How much a text has of a part of the question. `stems`: its words as the index keeps them. */
-export function hasIt(part: Part, text: string, stems: string[]): number {
+export function hasIt(part: Part, text: string, stems: readonly string[]): number {
   if (part.number) return new RegExp(`(?<!\\d)${part.number}(?!\\d)`, 'u').test(text) ? 1 : 0;
   if (part.place) return part.place.some((way) => way.every((stem) => stems.includes(stem))) ? (stems.includes(part.stem) ? 1 : LIKE.tongue) : 0;
   let best = 0;
@@ -202,6 +203,61 @@ export function hasIt(part: Part, text: string, stems: string[]): number {
     if (part.name && how >= 0.8 && !part.name.test(text)) continue;
     best = how;
   }
+  return best;
+}
+/** Which of the parts a word may be at all, by how it begins, by its root and by the rows of the table: a long message has forty parts, a word of a
+ * line is one of them or none, and each word of fifteen hundred lines is held against them. `other`: parts that a word of the other alphabet may
+ * be by its sound. `any`: parts that have to be asked about every word. */
+type May = { begins: Map<string, number[]>; roots: Map<string, number[]>; same: Map<string, number[]>; letters: Map<string, number[]>; other: { russian: number[]; english: number[] }; any: number[]; alone: number[]; known: Map<string, number[] | null> };
+const MAY = new WeakMap<Part[], May>();
+function mayOf(parts: Part[]): May {
+  let may = MAY.get(parts);
+  if (may) return may;
+  MAY.set(parts, (may = { begins: new Map(), roots: new Map(), same: new Map(), letters: new Map(), other: { russian: [], english: [] }, any: [], alone: [], known: new Map() }));
+  for (const [i, part] of parts.entries()) {
+    if (part.number || part.place) { may.alone.push(i); continue; }
+    if (part.meant) { may.any.push(i); continue; }
+    more(may.same, part.stem, i);
+    more(may.roots, part.root, i);
+    if (part.stem.length > 4) more(may.begins, part.stem.slice(0, 5), i);
+    for (const letter of byLetter(part.groups).keys()) more(may.letters, letter, i);
+    for (const stem of stemsIn(part.rows)) more(may.same, stem, i);
+    if (part.sound) may.other[part.russian ? 'english' : 'russian'].push(i);
+  }
+  return may;
+}
+/** The parts a word is, each with how much: [part, how, part, how]. Null for none, as for most words. */
+function partsIn(parts: Part[], may: May, stem: string): number[] | null {
+  let its: number[] | null = null;
+  const seen = new Set<number>(may.any);
+  for (const some of [may.same.get(stem), may.roots.get(rootOf(stem)), stem.length > 4 ? may.begins.get(stem.slice(0, 5)) : undefined, may.letters.get(stem[0]), may.other[ru.isCyrillic(stem) ? 'russian' : 'english']]) some?.forEach((i) => seen.add(i));
+  seen.forEach((i) => { const how = howLike(parts[i], stem); if (how) (its ??= []).push(i, how); });
+  may.known.set(stem, its);
+  return its;
+}
+/** hasIt for all the parts of a question at once: each word of the text is looked up once, and not once for every part. */
+export function hasThem(parts: Part[], text: string, stems: readonly string[]): number[] {
+  const may = mayOf(parts);
+  const best = new Array<number>(parts.length).fill(0);
+  let says: Map<number, boolean> | null = null;
+  for (let n = 0; n < stems.length; n++) {
+    let its = may.known.get(stems[n]);
+    if (its === undefined) its = partsIn(parts, may, stems[n]);
+    if (its) for (let k = 0; k < its.length; k += 2) {
+      const i = its[k];
+      const how = its[k + 1];
+      if (how <= best[i]) continue;
+      const part = parts[i];
+      if (how === LIKE.tongue && !part.meant?.has(stems[n])) {
+        let is = says?.get(i);
+        if (is === undefined) (says ??= new Map()).set(i, (is = saysIt(part.rows, text, part.russian)));
+        if (!is) continue;
+      }
+      if (part.name && how >= 0.8 && !part.name.test(text)) continue;
+      best[i] = how;
+    }
+  }
+  for (const i of may.alone) best[i] = hasIt(parts[i], text, stems);
   return best;
 }
 /** What a word in the other language or alphabet is worth, and from where on a word counts as the same. */
@@ -307,38 +363,27 @@ export function writtenRight(question: string, life: LeadLife): string | null {
 // ---------- the lines each part is in ----------
 
 const NUMBERS = new WeakMap<Entry[], Map<string, Entry[]>>();
-type Vocabulary = { all: string[]; starts: Map<string, string[]>; roots: Map<string, string[]> };
-const VOCABULARY = new WeakMap<Entry[], Vocabulary>();
-const more = <T>(of: Map<string, T[]>, key: string, one: T): void => { const had = of.get(key); if (had) had.push(one); else of.set(key, [one]); };
-/** Every word of a life by its first three letters and by its root, once: a long life has eighty thousand, and a part of a question is held
- * against the few hundred that may be it. */
-function* readVocabulary(found: Entry[]): Generator<void, Vocabulary> {
-  const all = [...new Set([...wordsIn(found, false), ...wordsIn(found, true)])];
-  const its: Vocabulary = { all, starts: new Map(), roots: new Map() };
-  for (const [n, word] of all.entries()) { more(its.starts, word.slice(0, 3), word); more(its.roots, rootOf(word), word); if (n % 500 === 499) yield; }
-  VOCABULARY.set(found, its);
-  return its;
-}
 function* readNumbers(found: Entry[]): Generator<void, Map<string, Entry[]>> {
   const its = new Map<string, Entry[]>();
   for (const [n, entry] of found.entries()) { if (/\d/.test(entry.text)) for (const one of new Set(entry.text.match(/(?<!\d)\d{1,4}(?!\d)/g))) more(its, one, entry); if (n % 200 === 199) yield; }
   NUMBERS.set(found, its);
   return its;
 }
-const whole = <T>(steps: Generator<void, T>): T => { let step = steps.next(); while (!step.done) step = steps.next(); return step.value; };
-export const vocabularyOf = (found: Entry[]): Vocabulary => VOCABULARY.get(found) ?? whole(readVocabulary(found));
 /** The lines with a number, once for a life: the word index has none. */
 export const numbersIn = (found: Entry[]): Map<string, Entry[]> => NUMBERS.get(found) ?? whole(readNumbers(found));
 /** Both ahead of a question, with stops (readahead.ts), and whom my own lines name (nameslip.ts). */
 export function* readLookedFor(found: Entry[]): Generator<void, void> {
   yield* readVocabulary(found);
+  yield* readSounds(found);
   yield* readNumbers(found);
   yield* readNamed(found);
   readTable();
 }
 /** The words that may be a part: they begin like it or like a word of its groups, have its root, or say it in the other language. */
-function mayBe(part: Part, { all, starts, roots }: Vocabulary): Iterable<string> {
-  if (part.sound) return all; // by its sound it may be any word of the other alphabet
+function mayBe(part: Part, found: Entry[]): Iterable<string> {
+  const { starts, roots } = vocabularyOf(found);
+  // by its sound it may be a word of the other alphabet
+  if (part.sound) return inTheirOrder(new Set([...mayBeLike(part.stem, part.root, part.groups, vocabularyOf(found)), ...stemsIn(part.rows), ...(part.meant ?? []), ...mayBeHeard(part.sound, found)]), found);
   const out = new Set<string>([...(roots.get(part.root) ?? []), ...stemsIn(part.rows), ...(part.meant ?? [])]);
   const begin = new Set([part.stem, ...part.groups.flat().map((one) => one.replace(/^=/u, ''))].map((one) => one.slice(0, 3)));
   for (const one of begin) for (const word of starts.get(one) ?? []) out.add(word);
@@ -367,7 +412,7 @@ export function linesOf(part: Part, found: Entry[]): Map<Entry, number> {
     return lines;
   }
   const by = new Map<number, string[]>();
-  for (const stem of mayBe(part, vocabularyOf(found))) { const how = howLike(part, stem); if (how) { const same = by.get(how); if (same) same.push(stem); else by.set(how, [stem]); } }
+  for (const stem of mayBe(part, found)) { const how = howLike(part, stem); if (how) { const same = by.get(how); if (same) same.push(stem); else by.set(how, [stem]); } }
   for (const [how, stems] of by) {
     const some = [false, true].flatMap((chats) => linesWith(found, stems, chats));
     const unsure = some.length < MOST_READ && ((how === LIKE.tongue && !part.meant) || (part.name && how >= 0.8));

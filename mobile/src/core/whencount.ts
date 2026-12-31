@@ -257,7 +257,7 @@ const ACTS: Act[] = [
     id: 'graduate', apart: 60, once: true, asks: w('graduat\\p{L}*|finish(?:ed)? (?:school|college|university|my degree)|диплом\\p{L}*|выпуск\\p{L}+|защи(?:тил|щал)\\p{L}*|(?:за|о)кончил\\p{L}* (?:школ\\p{L}+|универ\\p{L}*|институт\\p{L}*|курс\\p{L}*)'), stems: /^(?:graduat|degre|diplom|cap|защит|диплом|выпуск|законч|оконч)/u,
     done: w('graduat(?:ed|ion)|got my (?:degree|diploma)|защитил(?:ась|ся|а)?|получил\\p{L}* диплом|выпускной|(?:за|о)кончил\\p{L}* (?:школу|универ\\p{L}*|институт|курс\\p{L}*)'),
   },
-  { id: 'pass', apart: 10, asks: w('pass(?:ed)?|сда(?:л|ла|ли|вал\\p{L}*)'), stems: /^(?:pass|сда)/u, done: w('passed(?! (?:away|out|by|on|the (?:salt|time)))|сдал[аи]?') },
+  { id: 'pass', apart: 10, asks: w('pass(?:ed)?(?! (?:away|out|by|on)(?!\\p{L}))|сда(?:л|ла|ли|вал\\p{L}*)'), stems: /^(?:pass|сда)/u, done: w('passed(?! (?:away|out|by|on|the (?:salt|time)))|сдал[аи]?') },
   { id: 'win', apart: 5, asks: w('w[io]n(?:ning)?|be(?:come|came)? champions?|выигр\\p{L}+|победил\\p{L}*'), stems: /^(?:won|win|champ|first|gold|trophi|выигр|побед|чемпион|золот|мест)/u, done: w("(?:we|i|he|she|they|us) (?:actually |just |finally )?won|won(?= (?:the|it|first|a|by|our|my|again|today|tonight))|champ(?:s|ions)|(?:got|took|in) first(?: place)?|league trophy|выиграл[аи]?|победил[аи]?|чемпионы|перв(?:ое|ые) мест[оа]") },
   {
     id: 'crash', full: true, apart: 20, asks: w("crash(?:ed)?|(?:car )?accident|wreck(?:ed)?|total(?:l?ed)?|авари\\p{L}+|дтп|разбил\\p{L}* машин\\p{L}+|врезал\\p{L}+"), stems: /^(?:crash|accid|wreck|total|hit|slid|rear|авари|дтп|разби|вреза)/u,

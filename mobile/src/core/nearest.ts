@@ -5,26 +5,27 @@
 //
 // In English and Russian. Phone-only.
 
-import { careHidden, linesWith, monthNumber, timesIn, words as stemsOf, type Entry, type Marks } from './ask.ts';
+import { careHidden, linesWith, monthNumber, timesIn, words as stemsOf, wordsOnce, type Entry, type Marks } from './ask.ts';
 import { alike, asWords, HOW_MUCH, isNamed, timeOf } from './closest.ts';
 import { sameName } from './again.ts';
 import { bringsUp } from './apart.ts';
 import { AN_AGE, chatWith, dayAfter, dayOfYear, endsOf, IS_SOMEBODY, linesOfDays, onTripThere, WHO_IS } from './besides.ts';
 import { asksSecret, holdsSecret } from './secret.ts';
-import { hasIt, LIKE, linesOf, lookedFor, SAME, vocabularyOf } from './lookedfor.ts';
+import { hasIt, hasThem, LIKE, linesOf, lookedFor, SAME } from './lookedfor.ts';
 import { firstOf } from './names.ts';
 import { toldOf } from './told.ts';
 import { OWN, type LeadLife } from './lead.ts';
 import { namesThem, type Who } from './relatives.ts';
 import { dayAsked } from './theday.ts';
 import { plainly } from './whowhat.ts';
+import { vocabularyOf } from './vocabulary.ts';
 import * as ru from './words.ts';
 
 export { toldOf };
 export const withWhom = (entry: Entry): string | null => { const told = toldOf(entry); return told && (told.group ?? told.by ?? told.to); };
 /** Where each chat line stands among the others, once for a life. */
 const PLACES = new WeakMap<Entry[], { chats: Entry[]; at: Map<Entry, number> }>();
-function placesOf(found: Entry[]) {
+export function placesOf(found: Entry[]) {
   let its = PLACES.get(found);
   if (!its) {
     const chats = found.filter(({ kind }) => kind === 'chat');
@@ -112,7 +113,7 @@ export function passagesOf(entry: Entry, text: string): { text: string; stems: s
   return its;
 }
 /** What a line says, without its numbers and small signs: "bins are out its friday" and "its monday" are said every week. */
-export const sameTalk = (a: string[], b: string[]): boolean => {
+export const sameTalk = (a: readonly string[], b: readonly string[]): boolean => {
   if (Math.min(a.length, b.length) > 14) return false; // small talk is short
   if (Math.abs(a.length - b.length) > Math.max(1, Math.min(a.length, b.length) * 0.4)) return false;
   const its = new Set(b);
@@ -151,13 +152,20 @@ function ofThatDay(found: Entry[], day: string, today: string): Entry[] {
   }
   return [day, dayAfter(`2024-${day}`).slice(5)].flatMap((one) => by.get(one) ?? []).filter((entry) => entry.day <= today);
 }
+/** What was told around a question that was read out of a longer message (inlong.ts). Its words weigh
+ * a little: a line that has only those comes after the ones that have a word of the question. */
+const AROUND_IT: [question: string, message: string][] = [];
+export function toldAround(question: string, message: string): void { AROUND_IT.unshift([question, message]); AROUND_IT.length = Math.min(AROUND_IT.length, 4); }
+const behind = (question: string): string => AROUND_IT.find(([one]) => one === question)?.[1] ?? '';
+/** How much of a word's weight it has when it is only told around the question. */
+const AROUND = 0.25;
 /** One question asks for its nearest lines up to seven times on its way through the rules: they are looked for once. */
-let kept: { question: string; found: Entry[]; people: LeadLife['people']; today: string; marks: Marks; near: Near[] }[] = [];
+let kept: { question: string; behind: string; found: Entry[]; people: LeadLife['people']; today: string; marks: Marks; near: Near[] }[] = [];
 export function nearest(question: string, life: LeadLife, marks: Marks, most = 25): Near[] {
-  const had = kept.find((one) => one.question === question && one.found === life.found && one.people === life.people && one.today === life.today && one.marks === marks);
+  const had = kept.find((one) => one.question === question && one.behind === behind(question) && one.found === life.found && one.people === life.people && one.today === life.today && one.marks === marks);
   if (had) return had.near.slice(0, most);
   const near = nearestOf(question, life, marks);
-  kept = [{ question, found: life.found, people: life.people, today: life.today, marks, near }, ...kept].slice(0, 4);
+  kept = [{ question, behind: behind(question), found: life.found, people: life.people, today: life.today, marks, near }, ...kept].slice(0, 4);
   return near.slice(0, most);
 }
 /** What nearest() has already found for a question; null when it wasn't asked. It looks for nothing itself. */
@@ -165,7 +173,10 @@ export function nearestFound(question: string, life: LeadLife, marks: Marks, mos
   return kept.find((one) => one.question === question && one.found === life.found && one.people === life.people && one.today === life.today && one.marks === marks)?.near.slice(0, most) ?? null;
 }
 function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
-  const { q, whos, named, parts, age, rules } = lookedFor(asWords(question), life, marks, question);
+  const { q, whos, named, parts: its_, age, rules } = lookedFor(asWords(question), life, marks, question);
+  const message = behind(question);
+  const more = message ? lookedFor(asWords(message), life, marks, message).parts.filter(({ stem, place }) => !place && !ASKING.has(stem) && !its_.some((one) => one.stem === stem)).map((part) => ({ ...part, worth: part.worth * AROUND })) : [];
+  const parts = [...its_, ...more];
   const others = whos.filter(isNamed).slice(0, 3);
   const { found, today } = life;
   const total = found.length || 1;
@@ -194,8 +205,12 @@ function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
   // «где живет» and «живая, а ты?»: alive is not where somebody lives
   const lives = parts.map(({ stem }) => /^жив(?:ет|у|ем|ут|ешь|ете)?$/u.test(stem) && /(?<!\p{L})(?:жив(?:ет|у|ем|ешь|ете|ут)|жил\p{L}?|прожива\p{L}+)(?!\p{L})/u.test(q));
   const ALIVE = /(?<!\p{L})жив(?:а|о|ы|ой|ая|ое|ые|ую|ого|ых)?(?!\p{L})/giu;
-  const hold = (i: number, text: string, stems: string[]): number =>
-    hasIt(parts[i], text, lives[i] && /(?<!\p{L})жив/iu.test(text) && !/(?<!\p{L})жив(?:у|[её]|ут)/iu.test(text) ? stemsOf(text.replace(ALIVE, ' ')) : stems);
+  const isAlive = (text: string): boolean => /(?<!\p{L})жив/iu.test(text) && !/(?<!\p{L})жив(?:у|[её]|ут)/iu.test(text);
+  const holdAll = (text: string, stems: readonly string[]): number[] => {
+    const all_ = hasThem(parts, text, stems);
+    if (lives.includes(true) && isAlive(text)) lives.forEach((is, i) => { if (is) all_[i] = hasIt(parts[i], text, stemsOf(text.replace(ALIVE, ' '))); });
+    return all_;
+  };
   /** Which of two lines that say the same is the one: the newest, unless the first or the next one is asked for. */
   const rather = (one: Entry, other: Entry): boolean => {
     if (inTime && inTime(one.day) !== inTime(other.day)) return inTime(one.day);
@@ -219,39 +234,40 @@ function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
     some = some.sort((a, b) => (best.get(b) as number) - (best.get(a) as number) || (a.day < b.day ? 1 : -1) * (first ? -1 : 1)).slice(0, MOST);
   }
 
-  type Scored = Omit<Near, 'talk' | 'again'> & { stems: string[]; /** the very same words on other days */ twins: Entry[] };
+  type Scored = Omit<Near, 'talk' | 'again'> & { stems: readonly string[]; /** the very same words on other days */ twins: Entry[] };
   /** What it has of each thing the rules ask for: they hold a line against the question by their own words. */
-  const forRules = (has: number[], text: string, stems: string[]): number[] => rules.map(({ thing, part }) => { const how = part >= 0 ? has[part] : thing.number ? Number(new RegExp(`(?<!\\d)${thing.number}(?!\\d)`, 'u').test(text)) : Math.max(0, ...stems.map((stem) => alike(thing.stem, thing.root, thing.groups, stem))); return how === LIKE.tongue || how === LIKE.sound ? 0.55 : how; });
+  const forRules = (has: number[], text: string, stems: readonly string[]): number[] => rules.map(({ thing, part }) => { const how = part >= 0 ? has[part] : thing.number ? Number(new RegExp(`(?<!\\d)${thing.number}(?!\\d)`, 'u').test(text)) : Math.max(0, ...stems.map((stem) => alike(thing.stem, thing.root, thing.groups, stem))); return how === LIKE.tongue || how === LIKE.sound ? 0.55 : how; });
   const scored: Scored[] = [];
   /** What a line says of the question, by its words and by everything around them; null when it says nothing of it. `extra`: what it is found by, when it has no word of it. */
   const read = (entry: Entry, extra = 0): Scored | null => {
     const told = toldOf(entry);
     const by = told?.by ?? null;
     const text = told ? `${told.words} ${told.mine}` : entry.text;
-    const theirs_ = told ? stemsOf(told.words) : [];
-    const mine_ = told ? stemsOf(told.mine) : [];
-    const stems = told ? [...theirs_, ...mine_] : stemsOf(text);
-    const has = parts.map((_, i) => hold(i, text, stems));
+    const theirs_ = told ? wordsOnce(told.words) : [];
+    const mine_ = told ? wordsOnce(told.mine) : [];
+    const stems = told ? theirs_.concat(mine_) : wordsOnce(text);
+    const has = holdAll(text, stems);
     // "where did I put my passport" and "we put your poster in the window"
-    if (!extra && matters.some(Boolean) && !has.some((how, i) => how > 0 && matters[i])) return null;
+    if (!extra && matters.some(Boolean) && !has.some((how, i) => how > 0 && (matters[i] || i >= its_.length))) return null;
     // a day of a diary has a word of everything: what is asked stands together, in a sentence or two
     let together = has;
     if (stems.length > LONG && has.filter(Boolean).length > 1) {
       let best = -1;
       for (const part of passagesOf(entry, text)) {
-        const its = parts.map((_, i) => (has[i] ? hold(i, part.text, part.stems) : 0));
+        const its = holdAll(part.text, part.stems).map((how, i) => (has[i] ? how : 0));
         const sum = its.reduce((all_, how, i) => all_ + counts(i, how), 0);
         if (sum > best) { best = sum; together = its; }
       }
     }
     // "what did the conductor say about my solo": the conductor writes in a group, and is named only as the one who wrote
-    const called = told && has.some((how) => !how) ? stemsOf(`${told.by ?? ''} ${told.to ?? ''} ${told.group ?? ''}`) : [];
-    let score = has.reduce((sum, how, i) => { const whole = counts(i, how); const near = counts(i, together[i]); return sum + (whole - (whole - near) * WORTH.apart) + (called.length && !parts[i].place ? hold(i, '', called) * WORTH.chat * weight[i] : 0) + (!how && parts[i].place && there?.(entry.day) ? weight[i] * WORTH.there : 0); }, 0);
+    const called = told && has.some((how) => !how) ? wordsOnce(`${told.by ?? ''} ${told.to ?? ''} ${told.group ?? ''}`) : [];
+    const inName = called.length ? holdAll('', called) : [];
+    let score = has.reduce((sum, how, i) => { const whole = counts(i, how); const near = counts(i, together[i]); return sum + (whole - (whole - near) * WORTH.apart) + (called.length && !parts[i].place ? inName[i] * WORTH.chat * weight[i] : 0) + (!how && parts[i].place && there?.(entry.day) ? weight[i] * WORTH.there : 0); }, 0);
     if (!score && !extra) return null;
     // a long line has a word of everything
     score *= 1 / (1 + WORTH.long * Math.max(0, Math.min(3, stems.length / 14 - 1)));
     const head = told ? '' : headOf(entry.text);
-    if (head) { const its = stemsOf(head); score += parts.reduce((sum, _, i) => sum + (hold(i, head, its) >= SAME ? weight[i] * WORTH.head : 0), 0); }
+    if (head) { const its = holdAll(head, wordsOnce(head)); score += parts.reduce((sum, _, i) => sum + (its[i] >= SAME ? weight[i] * WORTH.head : 0), 0); }
     for (const who of others) {
       const theirs = !!told && (who.name ? (by === who.name || told.to === who.name) : !!who.first && by !== null && sameName(firstOf(by), who.first));
       if (namesThem(who, text)) score += WORTH.named; else if (theirs) score += told?.group || whoIs ? 0.5 : WORTH.theirs; else score -= WORTH.unnamed;
@@ -272,7 +288,7 @@ function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
     if (!told && entry.kind !== 'searches') score += WORTH.note;
     if (told?.mine) score += WORTH.mine;
     // the side of it that has the words is what is said again and again: "bins are out" and any answer to it
-    const side = (its: string, stems_: string[]): number => parts.reduce((sum, _, i) => sum + (has[i] ? counts(i, hold(i, its, stems_)) : 0), 0);
+    const side = (its: string, stems_: readonly string[]): number => { const how = holdAll(its, stems_); return parts.reduce((sum, _, i) => sum + (has[i] ? counts(i, how[i]) : 0), 0); };
     return { entry, score: score + extra, has, stems: told ? (side(told.mine, mine_) > side(told.words, theirs_) ? mine_ : theirs_) : stems, twins: [] };
   };
   const seen = new Map<string, Scored | null>();
@@ -315,14 +331,15 @@ function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
         // they or I wrote it to each other, and the event is told to somebody else
         const theirs = others.find(({ name }) => name && !saidBy.includes(name) && !told?.group && (told?.by === name || told?.to === name));
         if (theirs) own += WORTH.theirs;
-        parts.forEach((part, i) => { if (event.has[i] < 0.5 && part.worth === 1) { const how = at[i].has(entry) ? hold(i, text, stemsOf(text)) : 0; if (how) own += counts(i, how) * 0.7; } });
+        let its: number[] | null = null;
+        parts.forEach((part, i) => { if (event.has[i] < 0.5 && part.worth === 1) { const how = at[i].has(entry) ? (its ??= holdAll(text, wordsOnce(text)))[i] : 0; if (how) own += counts(i, how) * 0.7; } });
         if (own && (money ? A_SUM.test(text) : amount && /\d/u.test(text))) own += 1;
         if (!own && ((money && A_SUM.test(text)) || (!money && CLOCK.test(q) && A_TIME.test(text)))) own = 1.5;
         if (own <= 0) continue;
         const score = Math.min(event.score - 0.1, event.score * WORTH.hop + own) - (entry.day === day ? 0 : 0.8);
         const had = found_.get(entry);
         if (had) { if (score > had.score) had.score = score; continue; }
-        const one = { entry, score, has: parts.map((_, i) => at[i].get(entry) ?? 0), stems: stemsOf(text), twins: [] };
+        const one = { entry, score, has: parts.map((_, i) => at[i].get(entry) ?? 0), stems: wordsOnce(text), twins: [] };
         found_.set(entry, one);
         scored.push(one);
       }
@@ -350,11 +367,12 @@ function nearestOf(question: string, life: LeadLife, marks: Marks): Near[] {
     const talk = [...before, entry, ...after].filter((one) => !hidden(one));
     const others_ = talk.filter((one) => one !== entry);
     const told_ = toldOf(entry); const text_ = told_ ? `${told_.words} ${told_.mine}` : entry.text;
-    const its = forRules(has, text_, stemsOf(text_));
+    const its = forRules(has, text_, wordsOnce(text_));
     if (!others_.length) return { entry, score, has: its, talk: [entry], again };
     const texts = others_.map((one) => { const told = toldOf(one); return told ? `${told.words} ${told.mine}` : one.text; });
     let more = 0;
-    has.forEach((how, i) => { if (how < SAME) { const best = Math.max(0, ...texts.map((text) => hold(i, text, stemsOf(text)))); if (best > how) more += (counts(i, best) - counts(i, how)) * WORTH.talk; } });
+    const have = texts.map((text) => holdAll(text, wordsOnce(text)));
+    has.forEach((how, i) => { if (how < SAME) { const best = Math.max(0, ...have.map((one) => one[i])); if (best > how) more += (counts(i, best) - counts(i, how)) * WORTH.talk; } });
     if ((money ? A_SUM : amount ? /\d/u : null) && !(money ? A_SUM : /\d/u).test(entry.text) && texts.some((text) => (money ? A_SUM : /\d/u).test(text))) more += 1.5;
     return { entry, score: score + more, has: its, talk, again };
   });

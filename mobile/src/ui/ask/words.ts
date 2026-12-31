@@ -4,6 +4,14 @@
 import { MODEL_NAME } from '../../../modules/on-device-model';
 import type { Unheard } from '../../data/speech';
 import type { ModelWords } from '../model';
+import type { Lang } from './say.ts';
+
+/** What Ask is, over the questions to try: people wrote to it as to a person, and long. The page is in English until a question is asked, so the
+ * Russian words wait there for a page that knows the phone's language. */
+export const FIRST_PAGE: Record<Lang, string> = {
+  en: 'This is a search, not a person. It looks through my notes, posts, photos and chats on this phone. Short questions work best, with a name, a place or a year',
+  ru: 'Это поиск, а не человек. Он смотрит мои заметки, посты, фото и переписки на этом телефоне. Лучше всего короткие вопросы: с именем, местом или годом',
+};
 
 /** What the phone's own AI can do for questions about my life. */
 export const LIFE_WORDS: ModelWords = {

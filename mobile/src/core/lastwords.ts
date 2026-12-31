@@ -32,6 +32,13 @@ export function parted(files: Files, name: string, today: string): boolean {
   return !(later.some(({ mine: by }) => by) && later.some(({ mine: by }) => !by));
 }
 
+/** Whether I wrote last, on a later day than they did: a chat somebody has left, or that goes on after they passed away. */
+export function mineLast(files: Files, name: string): boolean {
+  const turns = kept(files).turns.get(name);
+  const last = turns?.at(-1);
+  return !!turns && !!last && !turns.some(({ mine, day }) => !mine && day >= last.day);
+}
+
 /** Who parted from me, each looked at once and only when a question asks; and who may come up after a long silence (silence.ts). */
 export function lastWords(life: Life, files: Files, mine: Mine, today: string, ends: ChatEnds) {
   const seen = new Map<string, boolean>();
@@ -53,6 +60,7 @@ export function lastWords(life: Life, files: Files, mine: Mine, today: string, e
       seen.set(name, had);
       return had;
     },
+    mineLast: (name: string): boolean => mineLast(files, name),
     silent: () => longSilent({ life, files, mine, ends }),
   };
 }

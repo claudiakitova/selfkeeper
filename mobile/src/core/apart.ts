@@ -15,10 +15,11 @@ import { hushedIn } from './hushed.ts';
 import { firstOf } from './names.ts';
 import { namesThem, type Who } from './relatives.ts';
 import { toldOf } from './told.ts';
+import type { Knows } from './whosedeed.ts';
 import * as ru from './words.ts';
 
 /** What is asked, as holds.ts reads a question. `light`: a word that needn't be said ("usually"). */
-export type Asks = { q: string; others: Who[]; things: { light: boolean; has: (text: string) => boolean }[] };
+export type Asks = { q: string; others: Who[]; things: { light: boolean; has: (text: string) => boolean }[]; /** whom I know, for whosedeed.ts */ knows?: Knows };
 
 /** More words than this, and a line has room for two matters. */
 export const LONG = 30;
@@ -28,13 +29,13 @@ const plain = (text: string): string => text.toLowerCase().replace(/ё/gu, 'е')
 const tokensOf = (text: string): string[] => text.match(/[\p{L}\d][\p{L}\p{M}\d'’]*/gu) ?? [];
 export const isLong = (entry: Entry): boolean => entry.text.length > 120 && entry.text.split(/\s+/u).length > LONG;
 
-type Side = { /** null for me */ by: string | null; /** the one it is said to, in a chat of two; null for me */ to?: string | null; parts: string[] };
+export type Side = { /** null for me */ by: string | null; /** the one it is said to, in a chat of two; null for me */ to?: string | null; parts: string[] };
 const CUT = new WeakMap<Entry, Side[]>();
 /** Where a sentence ends: also at a smile, «да)», and not at the end of a remark (like this one). */
 const ENDS = /(?<=[.!?…]|(?<!\([^()]*)\))\s+|\n+/u;
 const cut = (text: string): string[] => text.split(ENDS).flatMap((part) => { const words = part.split(/\s+/u); return Array.from({ length: Math.ceil(words.length / CHUNK) }, (_, i) => words.slice(i * CHUNK, (i + 1) * CHUNK).join(' ')); }).filter((part) => /[\p{L}\d]/u.test(part));
 /** A line in sentences, by who says them. */
-function sidesOf(entry: Entry): Side[] {
+export function sidesOf(entry: Entry): Side[] {
   let its = CUT.get(entry);
   if (!its) {
     const told = toldOf(entry);
@@ -49,9 +50,9 @@ function sidesOf(entry: Entry): Side[] {
 
 // ---------- who is meant ----------
 
-const isThem = (name: string | null | undefined, who: Who): boolean => !!name && (who.name ? name === who.name : !!who.first && sameName(firstOf(name), who.first));
+export const isThem = (name: string | null | undefined, who: Who): boolean => !!name && (who.name ? name === who.name : !!who.first && sameName(firstOf(name), who.first));
 /** Whether one word is them. A word of every day in small letters is no name: "may" isn't May. */
-const isTheirs = (word: string, who: Who): boolean => !(!who.kin && !/^\p{Lu}/u.test(word) && !ru.isCyrillic(word) && everyday(word)) && namesThem(who, word);
+export const isTheirs = (word: string, who: Who): boolean => !(!who.kin && !/^\p{Lu}/u.test(word) && !ru.isCyrillic(word) && everyday(word)) && namesThem(who, word);
 const names = (text: string, who: Who): boolean => tokensOf(text).some((word) => isTheirs(word, who));
 const SHE = /^(?:she|her|hers|она|ее|ей|ней|нее|нею)$/u;
 const HE = /^(?:he|him|his|он|его|ему|ним|нем|него)$/u;
@@ -129,7 +130,7 @@ export function doingIn(q: string, others: Who[]): Doing | null {
 
 type Form = 'first' | 'second' | 'third' | 'did' | 'to do' | 'do it' | 'none';
 /** The form a Russian word has, when it is a verb. `verb`: the one of the question, to know «пишу» from «кошку». */
-function formOf(word: string, verb: string): Form {
+export function formOf(word: string, verb: string): Form {
   const one = word.replace(/с[ья]$/u, '');
   if (one.length < 3) return 'none';
   if (DID.test(word)) return 'did';

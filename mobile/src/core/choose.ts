@@ -8,8 +8,8 @@
 //
 // Where nothing said so, it is asked for a better line (choose): which of the four nearest that hold against the question (holds.ts) answers
 // it, and then, about that one alone, whether it does, in two wordings. Only when all three agree is the line told; otherwise it is only
-// shown among the closest. A small AI likes to give a number, also where no line answers, and gets lost in a long list. Measured with a
-// small AI on nearly a thousand questions: four lines gave more right answers than sixty did, and it reads far less.
+// shown among the closest. A small model likes to give a number, also where no line answers, and gets lost in a long list. Measured with a
+// small model on nearly a thousand questions: four lines gave more right answers than sixty did, and it reads far less.
 //
 // Phone-only.
 
@@ -20,6 +20,7 @@ import { holdsLine, lineOf, shownWhere } from './holds.ts';
 import type { LeadLife, Reply } from './lead.ts';
 import { keptOut, nearest, nearestFound } from './nearest.ts';
 import { whosIn } from './relatives.ts';
+import { asksOnly } from './onlyasked.ts';
 import { onlyNaming } from './theirlines.ts';
 import { thoseOfThen } from './timeasked.ts';
 import * as ru from './words.ts';
@@ -142,7 +143,7 @@ export function linesToChoose(question: string, life: LeadLife, marks: Marks, no
   const out: { entry: Entry; reply: Extract<Reply, { kind: 'answer' }> }[] = [];
   for (const entry of near) {
     if (out.length === LINES) break;
-    if (entry === not) continue;
+    if (entry === not || asksOnly(question, entry, life.today)) continue;
     const said = holdsLine(question, entry, near, life, marks, ru.isCyrillic(question));
     const reply = said && shownWhere(question, said, life, marks);
     if (reply?.kind === 'answer') out.push({ entry, reply });

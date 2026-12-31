@@ -30,7 +30,18 @@ const REFLEXIVE_BEFORE = ['л', 'ла', 'ли', 'ло', 'ть', 'т'];
 /** A word as it is compared: casefolded, with ё read as е (a Russian text may write either). */
 export const fold = (word: string) => word.toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ').replace(/ё/g, 'е');
 
-export const isCyrillic = (word: string) => CYRILLIC.test(word);
+/** CYRILLIC.test, letter by letter: a question asks it hundreds of thousands of times, and a pattern costs a phone much more. The last
+ * seven are old forms of the same letters, which the pattern takes too. */
+export function isCyrillic(word: string): boolean {
+  for (let n = 0; n < word.length; n++) {
+    const letter = word.charCodeAt(n);
+    if (letter < 0x401) continue;
+    if (letter >= 0x410 && letter <= 0x44f) return true;
+    if (letter <= 0x491 ? OTHER_LETTERS.has(letter) : letter >= 0x1c80 && letter <= 0x1c86) return true;
+  }
+  return false;
+}
+const OTHER_LETTERS = new Set([...'ёЁіІїЇєЄґҐўЎ'].map((letter) => letter.charCodeAt(0)));
 
 const hasVowel = (letters: string) => [...letters].some((letter) => VOWELS.has(letter));
 
@@ -140,23 +151,20 @@ export function nameKeys(given: string): NameKeys {
 
 /** Whether two skeletons differ by one vowel: one put in or left out, or one vowel for another. */
 function oneVowelApart(a: string, b: string): boolean {
-  const vowel = (letter: string) => 'aeiou'.includes(letter);
-  if (a.length === b.length) {
-    const differ: number[] = [];
-    for (let n = 0; n < a.length; n++) if (a[n] !== b[n]) differ.push(n);
-    return differ.length === 1 && vowel(a[differ[0]]) && vowel(b[differ[0]]);
-  }
-  if (Math.abs(a.length - b.length) !== 1) return false;
-  const [short, long] = a.length < b.length ? [a, b] : [b, a];
-  for (let n = 0; n < long.length; n++) if (vowel(long[n]) && long.slice(0, n) + long.slice(n + 1) === short) return true;
-  return false;
+  if (a.length > b.length) return oneVowelApart(b, a);
+  if (b.length - a.length > 1) return false;
+  let n = 0; // the first letter that differs
+  while (n < a.length && a[n] === b[n]) n++;
+  if (n === b.length || !'aeiou'.includes(b[n])) return false;
+  return a.length === b.length ? 'aeiou'.includes(a[n]) && a.slice(n + 1) === b.slice(n + 1) : a.slice(n) === b.slice(n + 1);
 }
 
 /** Whether two words' nameKeys say they are the same name (sameName, with the keys made once). */
-export function keysMatch([wholeA, bareA]: NameKeys, [wholeB, bareB]: NameKeys): boolean {
-  if (wholeA === wholeB) return true;
+export function keysMatch(a: NameKeys, b: NameKeys): boolean {
+  if (a[0] === b[0]) return true;
+  const [bareA, bareB] = [a[1], b[1]];
   if (bareA.length >= 2 && bareA === bareB) return true;
-  return Math.min(bareA.length, bareB.length) >= 5 && oneVowelApart(bareA, bareB);
+  return bareA.length >= 5 && bareB.length >= 5 && oneVowelApart(bareA, bareB);
 }
 
 /** Whether two words are the same name written in the two alphabets (words.py: same_name): Лео and Leo, Анна (or

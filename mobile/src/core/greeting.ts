@@ -19,12 +19,12 @@ import * as ru from './words.ts';
 export type Kind = 'hi' | 'bye' | 'night';
 export type GreetAsked = { who: string; mine: boolean; kind: Kind; morning: boolean; /** asked of the past */ past: boolean; /** "usually", "in my messages": of many times, and not of one goodbye */ habit: boolean };
 
-const HABIT_EN = /(?<!\p{L})(?:usual(?:l?y)?|normal(?:l?y)?|always|typical(?:ly)?|general(?:ly)?|mostly|most(?: (?:often|of the time))?|often|commonly|tend to|like to|use(?:d)? to|every (?:day|night|morning|evening|time)|each (?:day|night|morning|time)|(?:in|over|by|via|on) (?:(?:my|our|the|his|her|their) )?(?:texts?|messages?|chats?|dms?|texting|messaging)|when (?:i|we|he|she|they) (?:text|write|message|chat)(?: (?:to )?(?:me|each other))?)(?!\p{L})/gu;
-const ALSO_EN = /(?<!\p{L})(?:ever|first|really|actually|exactly|these days|nowadays|now|in the (?:mornings?|evenings?)|at night|before bed)(?!\p{L})/gu;
+export const HABIT_EN = /(?<!\p{L})(?:usual(?:l?y)?|normal(?:l?y)?|always|typical(?:ly)?|general(?:ly)?|mostly|most(?: (?:often|of the time))?|often|commonly|tend to|like to|use(?:d)? to|every (?:day|night|morning|evening|time)|each (?:day|night|morning|time)|(?:in|over|by|via|on) (?:(?:my|our|the|his|her|their) )?(?:texts?|messages?|chats?|dms?|texting|messaging)|when (?:i|we|he|she|they) (?:text|write|message|chat)(?: (?:to )?(?:me|each other))?)(?!\p{L})/gu;
+export const ALSO_EN = /(?<!\p{L})(?:ever|first|really|actually|exactly|these days|nowadays|now|in the (?:mornings?|evenings?)|at night|before bed)(?!\p{L})/gu;
 const TALK = "(?:(?:my|our|the|his|her|their|a|an|all|every|each|new|up|off) )*(?:messages?|texts?|chats?|conversations?|convos?|dms?|talks?|letters?|days?)";
-const HI_EN = 'hi|hey|hello|helo|hiya|yo|howdy|good (?:morning|afternoon|evening|day)|morning|gm|hola';
-const BYE_EN = 'good ?bye|bye(?: bye)?|farewell|see (?:you|ya)|cya|later';
-const NIGHT_EN = 'good ?night|goodnite|night(?: night)?|gn|sweet dreams';
+export const HI_EN = 'hi|hey|hello|helo|hiya|yo|howdy|good (?:morning|afternoon|evening|day)|morning|gm|hola';
+export const BYE_EN = 'good ?bye|bye(?: bye)?|farewell|see (?:you|ya)|cya|later';
+export const NIGHT_EN = 'good ?night|goodnite|night(?: night)?|gn|sweet dreams';
 /** What is done, and how it stands when it is done to somebody (`to`) and to me. */
 const ACTS_EN: [Kind, string][] = [
   ['hi', `greet|(?:say|send|write|text) (?:${HI_EN}) to|(?:start|begin|open|initiate) ${TALK} (?:to|with)`],
@@ -63,10 +63,10 @@ const PATTERNS_EN: Pattern[] = [
   ['bye', false, one(`${HOW_EN} (?:do|does|did) (?<who>.+?) (?:sign off|(?:end|finish|close) ${TALK})(?: with)?`)],
 ];
 
-const HABIT_RU = /(?<!\p{L})(?:обычно|всегда|часто|чаще(?: всего)?|как правило|постоянно|каждый (?:день|вечер|раз)|каждое утро|в (?:(?:моих|наших|своих|его|ее) )?(?:сообщениях|переписке|чате|чатах|смс|телеграме|ватсапе)|когда (?:пишу|пишет))(?!\p{L})/gu;
-const ALSO_RU = /(?<!\p{L})(?:вообще|именно|сейчас|теперь|раньше|по утрам|утром|по вечерам|вечером|перед сном|я сама|я сам|же|то|это)(?!\p{L})/gu;
+export const HABIT_RU = /(?<!\p{L})(?:обычно|всегда|часто|чаще(?: всего)?|как правило|постоянно|каждый (?:день|вечер|раз)|каждое утро|в (?:(?:моих|наших|своих|его|ее) )?(?:сообщениях|переписке|чате|чатах|смс|телеграме|ватсапе)|когда (?:пишу|пишет))(?!\p{L})/gu;
+export const ALSO_RU = /(?<!\p{L})(?:вообще|именно|сейчас|теперь|раньше|по утрам|утром|по вечерам|вечером|перед сном|я сама|я сам|же|то|это)(?!\p{L})/gu;
 const TALK_RU = '(?:(?:мои|свои|наши|все|новые|каждый|каждое|каждую|наш|нашу|свой|новый|новую) )*(?:сообщени[ея]|переписк[уи]|чаты?|разговоры?|бесед[уы]|письм[оа]|смс|день|общение)';
-const HI_RU = 'привет(?:ик)?|здравствуй(?:те)?|добр(?:ое|ого) утр[оа]|добр(?:ый|ого) (?:день|дня|вечер|вечера)';
+export const HI_RU = 'привет(?:ик)?|здравствуй(?:те)?|добр(?:ое|ого) утр[оа]|добр(?:ый|ого) (?:день|дня|вечер|вечера)';
 /** Of many times only: «поздороваться» asks for advice, and «попрощалась» of one goodbye. `me` and `them`: who does it. */
 const ACTS_RU: [Kind, /** I do */ string, /** they do */ string][] = [
   ['hi', `здороваюсь|приветствую|(?:говорю|пишу) (?:${HI_RU})|желаю доброго утра|(?:начинаю|открываю) ${TALK_RU}`, `здоровается|здороваются|приветствует|приветствуют|(?:говорит|пишет) (?:${HI_RU})|желает доброго утра|(?:начинает|открывает) ${TALK_RU}`],
@@ -80,7 +80,7 @@ const TO_ME_RU = /(?<!\p{L})(?:со мной|ко мне|меня|мне)(?!\p{L
 const the = (source: string): RegExp => new RegExp(`(?<!\\p{L})(?:${source})(?!\\p{L})`, 'u');
 const [DO_RU, THEY_RU, DID_RU] = [ACTS_RU.map(([kind, i]) => [kind, the(i)] as const), ACTS_RU.map(([kind, , they]) => [kind, the(they)] as const), PAST_RU.map(([kind, did]) => [kind, the(did)] as const)];
 
-const tidied = (text: string): string => text.replace(/\s+/gu, ' ').trim();
+export const tidied = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 /** Who greets whom in a question, or null when it asks for something else: `who` is what is left of it, held to somebody I write with. */
 export function greetAsked(typed: string, russian: boolean): GreetAsked | null {
   if (!russian) {
@@ -223,11 +223,15 @@ const [DAYS_OF_PLAIN, SHARE_OF_PLAIN] = [20, 0.3]; // of everyday words
 function learned(messages: Message[], isName: (words: string[]) => boolean): Map<string, Core> {
   const out = new Map<string, Core>();
   const some = new Map<string, Seen>();
+  // two and three words are counted only behind a first word that is there often enough: a long chat has fifty thousand others
+  const opens = new Map<string, number>();
+  for (const { pieces: [{ words: [word] }] } of messages) opens.set(word, (opens.get(word) ?? 0) + 1);
   let [day, before] = [0, '']; // the days we wrote, by their number
   for (const { pieces: [piece], day: on, first, last } of messages) {
     if (on !== before) { day += 1; before = on; }
     if (piece.asks) continue;
-    for (let n = 1, key = ''; n <= Math.min(3, piece.words.length); n++) {
+    const most = (opens.get(piece.words[0]) ?? 0) < DAYS ? 0 : Math.min(3, piece.words.length);
+    for (let n = 1, key = ''; n <= most; n++) {
       key = n === 1 ? piece.words[0] : `${key} ${piece.words[n - 1]}`;
       let its = some.get(key);
       if (!its) some.set(key, (its = { n: 0, first: 0, last: 0, days: 0, day: 0, since: day, ends: 0 }));
@@ -239,9 +243,8 @@ function learned(messages: Message[], isName: (words: string[]) => boolean): Map
     }
   }
   const base = { first: messages.filter(({ first }) => first).length / messages.length, last: messages.filter(({ last }) => last).length / messages.length };
-  for (const [key, its] of [...some].sort((a, b) => a[0].split(' ').length - b[0].split(' ').length)) {
-    if (its.days < DAYS || its.n > 1.3 * its.days || its.ends < 3 || its.ends < 0.05 * its.n) continue;
-    const words = key.split(' ');
+  const daily = [...some].filter(([, its]) => !(its.days < DAYS || its.n > 1.3 * its.days || its.ends < 3 || its.ends < 0.05 * its.n)).map(([key, its]) => ({ key, its, words: key.split(' ') }));
+  for (const { key, its, words } of daily.sort((a, b) => a.words.length - b.words.length)) {
     if (CORES.has(key) || ANSWERS.has(words[0]) || LAUGH.test(words[0]) || /^\d/u.test(key) || (words.length === 1 && words[0].length < 3)) continue;
     // "hoppity hop mama", where "hoppity hop" is one already
     if (words.some((_, i) => i > 0 && (out.has(words.slice(0, i).join(' ')) || CORES.has(words.slice(0, i).join(' '))))) continue;
